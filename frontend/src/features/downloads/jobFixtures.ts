@@ -22,5 +22,9 @@ export const job = (over: Partial<FileJob> = {}): FileJob => ({
   updated_at: '2026-12-19T08:00:00Z',
   mine: true,
   requested_by_name: null,
+  error_reason: null,
+  unit_number: null,
+  unit_volume: null,
+  unit_title: null,
   ...over,
 });

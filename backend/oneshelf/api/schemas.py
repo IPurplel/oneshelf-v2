@@ -675,6 +675,10 @@ class FileJob(_Model):
     attempts: int
     next_attempt_at: Iso | None = None
     error_code: str | None = None
+    error_reason: str | None = None  # stable token for IMPORT_INVALID etc.; UI maps it to text
+    unit_number: str | None = None
+    unit_volume: str | None = None
+    unit_title: str | None = None
     created_at: Iso
     updated_at: Iso
     mine: bool

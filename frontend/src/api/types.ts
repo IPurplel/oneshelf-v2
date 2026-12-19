@@ -418,6 +418,11 @@ export interface FileJob {
   next_attempt_at: Iso | null;
   /** A stable code; the UI maps it to text, never shows it. */
   error_code: string | null;
+  /** A stable reason token (e.g. for IMPORT_INVALID); the UI maps it to text. */
+  error_reason: string | null;
+  unit_number: string | null;
+  unit_volume: string | null;
+  unit_title: string | null;
   created_at: Iso;
   updated_at: Iso;
   /** requested by the current profile */
