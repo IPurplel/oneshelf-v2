@@ -1,9 +1,8 @@
 """Real PoolPdfRenderer + real cache tiers (S-7, local half).
 
-The HTTP legs (E29 context, E30 page list, E31 page) belong to P3's service/router, which is not on this branch
-yet; this file measures what P3b owns -- the file in the ``books`` disk cache, a warm worker pool, ``info`` +
-render of page 0, the validated JPEG stored in the ``pages`` cache -- against the same targets, and re-runs
-the HTTP-level assertions as soon as ``oneshelf.reader.service.page_list`` exists (see the skipped test).
+The local half measures what P3b owns -- the file in the ``books`` disk cache, a warm worker pool, ``info`` +
+render of page 0, the validated JPEG stored in the ``pages`` cache -- against the S-7 targets. The HTTP half runs
+E29/E30/E31 over the fake PDF adapter with the real pool and checks that app shutdown reaps the workers.
 """
 
 from __future__ import annotations
@@ -14,8 +13,10 @@ import statistics
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 
 from oneshelf.core.diskcache import DiskCache
 from oneshelf.core.imagecheck import check_image
@@ -114,12 +115,75 @@ def test_every_page_of_the_fifty_page_book_renders_and_validates(renderer: PoolP
         check_image(jpeg, max_bytes=defaults.PAGE_MAX_BYTES)
 
 
-@pytest.mark.skipif(
-    not hasattr(__import__("oneshelf.reader.service", fromlist=["x"]), "page_list"),
-    reason="P3 service not on this branch: E30/E31 over the fake adapter are added after rebasing on P3",
-)
-def test_e30_e31_over_the_fake_pdf_adapter() -> None:  # pragma: no cover
-    pytest.skip("written after rebasing on P3 (needs the fake adapter's fake-pdf source and the router)")
+def _worker_pids() -> set[int]:
+    """Live ``oneshelf.reader.pdf_worker`` processes that are children of this test process."""
+    me = os.getpid()
+    out: set[int] = set()
+    for d in Path("/proc").iterdir():
+        if not d.name.isdigit():
+            continue
+        try:
+            cmd = (d / "cmdline").read_bytes()
+            stat = (d / "stat").read_text()
+        except OSError:
+            continue
+        ppid = int(stat.rsplit(")", 1)[1].split()[1])
+        if ppid == me and b"oneshelf.reader.pdf_worker" in cmd:
+            out.add(int(d.name))
+    return out
+
+
+def _ready(client: TestClient, url: str, timeout: float = 30.0) -> tuple[int, dict[str, Any]]:
+    end = time.monotonic() + timeout
+    while True:
+        r = client.get(url)
+        if r.status_code != 202 or time.monotonic() > end:
+            return r.status_code, r.json()
+        time.sleep(0.02)
+
+
+def test_e29_e30_e31_over_the_fake_pdf_adapter_with_the_real_pool(tmp_path: Path) -> None:
+
+    from oneshelf.api.deps import SESSION_COOKIE
+    from oneshelf.app import create_app
+    from oneshelf.config import Config
+    from oneshelf.db.connection import connect
+    from oneshelf.reader.pdf_types import FAKE_PDF_ASPECTS
+    from oneshelf.sources.fake import FakeAdapter
+    from oneshelf.sources.registry_core import SimpleRegistry
+    from tests import factories
+
+    config = Config(data_dir=tmp_path / "data", ram_cache_bytes=64 * 2**20)
+    renderer = PoolPdfRenderer(workers=defaults.PDF_RENDER_WORKERS)
+    app = create_app(config, registry=SimpleRegistry([FakeAdapter()]), pdf_renderer=renderer)
+    with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000)) as c:
+        conn = connect(config.db_path)
+        profile = factories.make_profile(conn, name="Reader")
+        c.cookies.set(SESSION_COOKIE, factories.make_session(conn, profile.id))
+        _, _, units = factories.seed_fake(conn, "fake-pdf", "ar")
+        conn.close()
+        uid = units[0].id
+
+        ctx = c.get(f"/api/reader/units/{uid}").json()  # E29
+        assert ctx["kind"] == "pages" and ctx["page_source"] == "pdf" and ctx["reading_direction"] == "rtl"
+
+        status, listing = _ready(c, f"/api/reader/units/{uid}/pages")  # E30: 202 while preparing, then 200
+        assert status == 200 and listing["count"] == 12
+        assert [round(p["aspect"], 3) for p in listing["pages"]] == [round(a, 3) for a in FAKE_PDF_ASPECTS]
+        assert listing["version"].endswith(f".pdf{defaults.PDF_RENDER_WIDTH}")
+
+        for index in (0, 1, 11):  # E31: a real render in a real worker, validated like any page image
+            r = c.get(f"/api/reader/units/{uid}/pages/{index}?hint=view")
+            assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
+            img = check_image(r.content, max_bytes=defaults.PAGE_MAX_BYTES)
+            assert img.width == defaults.PDF_RENDER_WIDTH
+        again = c.get(f"/api/reader/units/{uid}/pages/0")
+        assert again.headers["x-oneshelf-cache"] in {"ram", "disk"}
+        assert _worker_pids(), "the pool should have live workers while the app runs"
+    deadline = time.monotonic() + 5
+    while _worker_pids() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert _worker_pids() == set(), "lifespan shutdown must close() the renderer and reap its workers"
 
 
 def _copy(src: Path, dst: Path) -> Path:
