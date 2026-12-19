@@ -113,4 +113,3 @@ def test_check_image_does_not_touch_global_warning_state(monkeypatch: pytest.Mon
     with pytest.raises(SourceError) as e:
         check_image(rd("bomb.png"), max_bytes=MAX)
     assert e.value.code == "too_large"
-

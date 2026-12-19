@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import secrets
+from collections.abc import Sequence
 from typing import Any
 
 from oneshelf.core import clock
@@ -17,6 +18,8 @@ from oneshelf.library.catalog_read import TrackRow, UnitRow, WorkRow
 from oneshelf.profiles import pin as pin_mod
 from oneshelf.profiles.models import ProfileRow
 from oneshelf.profiles.session_repo import hash_token
+from oneshelf.sources import fake as fake_source
+from oneshelf.sources.fake import FakeAdapter
 
 _NAMES = iter(range(1, 10**6))
 
@@ -116,14 +119,15 @@ def make_track(
     language: str = "en",
     title: str | None = None,
     cover_url: str | None = None,
+    source_url: str | None = None,
     reading_direction: str = "auto",
 ) -> TrackRow:
     ensure_source(conn, source_id)
     tid = new_id()
     now = clock.now_iso()
     conn.execute(
-        "INSERT INTO tracks(id,work_id,source_id,source_key,language,title,cover_url,reading_direction,created_at,updated_at)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO tracks(id,work_id,source_id,source_key,language,title,source_url,cover_url,reading_direction,"
+        "created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         (
             tid,
             work_id,
@@ -131,6 +135,7 @@ def make_track(
             source_key or f"key-{tid[:8]}",
             language,
             title or "Track",
+            source_url,
             cover_url,
             reading_direction,
             now,
@@ -151,25 +156,35 @@ def make_units(
     unit_type: str = "chapter",
     page_count: int | None = 6,
     groups: tuple[str, ...] = (),
+    keys: Sequence[str] | None = None,
+    numbers: Sequence[str | None] | None = None,
+    groups_per_unit: Sequence[tuple[str, ...]] | None = None,
+    availabilities: Sequence[str] | None = None,
+    external_urls: Sequence[str | None] | None = None,
+    page_counts: Sequence[int | None] | None = None,
 ) -> list[UnitRow]:
+    """``n`` units (or ``len(keys)`` when ``keys`` is given). Per-unit sequences override the scalar defaults."""
+    if keys is not None:
+        n = len(keys)
     now = clock.now_iso()
     out: list[UnitRow] = []
     for i in range(n):
         uid = new_id()
         conn.execute(
-            "INSERT INTO units(id,track_id,source_key,title,number,unit_type,source_order,availability,groups_json,"
-            "page_count,first_seen_at,last_seen_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO units(id,track_id,source_key,title,number,unit_type,source_order,availability,external_url,"
+            "groups_json,page_count,first_seen_at,last_seen_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 uid,
                 track_id,
-                f"u-{uid[:8]}",
+                keys[i] if keys is not None else f"u-{uid[:8]}",
                 f"Chapter {i + 1}",
-                str(i + 1),
+                (numbers[i] if numbers is not None else str(i + 1)),
                 unit_type,
                 float(i),
-                availability,
-                json.dumps(list(groups)),
-                page_count,
+                availabilities[i] if availabilities is not None else availability,
+                external_urls[i] if external_urls is not None else None,
+                json.dumps(list(groups_per_unit[i] if groups_per_unit is not None else groups)),
+                page_counts[i] if page_counts is not None else page_count,
                 now,
                 now,
             ),
@@ -178,3 +193,41 @@ def make_units(
         assert row is not None
         out.append(row)
     return out
+
+
+def seed_fake(
+    conn: Any, source_key: str = "fake-manga", language: str = "en"
+) -> tuple[WorkRow, TrackRow, list[UnitRow]]:
+    """Catalogue rows for one FakeAdapter work, mirroring the adapter (source_keys, groups, availability,
+    external URLs, page counts, rating, content type), so reader tests can address the adapter's own units."""
+    meta = FakeAdapter().get_work(source_key)
+    work = make_work(
+        conn,
+        title=meta.title,
+        content_type=meta.content_type,
+        content_rating=meta.content_rating,
+        creator=meta.creator,
+    )
+    track = make_track(
+        conn,
+        work.id,
+        source_id="fake",
+        source_key=source_key,
+        language=language,
+        title=meta.title,
+        cover_url=meta.cover_url,
+        source_url=meta.source_url,
+    )
+    metas = fake_source._units_for(source_key)
+    units = make_units(
+        conn,
+        track.id,
+        unit_type=metas[0].unit_type,
+        keys=[m.source_key for m in metas],
+        numbers=[m.number for m in metas],
+        groups_per_unit=[tuple(m.groups) for m in metas],
+        availabilities=[m.availability for m in metas],
+        external_urls=[m.external_url for m in metas],
+        page_counts=[fake_source._page_count(m.source_key) for m in metas],
+    )
+    return work, track, units
