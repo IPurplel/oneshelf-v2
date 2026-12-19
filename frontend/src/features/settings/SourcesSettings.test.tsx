@@ -25,14 +25,16 @@ describe('Sources: access level', () => {
     );
   });
 
-  it('shows the three levels with one sentence each, only for sources that have them', async () => {
+  it('offers only the built levels, with one sentence each, and says why reading is not offered', async () => {
     mockApi(base());
     mount();
     const group = await screen.findByRole('group', { name: 'WEBTOON: how it opens' });
     expect(within(group).getByRole('radio', { name: /Link only/ })).not.toBeChecked();
     expect(within(group).getByRole('radio', { name: /Chapter list/ })).toBeChecked();
-    expect(within(group).getByRole('radio', { name: /Read in OneShelf/ })).not.toBeChecked();
-    expect(within(group).getAllByText(/./, { selector: '[data-level-hint]' })).toHaveLength(3);
+    expect(within(group).queryByRole('radio', { name: /Read in OneShelf/ })).not.toBeInTheDocument();
+    expect(within(group).getAllByRole('radio')).toHaveLength(2);
+    expect(within(group).getAllByText(/./, { selector: '[data-level-hint]' })).toHaveLength(2);
+    expect(within(group).getByText(/terms restrict automated reading/)).toBeInTheDocument();
     expect(screen.getAllByRole('group', { name: /how it opens/ })).toHaveLength(2); // WEBTOON and Tapas only
   });
 
@@ -49,27 +51,35 @@ describe('Sources: access level', () => {
     ]);
     mount();
     const group = await screen.findByRole('group', { name: 'WEBTOON: how it opens' });
-    await userEvent.click(within(group).getByRole('radio', { name: /Read in OneShelf/ }));
+    await userEvent.click(within(group).getByRole('radio', { name: /Link only/ }));
     await vi.waitFor(() => expect(api.calls.some((c) => c.method === 'PATCH')).toBe(true));
     const patch = api.calls.find((c) => c.method === 'PATCH');
     expect(patch?.path).toBe('/api/sources/webtoon');
-    expect(patch?.body).toEqual({ settings: { access: 'read' } });
+    expect(patch?.body).toEqual({ settings: { access: 'link' } });
   });
 
   it('after the change, open work pages wait for the refresh before showing the new availability', async () => {
     mockApi([
       ...base(),
-      { method: 'PATCH', path: '/api/sources/webtoon', body: { ...webtoon, settings: { access: 'read' } } },
+      { method: 'PATCH', path: '/api/sources/webtoon', body: { ...webtoon, settings: { access: 'link' } } },
     ]);
     const view = mount();
     const spy = vi.spyOn(view.queryClient, 'invalidateQueries');
     const group = await screen.findByRole('group', { name: 'WEBTOON: how it opens' });
-    await userEvent.click(within(group).getByRole('radio', { name: /Read in OneShelf/ }));
+    await userEvent.click(within(group).getByRole('radio', { name: /Link only/ }));
     await vi.waitFor(() =>
       expect(view.queryClient.getQueryData(accessChangedKey('webtoon'))).toEqual(expect.any(Number)),
     );
     expect(spy).toHaveBeenCalledWith({ queryKey: ['track'] });
     expect(spy).toHaveBeenCalledWith({ queryKey: ['search'] });
+  });
+
+  it('a stored `read` shows as the chapter list while reading is not built', async () => {
+    mockApi(base([...sources, { ...webtoon, settings: { access: 'read' } }, tapas]));
+    mount();
+    const group = await screen.findByRole('group', { name: 'WEBTOON: how it opens' });
+    expect(within(group).getByRole('radio', { name: /Link only/ })).not.toBeChecked();
+    expect(within(group).getByRole('radio', { name: /Chapter list/ })).toBeChecked();
   });
 
   it('a member sees the level read-only, as words, with no controls', async () => {

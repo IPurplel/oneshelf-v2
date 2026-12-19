@@ -21,7 +21,7 @@ export const webtoon: SourceInfo = {
   homepage_url: 'https://www.webtoons.com',
   attribution: 'WEBTOON · webtoons.com',
   settings: { access: 'catalog' },
-  access_levels: ['link', 'catalog', 'read'],
+  access_levels: ['link', 'catalog'],
 };
 export const tapas: SourceInfo = {
   ...webtoon,

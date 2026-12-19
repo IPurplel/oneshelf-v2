@@ -18,6 +18,18 @@ describe('createTranslator', () => {
   it('replaces {placeholders}', () => {
     expect(createTranslator('en', dict).t('k.hello', { name: 'Sara' })).toBe('Hello Sara');
   });
+  it('isolates a mixed-script value so the source name stays contiguous (S3)', () => {
+    const { t } = createTranslator('en', { 'k.reach': "Couldn't reach {source} right now" });
+    const out = t('k.reach', { source: 'العاشق · 3asq' });
+    expect(out).toBe("Couldn't reach \u2068العاشق · 3asq\u2069 right now");
+    expect(out).toContain('3asq');
+  });
+  it('isolates a Latin value inside an Arabic sentence and leaves same-script values alone', () => {
+    const ar = createTranslator('ar', { 'k.on': 'جديد على {source}' });
+    expect(ar.t('k.on', { source: 'WEBTOON' })).toBe('جديد على \u2068WEBTOON\u2069');
+    expect(ar.t('k.on', { source: 'نور بوك' })).toBe('جديد على نور بوك');
+    expect(createTranslator('en', dict).t('k.hello', { name: 'Sara' })).toBe('Hello Sara');
+  });
   it('leaves an unknown key visible instead of throwing', () => {
     expect(createTranslator('en', dict).t('k.missing')).toBe('k.missing');
   });

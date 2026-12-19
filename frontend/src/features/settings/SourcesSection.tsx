@@ -9,9 +9,10 @@ import { useSources } from '../search/hooks';
 import { useAllSources, usePatchSource, useRebuildCatalog } from './hooks';
 import { Switch } from './Switch';
 
-/** The level the source runs at: `settings.access` when valid, else the first (most conservative) choice. */
+/** The level the source runs at: `settings.access` when offered, a stored `read` (not built) as `catalog` (what the
+ * server runs it as), else the first (most conservative) choice. */
 export const currentAccess = (source: SourceInfo): AccessLevel => {
-  const value = source.settings.access;
+  const value = source.settings.access === 'read' ? 'catalog' : source.settings.access;
   return source.access_levels.find((l) => l === value) ?? source.access_levels[0] ?? 'link';
 };
 
@@ -152,6 +153,9 @@ function AccessChoice({
           </span>
         </label>
       ))}
+      <p data-access-terms className="text-small text-text-muted">
+        {t('settings.access.terms', { source: source.name })}
+      </p>
     </fieldset>
   );
 }

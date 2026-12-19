@@ -74,6 +74,8 @@ export const en = {
   'settings.access.catalog.hint': 'OneShelf lists the chapters; each one opens on {source}.',
   'settings.access.read': 'Read in OneShelf',
   'settings.access.read.hint': 'Free chapters open here, loaded at the pace {source} allows.',
+  'settings.access.terms':
+    '{source}’s terms restrict automated reading, so “Read in OneShelf” is not offered for it.',
   'settings.access.readonly': 'The owner of the server chooses how these sources open.',
 } as const;
 
@@ -151,5 +153,7 @@ export const ar: { [K in keyof typeof en]: string } = {
   'settings.access.catalog.hint': 'يعرض OneShelf قائمة الفصول، ويُفتح كل فصل في {source}.',
   'settings.access.read': 'القراءة داخل OneShelf',
   'settings.access.read.hint': 'تُفتح الفصول المجانية هنا، وتُحمَّل بالوتيرة التي يسمح بها {source}.',
+  'settings.access.terms':
+    'شروط {source} تقيّد القراءة الآلية، لذلك لا يتوفر خيار «القراءة داخل OneShelf» له.',
   'settings.access.readonly': 'صاحب الخادم هو من يحدّد طريقة فتح هذه المصادر.',
 };

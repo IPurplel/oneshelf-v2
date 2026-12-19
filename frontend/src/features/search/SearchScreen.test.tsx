@@ -127,7 +127,7 @@ describe('SearchScreen', () => {
     mount('/search?q=vagabond');
     expect(await screen.findByRole('button', { name: /Open Vagabond/ })).toBeInTheDocument();
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent("Couldn't reach العاشق right now");
+    expect(alert).toHaveTextContent("Couldn't reach ⁨العاشق⁩ right now");
     expect(within(alert).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
@@ -152,9 +152,9 @@ describe('SearchScreen', () => {
     try {
       mount('/search?q=vagabond');
       expect(await screen.findByRole('button', { name: /Open Vagabond/ })).toBeInTheDocument();
-      expect(screen.queryByText(/No results for “vagabond” in العاشق/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/No results for “vagabond” in ⁨العاشق⁩/)).not.toBeInTheDocument();
       await act(async () => release());
-      expect(await screen.findByText(/No results for “vagabond” in العاشق/)).toBeInTheDocument();
+      expect(await screen.findByText(/No results for “vagabond” in ⁨العاشق⁩/)).toBeInTheDocument();
     } finally {
       globalThis.fetch = real;
     }
@@ -209,7 +209,7 @@ describe('SearchScreen', () => {
     ]);
     mount('/search?q=x');
     expect(
-      await screen.findByText("Couldn't reach نور بوك right now. The other sources still work."),
+      await screen.findByText("Couldn't reach ⁨نور بوك⁩ right now. The other sources still work."),
     ).toBeInTheDocument();
     expect(searchCalls(api)).not.toContain('noorbook');
     expect(searchCalls(api)).toContain('3asq');

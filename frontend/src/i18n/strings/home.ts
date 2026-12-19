@@ -9,7 +9,7 @@ export const en = {
   'home.recent.title': 'Recently on your shelf',
   'home.recent.open': 'Open shelf',
   'home.error': "Couldn't load your reading list.",
-  'home.latest.title': 'New on',
+  'home.latest.title': 'New on {source}',
 } as const;
 
 export const ar: { [K in keyof typeof en]: string } = {
@@ -23,5 +23,5 @@ export const ar: { [K in keyof typeof en]: string } = {
   'home.recent.title': 'أُضيف حديثًا إلى رفّك',
   'home.recent.open': 'عرض الرف',
   'home.error': 'تعذّر تحميل قائمة القراءة.',
-  'home.latest.title': 'جديد على',
+  'home.latest.title': 'جديد على {source}',
 };

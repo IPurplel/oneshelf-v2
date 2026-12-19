@@ -415,7 +415,7 @@ describe('WorkScreen', () => {
       language: 'en',
       session: sessionFor(member),
     });
-    const link = await screen.findByRole('link', { name: 'Open on نور بوك' });
+    const link = await screen.findByRole('link', { name: 'Open on ⁨نور بوك⁩' });
     expect(link).toHaveAttribute('href', 'https://www.noor-book.com/x');
   });
 

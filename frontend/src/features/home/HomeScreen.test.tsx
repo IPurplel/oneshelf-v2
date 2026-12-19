@@ -130,8 +130,8 @@ describe('HomeScreen', () => {
     it('shows a New on 3asq row from E43, one tile per listing, a missing cover drawn as its title', async () => {
       const api = mockApi(routes([latest()], withLatest));
       mount('en');
-      expect(await screen.findByRole('heading', { name: 'New on العاشق' })).toBeInTheDocument();
-      const row = screen.getByRole('region', { name: 'New on العاشق' });
+      expect(await screen.findByRole('heading', { name: 'New on ⁨العاشق⁩' })).toBeInTheDocument();
+      const row = screen.getByRole('region', { name: 'New on ⁨العاشق⁩' });
       expect(within(row).getAllByRole('button')).toHaveLength(3);
       expect(within(row).getByRole('button', { name: /هجوم العمالقة/ })).toBeInTheDocument();
       const call = api.calls.find((c) => c.path === '/api/sources/3asq/latest');
@@ -214,7 +214,7 @@ describe('HomeScreen', () => {
         ),
       );
       mount('en');
-      const region = await screen.findByRole('region', { name: 'New on العاشق' });
+      const region = await screen.findByRole('region', { name: 'New on ⁨العاشق⁩' });
       await userEvent.click(await within(region).findByRole('button', { name: 'Try again' }));
       expect(await within(region).findByRole('button', { name: /ون بيس/ })).toBeInTheDocument();
       expect(api.calls.filter((c) => c.path === '/api/sources/3asq/latest')).toHaveLength(2);
@@ -224,7 +224,7 @@ describe('HomeScreen', () => {
       const many = Array.from({ length: 30 }, (_, i) => `عمل ${i + 1}`);
       mockApi(routes([latest(latestPage(many))], withLatest));
       mount('en');
-      const row = await screen.findByRole('region', { name: 'New on العاشق' });
+      const row = await screen.findByRole('region', { name: 'New on ⁨العاشق⁩' });
       await within(row).findAllByRole('button');
       expect(within(row).getAllByRole('button')).toHaveLength(20);
     });

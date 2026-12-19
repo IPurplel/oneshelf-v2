@@ -41,7 +41,7 @@ describe('SettingsScreen', () => {
     for (const name of ['Security', 'Profiles', 'Sources']) {
       expect(screen.queryByRole('heading', { name })).not.toBeInTheDocument();
     }
-    expect(await screen.findByText('سارة sets the content settings for this profile.')).toBeInTheDocument();
+    expect(await screen.findByText('⁨سارة⁩ sets the content settings for this profile.')).toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: 'Safe' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /content filter/i })).not.toBeInTheDocument();
   });

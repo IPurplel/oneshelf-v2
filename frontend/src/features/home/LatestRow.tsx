@@ -45,7 +45,7 @@ export function LatestRow({ source }: { source: SourceInfo }) {
   const frame = (children: React.ReactNode) => (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
       <h2 id={headingId} className="text-title-3 font-semibold">
-        {t('home.latest.title')} <bdi>{source.name}</bdi>
+        {t('home.latest.title', { source: source.name })}
       </h2>
       {children}
     </section>
