@@ -5,7 +5,13 @@ Lookups go by path, so they work before the background index scan finishes. Acce
 are flushed to file mtimes by ``sweep()`` only for touched entries, sorted by path. ``get`` never writes.
 
 The media type of a file is not stored beside it; a disk hit sniffs it (image magic, ``%PDF-``, zip ->
-epub, leading ``{``/``[`` -> json, else HTML). RAM-tier entries keep the exact type given at put time.
+epub, leading ``{``/``[`` -> json, else HTML). To make both tiers answer identically, ``put_bytes`` and
+``put_file`` accept only a ``media_type`` equal to what the sniffer returns for the content
+(``CACHEABLE_MEDIA_TYPES``, else ``ValueError``). P3 stores sanitised EPUB spine items as
+``text/html; charset=utf-8``.
+
+A namespace without a RAM tier (``mem=None``, e.g. ``books``) never loads the body: ``get`` stats the file and
+reads 16 bytes to sniff, and returns ``CachedFile.data = None``; callers open ``path``.
 """
 
 from __future__ import annotations
@@ -34,7 +40,9 @@ class CachedFile:
     media_type: str
     size: int
     tier: Literal["ram", "disk"] = "disk"
-    data: bytes | None = None
+    data: bytes | None = (
+        None  # None for namespaces without a RAM tier (open ``path``) and for oversize put_file
+    )
     disk_ms: float = 0.0
 
 
@@ -54,6 +62,26 @@ def sniff_media_type(data: bytes) -> str:
     if data[:1] in (b"{", b"["):
         return "application/json"
     return "text/html; charset=utf-8"
+
+
+CACHEABLE_MEDIA_TYPES: frozenset[str] = frozenset(
+    {
+        "image/jpeg",
+        "image/png",
+        "image/gif",
+        "image/webp",
+        "application/pdf",
+        "application/epub+zip",
+        "application/json",
+        "text/html; charset=utf-8",
+    }
+)
+
+
+def _check_media_type(head: bytes, media_type: str) -> None:
+    sniffed = sniff_media_type(head)
+    if media_type != sniffed:
+        raise ValueError(f"media_type {media_type!r} does not match the content ({sniffed!r})")
 
 
 class DiskCache:
@@ -78,6 +106,7 @@ class DiskCache:
         self._index: OrderedDict[str, list[float]] = OrderedDict()
         self._bytes = 0
         self._touched: set[str] = set()
+        self._scanned = False
         root.mkdir(parents=True, exist_ok=True)
 
     # ---- paths -----------------------------------------------------------------------------
@@ -120,6 +149,7 @@ class DiskCache:
                 merged[h] = v
             self._index = merged
             self._bytes = int(sum(v[0] for v in merged.values()))
+            self._scanned = True
 
     def _record(self, h: str, size: int) -> None:
         old = self._index.pop(h, None)
@@ -151,35 +181,47 @@ class DiskCache:
                         self._touched.add(h)
                 return CachedFile(path, hit.media_type, len(hit.data), "ram", hit.data)
         t0 = time.perf_counter()
+        data: bytes | None = None
         try:
-            data = path.read_bytes()
+            if self._mem is None:  # no RAM tier: never load the body (books can be 300 MB)
+                with path.open("rb") as f:
+                    head = f.read(16)
+                    size = os.fstat(f.fileno()).st_size
+                media = sniff_media_type(head)
+            else:
+                data = path.read_bytes()
+                size = len(data)
+                media = sniff_media_type(data)
         except FileNotFoundError:
             return None
         disk_ms = (time.perf_counter() - t0) * 1000
-        media = sniff_media_type(data)
         with self._lock:
             if h in self._index:
                 self._index[h][1] = self._clock()
                 self._index.move_to_end(h)
                 self._touched.add(h)
             else:  # found by path before/without the scan
-                self._record(h, len(data))
-        if self._mem is not None:
+                self._record(h, size)
+        if self._mem is not None and data is not None:
             self._mem.put(self._ns, key, data, media)
-        return CachedFile(path, media, len(data), "disk", data, disk_ms)
+        return CachedFile(path, media, size, "disk", data, disk_ms)
 
     def contains(self, key: str) -> bool:
         if self._mem is not None and self._mem.contains(self._ns, key):
             return True
-        return self._path(self._hash(key)).is_file()
+        h = self._hash(key)
+        with self._lock:
+            if self._scanned:  # the index is authoritative once the scan has finished: no stat
+                return h in self._index
+        return self._path(h).is_file()
 
     def get_json(self, key: str) -> Any | None:
         got = self.get(key)
-        if got is None or got.data is None:
+        if got is None:
             return None
         try:
-            return json.loads(got.data)
-        except ValueError:
+            return json.loads(got.data if got.data is not None else got.path.read_bytes())
+        except (ValueError, OSError):
             return None
 
     # ---- writes ----------------------------------------------------------------------------
@@ -193,6 +235,7 @@ class DiskCache:
         return h, dest
 
     def put_bytes(self, key: str, data: bytes, media_type: str) -> CachedFile:
+        _check_media_type(data[:16], media_type)
         h, dest = self._write(key, data)
         with self._lock:
             self._record(h, len(data))
@@ -204,6 +247,8 @@ class DiskCache:
         return self.put_bytes(key, json.dumps(value, ensure_ascii=False).encode(), "application/json")
 
     def put_file(self, key: str, src: Path, media_type: str) -> CachedFile:
+        with src.open("rb") as f:
+            _check_media_type(f.read(16), media_type)
         h = self._hash(key)
         dest = self._path(h)
         dest.parent.mkdir(parents=True, exist_ok=True)
