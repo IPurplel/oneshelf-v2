@@ -1,0 +1,21 @@
+# data and secrets
+.dev-data/
+.env
+*.db
+*.db-wal
+*.db-shm
+data/
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+# node
+node_modules/
+dist/
+coverage/
+# os / editor
+.DS_Store
+Thumbs.db

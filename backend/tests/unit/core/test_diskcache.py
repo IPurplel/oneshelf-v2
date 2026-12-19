@@ -1,0 +1,218 @@
+import hashlib
+import os
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+from oneshelf.core.diskcache import DiskCache
+from oneshelf.core.memcache import MemCache
+
+PNG = Path(__file__).parents[2].joinpath("fixtures/images/valid.png").read_bytes()
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.t = 1_000_000.0
+
+    def __call__(self) -> float:
+        return self.t
+
+
+def make(tmp_path: Path, max_bytes: int = 10_000, *, mem: MemCache | None = None, ns: str = "pages",
+         min_age_s: int = 0, clock: Clock | None = None) -> DiskCache:
+    return DiskCache(tmp_path / "c", max_bytes, mem=mem, ns=ns, min_age_s=min_age_s, clock=clock or time.time)
+
+
+def test_put_get_roundtrip_and_sharded_layout(tmp_path: Path) -> None:
+    c = make(tmp_path)
+    c.put_bytes("k1", PNG, "image/png")
+    h = hashlib.sha256(b"k1").hexdigest()
+    assert (tmp_path / "c" / h[:2] / h[2:4] / h).is_file()
+    got = c.get("k1")
+    assert got is not None and got.data == PNG and got.media_type == "image/png" and got.tier == "disk"
+    assert c.get("missing") is None
+
+
+def test_lru_eviction_order(tmp_path: Path) -> None:
+    clk = Clock()
+    c = make(tmp_path, 300, clock=clk)
+    for k in ("a", "b", "c"):
+        c.put_bytes(k, b"x" * 100, "image/png")
+        clk.t += 1
+    clk.t += 1
+    c.get("a")  # a becomes most recent
+    c.put_bytes("d", b"x" * 100, "image/png")
+    freed = c.sweep()
+    assert freed == 100
+    assert c.get("b") is None  # least recently used went first
+    assert c.get("a") is not None and c.get("c") is not None and c.get("d") is not None
+
+
+def test_min_age_protects_recent_entries(tmp_path: Path) -> None:
+    clk = Clock()
+    c = make(tmp_path, 100, min_age_s=600, clock=clk)
+    c.put_bytes("a", b"x" * 100, "image/png")
+    c.put_bytes("b", b"x" * 100, "image/png")
+    assert c.sweep() == 0  # everything younger than min_age
+    clk.t += 601
+    assert c.sweep() == 100
+
+
+def test_index_rebuild_and_get_works_before_scan(tmp_path: Path) -> None:
+    c1 = make(tmp_path)
+    c1.put_bytes("k", b"hello-json-not", "image/png")
+    c1.put_bytes("k2", b"x" * 50, "image/png")
+    c2 = make(tmp_path)  # fresh process: index empty, scan not run
+    assert c2.get("k") is not None  # lookup by path works before the scan
+    c2.start_index_scan().join(5)
+    assert c2.index_size() == 2
+    assert c2.total_bytes() == len(b"hello-json-not") + 50
+
+
+def test_concurrent_puts_same_key(tmp_path: Path) -> None:
+    c = make(tmp_path)
+    errs: list[Exception] = []
+
+    def go() -> None:
+        try:
+            for _ in range(20):
+                c.put_bytes("same", PNG, "image/png")
+        except Exception as e:  # noqa: BLE001
+            errs.append(e)
+
+    ts = [threading.Thread(target=go) for _ in range(8)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert not errs
+    got = c.get("same")
+    assert got is not None and got.data == PNG
+    assert c.total_bytes() == len(PNG)
+
+
+def test_write_through_and_ram_hit_opens_no_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    mem = MemCache(1_000_000)
+    c = make(tmp_path, mem=mem)
+    c.put_bytes("k", PNG, "image/png")
+    assert mem.get("pages", "k") is not None  # write-through
+    assert (tmp_path / "c").is_dir()
+
+    def boom(*a: object, **k: object) -> None:
+        raise AssertionError("disk touched")
+
+    monkeypatch.setattr(Path, "read_bytes", boom)
+    monkeypatch.setattr("builtins.open", boom)
+    got = c.get("k")
+    assert got is not None and got.tier == "ram" and got.data == PNG
+
+
+def test_disk_hit_promotes_to_ram(tmp_path: Path) -> None:
+    mem = MemCache(1_000_000)
+    c = make(tmp_path, mem=mem)
+    c.put_bytes("k", PNG, "image/png")
+    mem.discard("pages", "k")
+    first = c.get("k")
+    assert first is not None and first.tier == "disk" and first.data == PNG and first.disk_ms >= 0
+    second = c.get("k")
+    assert second is not None and second.tier == "ram"
+
+
+def test_evict_removes_from_both_tiers(tmp_path: Path) -> None:
+    mem = MemCache(1_000_000)
+    c = make(tmp_path, mem=mem)
+    c.put_bytes("k", PNG, "image/png")
+    c.evict("k")
+    assert c.get("k") is None and mem.get("pages", "k") is None
+    assert c.total_bytes() == 0
+
+
+def test_no_mem_namespace_never_touches_ram(tmp_path: Path) -> None:
+    mem = MemCache(1_000_000)
+    c = make(tmp_path, mem=None)
+    c.put_bytes("k", PNG, "application/pdf")
+    assert mem.stats().total.items == 0
+    got = c.get("k")
+    assert got is not None and got.tier == "disk"
+
+
+def test_get_performs_no_write_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    c = make(tmp_path)
+    c.put_bytes("k", PNG, "image/png")
+
+    def boom(*a: object, **k: object) -> None:
+        raise AssertionError("write attempted on a read path")
+
+    monkeypatch.setattr(os, "utime", boom)
+    monkeypatch.setattr(os, "replace", boom)
+    monkeypatch.setattr(Path, "write_bytes", boom)
+    assert c.get("k") is not None
+    assert c.contains("k")
+
+
+def test_sweep_flushes_mtimes_only_for_touched_in_path_order(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    clk = Clock()
+    c = make(tmp_path, 10**6, clock=clk)
+    for k in ("a", "b", "c", "d"):
+        c.put_bytes(k, b"x" * 10, "image/png")
+    c.sweep()  # flush the put-time touches
+    calls: list[str] = []
+    real = os.utime
+    monkeypatch.setattr(os, "utime", lambda p, times=None, **kw: (calls.append(str(p)), real(p, times, **kw))[1])
+    clk.t += 100
+    c.get("c")
+    c.get("a")
+    c.sweep()
+    assert len(calls) == 2
+    assert calls == sorted(calls)
+    calls.clear()
+    c.sweep()
+    assert calls == []  # nothing touched since
+
+
+def test_contains_does_not_touch_or_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    mem = MemCache(1_000_000)
+    c = make(tmp_path, mem=mem)
+    c.put_bytes("k", PNG, "image/png")
+    before = mem.stats().total
+    hits = (before.hits, before.misses)
+    monkeypatch.setattr(Path, "read_bytes", lambda *a, **k: (_ for _ in ()).throw(AssertionError("read")))
+    assert c.contains("k") and not c.contains("nope")
+    after = mem.stats().total
+    assert (after.hits, after.misses) == hits
+
+
+def test_json_roundtrip(tmp_path: Path) -> None:
+    c = make(tmp_path, ns="descriptors")
+    c.put_json("d", {"a": [1, 2], "b": "ع"})
+    assert c.get_json("d") == {"a": [1, 2], "b": "ع"}
+    assert c.get_json("none") is None
+
+
+def test_put_file_moves_source_in(tmp_path: Path) -> None:
+    c = make(tmp_path, mem=None, ns="books")
+    tmp = c.path_for_new("book")
+    assert tmp.parent.is_relative_to(tmp_path / "c")
+    tmp.write_bytes(b"%PDF-1.4 fake")
+    got = c.put_file("book", tmp, "application/pdf")
+    assert not tmp.exists()
+    assert got.path.is_file() and got.size == len(b"%PDF-1.4 fake")
+    again = c.get("book")
+    assert again is not None and again.media_type == "application/pdf"
+
+
+def test_put_file_small_goes_to_ram_when_mem(tmp_path: Path) -> None:
+    mem = MemCache(1_000_000, max_item_bytes=1000)
+    c = make(tmp_path, mem=mem)
+    src = c.path_for_new("k")
+    src.write_bytes(PNG)
+    c.put_file("k", src, "image/png")
+    assert mem.get("pages", "k") is not None
+
+
+def test_cache_dir_override_honoured_by_config(tmp_path: Path) -> None:
+    from oneshelf.config import Config
+
+    cfg = Config(data_dir=tmp_path / "d", cache_dir_override=tmp_path / "hdd2")
+    assert cfg.cache_dir == tmp_path / "hdd2"
+    assert Config(data_dir=tmp_path / "d").cache_dir == tmp_path / "d" / "cache"
