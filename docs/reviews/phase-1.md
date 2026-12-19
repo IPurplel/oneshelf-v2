@@ -405,3 +405,32 @@ Issues: M4 (the settings sheet), S9 (description direction), S10 (paged page ali
 
 Re-run the full command set and add the new tests from M1–M4. P6 must record `bench_open.py` numbers for S-1,
 S-1a and S-6 on the home server, including a run right after a restart (S2).
+
+---
+
+## 9. Fix round
+
+Branch `phase-1`, commits after c1cc2d8. Each fix started with a failing test (red seen before the change). Skills invoked: `superpowers:test-driven-development`, `superpowers:verification-before-completion`. No reference-library IDs were used.
+
+| Item | Commit | Test(s) |
+|---|---|---|
+| M1 PIN attempts counted before scrypt (`PinGuard.begin` / `Attempt`) | cc1b61d | `test_pin_api.py::test_parallel_wrong_pins_cannot_exceed_the_client_limit`, `::test_parallel_wrong_current_pins_cannot_exceed_the_client_limit` |
+| M2 one descriptor call per chapter warm-up (`Job.then_pages`, alias task removed); whole at-home answer memoised | 09ec71b | `test_fetcher.py::test_next_unit_warm_up_costs_one_descriptor_call`, `::test_context_warm_up_of_a_cold_unit_costs_one_descriptor_call`; `test_mangadex.py::test_page_then_descriptor_within_ttl_is_one_athome_call` |
+| M3 no request-thread `book_file`; `SourceInfo.book_format`; memoised `book_ref` | 0bec777 | `test_book_preparing.py::test_cold_open_asks_the_source_for_the_book_file_once`, `::test_context_never_asks_the_source_on_the_request_thread_for_a_declared_format`, `::test_context_with_a_failing_book_file_is_unavailable_not_an_error` |
+| M4 Auto for mode/fit, stored values shown, direction session-only | e34c556 | `ReaderRoute.test.tsx`: "choosing Auto for the mode patches E12 with auto…", "a profile with mode and fit on auto shows Auto selected…", "a direction choice applies to this session only…" |
+| S1 PDF worker recycled before RLIMIT_CPU; timeout/crashed to 503 | 6c1b848 | `test_pdf_pool.py::test_a_worker_is_recycled_before_its_cpu_limit_and_every_page_succeeds`; `test_book_preparing.py::test_a_transient_pdf_worker_failure_is_unavailable_not_a_broken_book` |
+| S2 `DiskCache.contains_known`, no HDD stat on request threads | 9487c23 | `test_reader_speed.py::test_view_request_stats_no_disk_before_the_index_scan_has_finished`; `test_diskcache.py::test_contains_known_never_touches_the_disk_and_is_none_before_the_scan` |
+| S3 at-home holder ticket raised by a waiting VIEW | 09ec71b | `test_mangadex.py::test_a_waiting_view_raises_the_ticket_of_the_at_home_holder` |
+| S4 Gutenberg concurrency 2 at the same rate | c94f35b | `test_governor.py::test_gutenberg_background_download_leaves_a_slot_for_a_book_open` |
+| S5 VIEW timeout = max wait + HTTP read timeout | 929621e | `test_reader_speed.py::test_view_page_granted_a_slot_late_does_not_time_out_while_its_fetch_runs` |
+| S6 migration 0002 guarded per key | 093b77b | `test_migrate.py::test_0002_turns_legacy_reader_defaults_into_auto_and_keeps_explicit_choices` (rows p4, p5) |
+| S7 S-4 tests: order assertion kept, wall clock bound is `LATENCY + 0.5 s` | 6c4022e | `test_reader_speed.py::test_s4_*` |
+| S8 random PINs (backend and frontend `src/test/pin.ts`) | 4571665, 41cd8cb | all PIN tests |
+| S9 `dir="auto"` on the description | 3174fb4 | `WorkScreen.test.tsx`: "lays an Arabic description out right-to-left…" |
+| S10 short fit-width page centred | c2df495 | `ReaderRoute.test.tsx`: "a fit-to-width page is centred on the block axis…" |
+| S11 one field-label style; "This device" section | a284f21 | `SettingsScreen.test.tsx`: "the device-local appearance control sits in its own…", "every field label uses one style…" |
+| S12 PINs dropped from the mutation cache after each attempt | 41cd8cb | `ProfilePickerScreen.test.tsx`: "a failed attempt leaves no PIN…"; `ChangePinSection.test.tsx`: "PIN_INVALID shows the tries left" |
+| S13 HTTP exception code mapping | 62c2a52 | `test_errors.py::test_405_is_not_found_and_keeps_allow_header`, `::test_other_http_exceptions_map_to_stable_codes` |
+
+Contract files touched: `sources/base.py` (`SourceInfo.book_format`), `settings/defaults.py` (`BOOK_REF_TTL_S`, Gutenberg concurrency 2), `core/diskcache.py` (`contains_known`), `docs/source-ledger/gutenberg.md` (concurrency).
+Deviation from M2: pages that follow a descriptor keep their planned priority (PREFETCH), not the descriptor's possibly raised one, so prefetch never becomes VIEW/NEAR (P-6).
