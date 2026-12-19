@@ -115,7 +115,7 @@ def _unit(r: Any) -> UnitRow:
 
 def get_work(conn: Any, work_id: str) -> WorkRow | None:
     r = conn.execute(_WORK, (work_id,)).fetchone()
-    return None if r is None else WorkRow(**{k: r[k] for k in r})
+    return None if r is None else WorkRow(**{k: r[k] for k in r.keys()})  # noqa: SIM118  (sqlite3.Row iterates values)
 
 
 def list_tracks(conn: Any, work_id: str) -> list[TrackRow]:
