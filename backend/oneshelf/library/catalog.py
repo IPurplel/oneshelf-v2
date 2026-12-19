@@ -371,10 +371,9 @@ class CatalogService:
 
     # ---- work detail / languages (E23, E24) ------------------------------------------------
     def _track_schema(self, conn: Any, t: TrackRow, work: WorkRow) -> schemas.Track:
+        refreshing = self.is_refreshing(t.id)  # sampled before the read, see units()
         out = schemas.track_schema(t, work.content_type, catalog_read.count_units(conn, t.id))
-        return out.model_copy(
-            update={"catalog": out.catalog.model_copy(update={"refreshing": self.is_refreshing(t.id)})}
-        )
+        return out.model_copy(update={"catalog": out.catalog.model_copy(update={"refreshing": refreshing})})
 
     def work_detail(self, conn: Any, profile_id: str, work_id: str) -> schemas.WorkDetail:
         work = self._work_for_profile(conn, profile_id, work_id)
@@ -462,6 +461,10 @@ class CatalogService:
             with self._lock:
                 failed = self._failed.get(track_id)
             error = failed[1] if failed else None
+        # Sample ``refreshing`` BEFORE reading the stored state: a refresh commits its rows and the complete flag and
+        # only then deregisters, so "not refreshing" read first means the rows read next are final. Sampling after
+        # the read could report ``complete=False, refreshing=False`` (a state that never exists) and stop a poller.
+        refreshing = self.is_refreshing(track_id)
         fresh = catalog_read.get_track(conn, track_id) or track
         rows = catalog_read.list_units(conn, track_id)
         if error is not None and not rows:
@@ -470,7 +473,7 @@ class CatalogService:
         return schemas.UnitList(
             track_id=track_id,
             units=[schemas.unit_schema(r) for r in rows],
-            catalog=status.model_copy(update={"refreshing": self.is_refreshing(track_id)}),
+            catalog=status.model_copy(update={"refreshing": refreshing}),
             refresh_error=(
                 schemas.RefreshError(code=_api_code(error), retry_after=error.retry_after) if error else None
             ),

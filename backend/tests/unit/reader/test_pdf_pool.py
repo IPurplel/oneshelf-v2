@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import heapq
 import os
 import signal
 import threading
@@ -12,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from oneshelf.core.imagecheck import check_image
+from oneshelf.reader import pdf as pdf_mod
 from oneshelf.reader.pdf import PoolPdfRenderer
 from oneshelf.reader.pdf_types import PdfError, PdfRenderer
 from oneshelf.settings import defaults
@@ -73,29 +75,41 @@ def _bg(fn, *args, **kw):  # type: ignore[no-untyped-def]
     return t
 
 
-def test_view_overtakes_ten_queued_ahead_jobs() -> None:
+def _wait_until(cond, what: str, timeout: float = 20.0) -> None:  # type: ignore[no-untyped-def]
+    deadline = time.monotonic() + timeout
+    while not cond():
+        assert time.monotonic() < deadline, f"timed out waiting for {what}"
+        time.sleep(0.002)
+
+
+def test_view_overtakes_ten_queued_ahead_jobs(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Root cause of an earlier flake: the test slept 0.3 s "until the blocker runs", slept 10 ms between submits
+    # and read the order in which the *caller threads* returned. Under CPU load the sleeps stretched past the
+    # blocker's 1.3 s render (so ahead jobs ran before the VIEW job was even queued) and a caller thread woken
+    # late recorded itself after a later job. Now: wait on the pool's own state, and observe the order in which
+    # the pool hands jobs to a worker (the only thing priority decides), not thread wake-up order.
+    dispatched: list[Priority] = []
+    real_pop = heapq.heappop
+
+    def recording_pop(heap):  # type: ignore[no-untyped-def]
+        job = real_pop(heap)
+        dispatched.append(Priority(job.priority))
+        return job
+
     pool = PoolPdfRenderer(workers=1)
     try:
-        pool.info(TEXT)  # warm
-        order: list[str] = []
-        lock = threading.Lock()
-
-        def job(tag: str, prio: Priority, path: Path = TEXT) -> None:
-            pool.render(path, 0, width_px=300, priority=prio)
-            with lock:
-                order.append(tag)
-
-        blocker = _bg(job, "blocker", Priority.AHEAD, EXPENSIVE)
-        time.sleep(0.3)  # the blocker is running
-        ahead = []
-        for i in range(10):
-            ahead.append(_bg(job, f"a{i}", Priority.AHEAD))
-            time.sleep(0.01)
-        view = _bg(job, "view", Priority.VIEW)
-        for t in [blocker, view, *ahead]:
-            t.join(30)
-        assert order[0] == "blocker" and order[1] == "view"
-        assert len(order) == 12
+        pool.info(TEXT)  # warm; its VIEW dispatch happens before the patch
+        monkeypatch.setattr(pdf_mod.heapq, "heappop", recording_pop)
+        jobs = [_bg(lambda: pool.render(EXPENSIVE, 0, width_px=300, priority=Priority.AHEAD))]
+        _wait_until(lambda: len(dispatched) == 1, "the blocker to be dispatched")
+        for _ in range(10):
+            jobs.append(_bg(lambda: pool.render(TEXT, 0, width_px=300, priority=Priority.AHEAD)))
+        _wait_until(lambda: len(pool.heap) == 10, "ten AHEAD jobs to be queued")
+        jobs.append(_bg(lambda: pool.render(TEXT, 0, width_px=300, priority=Priority.VIEW)))
+        for t in jobs:
+            t.join(60)
+            assert not t.is_alive()
+        assert dispatched == [Priority.AHEAD, Priority.VIEW] + [Priority.AHEAD] * 10
     finally:
         pool.close()
 
