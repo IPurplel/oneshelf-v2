@@ -59,7 +59,7 @@ def on_view(unit: UnitRef, desc: PageDescriptor, index: int, cached: Set[int]) -
     jobs = [Job("page", unit, Priority.NEAR, i, unit.unit_id) for i in near]
     if unit.page_source == "pdf":
         ahead_range = range(
-            index + defaults.READER_NEAR_PAGES + 1, min(n, index + defaults.PDF_AHEAD_PAGES + 1)
+            index + defaults.READER_NEAR_PAGES + 1, min(n, index + defaults.PDF_AHEAD_PAGES)
         )
     else:
         ahead_range = range(index + defaults.READER_NEAR_PAGES + 1, n)

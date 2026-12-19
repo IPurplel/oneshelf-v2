@@ -12,7 +12,6 @@ import logging
 import os
 import queue
 import threading
-import time
 from collections.abc import Callable
 from io import BytesIO
 
@@ -32,12 +31,13 @@ class Verifier:
         caches: Caches,
         *,
         per_second: float = defaults.VERIFY_PER_S,
-        sleep: Callable[[float], None] = time.sleep,
+        sleep: Callable[[float], object] | None = None,
         start: bool = True,
     ) -> None:
         self._caches = caches
         self._interval = 1.0 / per_second if per_second > 0 else 0.0
-        self._sleep = sleep
+        self._stopped = threading.Event()
+        self._sleep: Callable[[float], object] = sleep or self._stopped.wait  # wakes at close
         self._q: queue.Queue[object] = queue.Queue(maxsize=2000)
         self._idle = threading.Event()
         self._idle.set()
@@ -86,6 +86,7 @@ class Verifier:
                 self._sleep(self._interval)
 
     def close(self) -> None:
+        self._stopped.set()
         if self._thread is not None:
             self._q.put(_STOP)
             self._thread.join(timeout=2)
