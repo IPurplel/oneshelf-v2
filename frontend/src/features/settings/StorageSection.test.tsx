@@ -1,0 +1,146 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { member, mockApi, owner, problem, renderWithProviders, sessionFor } from '../../test';
+import { axeViolations } from '../../test/axe';
+import { filesSettings, storageStatus } from './files.fixtures';
+import { StorageSection } from './StorageSection';
+
+const unavailable = storageStatus({
+  roots: [
+    { kind: 'data', state: 'ok', free_bytes: 100, total_bytes: 200 },
+    { kind: 'cache', state: 'ok', free_bytes: 100, total_bytes: 200 },
+    { kind: 'content', state: 'unavailable', free_bytes: null, total_bytes: null },
+    { kind: 'backup', state: 'unadopted', free_bytes: 5 * 1024 ** 3, total_bytes: 10 * 1024 ** 3 },
+  ],
+});
+const routes = (status = storageStatus()) => [
+  { method: 'GET' as const, path: '/api/storage', body: status },
+  { method: 'GET' as const, path: '/api/settings/files', body: filesSettings() },
+];
+const mount = (language: 'ar' | 'en' = 'en') =>
+  renderWithProviders(<StorageSection />, { language, session: sessionFor(owner) });
+
+describe('StorageSection', () => {
+  it('lists the four roots by name with state in words and free/total space', async () => {
+    mockApi(routes());
+    mount();
+    const rows = await screen.findAllByRole('listitem');
+    expect(rows).toHaveLength(4);
+    expect(within(rows[2] as HTMLElement).getByText('Saved files')).toBeInTheDocument();
+    expect(within(rows[2] as HTMLElement).getByText('Working')).toBeInTheDocument();
+    expect(within(rows[2] as HTMLElement).getByText(/640 GB free of 931 GB/)).toBeInTheDocument();
+    expect(screen.getByText('Saved files: 42 (12 GB)')).toBeInTheDocument();
+  });
+
+  it('an unavailable root says the disk is not connected and nothing was deleted', async () => {
+    mockApi(routes(unavailable));
+    mount();
+    const row = (await screen.findByText('Saved files')).closest('li') as HTMLElement;
+    expect(within(row).getByText('Not reachable')).toBeInTheDocument();
+    expect(within(row).getByText('Disk not connected; nothing was deleted.')).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Use this disk' })).toBeInTheDocument();
+  });
+
+  it('adopt asks first and posts E51 only after the confirmation', async () => {
+    const api = mockApi([
+      ...routes(unavailable),
+      {
+        method: 'POST',
+        path: '/api/storage/content/adopt',
+        body: { kind: 'content', state: 'ok', free_bytes: 1, total_bytes: 2 },
+      },
+    ]);
+    mount();
+    const row = (await screen.findByText('Saved files')).closest('li') as HTMLElement;
+    await userEvent.click(within(row).getByRole('button', { name: 'Use this disk' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Use this disk?' });
+    expect(api.calls.some((c) => c.method === 'POST')).toBe(false);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this disk' }));
+    await vi.waitFor(() => expect(api.calls.some((c) => c.path === '/api/storage/content/adopt')).toBe(true));
+  });
+
+  it('cancelling the confirmation posts nothing', async () => {
+    const api = mockApi(routes(unavailable));
+    mount();
+    const row = (await screen.findByText('Saved files')).closest('li') as HTMLElement;
+    await userEvent.click(within(row).getByRole('button', { name: 'Use this disk' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Use this disk?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(api.calls.some((c) => c.method === 'POST')).toBe(false);
+  });
+
+  it('shows a 409 from adopt as a sentence', async () => {
+    mockApi([
+      ...routes(unavailable),
+      {
+        method: 'POST',
+        path: '/api/storage/content/adopt',
+        status: 409,
+        body: problem('VALIDATION_FAILED', 409),
+      },
+    ]);
+    mount();
+    const row = (await screen.findByText('Saved files')).closest('li') as HTMLElement;
+    await userEvent.click(within(row).getByRole('button', { name: 'Use this disk' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Use this disk?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this disk' }));
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+  });
+
+  it('the pause switch PUTs the whole E55 object', async () => {
+    const api = mockApi([
+      ...routes(),
+      { method: 'PUT', path: '/api/settings/files', handler: ({ body }) => ({ body }) },
+    ]);
+    mount();
+    await userEvent.click(await screen.findByRole('switch', { name: 'Pause downloads' }));
+    await vi.waitFor(() => expect(api.calls.some((c) => c.method === 'PUT')).toBe(true));
+    expect(api.calls.find((c) => c.method === 'PUT')?.body).toEqual(
+      filesSettings({ downloads_paused: true }),
+    );
+  });
+
+  it('saves the minimum free space and refuses a value outside 1..10000', async () => {
+    const api = mockApi([
+      ...routes(),
+      { method: 'PUT', path: '/api/settings/files', handler: ({ body }) => ({ body }) },
+    ]);
+    mount();
+    const field = await screen.findByLabelText('Keep free on the saved-files disk (GB)');
+    await userEvent.clear(field);
+    await userEvent.type(field, '0');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('Enter a whole number from 1 to 10000.')).toBeInTheDocument();
+    expect(api.calls.some((c) => c.method === 'PUT')).toBe(false);
+    await userEvent.clear(field);
+    await userEvent.type(field, '50');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await vi.waitFor(() => expect(api.calls.some((c) => c.method === 'PUT')).toBe(true));
+    expect(api.calls.find((c) => c.method === 'PUT')?.body).toEqual(
+      filesSettings({ content_min_free_gib: 50 }),
+    );
+  });
+
+  it.each(['ar', 'en'] as const)('passes axe (%s)', async (language) => {
+    mockApi(routes(unavailable));
+    const { container } = mount(language);
+    await screen.findAllByRole('listitem');
+    expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe('Settings screen and storage', () => {
+  it('a member sees no storage section and sends no storage request', async () => {
+    const { default: SettingsScreen } = await import('./SettingsScreen');
+    const api = mockApi([
+      { method: 'GET', path: '/api/me/settings', body: (await import('./settings.fixtures')).settingsBody() },
+      { method: 'GET', path: '/api/profiles', body: { items: [owner, member] } },
+      { method: 'GET', path: '/api/sources', body: { items: [] } },
+    ]);
+    renderWithProviders(<SettingsScreen />, { language: 'en', session: sessionFor(member) });
+    await screen.findByRole('heading', { name: 'Reading' });
+    expect(screen.queryByRole('heading', { name: 'Storage and backup' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Import files' })).not.toBeInTheDocument();
+    expect(api.calls.some((c) => c.path.startsWith('/api/storage'))).toBe(false);
+  });
+});

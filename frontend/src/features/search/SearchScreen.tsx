@@ -188,7 +188,9 @@ export default function SearchScreen() {
         ))
       )}
 
-      {ready && linkOnly.length > 0 ? <LinkOnlySources sources={linkOnly} onPaste={pasteLink} /> : null}
+      {ready && linkOnly.length > 0 && !isUrl(q) ? (
+        <LinkOnlySources sources={linkOnly} onPaste={pasteLink} />
+      ) : null}
 
       <Sheet
         open={choosing !== null}
@@ -233,28 +235,21 @@ export default function SearchScreen() {
   );
 }
 
-/** Sources that cannot search (WEBTOON, Tapas, arXiv in link-only mode...): one line each and one way in. */
+/** Sources that cannot search (WEBTOON, Tapas, arXiv in link-only mode): one line naming them and one way in. */
 function LinkOnlySources({ sources, onPaste }: { sources: SourceInfo[]; onPaste: () => void }) {
-  const { t } = useT();
+  const { t, tn, lang } = useT();
+  const list = new Intl.ListFormat(lang, { style: 'long', type: 'conjunction' });
   return (
-    <section aria-labelledby="search-linkonly" className="flex flex-col gap-3 border-t border-border pt-5">
-      <h2 id="search-linkonly" className="text-title-3 font-semibold">
-        {t('search.linkOnly.title')}
-      </h2>
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
-        {sources.map((source) => (
-          <li key={source.id} className="flex flex-col text-small">
-            <span className="font-medium">
-              <bdi>{source.name}</bdi>
-            </span>
-            <span className="text-text-muted">{t('search.linkOnly.line')}</span>
-          </li>
-        ))}
-      </ul>
+    <div className="flex flex-col gap-3 border-t border-border pt-5">
+      <p className="max-w-prose text-body text-text-muted">
+        {tn('search.linkOnly.note', sources.length, {
+          sources: list.format(sources.map((s) => `\u2068${s.name}\u2069`)),
+        })}
+      </p>
       <Button variant="secondary" icon={ClipboardPaste} className="w-fit" onClick={onPaste}>
         {t('search.linkOnly.paste')}
       </Button>
-    </section>
+    </div>
   );
 }
 

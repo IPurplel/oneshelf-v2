@@ -6,6 +6,7 @@ import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { useSources } from '../search/hooks';
+import { useFilesSettings, useSaveFilesSettings } from './filesHooks';
 import { useAllSources, usePatchSource, useRebuildCatalog } from './hooks';
 import { Switch } from './Switch';
 
@@ -83,6 +84,7 @@ function SourceRow({ source, readOnly }: { source: SourceInfo; readOnly: boolean
           onPick={(access) => patch.mutate({ settings: { access } })}
         />
       ) : null}
+      <DownloadPolicy source={source} />
       {source.id === 'mangadex' ? (
         <Switch
           label={t('settings.sources.dataSaver')}
@@ -157,5 +159,36 @@ function AccessChoice({
         {t('settings.access.terms', { source: source.name })}
       </p>
     </fieldset>
+  );
+}
+
+/** O-16, owner only: may the server keep this source's units as files? `never` sources (WEBTOON, Tapas) have no
+ * switch, only the reason; the imported-files source has nothing to download. */
+function DownloadPolicy({ source }: { source: SourceInfo }) {
+  const { t } = useT();
+  const files = useFilesSettings();
+  const save = useSaveFilesSettings();
+  if (source.id === 'local') return null;
+  if (source.downloads === 'never')
+    return <p className="text-small text-text-muted">{t('settings.sources.downloads.never')}</p>;
+  if (!files.data) return null;
+  const current = files.data;
+  return (
+    <>
+      <Switch
+        label={t('settings.sources.downloads')}
+        accessibleName={`${source.name}: ${t('settings.sources.downloads')}`}
+        checked={source.downloads === 'allowed'}
+        disabled={save.isPending}
+        onChange={(allowed) =>
+          save.mutate({ ...current, source_downloads: { ...current.source_downloads, [source.id]: allowed } })
+        }
+      />
+      {save.isError ? (
+        <p role="alert" className="text-small text-danger">
+          {t('settings.sources.downloads.error')}
+        </p>
+      ) : null}
+    </>
   );
 }

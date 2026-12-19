@@ -1,0 +1,112 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { mockApi, owner, problem, renderWithProviders, sessionFor } from '../../test';
+import { axeViolations } from '../../test/axe';
+import { BackupSection } from './BackupSection';
+import { backupList, filesSettings } from './files.fixtures';
+
+const routes = (list = backupList()) => [
+  { method: 'GET' as const, path: '/api/backups', body: list },
+  { method: 'GET' as const, path: '/api/settings/files', body: filesSettings() },
+  {
+    method: 'PUT' as const,
+    path: '/api/settings/files',
+    handler: ({ body }: { body: unknown }) => ({ body }),
+  },
+];
+const mount = (language: 'ar' | 'en' = 'en') =>
+  renderWithProviders(<BackupSection />, { language, session: sessionFor(owner) });
+
+describe('BackupSection', () => {
+  it('lists backups with date, size and whether they were checked', async () => {
+    mockApi(routes());
+    mount();
+    const items = await screen.findAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(within(items[0] as HTMLElement).getByText('Checked')).toBeInTheDocument();
+    expect(within(items[0] as HTMLElement).getByText(/48 MB/)).toBeInTheDocument();
+    expect(within(items[1] as HTMLElement).getByText('Not checked')).toBeInTheDocument();
+  });
+
+  it('says so when there are no backups', async () => {
+    mockApi(routes(backupList({ items: [] })));
+    mount();
+    expect(await screen.findByText('No backups yet.')).toBeInTheDocument();
+  });
+
+  it('saving the time PUTs E55 with the whole object', async () => {
+    const api = mockApi(routes());
+    mount();
+    const time = await screen.findByLabelText('Backup time');
+    await userEvent.clear(time);
+    await userEvent.type(time, '03:15');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await vi.waitFor(() => expect(api.calls.some((c) => c.method === 'PUT')).toBe(true));
+    expect(api.calls.find((c) => c.method === 'PUT')?.body).toEqual(filesSettings({ backup_time: '03:15' }));
+  });
+
+  it('the backup switch PUTs at once', async () => {
+    const api = mockApi(routes());
+    mount();
+    await userEvent.click(await screen.findByRole('switch', { name: 'Back up every night' }));
+    await vi.waitFor(() => expect(api.calls.some((c) => c.method === 'PUT')).toBe(true));
+    expect(api.calls.find((c) => c.method === 'PUT')?.body).toEqual(filesSettings({ backup_enabled: false }));
+  });
+
+  it('refuses retention values outside the allowed range without a request', async () => {
+    const api = mockApi(routes());
+    mount();
+    const daily = await screen.findByLabelText('Daily backups to keep');
+    await userEvent.clear(daily);
+    await userEvent.type(daily, '0');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('Daily: 1 to 60. Weekly: 0 to 52.')).toBeInTheDocument();
+    expect(api.calls.some((c) => c.method === 'PUT')).toBe(false);
+  });
+
+  it('Back up now posts E56 and shows running', async () => {
+    let running = false;
+    const api = mockApi([
+      { method: 'GET', path: '/api/backups', handler: () => ({ body: backupList({ running }) }) },
+      { method: 'GET', path: '/api/settings/files', body: filesSettings() },
+      {
+        method: 'POST',
+        path: '/api/backups',
+        handler: () => {
+          running = true;
+          return { status: 202, body: backupList({ running: true }) };
+        },
+      },
+    ]);
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: 'Back up now' }));
+    await vi.waitFor(() => expect(api.calls.some((c) => c.method === 'POST')).toBe(true));
+    expect(await screen.findByRole('status')).toHaveTextContent('Backing up…');
+    expect(screen.getByRole('button', { name: /Back up now/ })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('a 409 (one is already running) is treated as running, not as an error', async () => {
+    mockApi([
+      { method: 'GET', path: '/api/backups', body: backupList() },
+      { method: 'GET', path: '/api/settings/files', body: filesSettings() },
+      { method: 'POST', path: '/api/backups', status: 409, body: problem('VALIDATION_FAILED', 409) },
+    ]);
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: 'Back up now' }));
+    await vi.waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  });
+
+  it('a failed last run and a missing backup disk are explained', async () => {
+    mockApi(routes(backupList({ last_error_code: 'STORAGE_UNAVAILABLE', location_state: 'unavailable' })));
+    mount();
+    expect(await screen.findByText(/The last backup did not finish/)).toBeInTheDocument();
+    expect(screen.getByText('Disk not connected; nothing was deleted.')).toBeInTheDocument();
+  });
+
+  it.each(['ar', 'en'] as const)('passes axe (%s)', async (language) => {
+    mockApi(routes());
+    const { container } = mount(language);
+    await screen.findAllByRole('listitem');
+    expect(await axeViolations(container)).toEqual([]);
+  });
+});
