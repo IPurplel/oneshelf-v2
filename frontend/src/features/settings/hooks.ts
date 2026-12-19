@@ -3,6 +3,7 @@ import { api } from '../../api/client';
 import { keys } from '../../api/keys';
 import type {
   ContentFilter,
+  HiddenSources,
   PinChange,
   Profile,
   ProfileCreate,
@@ -12,8 +13,10 @@ import type {
   ProfileUpdate,
   SessionState,
   SourceInfo,
+  SourceList,
   SourcePatch,
 } from '../../api/types';
+import { accessChangedKey } from '../work/hooks';
 
 export function useProfilesList(enabled = true) {
   return useQuery({
@@ -103,16 +106,63 @@ export const useChangePin = () =>
     gcTime: 0,
   });
 
-/** E19: every source change refreshes `sources` and every search. */
+/** E18 for the owner with the sources hidden from their own profile included, so a hidden source can be shown
+ * again. The key extends `keys.sources`, so every `sources` invalidation reaches it. */
+export function useAllSources() {
+  return useQuery({
+    queryKey: [...keys.sources, 'with-hidden'],
+    queryFn: ({ signal }) =>
+      api.get<SourceList>('/api/sources', { query: { include_hidden: 'true' }, signal }),
+  });
+}
+
+/** E19: every source change refreshes `sources` (with its `latest` keys) and every search. A changed access level
+ * also marks the source's work pages: their unit lists are stale until the next E26 finishes refreshing. */
 export function usePatchSource(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: SourcePatch) => api.patch<SourceInfo>(`/api/sources/${id}`, body),
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: (_info, body) => {
+      const accessChanged = body.settings !== undefined && 'access' in body.settings;
+      if (accessChanged) queryClient.setQueryData(accessChangedKey(id), Date.now());
+      return Promise.all([
         queryClient.invalidateQueries({ queryKey: keys.sources }),
         queryClient.invalidateQueries({ queryKey: ['search'] }),
-      ]),
+        ...(accessChanged
+          ? [
+              queryClient.invalidateQueries({ queryKey: ['track'] }),
+              queryClient.invalidateQueries({ queryKey: ['work'] }),
+            ]
+          : []),
+      ]);
+    },
+  });
+}
+
+/** E45 GET (owner) */
+export function useHiddenSources(profileId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.hiddenSources(profileId),
+    queryFn: ({ signal }) => api.get<HiddenSources>(`/api/profiles/${profileId}/hidden-sources`, { signal }),
+    enabled,
+  });
+}
+
+/** E45 PUT; for the owner's own profile everything a source filter touches is re-read (like E42). */
+export function useSaveHiddenSources(profileId: string, ownProfileId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: HiddenSources) =>
+      api.put<HiddenSources>(`/api/profiles/${profileId}/hidden-sources`, body),
+    onSuccess: async (hidden) => {
+      queryClient.setQueryData(keys.hiddenSources(profileId), hidden);
+      if (profileId !== ownProfileId) return;
+      await Promise.all(
+        [keys.sources, ['search'], keys.shelfAll, keys.continue, ['work']].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      );
+    },
   });
 }
 

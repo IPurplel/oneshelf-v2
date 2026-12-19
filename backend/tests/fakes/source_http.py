@@ -71,6 +71,7 @@ class FakeSourceHttp:
         self.calls: list[FakeCall] = []
         self._failures: dict[str, SourceError | str] = {}
         self._transport_error: str | None = None
+        self.warmed: list[str] = []
 
     # ---- setup -----------------------------------------------------------------------------
     def add(self, method: str, url: str, response: FakeResponse) -> None:
@@ -185,3 +186,6 @@ class FakeSourceHttp:
 
     def last_transport_error(self) -> str | None:
         return self._transport_error
+
+    def warm_robots(self, url: str) -> None:
+        self.warmed.append(url)

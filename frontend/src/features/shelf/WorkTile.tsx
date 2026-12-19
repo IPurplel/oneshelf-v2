@@ -5,7 +5,9 @@ import { ProgressLine } from '../../components/ProgressLine';
 import { cx } from '../../lib/cx';
 
 interface WorkTileProps {
-  to: string;
+  /** a link target; omit it and pass `onOpen` for a tile that runs an action (resolve, then open) */
+  to?: string;
+  onOpen?: () => void;
   title: string;
   coverId: string | null;
   /** muted caption under the title ("Ch. 12", "3 of 40 read") */
@@ -23,6 +25,7 @@ interface WorkTileProps {
 /** A cover on the page with its title under it, as in a printed index: 2 px radius, hairline, no shadow (S-4). */
 export function WorkTile({
   to,
+  onOpen,
   title,
   coverId,
   caption,
@@ -32,24 +35,53 @@ export function WorkTile({
   className,
   action,
 }: WorkTileProps) {
+  const tileClass = 'flex min-w-0 flex-col gap-2 text-text no-underline';
+  const body = (
+    <>
+      <span className="flex flex-col">
+        <span aria-hidden="true" className="relative block">
+          {coverId ? <Cover coverId={coverId} title={title} size="lg" /> : <TitleCover title={title} />}
+          {ribbon ? <span className="absolute end-2 top-0 h-4 w-1.5 bg-accent" /> : null}
+        </span>
+        {fraction !== null && fraction !== undefined ? (
+          <ProgressLine value={fraction} label={progressLabel ?? title} className="mt-1" />
+        ) : null}
+      </span>
+      <span className="line-clamp-2 font-read text-body font-medium">
+        <bdi>{title}</bdi>
+      </span>
+      {caption ? <span className="text-caption text-text-muted">{caption}</span> : null}
+    </>
+  );
   return (
     <div className={cx('relative flex min-w-0 flex-col gap-2', className)}>
-      <Link to={to} className="flex min-w-0 flex-col gap-2 text-text no-underline">
-        <span className="flex flex-col">
-          <span aria-hidden="true" className="relative block">
-            <Cover coverId={coverId} title={title} size="lg" />
-            {ribbon ? <span className="absolute end-2 top-0 h-4 w-1.5 bg-accent" /> : null}
-          </span>
-          {fraction !== null && fraction !== undefined ? (
-            <ProgressLine value={fraction} label={progressLabel ?? title} className="mt-1" />
-          ) : null}
-        </span>
-        <span className="line-clamp-2 font-read text-lead font-medium">
-          <bdi>{title}</bdi>
-        </span>
-        {caption ? <span className="text-caption text-text-muted">{caption}</span> : null}
-      </Link>
+      {to ? (
+        <Link to={to} className={tileClass}>
+          {body}
+        </Link>
+      ) : (
+        <button type="button" onClick={onOpen} className={cx(tileClass, 'text-start')}>
+          {body}
+        </button>
+      )}
       {action ? <div className="absolute end-0 top-0">{action}</div> : null}
+    </div>
+  );
+}
+
+/** A work with no cover image: a printed title page, not an icon. The title in the reading face at the top, a rule
+ * under it, on the sunk surface with a strong hairline so the block holds its own against the page in both themes. */
+function TitleCover({ title }: { title: string }) {
+  return (
+    <div
+      role="img"
+      aria-label={title}
+      className="flex aspect-[2/3] w-full flex-col gap-3 overflow-hidden rounded-cover border border-border-strong bg-surface-sunk p-3 text-start"
+    >
+      <span aria-hidden="true" className="line-clamp-5 font-read text-lead font-semibold text-text">
+        <bdi>{title}</bdi>
+      </span>
+      <span aria-hidden="true" className="h-px w-8 bg-border-strong" />
     </div>
   );
 }

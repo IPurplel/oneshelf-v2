@@ -179,6 +179,9 @@ class MangaDexAdapter:
             raise _parse_error("search") from e
         return SearchResult(tuple(items), nxt)
 
+    def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
+        raise SourceError("capability", "this source has no latest list")
+
     def get_work(self, source_key: str) -> WorkMeta:
         data = self._http.get_json(
             f"{API}/manga/{quote(source_key, safe='')}?includes[]=cover_art&includes[]=author",

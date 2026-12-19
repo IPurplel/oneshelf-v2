@@ -1,0 +1,13 @@
+{
+ "code": 200,
+ "msg": "",
+ "type": "DEFAULT",
+ "data": {
+  "pagination": {
+   "page": 3,
+   "has_next": false
+  },
+  "body": "",
+  "episodes": []
+ }
+}

@@ -27,7 +27,8 @@ UiLanguage = Literal["ar", "en"]
 ProfileColor = Literal["forest", "olive", "clay", "sky", "plum", "sand"]
 ContentType = Literal["manga", "manhwa", "manhua", "comic", "book", "novel", "paper", "other", "unknown"]
 Direction = Literal["ltr", "rtl", "vertical"]
-Capability = Literal["search", "work", "catalog", "pages", "book_file"]
+Capability = Literal["search", "work", "catalog", "pages", "book_file", "latest"]
+AccessLevel = Literal["link", "catalog", "read"]
 UnitType = Literal["chapter", "one_shot", "special", "other"]
 Availability = Literal["available", "external", "unavailable", "unknown"]
 ReadState = Literal["unread", "partial", "read"]
@@ -211,6 +212,7 @@ class SourceInfo(_Model):
     status_detail: str | None = None
     rated: bool
     settings: dict[str, Any]
+    access_levels: list[AccessLevel] = []  # non-empty only for WEBTOON/Tapas: the owner-set `settings.access`
 
 
 class SourceList(_Model):
@@ -245,6 +247,55 @@ class SearchPage(_Model):
     next_page: int | None = None
     resolved_from_url: bool = False
     hidden_by_filter: int = 0  # results of this page dropped by the profile's content filter (4.5)
+
+
+def _clean_names(v: list[str], *, max_items: int, max_chars: int, what: str) -> list[str]:
+    """Trim, reject empty/too-long, deduplicate keeping order, cap the count."""
+    out: list[str] = []
+    for raw in v:
+        name = raw.strip()
+        if not name:
+            raise ValueError(f"{what} must not be empty")
+        if len(name) > max_chars:
+            raise ValueError(f"{what} must be at most {max_chars} characters")
+        if name not in out:
+            out.append(name)
+    if len(out) > max_items:
+        raise ValueError(f"at most {max_items} {what}s")
+    return out
+
+
+class TrackPreferences(_Model):
+    """E44: a profile's preferred scanlation groups for one track, plus the groups its units carry."""
+
+    track_id: Id
+    preferred_groups: list[str]
+    groups: list[str]  # distinct names in the track's units, most units first
+
+
+class TrackPreferencesWrite(_Strict):
+    preferred_groups: list[str]
+
+    @field_validator("preferred_groups")
+    @classmethod
+    def _clean(cls, v: list[str]) -> list[str]:
+        return _clean_names(
+            v,
+            max_items=defaults.TRACK_PREF_MAX_GROUPS,
+            max_chars=defaults.TRACK_PREF_GROUP_MAX_CHARS,
+            what="group",
+        )
+
+
+class HiddenSources(_Strict):
+    """E45 (owner decision O-8): source ids hidden from one profile (stored as profile setting `hidden_sources`)."""
+
+    source_ids: list[str]
+
+    @field_validator("source_ids")
+    @classmethod
+    def _clean(cls, v: list[str]) -> list[str]:
+        return _clean_names(v, max_items=defaults.HIDDEN_SOURCES_MAX, max_chars=40, what="source id")
 
 
 class ResolveRequest(_Strict):

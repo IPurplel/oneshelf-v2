@@ -1,0 +1,4 @@
+# Synthetic: tapas robots plus a rule closing the episode list (tests the ARCHITECTURE 7.3 fallback).
+User-agent: *
+Allow: /
+Disallow: /series/*/episodes

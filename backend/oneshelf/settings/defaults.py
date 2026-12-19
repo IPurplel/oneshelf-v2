@@ -187,14 +187,141 @@ FAKE_CLASSES: dict[str, dict[str, object]] = {
     "fake": {"rate_per_s": 1000.0, "burst": 1000, "concurrency": 2},
 }
 
+# ---- phase 2 sources (docs/plan/phase-2.md 4.1; ledgers docs/source-ledger/*.md). All figures are caps. ----
+# WEBTOON (access: owner decision O-11, decided 2026-12-19, provisional: link only; V-1). Image hosts are exact,
+# not *.pstatic.net: an image elsewhere fails with forbidden_host for that page and the lead adds the host.
+WEBTOON_HOSTS = (
+    "www.webtoons.com",
+    "m.webtoons.com",
+    "webtoon-phinf.pstatic.net",
+    "swebtoon-phinf.pstatic.net",
+)
+WEBTOON_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"hosts": ("www.webtoons.com",), "rate_per_s": 1 / 3, "burst": 2, "concurrency": 2},
+    "api": {
+        "hosts": ("m.webtoons.com",),
+        "path_prefix": "/api/",
+        "rate_per_s": 0.5,
+        "burst": 2,
+        "concurrency": 1,
+    },
+    "m-site": {  # catch-all for m.webtoons.com outside /api/ (robots.txt, redirect hops)
+        "hosts": ("m.webtoons.com",),
+        "exclude_prefixes": ("/api/",),
+        "rate_per_s": 1 / 3,
+        "burst": 2,
+        "concurrency": 1,
+    },
+    "images": {
+        "hosts": ("webtoon-phinf.pstatic.net", "swebtoon-phinf.pstatic.net"),
+        "rate_per_s": 2.0,
+        "burst": 4,
+        "concurrency": 2,
+    },
+}
+WEBTOON_EPISODES_PAGE = 30
+TAPAS_TOKEN_MARGIN_S = 30  # a signed image URL is re-read from the episode page this long before it expires
+COVERS_INTERACTIVE_FIRST = (
+    6  # of one results page only this many covers are fetched at INTERACTIVE; rest PREFETCH
+)
+WEBTOON_MAX_LIST_PAGES = 60
+WEBTOON_LANGS = ("en", "fr", "es", "de", "id", "th", "zh-hant")  # first path segment of a series URL
+
+# Tapas (access: O-12, decided 2026-12-19, provisional: link only; V-2)
+TAPAS_HOSTS = ("tapas.io", "us-a.tapas.io")
+TAPAS_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"hosts": ("tapas.io",), "rate_per_s": 1 / 3, "burst": 2, "concurrency": 2},
+    "images": {"hosts": ("us-a.tapas.io",), "rate_per_s": 2.0, "burst": 4, "concurrency": 2},
+}
+TAPAS_EPISODES_PAGE = 20
+TAPAS_MAX_LIST_PAGES = 200
+
+# Safahat / Hindawi (book file: O-13 + V-3)
+SAFAHAT_HOSTS = ("www.safahat.org", "downloads.hindawi.org")
+SAFAHAT_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"hosts": ("www.safahat.org",), "rate_per_s": 0.5, "burst": 2, "concurrency": 2},
+    "covers": {
+        "hosts": ("downloads.hindawi.org",),
+        "path_prefix": "/covers/",
+        "rate_per_s": 2.0,
+        "burst": 4,
+        "concurrency": 2,
+    },
+    "files": {
+        "hosts": ("downloads.hindawi.org",),
+        "path_prefix": "/books/",
+        "rate_per_s": 0.2,
+        "burst": 1,
+        "concurrency": 1,
+    },
+    "files-other": {  # catch-all for downloads.hindawi.org outside /covers/ and /books/ (robots.txt, redirects)
+        "hosts": ("downloads.hindawi.org",),
+        "exclude_prefixes": ("/covers/", "/books/"),
+        "rate_per_s": 0.2,
+        "burst": 1,
+        "concurrency": 1,
+    },
+}
+SAFAHAT_BOOK_FILES_ENABLED = (
+    False  # the lead sets True only after V-3 shows a cookie-less GET returns the EPUB (O-13)
+)
+
+# arXiv (ToU: <= 1 request / 3 s, one connection; arxiv.org Crawl-delay 15; O-15 + V-4)
+ARXIV_HOSTS = ("export.arxiv.org", "arxiv.org")
+ARXIV_CLASSES: dict[str, dict[str, object]] = {
+    "api": {"hosts": ("export.arxiv.org",), "rate_per_s": 1 / 3, "burst": 1, "concurrency": 1},
+    "site": {"hosts": ("arxiv.org",), "rate_per_s": 1 / 15, "burst": 1, "concurrency": 1},
+}
+ARXIV_SEARCH_PAGE = 20
+ARXIV_MAX_PAGE = 10
+ARXIV_REDUCED = False  # the lead sets True only if V-4 finds export.arxiv.org /api disallowed (O-15)
+
+# Standard Ebooks (public website, no credentials: O-14; V-5)
+STANDARDEBOOKS_HOSTS = ("standardebooks.org",)
+STANDARDEBOOKS_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 2, "exclude_prefixes": ("/images/",)},
+    "images": {"path_prefix": "/images/", "rate_per_s": 2.0, "burst": 4, "concurrency": 2},
+}
+STANDARDEBOOKS_SEARCH_PER_PAGE = 24
+
+# Source access levels (WEBTOON, Tapas): link = paste a URL and open on the source; catalog = also list the
+# episodes (each opens on the source); read = also show free episodes' images in OneShelf.
+SOURCE_ACCESS_LEVELS = ("link", "catalog", "read")
+
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
     "gutenberg": {},
     "3asq": {},
     "noorbook": {},
+    "safahat": {},
+    "arxiv": {},
+    "standardebooks": {},
+    "webtoon": {"access": "link"},
+    "tapas": {"access": "link"},
     "fake": {},
 }
-SOURCE_ORDER = ("mangadex", "3asq", "noorbook", "gutenberg")
+SOURCE_ORDER = (
+    "mangadex",
+    "3asq",
+    "noorbook",
+    "safahat",
+    "gutenberg",
+    "standardebooks",
+    "arxiv",
+    "webtoon",
+    "tapas",
+)
+
+LATEST_CACHE_TTL_S = 600  # E43, in the search cache (memory only)
+LATEST_ROW_LIMIT = 20
+LATEST_MAX_PAGE = 10
+TRACK_PREF_MAX_GROUPS = 5
+TRACK_PREF_GROUP_MAX_CHARS = 80
+HIDDEN_SOURCES_MAX = 32  # O-8: owner-set hidden sources per profile (E45)
+TARGET_FIRST_PAGE_COLD_WEBCOMIC_S = 2.5  # S-1b (only at access "read")
+TARGET_BOOK_FILE_OVERHEAD_S = 1.0  # S-8: first EPUB spine item <= download time + 1 s
+TARGET_SEARCH_FIRST_ANSWER_S = 3.0  # S-9 medians, live
+TARGET_SEARCH_FIRST_ANSWER_ARXIV_S = 4.0
 
 PROFILE_CONTENT_LANGUAGES_BY_UI: dict[str, list[str]] = {"ar": ["ar", "en"], "en": ["en"]}
 PROFILE_SETTINGS_DEFAULTS: dict[str, object] = {

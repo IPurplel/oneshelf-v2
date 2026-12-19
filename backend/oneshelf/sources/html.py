@@ -132,9 +132,13 @@ def normalize_title(s: str) -> str:
 def build_host_classes(
     hosts: Sequence[str], spec: Mapping[str, Mapping[str, object]]
 ) -> tuple[HostClass, ...]:
-    """HostClass tuple from a ``settings.defaults`` class table (the only place budgets are declared)."""
+    """HostClass tuple from a ``settings.defaults`` class table (the only place budgets are declared).
+
+    A class entry may carry its own ``hosts`` (phase-2 sources whose classes sit on different hosts); otherwise
+    every class uses ``hosts``."""
     out: list[HostClass] = []
     for name, cfg in spec.items():
         kw: dict[str, Any] = dict(cfg)
-        out.append(HostClass(name=name, hosts=tuple(hosts), **kw))
+        own = kw.pop("hosts", None)
+        out.append(HostClass(name=name, hosts=tuple(own if own is not None else hosts), **kw))
     return tuple(out)

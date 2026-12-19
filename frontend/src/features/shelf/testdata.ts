@@ -100,6 +100,7 @@ export const sources: SourceInfo[] = [
     status_detail: null,
     rated: false,
     settings: {},
+    access_levels: [],
   },
   {
     id: 'mangadex',
@@ -114,6 +115,7 @@ export const sources: SourceInfo[] = [
     status_detail: null,
     rated: true,
     settings: { data_saver: false },
+    access_levels: [],
   },
   {
     id: 'noorbook',
@@ -128,6 +130,7 @@ export const sources: SourceInfo[] = [
     status_detail: null,
     rated: false,
     settings: {},
+    access_levels: [],
   },
   {
     id: 'gutenberg',
@@ -142,6 +145,7 @@ export const sources: SourceInfo[] = [
     status_detail: null,
     rated: false,
     settings: {},
+    access_levels: [],
   },
 ];
 

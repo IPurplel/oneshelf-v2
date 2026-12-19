@@ -42,6 +42,21 @@ def _class_matches(c: HostClass, host: str, path: str) -> bool:
     return not any(path.startswith(x) for x in c.exclude_prefixes)
 
 
+_PROBE_PATHS = ("/robots.txt", "/")
+
+
+def ungoverned_probes(hosts: Sequence[str], classes: Sequence[HostClass]) -> list[tuple[str, str]]:
+    """(host, path) pairs among ``/robots.txt`` and ``/`` on each concrete allowed host that no class matches:
+    such a request would pass the egress policy and robots but get no rate, burst or concurrency limit."""
+    return [
+        (host, path)
+        for host in hosts
+        if not host.startswith("*")
+        for path in _PROBE_PATHS
+        if not any(_class_matches(c, host, path) for c in classes)
+    ]
+
+
 @dataclass
 class _Bucket:
     cls: HostClass
@@ -259,6 +274,11 @@ _CAPS: dict[str, dict[str, dict[str, object]]] = {
     "gutenberg": defaults.GUTENBERG_CLASSES,
     "3asq": defaults.THREEASQ_CLASSES,
     "noorbook": defaults.NOORBOOK_CLASSES,
+    "safahat": defaults.SAFAHAT_CLASSES,
+    "standardebooks": defaults.STANDARDEBOOKS_CLASSES,
+    "arxiv": defaults.ARXIV_CLASSES,
+    "webtoon": defaults.WEBTOON_CLASSES,
+    "tapas": defaults.TAPAS_CLASSES,
 }
 
 

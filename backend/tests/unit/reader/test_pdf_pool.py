@@ -73,54 +73,68 @@ def _bg(fn, *args, **kw):  # type: ignore[no-untyped-def]
     return t
 
 
+def record_dispatch(pool: PoolPdfRenderer) -> list[Priority]:
+    """Priorities in the order *this pool* hands jobs to a worker (a pool-local seam, no global patching)."""
+    log: list[Priority] = []
+    real_pop = pool.pop
+
+    def recording_pop(heap):  # type: ignore[no-untyped-def]
+        job = real_pop(heap)
+        log.append(Priority(job.priority))
+        return job
+
+    pool.pop = recording_pop
+    return log
+
+
+def _wait_until(cond, what: str, timeout: float = 20.0) -> None:  # type: ignore[no-untyped-def]
+    deadline = time.monotonic() + timeout
+    while not cond():
+        assert time.monotonic() < deadline, f"timed out waiting for {what}"
+        time.sleep(0.002)
+
+
 def test_view_overtakes_ten_queued_ahead_jobs() -> None:
+    # Root cause of an earlier flake: the test slept 0.3 s "until the blocker runs", slept 10 ms between submits
+    # and read the order in which the *caller threads* returned. Under CPU load the sleeps stretched past the
+    # blocker's 1.3 s render (so ahead jobs ran before the VIEW job was even queued) and a caller thread woken
+    # late recorded itself after a later job. Now: wait on the pool's own state, and observe the order in which
+    # the pool hands jobs to a worker (the only thing priority decides), not thread wake-up order.
     pool = PoolPdfRenderer(workers=1)
     try:
         pool.info(TEXT)  # warm
-        order: list[str] = []
-        lock = threading.Lock()
-
-        def job(tag: str, prio: Priority, path: Path = TEXT) -> None:
-            pool.render(path, 0, width_px=300, priority=prio)
-            with lock:
-                order.append(tag)
-
-        blocker = _bg(job, "blocker", Priority.AHEAD, EXPENSIVE)
-        time.sleep(0.3)  # the blocker is running
-        ahead = []
-        for i in range(10):
-            ahead.append(_bg(job, f"a{i}", Priority.AHEAD))
-            time.sleep(0.01)
-        view = _bg(job, "view", Priority.VIEW)
-        for t in [blocker, view, *ahead]:
-            t.join(30)
-        assert order[0] == "blocker" and order[1] == "view"
-        assert len(order) == 12
+        dispatched = record_dispatch(pool)
+        jobs = [_bg(lambda: pool.render(EXPENSIVE, 0, width_px=300, priority=Priority.AHEAD))]
+        _wait_until(lambda: len(dispatched) == 1, "the blocker to be dispatched")
+        for _ in range(10):
+            jobs.append(_bg(lambda: pool.render(TEXT, 0, width_px=300, priority=Priority.AHEAD)))
+        _wait_until(lambda: len(pool.heap) == 10, "ten AHEAD jobs to be queued")
+        jobs.append(_bg(lambda: pool.render(TEXT, 0, width_px=300, priority=Priority.VIEW)))
+        for t in jobs:
+            t.join(60)
+            assert not t.is_alive()
+        assert dispatched == [Priority.AHEAD, Priority.VIEW] + [Priority.AHEAD] * 10
     finally:
         pool.close()
 
 
 def test_reserved_worker_serves_view_while_the_others_are_busy() -> None:
+    # Same flake class as above: fixed sleeps stood in for "the blocker is running" / "the AHEAD job is queued"
+    # and a wall-clock bound for "VIEW was not delayed". State and ordering are observed instead.
     pool = PoolPdfRenderer(workers=2)
     try:
         pool.info(TEXT)
-        done: list[str] = []
-        blocker = _bg(
-            lambda: (pool.render(EXPENSIVE, 0, width_px=300, priority=Priority.AHEAD), done.append("blocker"))
-        )
-        time.sleep(0.3)
-        ahead = _bg(
-            lambda: (pool.render(TEXT, 0, width_px=300, priority=Priority.AHEAD), done.append("ahead"))
-        )
-        time.sleep(0.2)
-        t0 = time.perf_counter()
-        pool.render(TEXT, 1, width_px=300, priority=Priority.VIEW)
-        assert time.perf_counter() - t0 < 1.0
-        # the reserved worker did not take the AHEAD job that is waiting for a normal worker
-        assert done == [] and blocker.is_alive() and ahead.is_alive()
+        dispatched = record_dispatch(pool)
+        blocker = _bg(lambda: pool.render(EXPENSIVE, 0, width_px=300, priority=Priority.AHEAD))
+        _wait_until(lambda: len(dispatched) == 1, "the blocker to be dispatched")
+        ahead = _bg(lambda: pool.render(TEXT, 0, width_px=300, priority=Priority.AHEAD))
+        _wait_until(lambda: len(pool.heap) == 1, "the AHEAD job to be queued")
+        pool.render(TEXT, 1, width_px=300, priority=Priority.VIEW)  # served by the reserved worker
+        # dispatch order proves the reserved worker took VIEW ahead of the queued AHEAD job (no liveness timing)
+        assert dispatched == [Priority.AHEAD, Priority.VIEW]
         blocker.join(30)
         ahead.join(30)
-        assert done == ["blocker", "ahead"]
+        assert dispatched == [Priority.AHEAD, Priority.VIEW, Priority.AHEAD]
     finally:
         pool.close()
 

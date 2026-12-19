@@ -7,6 +7,7 @@ import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { ContentFilterEditor } from './ContentFilterEditor';
+import { HiddenSourcesEditor } from './HiddenSourcesEditor';
 import { useCreateProfile, useDeleteProfile, useEditProfile, useProfilesList } from './hooks';
 import { ProfileForm } from './ProfileForm';
 
@@ -21,6 +22,7 @@ export function ProfilesSection() {
   const [editing, setEditing] = useState<Profile | null>(null);
   const [deleting, setDeleting] = useState<Profile | null>(null);
   const [filtering, setFiltering] = useState<Profile | null>(null);
+  const [hiding, setHiding] = useState<Profile | null>(null);
 
   return (
     <div className="flex flex-col gap-4">
@@ -52,6 +54,14 @@ export function ProfilesSection() {
                   onClick={() => setFiltering(p)}
                 >
                   {t('settings.profiles.filter')}
+                </Button>
+                <Button
+                  variant="quiet"
+                  size="sm"
+                  aria-label={`${t('settings.profiles.sources')}: ${p.name}`}
+                  onClick={() => setHiding(p)}
+                >
+                  {t('settings.profiles.sources')}
                 </Button>
                 <Button
                   variant="quiet"
@@ -134,6 +144,7 @@ export function ProfilesSection() {
         </div>
       </Dialog>
 
+      {hiding ? <HiddenSourcesEditor profile={hiding} open onClose={() => setHiding(null)} /> : null}
       {filtering ? <ContentFilterEditor profile={filtering} open onClose={() => setFiltering(null)} /> : null}
     </div>
   );

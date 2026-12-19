@@ -2,7 +2,9 @@
 
 2xx text/plain -> parsed. 404/410 -> allow all. 401/403/429, a non-text body (bot-challenge HTML), other
 4xx, 5xx, network failure -> disallow all until ``ROBOTS_FAILURE_RETRY_S`` later. The check is by path and
-applies to every method (a POST is no way around robots). ``Crawl-delay`` -> ``governor.clamp_rate``.
+applies to every method (a POST is no way around robots). robots.txt redirects (RFC 9309 2.3.1.2): up to
+``HTTP_MAX_REDIRECTS`` hops, each through the egress policy; a hop to another origin makes the original origin
+disallow-all (the target's file serves the target origin only); more hops -> disallow-all. ``Crawl-delay`` -> ``governor.clamp_rate``.
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ if TYPE_CHECKING:
     from oneshelf.sources.policy import EgressPolicy
 
 _MAX_ROBOTS_BYTES = 512 * 1024
+_REDIRECTS = frozenset({301, 302, 303, 307, 308})
 
 
 @dataclass
@@ -78,8 +81,27 @@ class RobotsGate:
         return _Entry(None, self._clock() + defaults.ROBOTS_FAILURE_RETRY_S)
 
     def _load(self, origin: str, url: httpx.URL, ticket: Ticket) -> _Entry:
-        robots_url = httpx.URL(f"{origin}/robots.txt")
         try:
+            resp, final = self._fetch(httpx.URL(f"{origin}/robots.txt"), ticket)
+        except SourceError:
+            return self._fail()
+        except httpx.HTTPError:
+            return self._fail()
+        if resp is None:  # too many redirects
+            return self._fail()
+        final_origin = f"{final.scheme}://{final.netloc.decode()}"
+        entry = self._interpret(resp, url.host if final_origin == origin else final.host)
+        if final_origin == origin:
+            return entry
+        # RFC 9309 2.3.1.2, stricter reading: the file of another origin is not this origin's file. It is kept
+        # for the origin it came from; the original origin is disallow-all.
+        if entry.rules is not None:
+            self._entries.setdefault(final_origin, entry)
+        return self._fail()
+
+    def _fetch(self, robots_url: httpx.URL, ticket: Ticket) -> tuple[httpx.Response | None, httpx.URL]:
+        """GET robots.txt following up to HTTP_MAX_REDIRECTS hops; every hop passes the egress policy."""
+        for _hop in range(defaults.HTTP_MAX_REDIRECTS + 1):
             if self._policy is not None:
                 robots_url = self._policy.check_url(str(robots_url))
                 self._policy.check_resolved(robots_url.host)
@@ -89,13 +111,17 @@ class RobotsGate:
                     resp = self._get(client, robots_url)
             else:
                 resp = self._get(client, robots_url)
-        except SourceError:
-            return self._fail()
-        except httpx.HTTPError:
-            return self._fail()
+            location = resp.headers.get("Location")
+            if resp.status_code in _REDIRECTS and location:
+                robots_url = robots_url.join(location)
+                continue
+            return resp, robots_url
+        return None, robots_url
+
+    def _interpret(self, resp: httpx.Response, host: str) -> _Entry:
         status = resp.status_code
         if status in (404, 410):
-            self._apply_delay(url.host, None)
+            self._apply_delay(host, None)
             return _Entry(Protego.parse(""), self._clock() + self._ttl)
         if not 200 <= status < 300:
             return self._fail()
@@ -103,7 +129,7 @@ class RobotsGate:
         if media != "text/plain":
             return self._fail()
         rules = Protego.parse(resp.text)
-        self._apply_delay(url.host, rules.crawl_delay(self._ua))
+        self._apply_delay(host, rules.crawl_delay(self._ua))
         return _Entry(rules, self._clock() + self._ttl)
 
     @staticmethod

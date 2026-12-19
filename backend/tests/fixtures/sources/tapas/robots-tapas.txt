@@ -1,0 +1,17 @@
+# Cloud reading of https://tapas.io/robots.txt (WebFetch, 2026-12-19), `User-agent: *` group only.
+# Home server V-2 must replace this with the exact file.
+User-agent: *
+Allow: /
+Disallow: /mature
+Disallow: /profile
+Disallow: /dashboard
+Disallow: /activities
+Disallow: /rss/
+Disallow: /*/disabled
+Disallow: /series/*/disabled
+Disallow: /account/
+Disallow: /anon.*
+Disallow: /search
+Disallow: */subscribers
+Disallow: */tippers
+Disallow: */reading-list

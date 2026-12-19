@@ -24,7 +24,7 @@ from oneshelf.api.schemas import (
 from oneshelf.core import clock
 from oneshelf.core.errors import ApiError
 from oneshelf.db.connection import transaction
-from oneshelf.library import catalog_read
+from oneshelf.library import catalog_read, track_prefs_repo
 from oneshelf.progress import repo
 from oneshelf.reader.navigation import neighbours
 from oneshelf.settings import defaults
@@ -128,17 +128,28 @@ def work_progress(conn: Any, profile_id: str, work_id: str) -> WorkProgress:
 
 
 def continue_items(
-    conn: Any, profile_id: str, limit: int, *, allowed: frozenset[str] | None
+    conn: Any,
+    profile_id: str,
+    limit: int,
+    *,
+    allowed: frozenset[str] | None,
+    hidden: frozenset[str] = frozenset(),
 ) -> list[ContinueItem]:
     items: list[ContinueItem] = []
     units_by_track: dict[str, list[catalog_read.UnitRow]] = {}
-    for r in repo.continue_rows(conn, profile_id, allowed):
+    prefs_by_track: dict[str, list[str]] = {}
+    for r in repo.continue_rows(conn, profile_id, allowed, hidden):
+        if r["source_id"] in hidden:
+            continue  # a work reachable through another source stays, but not through the hidden one
         next_id: str | None = None
         if r["state"] == "read":
             units = units_by_track.get(r["track_id"])
             if units is None:
                 units = units_by_track[r["track_id"]] = catalog_read.list_units(conn, r["track_id"])
-            next_id = neighbours(units, r["unit_id"])[1]
+            prefs = prefs_by_track.get(r["track_id"])
+            if prefs is None:
+                prefs = prefs_by_track[r["track_id"]] = track_prefs_repo.get(conn, profile_id, r["track_id"])
+            next_id = neighbours(units, r["unit_id"], prefs)[1]
             if next_id is None:
                 continue  # finished and nothing follows
         cover = catalog_read.cover_id_for(r["source_id"], r["cover_url"]) if r["cover_url"] else None

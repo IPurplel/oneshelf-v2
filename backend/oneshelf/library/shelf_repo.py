@@ -38,12 +38,35 @@ class ShelfRow:
     total_units: int
 
 
+def hidden_sources_sql(hidden: frozenset[str], alias: str = "w") -> tuple[str, list[str]]:
+    """O-8: a work is hidden from a profile when every one of its tracks is on a source the owner hid for it
+    (a work that is still reachable through another source stays). Used by shelf and "Continue reading"."""
+    if not hidden:
+        return "1=1", []
+    marks = ",".join("?" for _ in hidden)
+    # alias is a fixed literal at every call site; the source ids are bound parameters
+    sql = (
+        f"(EXISTS (SELECT 1 FROM tracks ht WHERE ht.work_id = {alias}.id AND ht.source_id NOT IN ({marks}))"  # noqa: S608
+        f" OR NOT EXISTS (SELECT 1 FROM tracks hv WHERE hv.work_id = {alias}.id))"
+    )
+    return sql, sorted(hidden)
+
+
 def _entry(r: Any) -> EntryRow:
     return EntryRow(r["work_id"], r["added_at"], r["updated_at"], bool(r["is_favorite"]), r["completed_at"])
 
 
 def work_exists(conn: Any, work_id: str) -> bool:
     return conn.execute("SELECT 1 FROM works WHERE id = ?", (work_id,)).fetchone() is not None
+
+
+def work_visible(conn: Any, work_id: str, hidden: frozenset[str]) -> bool:
+    """False when every track of the work is on a hidden source (the work does not exist for the profile)."""
+    cond, args = hidden_sources_sql(hidden, "w")
+    return (
+        conn.execute(f"SELECT 1 FROM works w WHERE w.id = ? AND {cond}", (work_id, *args)).fetchone()  # noqa: S608
+        is not None
+    )
 
 
 def work_rating(conn: Any, work_id: str) -> tuple[bool, str | None]:
@@ -126,10 +149,12 @@ def list_shelf(
     q: str,
     sort: Sort,
     allowed: frozenset[str] | None,
+    hidden: frozenset[str] = frozenset(),
 ) -> list[ShelfRow]:
     rating, rating_args = rating_sql(allowed, "w")
-    where = ["e.profile_id = ?", rating, _VIEW_SQL[view]]
-    args: list[Any] = [profile_id, *rating_args]
+    visible, visible_args = hidden_sources_sql(hidden, "w")
+    where = ["e.profile_id = ?", rating, visible, _VIEW_SQL[view]]
+    args: list[Any] = [profile_id, *rating_args, *visible_args]
     like = _like(q)
     if like:
         where.append("w.search_key LIKE ? ESCAPE '\\'")

@@ -46,11 +46,9 @@ def _preparing(body: schemas.BookPreparing) -> JSONResponse:
 
 @router.get("/reader/units/{unit_id}", response_model=schemas.ReaderContext)
 def reader_context(
-    unit_id: str, request: Request, conn: Conn, profile: Profile, registry: Registry, fetcher: Fetcher
+    unit_id: str, conn: Conn, profile: Profile, registry: Registry, fetcher: Fetcher
 ) -> schemas.ReaderContext:
-    return service.context(
-        conn, registry, fetcher, profile, unit_id, session_key=request.cookies.get(SESSION_COOKIE)
-    )
+    return service.context(conn, registry, fetcher, profile, unit_id)
 
 
 @router.get("/reader/units/{unit_id}/pages", response_model=schemas.PageList)

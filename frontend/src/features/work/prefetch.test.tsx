@@ -36,4 +36,15 @@ describe('warmUnit', () => {
     expect(client.getQueryState(keys.reader('u-2'))?.isInvalidated).toBe(false);
     expect(api.calls).toHaveLength(1);
   });
+
+  it('warms again after the query cache is cleared (profile switch, LATER 4)', async () => {
+    const api = mockApi([{ method: 'GET', path: '/api/reader/units/u-3', body: { unit: { id: 'u-3' } } }]);
+    const client = new QueryClient();
+    warmUnit(client, 'u-3');
+    await vi.waitFor(() => expect(client.getQueryData(keys.reader('u-3'))).toBeDefined());
+    client.clear();
+    warmUnit(client, 'u-3');
+    await vi.waitFor(() => expect(client.getQueryData(keys.reader('u-3'))).toBeDefined());
+    expect(api.calls).toHaveLength(2);
+  });
 });

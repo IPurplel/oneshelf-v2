@@ -11,7 +11,7 @@ import { Segmented } from '../../components/Segmented';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { type ThemeChoice, useTheme } from '../../lib/theme';
-import { useMeSettings } from '../search/hooks';
+import { useMeSettings, useSources } from '../search/hooks';
 import { ChangePinSection } from './ChangePinSection';
 import { useProfilesList, useUpdateMe, useUpdateSettings } from './hooks';
 import { ProfileForm } from './ProfileForm';
@@ -61,6 +61,7 @@ export default function SettingsScreen() {
       <Section id="device" title={t('settings.section.device')}>
         <ThisDevice />
       </Section>
+      {isOwner ? null : <MemberSources />}
       {isOwner ? (
         <>
           <Section id="security" title={t('settings.section.security')}>
@@ -75,6 +76,19 @@ export default function SettingsScreen() {
         </>
       ) : null}
     </div>
+  );
+}
+
+/** A member cannot change how a source opens, but sees how (only sources with a choice; no section otherwise). */
+function MemberSources() {
+  const { t } = useT();
+  const sources = useSources();
+  if (!sources.data?.items.some((s) => s.access_levels.length > 0)) return null;
+  return (
+    <Section id="sources" title={t('settings.section.sources')}>
+      <p className="text-small text-text-muted">{t('settings.access.readonly')}</p>
+      <SourcesSection readOnly />
+    </Section>
   );
 }
 

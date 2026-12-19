@@ -274,7 +274,7 @@ describe('PagesReader', () => {
     press('ArrowLeft');
     expect(await screen.findByRole('heading', { name: 'End of chapter 12' })).toBeInTheDocument();
     await waitFor(() => expect(api.calls.some((c) => c.path === '/api/reader/units/u2/pages')).toBe(true));
-    expect(await screen.findByText('Up next: Ch. 13 · ظل الحبر')).toBeInTheDocument();
+    expect(await screen.findByText('Up next: ⁨Ch. 13 · ظل الحبر⁩')).toBeInTheDocument();
     const next = within(screen.getByRole('region', { name: 'End of chapter 12' })).getByRole('button', {
       name: 'Next chapter',
     });

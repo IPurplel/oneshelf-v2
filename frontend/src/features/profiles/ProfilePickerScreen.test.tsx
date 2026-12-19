@@ -61,7 +61,7 @@ describe('ProfilePickerScreen', () => {
     const view = mount('/profiles');
     await userEvent.click(await screen.findByRole('button', { name: /سارة/ }));
     const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveAccessibleName("Enter سارة's PIN");
+    expect(dialog).toHaveAccessibleName("Enter ⁨سارة⁩'s PIN");
     await userEvent.type(screen.getByLabelText('PIN'), pin);
     await userEvent.keyboard('{Enter}');
     await screen.findByText('home reached');

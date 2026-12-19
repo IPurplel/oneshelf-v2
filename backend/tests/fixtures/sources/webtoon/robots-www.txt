@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /member/login
+Disallow: /*/search
+Disallow: /*/*/*/list?title_no=*&page=1

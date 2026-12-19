@@ -1,5 +1,5 @@
 import { useQueries } from '@tanstack/react-query';
-import { Search, X } from 'lucide-react';
+import { ClipboardPaste, Search, X } from 'lucide-react';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { ApiError, api } from '../../api/client';
@@ -33,6 +33,7 @@ export default function SearchScreen() {
   const sources = useSources();
   const settings = useMeSettings();
   const resolve = useResolve();
+  const fieldRef = useRef<HTMLInputElement>(null);
   const [choosing, setChoosing] = useState<{ listing: Listing; languages: string[] } | null>(null);
   const [picked, setPicked] = useState('');
 
@@ -45,6 +46,21 @@ export default function SearchScreen() {
     const next = draft.trim();
     if (next) setParams({ q: next });
     else setParams({});
+  };
+
+  // "Paste a link": take a link from the clipboard when the browser allows it, else just put the cursor in the field
+  const pasteLink = async () => {
+    try {
+      const text = (await navigator.clipboard.readText()).trim();
+      if (isUrl(text)) {
+        setDraft(text);
+        setParams({ q: text });
+        return;
+      }
+    } catch {
+      // not allowed or no clipboard: fall through to focusing the field
+    }
+    fieldRef.current?.focus();
   };
 
   const open = (listing: Listing) => {
@@ -73,15 +89,21 @@ export default function SearchScreen() {
   const ready = sources.data && settings.data;
   let visible: SourceInfo[] = [];
   let urlMiss = false;
+  let linkOnly: SourceInfo[] = [];
   if (ready) {
     const order = sourceOrder(profileLanguages[0]);
     const rank = (id: string) => {
       const i = order.indexOf(id);
       return i < 0 ? order.length : i;
     };
+    // A pasted link goes to every enabled source that can open a work; a text query only to those that search.
+    const needs = q && isUrl(q) ? 'work' : 'search';
     visible = sources.data.items
-      .filter((s) => s.enabled && s.capabilities.includes('search'))
+      .filter((s) => s.enabled && s.capabilities.includes(needs))
       .sort((a, b) => rank(a.id) - rank(b.id));
+    linkOnly = sources.data.items.filter(
+      (s) => s.enabled && s.capabilities.includes('work') && !s.capabilities.includes('search'),
+    );
     if (q && isUrl(q)) {
       const match = sourceForUrl(q, visible);
       urlMiss = match === null;
@@ -104,6 +126,7 @@ export default function SearchScreen() {
               </span>
               <input
                 id={fieldId}
+                ref={fieldRef}
                 type="text"
                 inputMode="search"
                 enterKeyHint="search"
@@ -165,6 +188,8 @@ export default function SearchScreen() {
         ))
       )}
 
+      {ready && linkOnly.length > 0 ? <LinkOnlySources sources={linkOnly} onPaste={pasteLink} /> : null}
+
       <Sheet
         open={choosing !== null}
         onClose={() => setChoosing(null)}
@@ -205,6 +230,31 @@ export default function SearchScreen() {
         </Button>
       </Sheet>
     </div>
+  );
+}
+
+/** Sources that cannot search (WEBTOON, Tapas, arXiv in link-only mode...): one line each and one way in. */
+function LinkOnlySources({ sources, onPaste }: { sources: SourceInfo[]; onPaste: () => void }) {
+  const { t } = useT();
+  return (
+    <section aria-labelledby="search-linkonly" className="flex flex-col gap-3 border-t border-border pt-5">
+      <h2 id="search-linkonly" className="text-title-3 font-semibold">
+        {t('search.linkOnly.title')}
+      </h2>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {sources.map((source) => (
+          <li key={source.id} className="flex flex-col text-small">
+            <span className="font-medium">
+              <bdi>{source.name}</bdi>
+            </span>
+            <span className="text-text-muted">{t('search.linkOnly.line')}</span>
+          </li>
+        ))}
+      </ul>
+      <Button variant="secondary" icon={ClipboardPaste} className="w-fit" onClick={onPaste}>
+        {t('search.linkOnly.paste')}
+      </Button>
+    </section>
   );
 }
 

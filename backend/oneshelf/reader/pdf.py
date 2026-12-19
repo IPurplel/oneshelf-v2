@@ -165,7 +165,7 @@ class _Slot(threading.Thread):
                     pool.cond.wait()
                 if pool.closed:
                     return
-                job = heapq.heappop(pool.heap)
+                job = pool.pop(pool.heap)
             if self.proc is None:
                 try:
                     self._spawn()
@@ -192,6 +192,7 @@ class PoolPdfRenderer:
         self.workdir = tempfile.mkdtemp(prefix="oneshelf-pdf-")
         self.cond = threading.Condition()
         self.heap: list[_Job] = []
+        self.pop = heapq.heappop  # the dispatch seam: tests replace it on one pool to observe dispatch order
         self.closed = False
         self._seq = itertools.count()
         self._info: OrderedDict[tuple[str, int, int], PdfInfo] = OrderedDict()

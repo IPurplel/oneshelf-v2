@@ -148,6 +148,7 @@ class SourceHttp:
         self._sleep = sleep
         self._rng = rng
         self._transport_error: str | None = None
+        self.warming: list[threading.Thread] = []  # background robots fetches (tests join them)
 
     # ---- helpers ---------------------------------------------------------------------------
     def _headers(self, accept: str | None, extra: Mapping[str, str]) -> dict[str, str]:
@@ -170,6 +171,25 @@ class SourceHttp:
 
     def last_transport_error(self) -> str | None:
         return self._transport_error
+
+    def warm_robots(self, url: str) -> None:
+        """Fetch and cache the robots.txt governing ``url`` on a daemon thread at BACKGROUND priority.
+
+        The fetch is charged to the host class exactly like any request (a Crawl-delay is never skipped); it only
+        happens earlier, while the reader is still on the paper's page, so the first content request finds the
+        file cached and waits for nothing but the delay itself. Failures are dropped: the real request repeats
+        the check and reports the error."""
+
+        def run() -> None:
+            try:
+                checked = self._policy.check_url(url)
+                self._robots.check(checked, Ticket(Priority.BACKGROUND))
+            except Exception:  # noqa: BLE001, S110 (best effort; the request path re-checks and raises)
+                pass
+
+        t = threading.Thread(target=run, name=f"robots-warm-{self.source_id}", daemon=True)
+        self.warming = [x for x in self.warming if x.is_alive()] + [t]
+        t.start()
 
     # ---- core ------------------------------------------------------------------------------
     def _execute(

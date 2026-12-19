@@ -1,0 +1,15 @@
+# Reconstructed 2026-12-19 from the WebFetch summary of https://www.safahat.org/robots.txt (ledger section 2);
+# the real file must be re-recorded on the home server (V-3).
+User-agent: *
+Allow: /
+
+User-agent: *
+Allow: /
+Disallow: /kalimat/
+Disallow: /safahat/
+Disallow: /akhbar/
+Disallow: /blogs/
+Disallow: /news/
+Disallow: /press/
+
+Sitemap: https://www.safahat.org/sitemap.xml

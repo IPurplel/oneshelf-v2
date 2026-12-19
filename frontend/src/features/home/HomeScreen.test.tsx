@@ -2,13 +2,35 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { member, mockApi, owner, problem, renderWithProviders, sessionFor } from '../../test';
 import { axeViolations } from '../../test/axe';
-import { continueItems, shelfItems } from '../shelf/testdata';
+import { continueItems, listing, shelfItems, sources } from '../shelf/testdata';
 import { resetWarmed } from '../work/prefetch';
 import HomeScreen from './HomeScreen';
 
 beforeEach(resetWarmed);
 
-const routes = (extra: object[] = []) => [
+const withLatest = sources.map((s) =>
+  s.id === '3asq' ? { ...s, capabilities: [...s.capabilities, 'latest' as const] } : s,
+);
+const latestPage = (items = ['ون بيس', 'قاتل الشياطين', 'هجوم العمالقة']) => ({
+  source_id: '3asq',
+  query: '',
+  page: 1,
+  items: items.map((title, i) =>
+    listing({
+      source_id: '3asq',
+      source_key: `k-${i}`,
+      title,
+      creator: null,
+      languages: ['ar'],
+      cover_id: i === items.length - 1 ? null : `c-${i}`,
+    }),
+  ),
+  next_page: 2,
+  resolved_from_url: false,
+  hidden_by_filter: 0,
+});
+const routes = (extra: object[] = [], list = sources) => [
+  { method: 'GET' as const, path: '/api/sources', body: { items: list } },
   { method: 'GET' as const, path: '/api/progress/continue', body: { items: continueItems } },
   { method: 'GET' as const, path: '/api/shelf', body: { items: shelfItems } },
   { method: 'GET' as const, path: /\/api\/reader\/units\/.+/, body: { unit: { id: 'x' } } },
@@ -67,6 +89,7 @@ describe('HomeScreen', () => {
 
   it('shows the empty state with a Search action', async () => {
     mockApi([
+      { method: 'GET', path: '/api/sources', body: { items: sources } },
       { method: 'GET', path: '/api/progress/continue', body: { items: [] } },
       { method: 'GET', path: '/api/shelf', body: { items: [] } },
     ]);
@@ -80,6 +103,7 @@ describe('HomeScreen', () => {
 
   it('shows an error with retry, in Arabic', async () => {
     mockApi([
+      { method: 'GET', path: '/api/sources', body: { items: sources } },
       { method: 'GET', path: '/api/progress/continue', status: 500, body: problem('INTERNAL', 500) },
       { method: 'GET', path: '/api/shelf', body: { items: [] } },
     ]);
@@ -93,5 +117,123 @@ describe('HomeScreen', () => {
     const { container } = mount(language, language === 'ar' ? owner : member);
     await screen.findAllByRole('link', { name: /ون بيس/ });
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  describe('New on 3asq row (E43)', () => {
+    const latest = (body: unknown = latestPage(), status = 200) => ({
+      method: 'GET' as const,
+      path: '/api/sources/3asq/latest',
+      status,
+      body,
+    });
+
+    it('shows a New on 3asq row from E43, one tile per listing, a missing cover drawn as its title', async () => {
+      const api = mockApi(routes([latest()], withLatest));
+      mount('en');
+      expect(await screen.findByRole('heading', { name: 'New on ⁨العاشق⁩' })).toBeInTheDocument();
+      const row = screen.getByRole('region', { name: 'New on ⁨العاشق⁩' });
+      expect(within(row).getAllByRole('button')).toHaveLength(3);
+      expect(within(row).getByRole('button', { name: /هجوم العمالقة/ })).toBeInTheDocument();
+      const call = api.calls.find((c) => c.path === '/api/sources/3asq/latest');
+      expect(call?.url.searchParams.get('page')).toBe('1');
+    });
+
+    it('tapping a tile resolves the listing (E22) and opens the work', async () => {
+      const api = mockApi(
+        routes(
+          [
+            latest(),
+            {
+              method: 'POST',
+              path: '/api/works/resolve',
+              body: { work_id: 'w-new', track_id: 't-new', created: true },
+            },
+          ],
+          withLatest,
+        ),
+      );
+      renderWithProviders(<HomeScreen />, {
+        route: '/',
+        path: '/',
+        language: 'en',
+        session: sessionFor(member),
+        routes: [{ path: '/works/:id', element: <p>work reached</p> }],
+      });
+      await userEvent.click(await screen.findByRole('button', { name: /قاتل الشياطين/ }));
+      expect(await screen.findByText('work reached')).toBeInTheDocument();
+      expect(api.calls.find((c) => c.path === '/api/works/resolve')?.body).toEqual({
+        source_id: '3asq',
+        source_key: 'k-1',
+        language: 'ar',
+      });
+    });
+
+    it('has no row when the source lacks the latest capability, is off, or is not working', async () => {
+      const api = mockApi(
+        routes(
+          [],
+          sources.map((s) =>
+            s.id === '3asq'
+              ? { ...s, capabilities: [...s.capabilities, 'latest' as const], status: 'unavailable' as const }
+              : s,
+          ),
+        ),
+      );
+      mount('en');
+      await screen.findByRole('heading', { name: 'Continue reading' });
+      await screen.findAllByRole('link', { name: /ون بيس/ });
+      expect(screen.queryByRole('region', { name: /New on/ })).not.toBeInTheDocument();
+      expect(api.calls.some((c) => c.path.endsWith('/latest'))).toBe(false);
+    });
+
+    it('hides the row when E43 returns nothing', async () => {
+      mockApi(routes([latest(latestPage([]))], withLatest));
+      mount('en');
+      await screen.findAllByRole('link', { name: /ون بيس/ });
+      await vi.waitFor(() =>
+        expect(screen.queryByRole('region', { name: /New on/ })).not.toBeInTheDocument(),
+      );
+      expect(screen.queryByRole('heading', { name: /New on/ })).not.toBeInTheDocument();
+    });
+
+    it('shows an error with retry that asks E43 again', async () => {
+      let n = 0;
+      const api = mockApi(
+        routes(
+          [
+            {
+              method: 'GET',
+              path: '/api/sources/3asq/latest',
+              handler: () =>
+                ++n === 1
+                  ? { status: 502, body: problem('SOURCE_UNAVAILABLE', 502) }
+                  : { status: 200, body: latestPage() },
+            },
+          ],
+          withLatest,
+        ),
+      );
+      mount('en');
+      const region = await screen.findByRole('region', { name: 'New on ⁨العاشق⁩' });
+      await userEvent.click(await within(region).findByRole('button', { name: 'Try again' }));
+      expect(await within(region).findByRole('button', { name: /ون بيس/ })).toBeInTheDocument();
+      expect(api.calls.filter((c) => c.path === '/api/sources/3asq/latest')).toHaveLength(2);
+    });
+
+    it('limits the row to LATEST_ROW_LIMIT tiles', async () => {
+      const many = Array.from({ length: 30 }, (_, i) => `عمل ${i + 1}`);
+      mockApi(routes([latest(latestPage(many))], withLatest));
+      mount('en');
+      const row = await screen.findByRole('region', { name: 'New on ⁨العاشق⁩' });
+      await within(row).findAllByRole('button');
+      expect(within(row).getAllByRole('button')).toHaveLength(20);
+    });
+
+    it.each(['ar', 'en'] as const)('passes axe with the row (%s)', async (language) => {
+      mockApi(routes([latest()], withLatest));
+      const { container } = mount(language, language === 'ar' ? owner : member);
+      await screen.findByRole('button', { name: /ون بيس/ });
+      expect(await axeViolations(container)).toEqual([]);
+    });
   });
 });

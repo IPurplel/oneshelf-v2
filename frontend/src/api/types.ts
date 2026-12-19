@@ -8,7 +8,9 @@ export type ProfileColor = 'forest' | 'olive' | 'clay' | 'sky' | 'plum' | 'sand'
 export type ContentType =
   'manga' | 'manhwa' | 'manhua' | 'comic' | 'book' | 'novel' | 'paper' | 'other' | 'unknown';
 export type Direction = 'ltr' | 'rtl' | 'vertical';
-export type Capability = 'search' | 'work' | 'catalog' | 'pages' | 'book_file';
+export type Capability = 'search' | 'work' | 'catalog' | 'pages' | 'book_file' | 'latest';
+/** link = open on the source; catalog = also list units (each opens on the source); read = pages inside OneShelf. */
+export type AccessLevel = 'link' | 'catalog' | 'read';
 export type UnitType = 'chapter' | 'one_shot' | 'special' | 'other';
 export type Availability = 'available' | 'external' | 'unavailable' | 'unknown';
 export type ReadState = 'unread' | 'partial' | 'read';
@@ -145,6 +147,8 @@ export interface SourceInfo {
   status_detail: string | null;
   rated: boolean;
   settings: Record<string, unknown>;
+  /** non-empty only for WEBTOON and Tapas: the choices of the owner-set `settings.access` (E19) */
+  access_levels: AccessLevel[];
 }
 export interface SourceList {
   items: SourceInfo[];
@@ -177,6 +181,22 @@ export interface SearchPage {
   resolved_from_url: boolean;
   /** results of this page dropped by the profile's content filter */
   hidden_by_filter: number;
+}
+
+/** E44 GET/PUT /tracks/{id}/preferences */
+export interface TrackPreferences {
+  track_id: string;
+  preferred_groups: string[];
+  /** distinct group names in the track's units, most units first */
+  groups: string[];
+}
+export interface TrackPreferencesWrite {
+  /** at most 5, each 1-80 chars after trim; order kept, duplicates dropped by the server */
+  preferred_groups: string[];
+}
+/** E45 GET/PUT /profiles/{id}/hidden-sources (owner; decision O-8) */
+export interface HiddenSources {
+  source_ids: string[];
 }
 
 export interface ResolveRequest {

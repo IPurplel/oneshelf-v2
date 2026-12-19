@@ -76,7 +76,7 @@ class HostClass:
     min_priority: Priority = Priority.VIEW  # e.g. 'report' declares BACKGROUND
 
 
-Capability = Literal["search", "work", "catalog", "pages", "book_file"]
+Capability = Literal["search", "work", "catalog", "pages", "book_file", "latest"]
 SourceErrorCode = Literal[
     "disabled",
     "robots_disallowed",
@@ -118,6 +118,9 @@ class SourceInfo:
     book_format: Literal["epub", "pdf"] | None = (
         None  # the one file format of a book-file source; None = ask book_file
     )
+    access_levels: tuple[
+        Literal["link", "catalog", "read"], ...
+    ] = ()  # non-empty: owner-set `access` setting
 
 
 @dataclass(frozen=True)
@@ -236,6 +239,10 @@ class SourceAdapter(Protocol):
         languages: Sequence[str],
         content_ratings: Sequence[str] | None = None,
     ) -> SearchResult: ...
+    def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
+        """The source's own "latest" list (INTERACTIVE by default); ``SourceError("capability")`` where absent."""
+        ...
+
     def get_work(self, source_key: str) -> WorkMeta: ...
     def list_units(
         self,
@@ -288,6 +295,10 @@ class HttpClientLike(Protocol):
         on_progress: Callable[[int, int | None], None] | None = None,
     ) -> int: ...
     def last_transport_error(self) -> str | None: ...
+    def warm_robots(self, url: str) -> None:
+        """Fetch (and cache) the robots.txt that governs ``url`` in the background at BACKGROUND priority, so
+        the first reader request to that host does not pay for it. Never raises, never blocks."""
+        ...
 
 
 class SourceRegistry(Protocol):

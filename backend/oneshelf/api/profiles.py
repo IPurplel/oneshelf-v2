@@ -1,4 +1,4 @@
-"""E3-E12 and E40-E42: setup, session, profiles, own profile and settings, owner PIN, content filter.
+"""E3-E12 and E40-E42, E45: setup, session, profiles, own profile and settings, owner PIN, content filter, hidden sources.
 
 Handlers are thin; the rules live in ``profiles/service.py``. Nothing here logs a request body.
 """
@@ -15,7 +15,9 @@ from oneshelf.api.deps import (
     client_address,
     current_session,
     get_conn,
+    get_fetcher,
     get_pin_guard,
+    get_registry,
     get_sessions,
     require_owner,
     require_profile,
@@ -23,6 +25,7 @@ from oneshelf.api.deps import (
 )
 from oneshelf.api.schemas import (
     ContentFilter,
+    HiddenSources,
     PinChange,
     Profile,
     ProfileCreate,
@@ -40,6 +43,8 @@ from oneshelf.profiles import repo, service
 from oneshelf.profiles.models import ProfileRow, SessionView
 from oneshelf.profiles.pin_guard import PinGuard
 from oneshelf.profiles.session_repo import SessionStore, count_profiles
+from oneshelf.reader.fetcher import ReaderFetcher
+from oneshelf.sources.base import SourceRegistry
 
 router = APIRouter()
 
@@ -215,3 +220,24 @@ def put_content_filter(
     conn: LazyConnection = Depends(get_conn),
 ) -> ContentFilter:
     return service.set_content_filter(conn, profile_id, data)
+
+
+@router.get("/profiles/{profile_id}/hidden-sources", response_model=HiddenSources)
+def get_hidden_sources(
+    profile_id: str, _: ProfileRow = Depends(require_owner), conn: LazyConnection = Depends(get_conn)
+) -> HiddenSources:
+    return service.get_hidden_sources(conn, profile_id)
+
+
+@router.put("/profiles/{profile_id}/hidden-sources", response_model=HiddenSources)
+def put_hidden_sources(
+    profile_id: str,
+    data: HiddenSources,
+    _: ProfileRow = Depends(require_owner),
+    conn: LazyConnection = Depends(get_conn),
+    registry: SourceRegistry = Depends(get_registry),
+    fetcher: ReaderFetcher = Depends(get_fetcher),
+) -> HiddenSources:
+    out = service.set_hidden_sources(conn, registry.ids(), profile_id, data)
+    fetcher.unit_memo.clear()  # the reader's per-unit decisions must not outlive the owner's change
+    return out

@@ -9,10 +9,12 @@ from fastapi.responses import JSONResponse
 
 from oneshelf.api import schemas
 from oneshelf.api.deps import get_conn, get_registry, require_profile
-from oneshelf.core.errors import problem_response
+from oneshelf.core.errors import ApiError, problem_response
 from oneshelf.db.connection import LazyConnection
+from oneshelf.library import shelf_repo
 from oneshelf.profiles import settings_repo
 from oneshelf.profiles.models import ProfileRow
+from oneshelf.progress import repo as progress_repo
 from oneshelf.progress import service
 from oneshelf.settings import defaults
 from oneshelf.sources.base import SourceRegistry
@@ -23,8 +25,16 @@ Conn = Annotated[LazyConnection, Depends(get_conn)]
 Profile = Annotated[ProfileRow, Depends(require_profile)]
 
 
+def _unit_visible(conn: LazyConnection, profile: ProfileRow, unit_id: str) -> None:
+    """O-8: a unit of a source the owner hid for this profile does not exist for it (404, like the reader)."""
+    source = progress_repo.unit_source(conn, unit_id)
+    if source is not None and source in settings_repo.get_hidden_sources(conn, profile.id):
+        raise ApiError(404, "NOT_FOUND", "unit not found")
+
+
 @router.get("/progress/units/{unit_id}", response_model=schemas.Progress)
 def get_unit_progress(unit_id: str, conn: Conn, profile: Profile) -> schemas.Progress:
+    _unit_visible(conn, profile, unit_id)
     return service.get(conn, profile.id, unit_id)
 
 
@@ -32,6 +42,7 @@ def get_unit_progress(unit_id: str, conn: Conn, profile: Profile) -> schemas.Pro
 def put_unit_progress(
     unit_id: str, body: schemas.ProgressWrite, conn: Conn, profile: Profile
 ) -> schemas.Progress | JSONResponse:
+    _unit_visible(conn, profile, unit_id)
     try:
         return service.write(conn, profile.id, unit_id, body)
     except service.ProgressConflict as e:
@@ -45,11 +56,14 @@ def put_unit_progress(
 
 @router.post("/progress/units/{unit_id}/read", response_model=schemas.Progress)
 def mark_unit(unit_id: str, body: schemas.MarkRead, conn: Conn, profile: Profile) -> schemas.Progress:
+    _unit_visible(conn, profile, unit_id)
     return service.mark(conn, profile.id, unit_id, body.read)
 
 
 @router.get("/progress/works/{work_id}", response_model=schemas.WorkProgress)
 def get_work_progress(work_id: str, conn: Conn, profile: Profile) -> schemas.WorkProgress:
+    if not shelf_repo.work_visible(conn, work_id, settings_repo.get_hidden_sources(conn, profile.id)):
+        raise ApiError(404, "NOT_FOUND", "work not found")
     return service.work_progress(conn, profile.id, work_id)
 
 
@@ -62,4 +76,7 @@ def continue_list(
 ) -> schemas.ContinueList:
     # 'mangadex' is the only rating scheme in phase 1: every non-NULL works.content_rating belongs to it
     allowed = settings_repo.allowed_ratings(conn, profile.id, "mangadex")
-    return schemas.ContinueList(items=service.continue_items(conn, profile.id, limit, allowed=allowed))
+    hidden = settings_repo.get_hidden_sources(conn, profile.id)  # O-8
+    return schemas.ContinueList(
+        items=service.continue_items(conn, profile.id, limit, allowed=allowed, hidden=hidden)
+    )

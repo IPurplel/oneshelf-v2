@@ -71,6 +71,7 @@ function RangeField({
   max,
   step,
   onChange,
+  format,
 }: {
   label: string;
   value: number;
@@ -78,6 +79,8 @@ function RangeField({
   max: number;
   step: number;
   onChange: (value: number) => void;
+  /** how the value is shown next to the label; default a plain number */
+  format?: (value: number) => string;
 }) {
   const { formatNumber } = useT();
   return (
@@ -85,7 +88,7 @@ function RangeField({
       <span className="flex items-baseline justify-between text-small text-text-muted">
         {label}
         <bdi dir="ltr" className="tabular-nums">
-          {formatNumber(Math.round(value * 100) / 100)}
+          {format ? format(value) : formatNumber(Math.round(value * 100) / 100)}
         </bdi>
       </span>
       <input
@@ -107,7 +110,7 @@ export function BookSettingsSheet({
   book,
   onChange,
 }: Common & { book: Book; onChange: (patch: Partial<Book>) => void }) {
-  const { t } = useT();
+  const { t, formatPercent } = useT();
   const themes = ['light', 'sepia', 'dark'] as const;
   return (
     <Sheet open={open} onClose={onClose} title={t('reader.settings.title')}>
@@ -157,6 +160,7 @@ export function BookSettingsSheet({
         min={0.8}
         max={2}
         step={0.1}
+        format={formatPercent}
         onChange={(font_scale) => onChange({ font_scale })}
       />
       <RangeField

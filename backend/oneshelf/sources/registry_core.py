@@ -24,6 +24,7 @@ from oneshelf.sources.base import (
     WorkMeta,
 )
 from oneshelf.sources.governor import check_caps
+from oneshelf.sources.http import HttpStack
 
 
 class SimpleRegistry:
@@ -104,10 +105,18 @@ class SimpleRegistry:
 
 
 class StubAdapter:
-    """Placeholder until P2b ships 3asq / Noor Book: reports unavailable and refuses every call."""
+    """Placeholder until the owning package ships a source: reports unavailable and refuses every call.
+
+    A phase-2 stub subclass sets ``info`` and ``host_classes`` and may implement ``bind_stack`` (the registry
+    builds the governed ``SourceHttp`` from ``host_classes`` and binds it; the stub keeps it only to close it).
+    """
 
     info: SourceInfo
     host_classes: tuple[HostClass, ...] = ()
+    _stack: HttpStack | None = None
+
+    def bind_stack(self, stack: HttpStack) -> None:
+        self._stack = stack
 
     def _off(self) -> SourceError:
         return SourceError("disabled", "not implemented")
@@ -119,6 +128,9 @@ class StubAdapter:
     def search(
         self, query: str, page: int, *, languages: Sequence[str], content_ratings: Sequence[str] | None = None
     ) -> SearchResult:
+        raise self._off()
+
+    def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
         raise self._off()
 
     def get_work(self, source_key: str) -> WorkMeta:
@@ -153,7 +165,9 @@ class StubAdapter:
         raise self._off()
 
     def close(self) -> None:
-        return None
+        if self._stack is not None:
+            self._stack.close()
+            self._stack = None
 
     def status(self) -> tuple[Literal["ok", "unavailable"], str | None]:
         return ("unavailable", "not implemented")

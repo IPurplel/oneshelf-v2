@@ -1,0 +1,14 @@
+# SYNTHETIC: reconstructed from the ledger's WebFetch notes (2026-12-19); replace with the home-server capture (V-5).
+User-agent: *
+Disallow: /honeypot
+
+User-agent: SemrushBot
+User-agent: AhrefsBot
+User-agent: chatgpt-user
+User-agent: claude-user
+User-agent: claude-web
+User-agent: Perplexity-User
+Disallow: /ebooks/*/downloads/*
+Disallow: /ebooks/*/text*
+
+Sitemap: https://standardebooks.org/sitemap
