@@ -1,0 +1,53 @@
+import type { ReactNode } from 'react';
+import { Link } from 'react-router';
+import { Cover } from '../../components/Cover';
+import { ProgressLine } from '../../components/ProgressLine';
+import { cx } from '../../lib/cx';
+
+interface WorkTileProps {
+  to: string;
+  title: string;
+  coverId: string | null;
+  /** muted caption under the title ("Ch. 12", "3 of 40 read") */
+  caption?: ReactNode;
+  /** 0..1: draws the 2 px progress line */
+  fraction?: number | null;
+  progressLabel?: string;
+  /** the bookmark ribbon: a work in progress (DESIGN §7 Home) */
+  ribbon?: boolean;
+  className?: string;
+  /** sits beside the title (the ⋯ menu button) */
+  action?: ReactNode;
+}
+
+/** A cover on the page with its title under it, as in a printed index: 2 px radius, hairline, no shadow (S-4). */
+export function WorkTile({
+  to,
+  title,
+  coverId,
+  caption,
+  fraction,
+  progressLabel,
+  ribbon,
+  className,
+  action,
+}: WorkTileProps) {
+  return (
+    <div className={cx('relative flex min-w-0 flex-col gap-2', className)}>
+      <Link to={to} className="flex min-w-0 flex-col gap-2 text-text no-underline">
+        <span aria-hidden="true" className="relative block">
+          <Cover coverId={coverId} title={title} size="lg" />
+          {ribbon ? <span className="absolute end-2 top-0 h-4 w-1.5 bg-accent" /> : null}
+        </span>
+        {fraction !== null && fraction !== undefined ? (
+          <ProgressLine value={fraction} label={progressLabel ?? title} />
+        ) : null}
+        <span className="line-clamp-2 font-read text-lead font-medium">
+          <bdi>{title}</bdi>
+        </span>
+        {caption ? <span className="text-caption text-text-muted">{caption}</span> : null}
+      </Link>
+      {action ? <div className="absolute end-0 top-0">{action}</div> : null}
+    </div>
+  );
+}
