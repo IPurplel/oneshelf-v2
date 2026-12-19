@@ -249,14 +249,15 @@ def test_build_registry_stub(config: Config) -> None:
     assert reg.ids() == ["fake"]
 
 
-def test_stub_adapters_report_unavailable_and_refuse() -> None:
+def test_unbound_arabic_adapters_report_unavailable_and_refuse() -> None:
+    # P2b replaced the P0 stubs; an adapter with no HTTP client bound still reports unavailable and refuses.
     from oneshelf.sources.base import SourceError
     from oneshelf.sources.noorbook import NoorBookAdapter
     from oneshelf.sources.threeasq import ThreeAsqAdapter
 
     for cls in (ThreeAsqAdapter, NoorBookAdapter):
         a = cls()
-        assert a.status() == ("unavailable", "not implemented")
+        assert a.status() == ("unavailable", "no HTTP client bound")
         with pytest.raises(SourceError) as e:
             a.get_work("x")
-        assert e.value.code == "disabled"
+        assert e.value.code in ("unavailable", "not_found")

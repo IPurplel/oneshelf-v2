@@ -166,7 +166,9 @@ class ThreeAsqAdapter:
         return None
 
     def status(self) -> tuple[Literal["ok", "unavailable"], str | None]:
-        err = self._http.last_transport_error() if self._http is not None else None
+        if self._http is None:
+            return ("unavailable", "no HTTP client bound")
+        err = self._http.last_transport_error()
         if err in ("tls", "connect"):
             return ("unavailable", err)
         return ("ok", None)

@@ -102,6 +102,8 @@ class NoorBookAdapter:
         return None
 
     def status(self) -> tuple[Literal["ok", "unavailable"], str | None]:
+        if self._http is None:
+            return ("unavailable", "no HTTP client bound")
         if self._down is not None:
             return ("unavailable", self._down[0])
         return ("ok", None)
