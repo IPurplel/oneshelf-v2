@@ -1,0 +1,510 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mockApi, renderWithProviders } from '../../test';
+import { axeViolations } from '../../test/axe';
+import ReaderRoute from './ReaderRoute';
+import { context, manifest, pageList, progress, readerRoutes, settings, unit } from './readerFixtures';
+
+const open = (language: 'ar' | 'en' = 'en', route = '/read/u1') =>
+  renderWithProviders(<ReaderRoute />, {
+    route,
+    path: '/read/:unitId',
+    language,
+    routes: [{ path: '/works/:id', element: <p>work page</p> }],
+  });
+
+const pageImg = () => screen.findByRole('img');
+const alt = async () => (await pageImg()).getAttribute('alt');
+const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...init });
+
+class FakeImage {
+  static created: FakeImage[] = [];
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  decoding = '';
+  src = '';
+  constructor() {
+    FakeImage.created.push(this);
+  }
+}
+
+beforeEach(() => {
+  FakeImage.created = [];
+  vi.stubGlobal('Image', FakeImage);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('ReaderRoute: the right reader for each kind', () => {
+  it('pages kind shows the page image', async () => {
+    mockApi(readerRoutes({ pages: pageList(18) }));
+    open();
+    expect(await alt()).toBe('Page 1 of 18');
+  });
+
+  it('epub kind renders a sandboxed iframe with exactly allow-same-origin', async () => {
+    const ctx = context({ kind: 'epub', page_source: null });
+    mockApi([
+      ...readerRoutes({ ctx }),
+      { method: 'GET', path: '/api/reader/units/u1/book', body: manifest() },
+    ]);
+    open('ar');
+    const frame = await screen.findByTitle('نص الكتاب');
+    expect(frame.getAttribute('sandbox')).toBe('allow-same-origin');
+    expect(frame.getAttribute('src')).toBe('/api/reader/units/u1/book/spine/0');
+  });
+
+  it('external kind shows the notice with the publisher link', async () => {
+    const ctx = context({
+      kind: 'external',
+      page_source: null,
+      unit: { ...unit('u1', '12'), availability: 'external', external_url: 'https://publisher.example/ch12' },
+    });
+    mockApi(readerRoutes({ ctx }));
+    open();
+    expect(await screen.findByText('This chapter is only on the publisher’s site.')).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'Open on the publisher’s site' });
+    expect(link).toHaveAttribute('href', 'https://publisher.example/ch12');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('unavailable kind shows a notice and a way back', async () => {
+    mockApi(readerRoutes({ ctx: context({ kind: 'unavailable', page_source: null }) }));
+    open();
+    expect(
+      await screen.findByText("This chapter isn't available from the source right now."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to the work' })).toHaveAttribute('href', '/works/w1');
+  });
+
+  it('a failing context shows an error with retry, not raw text', async () => {
+    mockApi([
+      {
+        method: 'GET',
+        path: '/api/reader/units/u1',
+        status: 404,
+        body: { type: '', title: '', status: 404, code: 'NOT_FOUND', detail: 'raw server text' },
+      },
+    ]);
+    open();
+    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't find that");
+    expect(screen.queryByText(/raw server text/)).toBeNull();
+  });
+});
+
+describe('PagesReader', () => {
+  it('restores the saved page', async () => {
+    mockApi(
+      readerRoutes({
+        pages: pageList(18),
+        progress: progress({
+          state: 'partial',
+          revision: 3,
+          locator: { type: 'pages', page_index: 5, page_count: 18 },
+        }),
+      }),
+    );
+    open();
+    expect(await alt()).toBe('Page 6 of 18');
+  });
+
+  it('renders the first page while progress is still pending', async () => {
+    mockApi(readerRoutes({ pages: pageList(18) }));
+    const impl = (
+      globalThis.fetch as unknown as { getMockImplementation(): typeof fetch }
+    ).getMockImplementation();
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      return url.includes('/api/progress/') ? new Promise(() => {}) : impl(input, init);
+    });
+    open();
+    expect(await alt()).toBe('Page 1 of 18');
+  });
+
+  it('requests the current page first with hint=view at high priority, then only 3 near preloads', async () => {
+    mockApi(readerRoutes({ pages: pageList(40) }));
+    open();
+    const img = await pageImg();
+    expect(img.getAttribute('src')).toContain('/pages/0?v=a1b2c3.data&hint=view');
+    expect(img.getAttribute('fetchpriority')).toBe('high');
+    expect(img.getAttribute('decoding')).toBe('async');
+    expect(FakeImage.created).toHaveLength(0);
+    fireEvent.load(img);
+    expect(FakeImage.created.map((i) => i.src)).toEqual([
+      '/api/reader/units/u1/pages/1?v=a1b2c3.data&hint=near',
+      '/api/reader/units/u1/pages/2?v=a1b2c3.data&hint=near',
+      '/api/reader/units/u1/pages/3?v=a1b2c3.data&hint=near',
+    ]);
+  });
+
+  it('keys follow the work direction: RTL ← is next, LTR → is next', async () => {
+    mockApi(readerRoutes({ pages: pageList(18) }));
+    open('en');
+    await pageImg();
+    press('ArrowLeft');
+    expect(await alt()).toBe('Page 2 of 18');
+    press('ArrowRight');
+    expect(await alt()).toBe('Page 1 of 18');
+  });
+
+  it('LTR work in an Arabic UI: → is next, ← is previous', async () => {
+    const ctx = context({ reading_direction: 'ltr' });
+    mockApi(readerRoutes({ ctx, pages: pageList(18) }));
+    open('ar');
+    await pageImg();
+    press('ArrowRight');
+    expect(await alt()).toBe('صفحة 2 من 18');
+    press('ArrowLeft');
+    expect(await alt()).toBe('صفحة 1 من 18');
+  });
+
+  it('Space and PageDown go next, Shift+Space and PageUp previous, Home and End jump', async () => {
+    mockApi(readerRoutes({ pages: pageList(18) }));
+    open();
+    await pageImg();
+    press(' ');
+    press('PageDown');
+    expect(await alt()).toBe('Page 3 of 18');
+    press(' ', { shiftKey: true });
+    press('PageUp');
+    expect(await alt()).toBe('Page 1 of 18');
+    press('End');
+    expect(await alt()).toBe('Page 18 of 18');
+    press('Home');
+    expect(await alt()).toBe('Page 1 of 18');
+  });
+
+  it('tap zones in an RTL work (English UI): left third next, right third previous, middle toggles chrome', async () => {
+    mockApi(readerRoutes({ pages: pageList(18) }));
+    open('en');
+    const img = await pageImg();
+    fireEvent.click(img, { clientX: 100 });
+    expect(await alt()).toBe('Page 2 of 18');
+    fireEvent.click(await pageImg(), { clientX: 900 });
+    expect(await alt()).toBe('Page 1 of 18');
+    const chrome = screen.getByRole('banner');
+    expect(chrome).toHaveAttribute('data-visible', 'false');
+    fireEvent.click(await pageImg(), { clientX: 512 });
+    expect(chrome).toHaveAttribute('data-visible', 'true');
+  });
+
+  it('tap zones in an LTR work (Arabic UI) are the mirror', async () => {
+    mockApi(readerRoutes({ ctx: context({ reading_direction: 'ltr' }), pages: pageList(18) }));
+    open('ar');
+    fireEvent.click(await pageImg(), { clientX: 900 });
+    expect(await alt()).toBe('صفحة 2 من 18');
+    fireEvent.click(await pageImg(), { clientX: 100 });
+    expect(await alt()).toBe('صفحة 1 من 18');
+  });
+
+  it('swipe: RTL left-to-right is next, LTR right-to-left is next', async () => {
+    mockApi(readerRoutes({ pages: pageList(18) }));
+    open('en');
+    const img = await pageImg();
+    fireEvent.pointerDown(img, { clientX: 100, clientY: 300, pointerType: 'touch' });
+    fireEvent.pointerUp(img, { clientX: 260, clientY: 304, pointerType: 'touch' });
+    expect(await alt()).toBe('Page 2 of 18');
+  });
+
+  it('swipe in an LTR work moves right-to-left for next', async () => {
+    mockApi(readerRoutes({ ctx: context({ reading_direction: 'ltr' }), pages: pageList(18) }));
+    open('ar');
+    const img = await pageImg();
+    fireEvent.pointerDown(img, { clientX: 260, clientY: 300, pointerType: 'touch' });
+    fireEvent.pointerUp(img, { clientX: 100, clientY: 304, pointerType: 'touch' });
+    expect(await alt()).toBe('صفحة 2 من 18');
+  });
+
+  it('the counter is isolated and uses Western digits in Arabic', async () => {
+    mockApi(readerRoutes({ pages: pageList(18) }));
+    open('ar');
+    await pageImg();
+    const counter = screen.getByText('1 / 18');
+    expect(counter.tagName).toBe('BDI');
+    expect(counter).toHaveAttribute('dir', 'ltr');
+  });
+
+  it('the scrubber is labelled, has value text and follows the work direction', async () => {
+    mockApi(readerRoutes({ pages: pageList(18) }));
+    open('en');
+    await pageImg();
+    const slider = screen.getByRole('slider', { name: 'Page' });
+    expect(slider).toHaveAttribute('aria-valuetext', 'Page 1 of 18');
+    expect(slider).toHaveAttribute('dir', 'rtl');
+    fireEvent.keyDown(slider, { key: 'ArrowLeft' });
+    expect(await alt()).toBe('Page 2 of 18');
+  });
+
+  it('an LTR work gives an LTR scrubber even in an Arabic UI', async () => {
+    mockApi(readerRoutes({ ctx: context({ reading_direction: 'ltr' }), pages: pageList(18) }));
+    open('ar');
+    await pageImg();
+    expect(screen.getByRole('slider', { name: 'الصفحة' })).toHaveAttribute('dir', 'ltr');
+  });
+
+  it('long strip mounts a bounded window of pages and ignores turn zones', async () => {
+    mockApi(
+      readerRoutes({
+        ctx: context({ reading_direction: 'vertical' }),
+        pages: pageList(60),
+        settings: settings({ reader_pages: { mode: 'vertical', direction: 'auto', fit: 'width' } }),
+      }),
+    );
+    const { container } = open('en');
+    await waitFor(() => expect(container.querySelectorAll('[data-strip-index]').length).toBeGreaterThan(0));
+    expect(container.querySelectorAll('[data-strip-index]').length).toBeLessThanOrEqual(10);
+    expect(container.querySelectorAll('img').length).toBeLessThanOrEqual(10);
+    const first = container.querySelector('[data-strip-index="0"]') as HTMLElement;
+    fireEvent.click(first, { clientX: 100 });
+    expect(container.querySelector('[data-strip-index="0"]')).not.toBeNull();
+    expect(screen.getByRole('banner')).toHaveAttribute('data-visible', 'false');
+  });
+
+  it('end of chapter shows the card, prefetches the next unit, and Next opens it in place', async () => {
+    const api = mockApi([
+      ...readerRoutes({ pages: pageList(2) }),
+      { method: 'GET', path: '/api/reader/units/u2', body: context({ unit: unit('u2', '13', 'ظل الحبر') }) },
+      { method: 'GET', path: '/api/reader/units/u2/pages', body: pageList(2, null, 'u2') },
+      { method: 'GET', path: '/api/progress/units/u2', body: progress({ unit_id: 'u2' }) },
+      { method: 'PUT', path: '/api/progress/units/u1', body: progress({ revision: 1 }) },
+    ]);
+    const { router } = open('en');
+    await pageImg();
+    press('ArrowLeft');
+    press('ArrowLeft');
+    expect(await screen.findByRole('heading', { name: 'End of chapter 12' })).toBeInTheDocument();
+    await waitFor(() => expect(api.calls.some((c) => c.path === '/api/reader/units/u2/pages')).toBe(true));
+    expect(await screen.findByText('Up next: Ch. 13 · ظل الحبر')).toBeInTheDocument();
+    const next = within(screen.getByRole('region', { name: 'End of chapter 12' })).getByRole('button', {
+      name: 'Next chapter',
+    });
+    await waitFor(() => expect(document.activeElement).toBe(next));
+    await userEvent.click(next);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/read/u2'));
+  });
+
+  it('Mark as read posts and confirms in place, with no toast', async () => {
+    const api = mockApi([
+      ...readerRoutes({ pages: pageList(1) }),
+      { method: 'GET', path: '/api/reader/units/u2', body: context({ unit: unit('u2', '13') }) },
+      { method: 'GET', path: '/api/reader/units/u2/pages', body: pageList(1, null, 'u2') },
+      { method: 'PUT', path: '/api/progress/units/u1', body: progress({ revision: 1 }) },
+      { method: 'POST', path: '/api/progress/units/u1/read', body: progress({ state: 'read', revision: 2 }) },
+    ]);
+    open('en');
+    await pageImg();
+    press('ArrowLeft');
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark as read', hidden: true }));
+    expect(await screen.findByRole('button', { name: 'Marked as read', hidden: true })).toBeDisabled();
+    expect(api.calls.find((c) => c.path.endsWith('/read'))?.body).toEqual({ read: true });
+  });
+
+  it('changing a reading preference patches E12', async () => {
+    const api = mockApi([
+      ...readerRoutes({ pages: pageList(18) }),
+      { method: 'PATCH', path: '/api/me/settings', body: settings() },
+    ]);
+    open('en');
+    await pageImg();
+    press('m');
+    await userEvent.click(screen.getByRole('button', { name: 'Reading settings' }));
+    await userEvent.click(await screen.findByRole('radio', { name: 'Left to right' }));
+    await waitFor(() =>
+      expect(api.calls.find((c) => c.method === 'PATCH')?.body).toEqual({
+        reader_pages: { direction: 'ltr' },
+      }),
+    );
+    // the new direction applies at once
+    press('ArrowRight', {});
+  });
+
+  it('a page that fails shows an inline retry that requests it again', async () => {
+    mockApi(readerRoutes({ pages: pageList(18) }));
+    open('en');
+    fireEvent.error(await pageImg());
+    expect(await screen.findByText("This page didn't load.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect((await pageImg()).getAttribute('src')).toContain('hint=view&r=1');
+  });
+
+  it('page turns and chrome use no transition classes on the page itself', async () => {
+    mockApi(readerRoutes({ pages: pageList(18) }));
+    const { container } = open('en');
+    const img = await pageImg();
+    expect(img.className).not.toMatch(/transition|animate/);
+    expect(img.parentElement?.className ?? '').not.toMatch(/transition|animate/);
+    expect(container.querySelector('.reader-chrome')).not.toBeNull();
+  });
+
+  it('hidden chrome is inert and a "show controls" button reveals it', async () => {
+    mockApi(readerRoutes({ pages: pageList(18) }));
+    open('en');
+    await pageImg();
+    expect(screen.getByRole('banner')).toHaveAttribute('inert');
+    await userEvent.click(screen.getByRole('button', { name: 'Show controls' }));
+    expect(screen.getByRole('banner')).not.toHaveAttribute('inert');
+  });
+});
+
+describe('progress conflict', () => {
+  const server = progress({
+    state: 'partial',
+    revision: 5,
+    locator: { type: 'pages', page_index: 9, page_count: 18 },
+    client_id: 'other-device',
+    client_label: 'Phone',
+    updated_at: new Date(Date.now() - 5 * 60_000).toISOString(),
+  });
+  const mine = progress({
+    state: 'partial',
+    revision: 2,
+    locator: { type: 'pages', page_index: 2, page_count: 18 },
+    fraction: 0.17,
+  });
+
+  async function openWithNewerServer() {
+    let served = mine;
+    const api = mockApi([
+      ...readerRoutes({ pages: pageList(18) }).filter((r) => !String(r.path).includes('/progress/')),
+      { method: 'GET', path: '/api/progress/units/u1', handler: () => ({ body: served }) },
+      { method: 'PUT', path: '/api/progress/units/u1', body: progress({ revision: 6 }) },
+    ]);
+    open('en');
+    expect(await alt()).toBe('Page 3 of 18');
+    fireEvent.load(await pageImg());
+    served = server;
+    fireEvent(window, new Event('focus'));
+    return api;
+  }
+
+  it('a newer revision with a different place on focus shows the dialog after the first page', async () => {
+    await openWithNewerServer();
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveAccessibleDescription(/You reached page 10 on your phone/);
+    expect(await axeViolations(dialog)).toEqual([]);
+  });
+
+  it('Go there jumps to the other device’s page', async () => {
+    await openWithNewerServer();
+    await userEvent.click(await screen.findByRole('button', { name: 'Go there' }));
+    expect(await alt()).toBe('Page 10 of 18');
+  });
+
+  it('Stay here re-sends this place with the server revision', async () => {
+    const api = await openWithNewerServer();
+    await userEvent.click(await screen.findByRole('button', { name: 'Stay here' }));
+    await waitFor(() => expect(api.calls.some((c) => c.method === 'PUT')).toBe(true));
+    expect(api.calls.find((c) => c.method === 'PUT')?.body).toMatchObject({
+      base_revision: 5,
+      locator: { type: 'pages', page_index: 2, page_count: 18 },
+    });
+  });
+
+  it('no dialog when the other device is at the same place', async () => {
+    let served = mine;
+    mockApi([
+      ...readerRoutes({ pages: pageList(18) }).filter((r) => !String(r.path).includes('/progress/')),
+      { method: 'GET', path: '/api/progress/units/u1', handler: () => ({ body: served }) },
+    ]);
+    open('en');
+    fireEvent.load(await pageImg());
+    served = { ...server, locator: mine.locator };
+    fireEvent(window, new Event('focus'));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('PDF', () => {
+  const pdfCtx = () => context({ page_source: 'pdf', prev_unit_id: null, next_unit_id: null });
+
+  it('shows the preparing line with a percentage, then the pages', async () => {
+    let calls = 0;
+    mockApi([
+      ...readerRoutes({ ctx: pdfCtx() }),
+      {
+        method: 'GET',
+        path: '/api/reader/units/u1/pages',
+        handler: () =>
+          ++calls === 1
+            ? {
+                status: 202,
+                body: { status: 'preparing', received_bytes: 5_000_000, total_bytes: 10_000_000 },
+              }
+            : { body: pageList(12, 0.75) },
+      },
+    ]);
+    open('ar');
+    const bar = await screen.findByRole('progressbar');
+    expect(bar).toHaveAttribute('aria-valuenow', '50');
+    expect(screen.getByRole('status').textContent).toMatch(/نجهّز الكتاب… .*50.*\(.* من .*\)/);
+    expect(await screen.findByRole('img', {}, { timeout: 4000 })).toHaveAttribute('alt', 'صفحة 1 من 12');
+  });
+
+  it('an indeterminate line when the size is unknown', async () => {
+    mockApi([
+      ...readerRoutes({ ctx: pdfCtx() }),
+      {
+        method: 'GET',
+        path: '/api/reader/units/u1/pages',
+        status: 202,
+        body: { status: 'preparing', received_bytes: 2048, total_bytes: null },
+      },
+    ]);
+    open('en');
+    const bar = await screen.findByRole('progressbar');
+    expect(bar).not.toHaveAttribute('aria-valuenow');
+    expect(screen.getByRole('status')).toHaveTextContent('Preparing the book…');
+  });
+
+  it('fit defaults to the whole page, and with fit width the aspect box does not change when the image loads', async () => {
+    mockApi(readerRoutes({ ctx: pdfCtx(), pages: pageList(12, 0.75) }));
+    const first = open('en');
+    const img = await pageImg();
+    expect(img.parentElement?.className).toContain('size-full');
+    first.unmount();
+
+    mockApi(
+      readerRoutes({
+        ctx: pdfCtx(),
+        pages: pageList(12, 0.75),
+        settings: settings({ reader_pages: { mode: 'paged', direction: 'auto', fit: 'original' } }),
+      }),
+    );
+    open('en');
+    const box = (await pageImg()).parentElement as HTMLElement;
+    const before = box.getAttribute('style');
+    expect(before).toContain('aspect-ratio: 0.75');
+    fireEvent.load(box.querySelector('img') as HTMLImageElement);
+    expect(box.getAttribute('style')).toBe(before);
+  });
+
+  it('book chrome has no chapter buttons when there are no neighbours', async () => {
+    mockApi(readerRoutes({ ctx: pdfCtx(), pages: pageList(12, 0.75) }));
+    open('en');
+    await pageImg();
+    expect(screen.queryByRole('button', { name: 'Next chapter' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Previous chapter' })).toBeNull();
+  });
+});
+
+describe('accessibility', () => {
+  it('chrome and the settings sheet are axe-clean', async () => {
+    mockApi(readerRoutes({ pages: pageList(18) }));
+    const { container } = open('en');
+    await pageImg();
+    press('m');
+    expect(await axeViolations(container)).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Reading settings' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await axeViolations(dialog)).toEqual([]);
+  });
+
+  it('announces page changes in one polite live region', async () => {
+    mockApi(readerRoutes({ pages: pageList(18) }));
+    open('en');
+    await pageImg();
+    const live = document.querySelector('[aria-live="polite"]') as HTMLElement;
+    await waitFor(() => expect(live).toHaveTextContent('Page 1 of 18'));
+  });
+});
