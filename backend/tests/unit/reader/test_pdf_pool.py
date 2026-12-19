@@ -12,7 +12,6 @@ from pathlib import Path
 import pytest
 
 from oneshelf.core.imagecheck import check_image
-from oneshelf.reader import pdf as pdf_mod
 from oneshelf.reader.pdf import PoolPdfRenderer
 from oneshelf.reader.pdf_types import PdfError, PdfRenderer
 from oneshelf.settings import defaults
