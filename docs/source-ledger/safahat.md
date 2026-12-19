@@ -1,6 +1,6 @@
 # Safahat (صفحات, Hindawi Foundation) ledger
 
-Status: **draft (phase-2 lead, 2026-12-19). Not implemented.** Robots, FAQ and one book page read from the
+Status: **adapter implemented offline (P2-3, 2026-12-19); home-server checks V-3 pending.** Robots, FAQ and one book page read from the
 cloud with WebFetch (summaries and short quotes). P2-3 step 0 (V-3) re-fetches on the home server.
 Owner decision **O-13** (book file) depends on V-3.
 
@@ -59,10 +59,40 @@ No published rate limit. v1 used 30/min, concurrency 1. One book = one page requ
 Nothing in v2 yet. v1 (2026-09-20, live): five search results with authors, work (title, author, synopsis,
 cover), both EPUB and PDF links, a 2.3 MB EPUB opened.
 
-## 6a. Fixture provenance (planned)
-`backend/tests/fixtures/sources/safahat/`: `search.html`, `book.html` copied from
-`OneShelf-Adapters/adapters/official/oneshelf.hindawi/tests/fixtures/` (book 24716913, 2026-09); a current book
-page with the sign-in text, a small EPUB fixture and robots files added by P2-3 with dates.
+## 6a. Fixture provenance
+`backend/tests/fixtures/sources/safahat/`:
+- `search.html`, `book.html`: copied unchanged from `OneShelf-Adapters/adapters/official/oneshelf.hindawi/tests/fixtures/`
+  (v1, recorded 2026-09 from safahat.org, book 24716913). Markup is the post-move `safahat.org` markup (v1 already
+  followed the hindawi.org to safahat.org redirect).
+- `book-signin.html`: **synthesized** 2026-12-19 from `book.html`: adds the sign-in text quoted in section 5
+  (`قم بتسجيل الدخول ليبدأ التحميل`) and a `.kfx` link. It is not a recording; the cloud proxy blocks the source
+  hosts. Re-record a real current page on the home server (V-3) and replace it.
+- `robots.txt`: **reconstructed** from the WebFetch summary in section 2, not a byte copy. Re-record (V-3).
+- The EPUB used in tests is generated (`tests/fixtures/epub/build.py`), never downloaded.
+
+## 6b. As built (P2-3)
+- Search: `GET /search/keyword/{quote(q, safe="")}/`, page 1 only (no pager known; a later page returns empty with
+  no request). Item id from `/books/(\d+)/`, creators = every `/contributors/` link joined with "، ". Search cover =
+  `https://downloads.hindawi.org/covers/304x406/{id}.jpg`, the pattern seen in og:image (section 5); the file itself
+  is unverified until V-3.
+- Work: `article.book .details h2`, `.author a`, `.content p` paragraphs, `og:image` (host `downloads.hindawi.org`,
+  raster only; an `.svg` cover is dropped).
+- Unit: one `one_shot`, key = book id. `available` only when `SAFAHAT_BOOK_FILES_ENABLED` and the page links
+  `https://downloads.hindawi.org/books/{id}.epub`; otherwise `external` (the book page).
+- `fetch_book`: governed GET on class `files`, body must start `PK`, else `unavailable "not an EPUB"`, file removed,
+  no retry; the unit offers no file until the next catalogue refresh. No cookie, no sign-in, no other headers.
+
+## 6c. Home-server checklist (V-3, run before flipping `SAFAHAT_BOOK_FILES_ENABLED`)
+1. `curl -sI -A "OneShelf/..." https://downloads.hindawi.org/robots.txt` and the safahat.org one: record exact
+   text and date here (replace the reconstructed `robots.txt` fixture). `/covers/` and `/books/` must be allowed.
+2. `ONESHELF_LIVE=1 uv run pytest -m live tests/live/test_live_safahat.py -s` (robots verdicts, one search, one
+   work, the unit). Check the search URL form still serves results and whether a pager exists (look for
+   `rel=next` or `?page=`; if so, extend `search`).
+3. Cookie-less GET of one `.epub` link: status, `Content-Type`, redirects, first bytes. Then
+   `ONESHELF_SAFAHAT_EPUB=1` on the same test file. `PK` = O-13 goes to the owner; anything else = leave the flag
+   False (units stay "open on Safahat").
+4. Confirm `covers/304x406/{id}.jpg` returns a JPEG for a search result id (else drop the search cover).
+5. Save a current book page as `book-signin.html` and re-run `pytest tests/unit/sources/test_safahat.py`.
 
 ## 7. Live bench numbers
 P2-8: S-8 (download time + first spine item), S-9 search.
