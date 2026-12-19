@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { ErrorState } from '../../components/ErrorState';
 import { Segmented } from '../../components/Segmented';
 import { Skeleton } from '../../components/Skeleton';
@@ -73,6 +74,9 @@ export function ReadingSettings({ isOwner }: { isOwner: boolean }) {
           }))}
         />
         <p className="text-small text-text-muted">{t('settings.reading.autoDownload.hint')}</p>
+        <Link to="/downloads" className="w-fit text-body">
+          {t('downloads.link')}
+        </Link>
       </div>
 
       <div className="flex flex-col gap-1">

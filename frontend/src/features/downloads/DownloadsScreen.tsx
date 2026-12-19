@@ -16,7 +16,6 @@ import { useSources } from '../search/hooks';
 import { Pending } from '../shelf/Pending';
 import {
   isActiveState,
-  type JobView,
   jobFraction,
   useCancelJob,
   useFileJobs,
@@ -104,7 +103,7 @@ function Section({
   id: string;
   title: string;
   jobs: FileJob[];
-  children: (job: JobView) => ReactNode;
+  children: (job: FileJob) => ReactNode;
 }) {
   if (jobs.length === 0) return null;
   return (
@@ -123,7 +122,7 @@ function Section({
   );
 }
 
-function JobRow({ job, isOwner, sourceName }: { job: JobView; isOwner: boolean; sourceName: string }) {
+function JobRow({ job, isOwner, sourceName }: { job: FileJob; isOwner: boolean; sourceName: string }) {
   const { t, formatNumber } = useT();
   const cancel = useCancelJob();
   const retry = useRetryJob();
@@ -135,8 +134,8 @@ function JobRow({ job, isOwner, sourceName }: { job: JobView; isOwner: boolean; 
     ? null
     : job.mine
       ? t('downloads.requestedByMe')
-      : job.requester_name
-        ? t('downloads.requestedBy', { name: job.requester_name })
+      : job.requested_by_name
+        ? t('downloads.requestedBy', { name: job.requested_by_name })
         : t('downloads.requestedByOther');
   const failedKey = `errors.${job.error_code}` as StringKey;
   const failedText =

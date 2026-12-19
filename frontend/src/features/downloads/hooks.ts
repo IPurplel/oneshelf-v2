@@ -6,9 +6,6 @@ import type { DownloadRequest, DownloadResult, FileJob, FileJobList, FilesSettin
 /** The poll interval of the active list (API-ASYNC-006): only while something is active. */
 export const JOBS_POLL_MS = 2000;
 
-/** E46 returns the requester's name for the owner when the server adds it (not in the frozen contract yet). */
-export type JobView = FileJob & { requester_name?: string | null };
-
 /** E46. The active list re-polls every 2 s while it holds a job and not at all otherwise; the finished list is
  * refetched when it is invalidated (after a mutation) only. */
 export function useFileJobs(scope: 'active' | 'finished', enabled = true) {

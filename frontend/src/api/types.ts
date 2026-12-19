@@ -47,6 +47,7 @@ export const ERROR_CODES = [
   'STORAGE_FULL',
   'NOT_DOWNLOADABLE',
   'IMPORT_INVALID',
+  'BACKUP_RUNNING',
   'IMPORT_TOO_LARGE',
   'NETWORK_NOT_TRUSTED',
   'HOST_NOT_ALLOWED',
@@ -144,6 +145,7 @@ export type ProfileSettingsPatch = {
   content_languages?: string[];
   reader_pages?: Partial<ProfileSettings['reader_pages']>;
   reader_book?: Partial<ProfileSettings['reader_book']>;
+  auto_download?: ProfileSettings['auto_download'];
 };
 
 export interface SourceInfo {
@@ -420,6 +422,8 @@ export interface FileJob {
   updated_at: Iso;
   /** requested by the current profile */
   mine: boolean;
+  /** The requester's profile name; sent to the owner only, null for everyone else. */
+  requested_by_name: string | null;
 }
 export interface FileJobList {
   jobs: FileJob[];

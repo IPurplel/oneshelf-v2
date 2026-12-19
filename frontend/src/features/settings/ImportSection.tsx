@@ -276,7 +276,7 @@ export function ImportSection() {
 function Failure({ error }: { error: unknown }) {
   const { t } = useT();
   const reason =
-    error instanceof ApiError && error.code === 'IMPORT_INVALID'
+    error instanceof ApiError && error.code === 'IMPORT_INVALID' && error.body?.reason
       ? t(`import.reason.${importReasonKey(error.body?.reason)}` as StringKey)
       : errorText(error, t);
   return (

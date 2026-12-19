@@ -61,7 +61,7 @@ export function useBackups() {
   });
 }
 
-/** E56 POST. A 409 means one is already running: that is the state the user asked for, not an error. */
+/** E56 POST. BACKUP_RUNNING (409) means one is already running: that is the state the user asked for, not an error. */
 export function useRunBackup() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -69,7 +69,7 @@ export function useRunBackup() {
       try {
         await api.post<BackupList>('/api/backups');
       } catch (error) {
-        if (!(error instanceof ApiError && error.status === 409)) throw error;
+        if (!(error instanceof ApiError && error.code === 'BACKUP_RUNNING')) throw error;
       }
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.backups }),

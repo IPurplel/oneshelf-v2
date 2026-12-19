@@ -89,11 +89,22 @@ describe('BackupSection', () => {
     mockApi([
       { method: 'GET', path: '/api/backups', body: backupList() },
       { method: 'GET', path: '/api/settings/files', body: filesSettings() },
-      { method: 'POST', path: '/api/backups', status: 409, body: problem('VALIDATION_FAILED', 409) },
+      { method: 'POST', path: '/api/backups', status: 409, body: problem('BACKUP_RUNNING', 409) },
     ]);
     mount();
     await userEvent.click(await screen.findByRole('button', { name: 'Back up now' }));
     await vi.waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  });
+
+  it('a 409 with another code is still an error', async () => {
+    mockApi([
+      { method: 'GET', path: '/api/backups', body: backupList() },
+      { method: 'GET', path: '/api/settings/files', body: filesSettings() },
+      { method: 'POST', path: '/api/backups', status: 409, body: problem('VALIDATION_FAILED', 409) },
+    ]);
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: 'Back up now' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 
   it('a failed last run and a missing backup disk are explained', async () => {

@@ -59,6 +59,16 @@ describe('SettingsScreen', () => {
     }
   });
 
+  it.each([
+    ['owner', owner],
+    ['member', member],
+  ])('%s gets a link to the downloads screen', async (_n, profile) => {
+    mockApi(common(['safe']));
+    mount(profile);
+    const link = await screen.findByRole('link', { name: 'Downloads' });
+    expect(link).toHaveAttribute('href', '/downloads');
+  });
+
   it('hides the owner sections from a member, who sees the filter read-only', async () => {
     mockApi(common(['safe']));
     mount(member);

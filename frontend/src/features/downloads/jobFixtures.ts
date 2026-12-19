@@ -21,5 +21,6 @@ export const job = (over: Partial<FileJob> = {}): FileJob => ({
   created_at: '2026-12-19T08:00:00Z',
   updated_at: '2026-12-19T08:00:00Z',
   mine: true,
+  requested_by_name: null,
   ...over,
 });

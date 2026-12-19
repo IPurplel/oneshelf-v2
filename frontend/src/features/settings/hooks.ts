@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import { keys } from '../../api/keys';
 import type {
-  AutoDownloadSettings,
   ContentFilter,
   HiddenSources,
   PinChange,
@@ -44,14 +43,11 @@ export function useUpdateMe() {
   });
 }
 
-/** `ProfileSettingsPatch` (frozen contract) lacks the phase-3 `auto_download` key that E12 accepts (O-20). */
-type SettingsPatch = ProfileSettingsPatch & { auto_download?: AutoDownloadSettings };
-
 /** E12: "set data from response" (plan §5.3). */
 export function useUpdateSettings() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: SettingsPatch) => api.patch<ProfileSettings>('/api/me/settings', body),
+    mutationFn: (body: ProfileSettingsPatch) => api.patch<ProfileSettings>('/api/me/settings', body),
     onSuccess: (settings) => queryClient.setQueryData(keys.meSettings, settings),
   });
 }

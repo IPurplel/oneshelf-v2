@@ -72,7 +72,7 @@ describe('DownloadsScreen', () => {
 
   it('owner sees the requester of other profiles jobs', async () => {
     api({
-      active: [{ ...job({ mine: false }), requester_name: 'Omar' } as FileJob],
+      active: [job({ mine: false, requested_by_name: 'Omar' })],
       finished: [],
     });
     mount(owner, 'en');

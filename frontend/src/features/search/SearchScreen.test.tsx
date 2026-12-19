@@ -436,7 +436,9 @@ describe('SearchScreen', () => {
         ),
       );
       mount('/search');
-      expect(await screen.findByText(/\u2068WEBTOON\u2069 and \u2068Tapas\u2069 have no search\./)).toBeInTheDocument();
+      expect(
+        await screen.findByText(/\u2068WEBTOON\u2069 and \u2068Tapas\u2069 have no search\./),
+      ).toBeInTheDocument();
       expect(screen.queryByRole('region', { name: 'Sources without search' })).not.toBeInTheDocument();
     });
 

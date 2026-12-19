@@ -65,6 +65,7 @@ const job = (over: Partial<FileJob> = {}): FileJob => ({
   created_at: '2026-12-19T08:00:00Z',
   updated_at: '2026-12-19T08:00:00Z',
   mine: true,
+  requested_by_name: null,
   ...over,
 });
 
@@ -177,6 +178,19 @@ describe('ImportSection', () => {
     (FakeXhr.all[0] as FakeXhr).finish(422, problem('IMPORT_INVALID', 422, { reason: 'encrypted' }));
     expect(await screen.findByText('The file is password-protected.')).toBeInTheDocument();
     expect(screen.queryByText(/encrypted|IMPORT_INVALID/)).not.toBeInTheDocument();
+  });
+
+  it('an IMPORT_INVALID without a reason shows the generic sentence', async () => {
+    mockApi(routes());
+    mount();
+    await pick(cbz());
+    await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    (FakeXhr.all[0] as FakeXhr).finish(422, problem('IMPORT_INVALID', 422));
+    expect(
+      await screen.findByText(
+        "This file can't be added. It may be damaged or not a supported book or comic.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it('a job that fails after the upload shows its reason too', async () => {
