@@ -1462,3 +1462,16 @@ V-1 WEBTOON robots, image hosts, episode-API lock flags, age gate (P2-1) · V-2 
 (P2-2) · V-3 Safahat `downloads.hindawi.org` robots and a cookie-less EPUB GET (P2-3) · V-4 arXiv
 `export.arxiv.org` and `arxiv.org` robots, one API query, one PDF (P2-4) · V-5 Standard Ebooks search paging and
 the EPUB link form (P2-5) · V-6 3asq `/manga/page/{p}/?m_orderby=latest` allowed by robots (P2-6).
+
+### 15.2 Phase-3 owner decisions (open; the recommended default ships until answered)
+
+Details and the reasons: `docs/plan/phase-3.md` §2. Contracts for phase 3 (module `files/`, migration `0004`,
+E46–E56, a new §8.7 "Files") are written into this document by the plan's P3-0.
+
+| # | Question | Recommended default |
+|---|---|---|
+| O-16 | Which sources may be downloaded permanently | MangaDex, Gutenberg, 3asq, Safahat (when its book files are enabled), arXiv, Standard Ebooks: yes · Noor Book: no (v1 rights `reader_cache_only`; owner may enable) · WEBTOON, Tapas: never (terms, not a setting) |
+| O-17 | Who may queue downloads | every profile, only for units it can already open; members see/cancel only their own jobs; only the owner deletes files |
+| O-18 | Who may import CBZ/EPUB/PDF files | owner only; imports appear under the source "ملفاتي · My files", hideable per profile (O-8) |
+| O-19 | Nightly backup location, time, retention | `/backup` on the 1 TB disk (default `/content/.oneshelf/backups`), 04:30 server time, 7 daily + 4 weekly, database only, sessions removed from the copy |
+| O-20 | Auto-download while reading; free-space floor | per profile, off by default (INV-8), next 1–3 chapters; downloads pause below 20 GiB free on the content disk |

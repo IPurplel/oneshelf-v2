@@ -128,6 +128,12 @@ auto-download while reading (off by default, INV-8). **Noor Book is excluded fro
 three; kill the process mid-download and restart → no half files shown (INV-16/17); an unmounted disk shows
 "unavailable", not deleted (INV-18); nightly backup restores into a scratch instance.
 
+**Plan:** `docs/plan/phase-3.md` (packages P3-0…P3-8). Downloads cover only what the reader can already open,
+through the same adapters, robots rules and host-class budgets at BACKGROUND priority; WEBTOON and Tapas are
+never downloadable (terms). Owner decisions O-16…O-20 (per-source download policy, who downloads, who imports,
+backup location/time/retention, auto-download and the free-space floor) ship on the plan's recommended defaults
+until the owner answers (ARCHITECTURE §15.2).
+
 ## Phase 4 — Follow & notifications
 
 **Scope:** per-profile follows (work + language + track); scheduled checks (~12 h with jitter,
