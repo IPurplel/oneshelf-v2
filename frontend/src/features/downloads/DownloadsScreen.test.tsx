@@ -7,7 +7,7 @@ import { sources } from '../shelf/testdata';
 import DownloadsScreen from './DownloadsScreen';
 import { job } from './jobFixtures';
 
-type Lists = { active: FileJob[]; finished: FileJob[]; paused?: boolean };
+type Lists = { active: FileJob[]; finished: FileJob[]; paused?: boolean; finishedPaused?: boolean };
 
 function api(lists: Lists, extra: object[] = []) {
   return mockApi([
@@ -17,7 +17,10 @@ function api(lists: Lists, extra: object[] = []) {
       handler: ({ url }) => ({
         body: {
           jobs: url.searchParams.get('scope') === 'active' ? lists.active : lists.finished,
-          paused: lists.paused ?? false,
+          paused:
+            url.searchParams.get('scope') === 'active'
+              ? (lists.paused ?? false)
+              : (lists.finishedPaused ?? false),
         },
       }),
     },
@@ -109,7 +112,7 @@ describe('DownloadsScreen', () => {
       { method: 'PUT', path: '/api/settings/files', body: { ...settings, downloads_paused: false } },
     ]);
     mount(owner, 'en');
-    expect(await screen.findByText('Downloads are paused by the owner.')).toBeInTheDocument();
+    expect(await screen.findByText('Downloads are paused.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Resume' }));
     await vi.waitFor(() => {
       const put = a.calls.find((c) => c.method === 'PUT' && c.path === '/api/settings/files');
@@ -171,5 +174,156 @@ describe('DownloadsScreen', () => {
     expect(await screen.findByRole('heading', { name: 'جارٍ' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'انتهى' })).toBeInTheDocument();
     expect(await axeViolations(view.container)).toEqual([]);
+  });
+});
+
+describe('DownloadsScreen fixes (phase 3 review F1)', () => {
+  it('a job that leaves the active list appears under Finished', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const lists: Lists = { active: [job({ state: 'running' })], finished: [] };
+      api(lists);
+      mount();
+      await screen.findByText('الفصل 1');
+      lists.active = [];
+      lists.finished = [job({ state: 'done' })];
+      await act(async () => {
+        vi.advanceTimersByTime(2100);
+      });
+      const heading = await screen.findByRole('heading', { name: 'Finished' });
+      const section = heading.closest('section') as HTMLElement;
+      expect(await within(section).findByText('Saved')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('the paused banner follows the active list only', async () => {
+    api({
+      active: [job()],
+      finished: [job({ id: 'j-2', state: 'done' })],
+      paused: false,
+      finishedPaused: true,
+    });
+    mount();
+    await screen.findByText('Waiting');
+    expect(screen.queryByText(/paused by the owner/)).not.toBeInTheDocument();
+  });
+
+  it('a failed import has no Retry', async () => {
+    api({
+      active: [],
+      finished: [job({ id: 'j-i', kind: 'import', state: 'failed', error_code: 'IMPORT_INVALID' })],
+    });
+    mount(owner);
+    await screen.findByText('Failed');
+    expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument();
+  });
+
+  it('a job failed with INTERNAL shows no braces', async () => {
+    api({ active: [], finished: [job({ state: 'failed', error_code: 'INTERNAL' })] });
+    const view = mount();
+    await screen.findByText('Failed');
+    expect(view.container.textContent).not.toMatch(/[{}]/);
+  });
+
+  it('ROBOTS_DISALLOWED and UNAVAILABLE name the source', async () => {
+    api({
+      active: [],
+      finished: [
+        job({ id: 'a', state: 'failed', error_code: 'ROBOTS_DISALLOWED', unit_number: '1' }),
+        job({ id: 'b', state: 'failed', error_code: 'UNAVAILABLE', unit_number: '2' }),
+      ],
+    });
+    mount(member, 'ar');
+    const rows = await screen.findAllByRole('listitem');
+    expect(rows[0]?.textContent).toContain('العاشق');
+    expect(rows[1]?.textContent).toContain('العاشق');
+    expect(rows[0]?.textContent).not.toMatch(/[{}]/);
+  });
+
+  it('a job with unit_number 12 reads الفصل 12 in Arabic and Ch. 12 in English', async () => {
+    api({ active: [job({ unit_label: '#12', unit_number: '12' })], finished: [] });
+    const ar = mount(member, 'ar');
+    expect(await screen.findByText('الفصل 12')).toBeInTheDocument();
+    ar.unmount();
+    mount(member, 'en');
+    expect(await screen.findByText('Chapter 12')).toBeInTheDocument();
+  });
+
+  it('a unit title wins and a volume is added; no number or title falls back to unit_label', async () => {
+    api({
+      active: [
+        job({ id: 'a', unit_number: '3', unit_volume: '2', unit_title: 'The Siege' }),
+        job({ id: 'b', unit_label: 'Fallback label' }),
+      ],
+      finished: [],
+    });
+    mount();
+    expect(await screen.findByText(/The Siege/)).toBeInTheDocument();
+    expect(screen.getByText(/Vol\. 2/)).toBeInTheDocument();
+    expect(screen.getByText('Fallback label')).toBeInTheDocument();
+  });
+
+  it('an imported file shows its name isolated with dir=auto', async () => {
+    api({
+      active: [],
+      finished: [job({ kind: 'import', state: 'done', work_title: 'هجوم العمالقة 3', source_id: 'local' })],
+    });
+    mount(owner);
+    const name = await screen.findByText('هجوم العمالقة 3');
+    expect(name.closest('bdi')).toHaveAttribute('dir', 'auto');
+  });
+
+  it('the local source reads ملفاتي only in Arabic', async () => {
+    api({ active: [], finished: [job({ state: 'done', source_id: 'local' })] });
+    mount(member, 'ar');
+    expect(await screen.findByText('ملفاتي')).toBeInTheDocument();
+    expect(screen.queryByText(/My files/)).not.toBeInTheDocument();
+  });
+
+  it('pages use the plural of the total in Arabic', async () => {
+    api({ active: [job({ state: 'running', pages_done: 3, pages_total: 6 })], finished: [] });
+    mount(member, 'ar');
+    expect(await screen.findByText('3 من 6 صفحات')).toBeInTheDocument();
+  });
+
+  it('after Cancel, focus moves into the moved row', async () => {
+    const lists: Lists = { active: [job({ state: 'queued' })], finished: [] };
+    api(lists, [
+      {
+        method: 'POST',
+        path: '/api/files/jobs/j-1/cancel',
+        handler: () => {
+          lists.active = [];
+          lists.finished = [job({ state: 'cancelled' })];
+          return { body: job({ state: 'cancelled' }) };
+        },
+      },
+    ]);
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: /^Cancel saving/ }));
+    const retry = await screen.findByRole('button', { name: /^Retry saving/ });
+    await vi.waitFor(() => expect(retry).toHaveFocus());
+  });
+
+  it('a finished job is announced once in a polite live region', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const lists: Lists = { active: [job({ state: 'running', unit_number: '1' })], finished: [] };
+      api(lists);
+      mount();
+      await screen.findByText('Chapter 1');
+      lists.active = [];
+      lists.finished = [job({ state: 'done', unit_number: '1' })];
+      await act(async () => {
+        vi.advanceTimersByTime(2100);
+      });
+      const live = await screen.findByTestId('live-announcer');
+      expect(live).toHaveAttribute('aria-live', 'polite');
+      await vi.waitFor(() => expect(live.textContent).toBe('Chapter 1 saved'));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

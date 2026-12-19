@@ -70,30 +70,37 @@ export function useResumeDownloads() {
 }
 
 /** E52 (one unit) */
-export function useDeleteUnitFile(trackId: string, workId: string) {
+export function useDeleteUnitFile(trackId: string, workId: string, gone = false) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (unitId: string) => api.del(`/api/files/units/${unitId}`),
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: keys.tracks.units(trackId) }),
-        queryClient.invalidateQueries({ queryKey: keys.work(workId) }),
-        queryClient.invalidateQueries({ queryKey: keys.storage }),
-      ]),
+    onSuccess: () => invalidateAfterDelete(queryClient, workId, gone, [keys.tracks.units(trackId)]),
   });
 }
 
+/** When the delete also removes the work (the last file of an imported one) the work and its units now answer
+ * 404: mark them stale without refetching, so the page can leave quietly (review S6). */
+function invalidateAfterDelete(
+  queryClient: ReturnType<typeof useQueryClient>,
+  workId: string,
+  gone: boolean,
+  extra: readonly (readonly unknown[])[],
+) {
+  const refetchType = gone ? ('none' as const) : ('active' as const);
+  return Promise.all([
+    ...extra.map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType })),
+    queryClient.invalidateQueries({ queryKey: keys.work(workId), refetchType }),
+    queryClient.invalidateQueries({ queryKey: keys.storage }),
+    ...(gone ? [queryClient.invalidateQueries({ queryKey: keys.shelfAll })] : []),
+  ]);
+}
+
 /** E53 (every file of a work) */
-export function useDeleteWorkFiles(workId: string) {
+export function useDeleteWorkFiles(workId: string, gone = false) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => api.del(`/api/files/works/${workId}`),
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['track'] }),
-        queryClient.invalidateQueries({ queryKey: keys.work(workId) }),
-        queryClient.invalidateQueries({ queryKey: keys.storage }),
-      ]),
+    onSuccess: () => invalidateAfterDelete(queryClient, workId, gone, [['track']]),
   });
 }
 

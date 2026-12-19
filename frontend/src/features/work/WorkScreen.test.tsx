@@ -831,4 +831,183 @@ describe('WorkScreen downloads (phase 3)', () => {
     expect(await screen.findByRole('button', { name: 'تنزيل الفصل 2' })).toBeInTheDocument();
     expect(await screen.findByText('في الانتظار')).toBeInTheDocument();
   });
+
+  it('the summary updates when a job finishes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let localUnits = 1;
+      let jobList: unknown[] = [job({ unit_id: 'u-op-2', state: 'running' })];
+      mockApi([
+        {
+          method: 'GET',
+          path: '/api/works/w-op',
+          handler: () => ({ body: workDetail({ tracks: [track({ local_units: localUnits })] }) }),
+        },
+        { method: 'GET', path: '/api/tracks/t-op/units', body: unitList(chapters) },
+        { method: 'GET', path: '/api/progress/works/w-op', body: wp() },
+        { method: 'GET', path: '/api/shelf/w-op', body: { entry: null } },
+        { method: 'GET', path: '/api/sources', body: { items: withPolicy('allowed') } },
+        { method: 'GET', path: '/api/me/settings', body: settings },
+        { method: 'GET', path: /\/api\/reader\/units\/.+/, body: { unit: {} } },
+        {
+          method: 'GET',
+          path: '/api/files/jobs',
+          handler: () => ({ body: { jobs: jobList, paused: false } }),
+        },
+      ]);
+      mountAs(member);
+      expect(await screen.findByText('1 of 3 chapters are on the server')).toBeInTheDocument();
+      localUnits = 2;
+      jobList = [];
+      await act(async () => {
+        vi.advanceTimersByTime(2100);
+      });
+      expect(await screen.findByText('2 of 3 chapters are on the server')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('after Enter on Download, focus stays in the row', async () => {
+    let jobList: unknown[] = [];
+    mockApi([
+      { method: 'GET', path: '/api/works/w-op', body: workDetail() },
+      { method: 'GET', path: '/api/tracks/t-op/units', body: unitList(chapters) },
+      { method: 'GET', path: '/api/progress/works/w-op', body: wp() },
+      { method: 'GET', path: '/api/shelf/w-op', body: { entry: null } },
+      { method: 'GET', path: '/api/sources', body: { items: withPolicy('allowed') } },
+      { method: 'GET', path: '/api/me/settings', body: settings },
+      { method: 'GET', path: /\/api\/reader\/units\/.+/, body: { unit: {} } },
+      { method: 'GET', path: '/api/files/jobs', handler: () => ({ body: { jobs: jobList, paused: false } }) },
+      {
+        method: 'POST',
+        path: '/api/files/downloads',
+        handler: () => {
+          jobList = [job({ unit_id: 'u-op-2', state: 'queued' })];
+          return { body: { created: jobList, skipped: [] } };
+        },
+      },
+    ]);
+    mountAs(member);
+    const button = await screen.findByRole('button', { name: 'Download chapter 2' });
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    const row = (await screen.findByRole('link', { name: /Chapter 2/ })).closest('li') as HTMLElement;
+    await vi.waitFor(() => expect(row.contains(document.activeElement)).toBe(true));
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it('a finished job is announced once on the work page', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let jobList: unknown[] = [job({ unit_id: 'u-op-1', state: 'running' })];
+      mockApi([
+        { method: 'GET', path: '/api/works/w-op', body: workDetail() },
+        {
+          method: 'GET',
+          path: '/api/tracks/t-op/units',
+          handler: () => ({
+            body: unitList(jobList.length ? chapters : [unit(1, { local: 'ready' }), unit(2), unit(3)]),
+          }),
+        },
+        { method: 'GET', path: '/api/progress/works/w-op', body: wp() },
+        { method: 'GET', path: '/api/shelf/w-op', body: { entry: null } },
+        { method: 'GET', path: '/api/sources', body: { items: withPolicy('allowed') } },
+        { method: 'GET', path: '/api/me/settings', body: settings },
+        { method: 'GET', path: /\/api\/reader\/units\/.+/, body: { unit: {} } },
+        {
+          method: 'GET',
+          path: '/api/files/jobs',
+          handler: () => ({ body: { jobs: jobList, paused: false } }),
+        },
+      ]);
+      mountAs(member);
+      await screen.findByRole('link', { name: /Chapter 1/ });
+      jobList = [];
+      await act(async () => {
+        vi.advanceTimersByTime(2100);
+      });
+      const live = await screen.findByTestId('live-announcer');
+      await vi.waitFor(() => expect(live.textContent).toBe('Chapter 1 saved'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("deleting an imported work's files navigates away to the shelf", async () => {
+    mockApi([
+      {
+        method: 'GET',
+        path: '/api/works/w-op',
+        body: workDetail({ tracks: [track({ source_id: 'local', local_units: 2 })] }),
+      },
+      {
+        method: 'GET',
+        path: '/api/tracks/t-op/units',
+        body: unitList([unit(1, { local: 'ready' }), unit(2, { local: 'ready' })]),
+      },
+      { method: 'GET', path: '/api/progress/works/w-op', body: wp() },
+      { method: 'GET', path: '/api/shelf/w-op', body: { entry: null } },
+      { method: 'GET', path: '/api/sources', body: { items: sources } },
+      { method: 'GET', path: '/api/me/settings', body: settings },
+      { method: 'GET', path: /\/api\/reader\/units\/.+/, body: { unit: {} } },
+      { method: 'GET', path: '/api/files/jobs', body: { jobs: [], paused: false } },
+      { method: 'DELETE', path: '/api/files/works/w-op', body: { deleted: 2 } },
+    ]);
+    renderWithProviders(<WorkScreen />, {
+      route: '/works/w-op',
+      path: '/works/:workId',
+      language: 'en',
+      session: sessionFor(owner),
+      routes: [{ path: '/shelf', element: <p>shelf reached</p> }],
+    });
+    await userEvent.click(await screen.findByRole('button', { name: "Delete this work's files" }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/this work are removed from My files/i)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete files' }));
+    expect(await screen.findByText('shelf reached')).toBeInTheDocument();
+  });
+
+  it('the local source reads ملفاتي and its attribution in Arabic only', async () => {
+    mockApi([
+      {
+        method: 'GET',
+        path: '/api/works/w-op',
+        body: workDetail({ tracks: [track({ source_id: 'local', local_units: 0 })] }),
+      },
+      { method: 'GET', path: '/api/tracks/t-op/units', body: unitList([unit(1)]) },
+      { method: 'GET', path: '/api/progress/works/w-op', body: wp() },
+      { method: 'GET', path: '/api/shelf/w-op', body: { entry: null } },
+      {
+        method: 'GET',
+        path: '/api/sources',
+        body: {
+          items: [
+            {
+              ...sources[0],
+              id: 'local',
+              name: 'ملفاتي · My files',
+              attribution: 'Imported files',
+              downloads: 'off',
+            },
+          ],
+        },
+      },
+      { method: 'GET', path: '/api/me/settings', body: settings },
+      { method: 'GET', path: /\/api\/reader\/units\/.+/, body: { unit: {} } },
+    ]);
+    const view = mountAs(owner, 'ar');
+    await screen.findByRole('heading', { level: 1 });
+    expect(await screen.findByText('ملفات مستوردة')).toBeInTheDocument();
+    expect(view.container.textContent).not.toMatch(/My files|Imported files/);
+  });
+
+  it("Delete this work's files is a quiet danger link on its own line", async () => {
+    setup({ units: [unit(1, { local: 'ready' }), unit(2), unit(3)], localUnits: 1 });
+    mountAs(owner);
+    const del = await screen.findByRole('button', { name: "Delete this work's files" });
+    expect(del.className).toContain('text-danger');
+    expect(del.className).not.toContain('border');
+    expect(screen.getByRole('button', { name: 'Download all' }).parentElement).not.toContainElement(del);
+  });
 });

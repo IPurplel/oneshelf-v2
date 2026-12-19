@@ -101,6 +101,8 @@ export const en = {
   'work.delete.worksBody.other':
     'The {n} saved files of this work are removed from the server now, with no trash. Your shelf and your reading progress are kept.',
   'work.delete.imported': 'It cannot be downloaded again.',
+  'work.delete.importedWork':
+    'The file and this work are removed from My files. Only uploading it again brings it back.',
   'work.delete.action.unit': 'Delete file',
   'work.delete.action.works': 'Delete files',
   'work.delete.done': 'Deleted from the server',
@@ -197,7 +199,7 @@ export const ar: { [K in keyof typeof en]: string } = {
   'work.delete.title': 'حذف الملف المحفوظ؟',
   'work.delete.worksTitle': 'حذف ملفات هذا العمل؟',
   'work.delete.unitBody':
-    'يُحذف الملف المحفوظ لـ {unit} من الخادم الآن، دون سلة محذوفات. يبقى رفّك وتقدّمك في القراءة.',
+    'يُحذف ملف {unit} المحفوظ من الخادم الآن، دون سلة محذوفات. يبقى رفّك وتقدّمك في القراءة.',
   'work.delete.worksBody.one':
     'يُحذف الملف المحفوظ الوحيد لهذا العمل من الخادم الآن، دون سلة محذوفات. يبقى رفّك وتقدّمك في القراءة.',
   'work.delete.worksBody.two':
@@ -209,6 +211,7 @@ export const ar: { [K in keyof typeof en]: string } = {
   'work.delete.worksBody.other':
     'تُحذف {n} ملف محفوظ لهذا العمل من الخادم الآن، دون سلة محذوفات. يبقى رفّك وتقدّمك في القراءة.',
   'work.delete.imported': 'لا يمكن تنزيله مرة أخرى.',
+  'work.delete.importedWork': 'يُحذف الملف وهذا العمل من «ملفاتي». لا يمكن استعادته إلا برفعه من جديد.',
   'work.delete.action.unit': 'حذف الملف',
   'work.delete.action.works': 'حذف الملفات',
   'work.delete.done': 'حُذف من الخادم',
