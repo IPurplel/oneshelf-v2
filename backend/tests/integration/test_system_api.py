@@ -6,7 +6,7 @@ from oneshelf import __version__
 from oneshelf.app import create_app
 from oneshelf.config import Config
 from oneshelf.reader.pdf import PoolPdfRenderer
-from oneshelf.reader.pdf_types import FakePdfRenderer
+from oneshelf.reader.pdf_types import FakePdfRenderer, PdfError
 from oneshelf.sources.registry_core import SimpleRegistry
 
 
@@ -97,10 +97,10 @@ def test_get_pdf_renderer_dependency(client: TestClient) -> None:
     assert get_pdf_renderer(req) is client.app.state.pdf_renderer  # type: ignore[attr-defined]
 
 
-def test_pool_pdf_renderer_stub() -> None:
+def test_pool_pdf_renderer_refuses_a_missing_file() -> None:
     import pytest
 
     r = PoolPdfRenderer(workers=1)
-    with pytest.raises(NotImplementedError, match="P3b"):
+    with pytest.raises(PdfError, match="invalid"):
         r.info(Path("x.pdf"))
     r.close()
