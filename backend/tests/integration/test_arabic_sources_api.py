@@ -183,7 +183,7 @@ def test_crawl_delay_5_is_respected_on_the_fake_clock(
         for host in ("3asq.online", "noor-book.com"):
             times = [t for t, _, _ in world.requests(host)]
             assert len(times) >= 1
-            gaps = [b - a for a, b in zip(times, times[1:])]
+            gaps = [b - a for a, b in zip(times, times[1:], strict=False)]
             assert all(g >= 5.0 - 1e-6 for g in gaps), (host, gaps)
         assert len(world.requests("3asq.online")) >= 2  # search + work page, spaced by the clock only
 
