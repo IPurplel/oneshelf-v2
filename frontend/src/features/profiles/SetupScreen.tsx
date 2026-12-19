@@ -42,6 +42,7 @@ function SetupForm({ language, onLanguage }: { language: UiLanguage; onLanguage:
   const [active, setActive] = useState<'pin' | 'confirm'>('pin');
   const [pinError, setPinError] = useState<string | null>(null);
   const [mismatch, setMismatch] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
 
   const create = useMutation({
     // E3: the PIN dialog-style error handling lives here, not in RequireProfile (review A2)
@@ -57,6 +58,8 @@ function SetupForm({ language, onLanguage }: { language: UiLanguage; onLanguage:
       if (error instanceof ApiError && error.code === 'SETUP_ALREADY_DONE') {
         queryClient.removeQueries({ queryKey: keys.session });
         navigate('/profiles', { replace: true });
+      } else {
+        setFailure(error);
       }
     },
   });
@@ -90,7 +93,9 @@ function SetupForm({ language, onLanguage }: { language: UiLanguage; onLanguage:
     };
     setPin('');
     setConfirm('');
-    create.mutate(body);
+    setFailure(null);
+    // the PIN is a variable of the mutation: reset drops it from the mutation cache once the call settles
+    create.mutate(body, { onSettled: () => create.reset() });
   };
 
   return (
@@ -205,10 +210,7 @@ function SetupForm({ language, onLanguage }: { language: UiLanguage; onLanguage:
           <code dir="ltr" className="block select-all rounded-control bg-surface-sunk p-3 text-small">
             {RESET_COMMAND}
           </code>
-          {create.isError &&
-          !(create.error instanceof ApiError && create.error.code === 'SETUP_ALREADY_DONE') ? (
-            <ErrorState error={create.error} />
-          ) : null}
+          {failure ? <ErrorState error={failure} /> : null}
           <div className="flex gap-3">
             <Button variant="quiet" onClick={() => setStep(1)}>
               {t('profiles.setup.back')}

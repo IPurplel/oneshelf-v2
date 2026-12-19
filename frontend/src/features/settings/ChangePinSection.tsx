@@ -47,6 +47,7 @@ export function ChangePinSection() {
   const [again, setAgain] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -64,13 +65,18 @@ export function ChangePinSection() {
     setCurrent('');
     setNext('');
     setAgain('');
+    setFailure(null);
     change.mutate(body, {
       onSuccess: () => setDone(true),
       onError: (error) => {
         if (error instanceof ApiError && (error.code === 'PIN_INVALID' || error.code === 'PIN_LOCKED')) {
           setProblem(errorText(error, t));
+        } else {
+          setFailure(error);
         }
       },
+      // the PINs are the mutation's variables: drop them from the mutation cache as soon as the call settles
+      onSettled: () => change.reset(),
     });
   };
 
@@ -95,13 +101,7 @@ export function ChangePinSection() {
           {problem}
         </p>
       ) : null}
-      {change.isError &&
-      !(
-        change.error instanceof ApiError &&
-        (change.error.code === 'PIN_INVALID' || change.error.code === 'PIN_LOCKED')
-      ) ? (
-        <ErrorState error={change.error} />
-      ) : null}
+      {failure ? <ErrorState error={failure} /> : null}
       {done ? (
         <p role="status" className="text-small text-success">
           {t('settings.pin.done')}

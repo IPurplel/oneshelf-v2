@@ -78,7 +78,9 @@ describe('SettingsScreen', () => {
   it('the device-local appearance control sits in its own "This device" section, not in the profile form', async () => {
     mockApi(common(['safe']));
     mount(member);
-    const device = (await screen.findByRole('heading', { name: 'This device' })).closest('section') as HTMLElement;
+    const device = (await screen.findByRole('heading', { name: 'This device' })).closest(
+      'section',
+    ) as HTMLElement;
     expect(within(device).getByRole('radiogroup', { name: 'Appearance' })).toBeInTheDocument();
     const profile = screen.getByRole('heading', { name: 'My profile' }).closest('section') as HTMLElement;
     expect(within(profile).queryByRole('radiogroup', { name: 'Appearance' })).not.toBeInTheDocument();

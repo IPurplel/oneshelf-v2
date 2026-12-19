@@ -1,7 +1,17 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { keys } from '../../api/keys';
-import { mockApi, owner, problem, renderWithProviders, sessionFor, sessionSetup } from '../../test';
+import {
+  mockApi,
+  otherPin,
+  owner,
+  problem,
+  randomPin,
+  renderWithProviders,
+  sessionFor,
+  sessionSetup,
+  toArabicIndic,
+} from '../../test';
 import { axeViolations } from '../../test/axe';
 import SetupScreen from './SetupScreen';
 
@@ -33,6 +43,7 @@ describe('SetupScreen', () => {
   });
 
   it('creates the owner with the chosen PIN and goes home', async () => {
+    const pin = randomPin();
     const api = mockApi([{ method: 'POST', path: '/api/setup', status: 201, body: sessionFor(owner) }]);
     const view = mount();
     view.queryClient.setQueryData(['shelf'], 'stale');
@@ -41,8 +52,8 @@ describe('SetupScreen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Choose 🌿' }));
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(screen.getByText('Step 2 of 2')).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText('PIN (4 to 8 digits)'), '740316');
-    await userEvent.type(screen.getByLabelText('Repeat the PIN'), '740316');
+    await userEvent.type(screen.getByLabelText('PIN (4 to 8 digits)'), pin);
+    await userEvent.type(screen.getByLabelText('Repeat the PIN'), pin);
     await userEvent.click(screen.getByRole('button', { name: 'Create profile and start' }));
     await screen.findByText('home reached');
     expect(api.calls[0]?.body).toEqual({
@@ -50,7 +61,7 @@ describe('SetupScreen', () => {
       avatar: '🌿',
       color: 'clay',
       ui_language: 'en',
-      pin: '740316',
+      pin,
     });
     expect(view.queryClient.getQueryData(['shelf'])).toBeUndefined();
     expect(view.queryClient.getQueryData(keys.session)).toEqual(sessionFor(owner));
@@ -60,14 +71,16 @@ describe('SetupScreen', () => {
     const api = mockApi([]);
     mount();
     await fillStepOne();
-    await userEvent.type(screen.getByLabelText('PIN (4 to 8 digits)'), '740316');
-    await userEvent.type(screen.getByLabelText('Repeat the PIN'), '740317');
+    const pin = randomPin();
+    await userEvent.type(screen.getByLabelText('PIN (4 to 8 digits)'), pin);
+    await userEvent.type(screen.getByLabelText('Repeat the PIN'), otherPin(pin));
     await userEvent.click(screen.getByRole('button', { name: 'Create profile and start' }));
     expect(screen.getByText("The two PINs don't match.")).toBeInTheDocument();
     expect(api.calls).toHaveLength(0);
   });
 
-  it.each(['123'])('a PIN of the wrong length (%s) blocks submit', async (pin) => {
+  it('a PIN of the wrong length blocks submit', async () => {
+    const pin = randomPin(3);
     const api = mockApi([]);
     mount();
     await fillStepOne();
@@ -84,21 +97,23 @@ describe('SetupScreen', () => {
     mount();
     await fillStepOne();
     const field = screen.getByLabelText('PIN (4 to 8 digits)');
-    await userEvent.type(field, '123456789');
-    expect(field).toHaveValue('12345678');
+    const nine = randomPin(9);
+    await userEvent.type(field, nine);
+    expect(field).toHaveValue(nine.slice(0, 8));
   });
 
   it('sends Arabic-Indic digits normalised and uses the chosen language', async () => {
     const api = mockApi([{ method: 'POST', path: '/api/setup', status: 201, body: sessionFor(owner) }]);
+    const pin = randomPin();
     mount('ar');
     await userEvent.type(screen.getByLabelText('الاسم'), 'سارة');
     await userEvent.click(screen.getByRole('button', { name: 'متابعة' }));
     expect(screen.getByText('2 من 2')).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText('الرمز (من 4 إلى 8 أرقام)'), '٧٤٠٣١٦');
-    await userEvent.type(screen.getByLabelText('أعد كتابة الرمز'), '٧٤٠٣١٦');
+    await userEvent.type(screen.getByLabelText('الرمز (من 4 إلى 8 أرقام)'), toArabicIndic(pin));
+    await userEvent.type(screen.getByLabelText('أعد كتابة الرمز'), toArabicIndic(pin));
     await userEvent.click(screen.getByRole('button', { name: 'أنشئ الملف وابدأ' }));
     await screen.findByText('home reached');
-    expect(api.calls[0]?.body).toMatchObject({ pin: '740316', ui_language: 'ar', name: 'سارة' });
+    expect(api.calls[0]?.body).toMatchObject({ pin, ui_language: 'ar', name: 'سارة' });
   });
 
   it('the language choice switches the screen at once', async () => {
@@ -111,8 +126,9 @@ describe('SetupScreen', () => {
     mockApi([{ method: 'POST', path: '/api/setup', status: 409, body: problem('SETUP_ALREADY_DONE', 409) }]);
     mount();
     await fillStepOne();
-    await userEvent.type(screen.getByLabelText('PIN (4 to 8 digits)'), '740316');
-    await userEvent.type(screen.getByLabelText('Repeat the PIN'), '740316');
+    const pin = randomPin();
+    await userEvent.type(screen.getByLabelText('PIN (4 to 8 digits)'), pin);
+    await userEvent.type(screen.getByLabelText('Repeat the PIN'), pin);
     await userEvent.click(screen.getByRole('button', { name: 'Create profile and start' }));
     await screen.findByText('picker reached');
   });

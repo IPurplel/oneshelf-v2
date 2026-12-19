@@ -1,6 +1,15 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { mockApi, owner, problem, renderWithProviders, sessionFor } from '../../test';
+import {
+  mockApi,
+  otherPin,
+  owner,
+  problem,
+  randomPin,
+  renderWithProviders,
+  sessionFor,
+  toArabicIndic,
+} from '../../test';
 import { axeViolations } from '../../test/axe';
 import { ChangePinSection } from './ChangePinSection';
 
@@ -18,7 +27,8 @@ describe('ChangePinSection', () => {
   it('a mismatch blocks the request', async () => {
     const api = mockApi([]);
     mount();
-    await fill('482915', '740316', '740317');
+    const [current, next] = [randomPin(), randomPin()];
+    await fill(current, next, otherPin(next));
     expect(screen.getByText("The two new PINs don't match.")).toBeInTheDocument();
     expect(api.calls).toHaveLength(0);
   });
@@ -26,20 +36,22 @@ describe('ChangePinSection', () => {
   it('a PIN of the wrong length blocks the request', async () => {
     const api = mockApi([]);
     mount();
-    await fill('482915', '123', '123');
+    const short = randomPin(3);
+    await fill(randomPin(), short, short);
     expect(screen.getByText('The PIN has 4 to 8 digits.')).toBeInTheDocument();
     expect(api.calls).toHaveLength(0);
   });
 
   it('sends {current_pin, new_pin} normalised, clears the fields and confirms', async () => {
+    const [current, next] = [randomPin(), randomPin()];
     const api = mockApi([{ method: 'PUT', path: '/api/me/pin', status: 204 }]);
     mount('ar');
-    await userEvent.type(screen.getByLabelText('الرمز الحالي'), '٤٨٢٩١٥');
-    await userEvent.type(screen.getByLabelText('الرمز الجديد (من 4 إلى 8 أرقام)'), '740316');
-    await userEvent.type(screen.getByLabelText('أعد كتابة الرمز الجديد'), '740316');
+    await userEvent.type(screen.getByLabelText('الرمز الحالي'), toArabicIndic(current));
+    await userEvent.type(screen.getByLabelText('الرمز الجديد (من 4 إلى 8 أرقام)'), next);
+    await userEvent.type(screen.getByLabelText('أعد كتابة الرمز الجديد'), next);
     await userEvent.click(screen.getByRole('button', { name: 'غيّر الرمز' }));
     expect(await screen.findByText('تم تغيير الرمز. ستطلب الأجهزة الأخرى الرمز الجديد.')).toBeInTheDocument();
-    expect(api.calls[0]?.body).toEqual({ current_pin: '482915', new_pin: '740316' });
+    expect(api.calls[0]?.body).toEqual({ current_pin: current, new_pin: next });
     expect(screen.getByLabelText('الرمز الحالي')).toHaveValue('');
   });
 
@@ -52,9 +64,18 @@ describe('ChangePinSection', () => {
         body: problem('PIN_INVALID', 401, { profile_id: owner.id, attempts_left: 3 }),
       },
     ]);
-    mount();
-    await fill('111111', '740316', '740316');
+    const view = mount();
+    const [current, next] = [randomPin(), randomPin()];
+    await fill(current, next, next);
     expect(await screen.findByText('Wrong PIN. 3 tries left.')).toBeInTheDocument();
+    const cached = JSON.stringify(
+      view.queryClient
+        .getMutationCache()
+        .getAll()
+        .map((m) => [m.state.variables, m.state.error]),
+    );
+    expect(cached).not.toContain(current);
+    expect(cached).not.toContain(next);
   });
 
   it('PIN_LOCKED shows the wait', async () => {
@@ -67,7 +88,8 @@ describe('ChangePinSection', () => {
       },
     ]);
     mount();
-    await fill('111111', '740316', '740316');
+    const next = randomPin();
+    await fill(randomPin(), next, next);
     expect(await screen.findByText('Too many wrong tries. Try again in 10 min.')).toBeInTheDocument();
   });
 

@@ -5,12 +5,15 @@ import { keys } from '../../api/keys';
 import {
   member,
   mockApi,
+  otherPin,
   owner,
   problem,
+  randomPin,
   renderWithProviders,
   sessionFor,
   sessionLocked,
   sessionNone,
+  toArabicIndic,
 } from '../../test';
 import { axeViolations } from '../../test/axe';
 import ProfilePickerScreen from './ProfilePickerScreen';
@@ -53,18 +56,19 @@ describe('ProfilePickerScreen', () => {
   });
 
   it('opens the PIN dialog for the owner and sends the PIN with E5', async () => {
+    const pin = randomPin();
     const api = mockApi([...base, { method: 'PUT', path: '/api/session', body: sessionFor(owner) }]);
     const view = mount('/profiles');
     await userEvent.click(await screen.findByRole('button', { name: /سارة/ }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveAccessibleName("Enter سارة's PIN");
-    await userEvent.type(screen.getByLabelText('PIN'), '482915');
+    await userEvent.type(screen.getByLabelText('PIN'), pin);
     await userEvent.keyboard('{Enter}');
     await screen.findByText('home reached');
     expect(api.calls.find((c) => c.method === 'PUT')?.body).toEqual({
       profile_id: owner.id,
       client_label: 'Desktop',
-      pin: '482915',
+      pin,
     });
     // the PIN is nowhere: not in storage, not in the URL, not in the query cache
     const everything = JSON.stringify([
@@ -79,30 +83,33 @@ describe('ProfilePickerScreen', () => {
         .getAll()
         .map((m) => [m.state.variables, m.state.data]),
     ]);
-    expect(everything).not.toContain('482915');
+    expect(everything).not.toContain(pin);
   });
 
   it('normalises Arabic-Indic digits before sending', async () => {
+    const pin = randomPin();
     const api = mockApi([...base, { method: 'PUT', path: '/api/session', body: sessionFor(owner) }]);
     mount('/profiles', 'ar');
     await userEvent.click(await screen.findByRole('button', { name: /سارة/ }));
-    await userEvent.type(await screen.findByLabelText('الرمز'), '٣٦٩٢٥٨');
+    await userEvent.type(await screen.findByLabelText('الرمز'), toArabicIndic(pin));
     await userEvent.keyboard('{Enter}');
     await screen.findByText('home reached');
-    expect(api.calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ pin: '369258' });
+    expect(api.calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ pin });
   });
 
   it('keypad buttons type digits', async () => {
+    const pin = randomPin(4);
     const api = mockApi([...base, { method: 'PUT', path: '/api/session', body: sessionFor(owner) }]);
     mount('/profiles');
     await userEvent.click(await screen.findByRole('button', { name: /سارة/ }));
-    for (const d of '1357') await userEvent.click(screen.getByRole('button', { name: d }));
+    for (const d of pin) await userEvent.click(screen.getByRole('button', { name: d }));
     await userEvent.click(screen.getByRole('button', { name: 'Unlock' }));
     await screen.findByText('home reached');
-    expect(api.calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ pin: '1357' });
+    expect(api.calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ pin });
   });
 
   it('PIN_INVALID shows the tries left and clears the field', async () => {
+    const wrong = randomPin(4);
     mockApi([
       ...base,
       {
@@ -115,13 +122,40 @@ describe('ProfilePickerScreen', () => {
     mount('/profiles');
     await userEvent.click(await screen.findByRole('button', { name: /سارة/ }));
     const field = await screen.findByLabelText('PIN');
-    await userEvent.type(field, '1111');
+    await userEvent.type(field, wrong);
     await userEvent.keyboard('{Enter}');
     expect(await screen.findByText('Wrong PIN. 2 tries left.')).toBeInTheDocument();
     expect(field).toHaveValue('');
   });
 
+  it('a failed attempt leaves no PIN in the mutation cache either', async () => {
+    const wrong = randomPin();
+    mockApi([
+      ...base,
+      {
+        method: 'PUT',
+        path: '/api/session',
+        status: 401,
+        body: problem('PIN_INVALID', 401, { profile_id: owner.id, attempts_left: 2 }),
+      },
+    ]);
+    const view = mount('/profiles');
+    await userEvent.click(await screen.findByRole('button', { name: /سارة/ }));
+    await userEvent.type(await screen.findByLabelText('PIN'), wrong);
+    await userEvent.keyboard('{Enter}');
+    expect(await screen.findByText('Wrong PIN. 2 tries left.')).toBeInTheDocument();
+    const cached = JSON.stringify(
+      view.queryClient
+        .getMutationCache()
+        .getAll()
+        .map((m) => [m.state.variables, m.state.error]),
+    );
+    expect(cached).not.toContain(wrong);
+    expect(otherPin(wrong)).not.toBe(wrong);
+  });
+
   it('PIN_LOCKED disables input and counts down', async () => {
+    const wrong = randomPin(4);
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       mockApi([
@@ -136,7 +170,7 @@ describe('ProfilePickerScreen', () => {
       mount('/profiles');
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       await user.click(await screen.findByRole('button', { name: /سارة/ }));
-      await user.type(await screen.findByLabelText('PIN'), '1111');
+      await user.type(await screen.findByLabelText('PIN'), wrong);
       await user.keyboard('{Enter}');
       const status = await screen.findByText('Too many wrong tries. Try again in 1:30.');
       expect(status.closest('[aria-live]')).toHaveAttribute('aria-live', 'polite');
