@@ -5,12 +5,22 @@ export const keys = {
   contentFilter: (profileId: string) => ['profiles', profileId, 'content-filter'] as const,
   me: ['me'] as const,
   meSettings: ['me', 'settings'] as const,
-  sources: ['sources'] as const,
+  // `keys.sources` stays the phase-1 array (prefix of the list and every `latest` key); phase 2 adds helpers.
+  // After E19 invalidate `sources.all` plus, for that source id, `['search', id]` (every search key starts there).
+  sources: Object.assign(['sources'] as const, {
+    all: ['sources'] as const,
+    latest: (sourceId: string, page: number) => ['sources', sourceId, 'latest', page] as const,
+  }),
   search: (sourceId: string, q: string, page: number, langs: string[]) =>
     ['search', sourceId, q, page, langs] as const,
   work: (workId: string) => ['work', workId] as const,
   workLanguages: (workId: string) => ['work', workId, 'languages'] as const,
   units: (trackId: string) => ['track', trackId, 'units'] as const,
+  tracks: {
+    units: (trackId: string) => ['track', trackId, 'units'] as const,
+    preferences: (trackId: string) => ['track', trackId, 'preferences'] as const,
+  },
+  hiddenSources: (profileId: string) => ['profiles', profileId, 'hidden-sources'] as const,
   shelfAll: ['shelf'] as const,
   shelf: (view: string, q: string, sort: string) => ['shelf', 'list', view, q, sort] as const,
   shelfEntry: (workId: string) => ['shelf', 'entry', workId] as const,
