@@ -160,7 +160,9 @@ def test_0002_turns_legacy_reader_defaults_into_auto_and_keeps_explicit_choices(
             "INSERT INTO profile_settings(profile_id,key,value_json,updated_at) VALUES (?,?,?,?)",
             (pid, "reader_pages", value, now()),
         )
-    conn.execute("INSERT INTO profile_settings VALUES ('p1','reader_book','{\"theme\":\"dark\"}',?)", (now(),))
+    conn.execute(
+        "INSERT INTO profile_settings VALUES ('p1','reader_book','{\"theme\":\"dark\"}',?)", (now(),)
+    )
     conn.execute("DELETE FROM schema_migrations WHERE version = 2")
     conn.commit()
     conn.close()

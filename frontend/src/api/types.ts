@@ -175,6 +175,8 @@ export interface SearchPage {
   items: Listing[];
   next_page: number | null;
   resolved_from_url: boolean;
+  /** results of this page dropped by the profile's content filter */
+  hidden_by_filter: number;
 }
 
 export interface ResolveRequest {

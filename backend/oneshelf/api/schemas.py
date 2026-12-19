@@ -244,6 +244,7 @@ class SearchPage(_Model):
     items: list[Listing]
     next_page: int | None = None
     resolved_from_url: bool = False
+    hidden_by_filter: int = 0  # results of this page dropped by the profile's content filter (4.5)
 
 
 class ResolveRequest(_Strict):

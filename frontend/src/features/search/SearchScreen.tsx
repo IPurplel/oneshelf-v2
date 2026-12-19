@@ -240,6 +240,7 @@ function SourceSection({ source, q, langs, languageName, onOpen, autoOpen }: Sec
   const failure = queries.find((query) => query.isError)?.error ?? null;
   const loading = !unavailable && queries.some((query) => query.isPending);
   const nextPage = last?.data?.next_page ?? null;
+  const hiddenByFilter = queries.reduce((n, query) => n + (query.data?.hidden_by_filter ?? 0), 0);
 
   // CATALOG_BUILDING and SOURCE_RATE_LIMITED retry by themselves after retry_after.
   const waitFor =
@@ -354,6 +355,10 @@ function SourceSection({ source, q, langs, languageName, onOpen, autoOpen }: Sec
           ))}
         </ul>
       )}
+
+      {hiddenByFilter > 0 && !failure && !unavailable && !loading ? (
+        <p className="pt-3 text-small text-text-muted">{t('search.filtered')}</p>
+      ) : null}
 
       {nextPage !== null && !failure ? (
         <div className="pt-3">

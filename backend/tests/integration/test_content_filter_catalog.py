@@ -37,6 +37,41 @@ def test_default_filter_hides_erotica_and_passes_it_upstream(
     assert fake_of(app).search_calls[-1]["content_ratings"] == ["safe", "suggestive"]
 
 
+def test_search_reports_how_many_results_the_filter_hid(
+    client: TestClient,
+    app: FastAPI,
+    conn: Any,
+    member: ProfileRow,
+    as_profile: AsProfile,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The ratings go upstream, so a source normally never returns a hidden work; the count is of the ones the
+    local re-check (4.5) still had to drop, here a source that ignores the ``content_ratings`` hint."""
+    fake = fake_of(app)
+    real = fake.search
+    monkeypatch.setattr(
+        fake, "search", lambda q, page, *, languages, content_ratings=None: real(q, page, languages=languages)
+    )
+    as_profile(client, member)
+    q = {"q": "fake"}
+    first = client.get("/api/sources/fake/search", params=q).json()
+    assert first["hidden_by_filter"] >= 1 and "fake-ecchi" not in [i["source_key"] for i in first["items"]]
+    assert (
+        client.get("/api/sources/fake/search", params=q).json()["hidden_by_filter"]
+        == first["hidden_by_filter"]
+    )
+    set_filter(conn, member.id, ["safe", "suggestive", "erotica"])
+    wide = client.get("/api/sources/fake/search", params=q).json()
+    assert wide["hidden_by_filter"] == 0 and "fake-ecchi" in [i["source_key"] for i in wide["items"]]
+
+
+def test_search_without_hidden_results_reports_zero(
+    client: TestClient, member: ProfileRow, as_profile: AsProfile
+) -> None:
+    as_profile(client, member)
+    assert client.get("/api/sources/fake/search", params={"q": "fake"}).json()["hidden_by_filter"] == 0
+
+
 def test_owner_widens_member_filter_and_owner_is_unaffected(
     client: TestClient,
     app: FastAPI,

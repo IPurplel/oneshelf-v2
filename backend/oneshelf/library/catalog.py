@@ -196,6 +196,7 @@ class CatalogService:
             page=page,
             items=self._register(conn, source_id, items),
             next_page=res.next_page,
+            hidden_by_filter=len(res.items) - len(items),
         )
         self.search_cache.put(key, out)
         return out
@@ -220,6 +221,7 @@ class CatalogService:
             items=self._register(conn, info.id, items),
             next_page=None,
             resolved_from_url=True,
+            hidden_by_filter=1 - len(items),
         )
 
     def _register(self, conn: Any, source_id: str, items: Sequence[Any]) -> list[schemas.Listing]:

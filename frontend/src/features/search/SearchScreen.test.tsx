@@ -19,6 +19,7 @@ const page = (source_id: string, items: ReturnType<typeof listing>[], extra = {}
   items,
   next_page: null,
   resolved_from_url: false,
+  hidden_by_filter: 0,
   ...extra,
 });
 const search = (id: string, body: unknown, status = 200) => ({
@@ -249,6 +250,34 @@ describe('SearchScreen', () => {
     mount(`/search?q=${encodeURIComponent('https://example.org/book/1')}`);
     expect(await screen.findByText(/isn't from a source OneShelf knows/)).toBeInTheDocument();
     expect(searchCalls(api)).toEqual([]);
+  });
+
+  it('says that some results are hidden by the profile content settings, only where the server hid some', async () => {
+    mockApi([
+      ...base(['en']),
+      search('3asq', page('3asq', [])),
+      search('noorbook', page('noorbook', [])),
+      search('gutenberg', page('gutenberg', [])),
+      search('mangadex', page('mangadex', [listing()], { hidden_by_filter: 2 })),
+    ]);
+    mount('/search?q=x');
+    expect(await screen.findByRole('button', { name: /Open Vagabond/ })).toBeInTheDocument();
+    const notes = screen.getAllByText("Some results are hidden by this profile's content settings.");
+    expect(notes).toHaveLength(1);
+    const section = notes[0]?.closest('section');
+    expect(within(section as HTMLElement).getByRole('heading', { name: 'MangaDex' })).toBeInTheDocument();
+  });
+
+  it('shows the hidden-results note even when every result was hidden, in Arabic too', async () => {
+    mockApi([
+      ...base(['ar']),
+      search('3asq', page('3asq', [])),
+      search('noorbook', page('noorbook', [])),
+      search('gutenberg', page('gutenberg', [])),
+      search('mangadex', page('mangadex', [], { hidden_by_filter: 1 })),
+    ]);
+    mount('/search?q=x', 'ar');
+    expect(await screen.findByText('بعض النتائج مخفية بإعدادات المحتوى لهذا الملف.')).toBeInTheDocument();
   });
 
   it('More loads the next page inside that section', async () => {

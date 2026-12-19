@@ -23,6 +23,7 @@ export const en = {
   'search.lang.label': 'Language',
   'search.open.error': "Couldn't open this work.",
   'search.row.open': 'Open {title}',
+  'search.filtered': "Some results are hidden by this profile's content settings.",
 } as const;
 
 export const ar: { [K in keyof typeof en]: string } = {
@@ -49,4 +50,5 @@ export const ar: { [K in keyof typeof en]: string } = {
   'search.lang.label': 'اللغة',
   'search.open.error': 'تعذّر فتح هذا العمل.',
   'search.row.open': 'افتح {title}',
+  'search.filtered': 'بعض النتائج مخفية بإعدادات المحتوى لهذا الملف.',
 };
