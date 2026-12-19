@@ -38,7 +38,7 @@ def _root(s: RootStatus) -> schemas.StorageRoot:
 
 @router.get("/storage", response_model=schemas.StorageStatus)
 def get_storage(conn: Conn, _: Owner, roots: Roots, store: Store) -> schemas.StorageStatus:
-    roots.recheck()  # four tiny marker reads; owner-only, never a reader's path
+    roots.refresh()  # four tiny marker reads; the listeners stay on the recheck thread
     files, size = content_repo.content_summary(conn)
     strays = len(store.strays) if isinstance(store, ContentStoreImpl) else 0
     return schemas.StorageStatus(

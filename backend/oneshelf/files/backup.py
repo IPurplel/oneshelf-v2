@@ -150,7 +150,7 @@ def choose_keep(
     return keep
 
 
-def prune(directory: Path, settings: FilesSettings) -> list[str]:
+def prune(directory: Path, settings: FilesSettings, *, protect: str | None = None) -> list[str]:
     items = list_backups(directory)
     entries = [(i.name, clock.from_iso(i.created_at)) for i in items]
     newest_verified = next((i.name for i in items if i.verified), None)
@@ -160,6 +160,8 @@ def prune(directory: Path, settings: FilesSettings) -> list[str]:
         keep_weekly=settings.keep_weekly,
         newest_verified=newest_verified,
     )
+    if protect is not None:  # the backup just made is never pruned, whatever the wall clock says
+        keep.add(protect)
     removed: list[str] = []
     for name, _ in entries:
         if name in keep:
@@ -227,7 +229,7 @@ def run_backup(config: Config, roots: StorageRoots, *, settings: FilesSettings |
     except BaseException:
         part.unlink(missing_ok=True)
         raise
-    prune(directory, settings)
+    prune(directory, settings, protect=name)
     return BackupItem(
         name=name,
         created_at=clock.to_iso(created),

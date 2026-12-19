@@ -239,3 +239,33 @@ def test_path_of_does_no_io(stack: Stack) -> None:
         stack.env.conn, stage(stack.store, "j"), unit_id=uid, target_rel="library/s/c.cbz", origin="download"
     )
     assert stack.store.path_of(entry) == stack.env.config.content_dir / "library/s/c.cbz"
+
+
+def test_delete_and_ensure_space_do_not_write_the_marker_of_an_unadopted_root(stack: Stack) -> None:
+    marker = stack.env.config.content_dir / defaults.ROOT_MARKER_NAME
+    assert stack.store.delete(stack.env.conn, "nope") is False
+    assert not marker.exists()
+    stack.store.ensure_space(1)
+    assert not marker.exists()
+    stack.store.staging_dir("j1")  # the first staging adopts the root
+    assert marker.exists()
+
+
+def test_recover_waits_for_a_commit_in_flight(stack: Stack) -> None:
+    import threading
+
+    done = threading.Event()
+    with stack.store._lock:
+        t = threading.Thread(
+            target=lambda: (stack.store.recover(stack.env.conn.__class__ and _fresh(stack)), done.set())
+        )
+        t.start()
+        assert not done.wait(0.3)
+    t.join(2)
+    assert done.is_set()
+
+
+def _fresh(stack: Stack):  # type: ignore[no-untyped-def]
+    from oneshelf.db.connection import connect
+
+    return connect(stack.env.config.db_path)

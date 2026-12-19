@@ -11,6 +11,7 @@ import logging
 import os
 import re
 import shutil
+import sqlite3
 import threading
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -31,6 +32,7 @@ from oneshelf.files.types import (
     RootStatus,
     StagedFile,
     StorageFull,
+    StorageUnavailable,
 )
 from oneshelf.settings import defaults
 
@@ -46,6 +48,7 @@ class ContentStoreImpl:
         self._roots = roots
         self._index = local_index
         self._journal = Journal()
+        self._lock = threading.RLock()  # commit, delete and recover never interleave
         self._strays: tuple[str, ...] = ()
         self._scan_thread: threading.Thread | None = None
         self._last_state: RootState = roots.status("content").state
@@ -75,10 +78,20 @@ class ContentStoreImpl:
     def path_of(self, entry: LocalFile) -> Path:
         return self.root / entry.rel_path
 
-    def _require_ok(self) -> None:
-        self._roots.ensure_marker("content")  # adopts a fresh root; raises StorageUnavailable otherwise
+    def _require_ok(self, *, adopt: bool = True) -> bool:
+        """True when the root is ok. ``adopt``: write the marker of a fresh root (the first staging only);
+        otherwise an unadopted root returns False and nothing is written. Raises ``StorageUnavailable``."""
+        if adopt:
+            self._roots.ensure_marker("content")  # adopts a fresh root; raises StorageUnavailable otherwise
+        else:
+            state = self._roots.check("content")
+            if state == "unavailable" or self._roots.blocked_reason is not None:
+                raise StorageUnavailable("content")
+            if state != "ok":
+                return False
         if self._index.root_state != "ok":
             self._index.set_root_state("ok")
+        return True
 
     # ---- staging and space -------------------------------------------------------------------
     def staging_dir(self, job_id: str) -> Path:
@@ -94,7 +107,7 @@ class ContentStoreImpl:
             shutil.rmtree(self._staging_root / job_id, ignore_errors=True)
 
     def ensure_space(self, need_bytes: int) -> None:
-        self._require_ok()
+        self._require_ok(adopt=False)  # the marker waits for the first staging
         free = self._roots.status("content").free_bytes
         conn = connect(self._config.db_path)
         try:
@@ -132,6 +145,12 @@ class ContentStoreImpl:
             candidate = (p.parent / f"{p.stem} ({n}){p.suffix}").as_posix()
 
     def commit(
+        self, conn: Any, staged: StagedFile, *, unit_id: str, target_rel: str, origin: Origin
+    ) -> LocalFile:
+        with self._lock:
+            return self._commit(conn, staged, unit_id=unit_id, target_rel=target_rel, origin=origin)
+
+    def _commit(
         self, conn: Any, staged: StagedFile, *, unit_id: str, target_rel: str, origin: Origin
     ) -> LocalFile:
         rel = self._check_rel(target_rel)
@@ -174,7 +193,12 @@ class ContentStoreImpl:
 
     # ---- delete ------------------------------------------------------------------------------
     def delete(self, conn: Any, unit_id: str) -> bool:
-        self._require_ok()
+        with self._lock:
+            return self._delete(conn, unit_id)
+
+    def _delete(self, conn: Any, unit_id: str) -> bool:
+        if not self._require_ok(adopt=False):
+            return False  # an unadopted root holds nothing
         entry = self._index.get(unit_id)
         if entry is None:
             return False
@@ -196,39 +220,61 @@ class ContentStoreImpl:
     # ---- recovery ----------------------------------------------------------------------------
     def recover(self, conn: Any, *, sync_strays: bool = False) -> RecoveryReport:
         """Startup (and when the disk returns). Idempotent. Does nothing unless the content root is ``ok``;
-        the stray scan is a background job unless ``sync_strays`` (tests, CLI)."""
+        the stray scan is a background job unless ``sync_strays`` (tests, CLI). One bad op never stops the
+        others or the start: an op whose unit is gone is dropped (its file stays, reported as a stray), any
+        other error leaves the op pending and is counted in ``failed``."""
+        with self._lock:
+            return self._recover(conn, sync_strays=sync_strays)
+
+    def _recover(self, conn: Any, *, sync_strays: bool) -> RecoveryReport:
         if self._roots.blocked_reason is not None or self._roots.status("content").state != "ok":
             return RecoveryReport()
-        adds = deletes = 0
+        adds = deletes = failed = 0
         requeued: list[str] = []
-        j = self._journal
         for op in content_repo.list_ops(conn):
-            target = self.root / op.rel_path
-            if op.op == "add":
-                entry = content_repo.entry_of_op(op)
-                staged = self.root / op.staged_path if op.staged_path else None
-                if staged is not None and staged.is_file():
-                    j.place(staged, target)
-                elif target.is_file() and target.stat().st_size == entry.size_bytes:
-                    pass
-                else:
-                    content_repo.drop_op(conn, op.id)
-                    content_repo.requeue_download_jobs(conn, op.unit_id)
-                    requeued.append(op.unit_id)
-                    continue
-                j.finish_add(conn, op.id, entry)
+            try:
+                outcome = self._recover_op(conn, op)
+            except sqlite3.IntegrityError:
+                log.warning("journal op %s refers to a unit that no longer exists; dropped", op.id)
+                content_repo.drop_op(conn, op.id)
+                continue
+            except Exception:
+                log.warning("journal op %s could not be recovered; left pending", op.id, exc_info=True)
+                failed += 1
+                continue
+            if outcome == "add":
                 adds += 1
-            else:
-                j.unlink(target, self.root / defaults.CONTENT_LIBRARY_DIR)
-                j.finish_delete(conn, op.id, op.unit_id, op.rel_path)
+            elif outcome == "delete":
                 deletes += 1
+            else:
+                requeued.append(op.unit_id)
         self._remove_orphan_staging(conn)
         strays: tuple[str, ...] = ()
         if sync_strays:
             strays = self.scan_strays(conn)
         else:
             self._start_background_scan()
-        return RecoveryReport(adds, deletes, tuple(requeued), strays)
+        return RecoveryReport(adds, deletes, tuple(requeued), strays, failed)
+
+    def _recover_op(self, conn: Any, op: Any) -> str:
+        j = self._journal
+        target = self.root / op.rel_path
+        if op.op == "add":
+            entry = content_repo.entry_of_op(op)
+            staged = self.root / op.staged_path if op.staged_path else None
+            if staged is not None and staged.is_file():
+                j.place(staged, target)
+            elif target.is_file() and target.stat().st_size == entry.size_bytes:
+                pass
+            else:
+                content_repo.drop_op(conn, op.id)
+                content_repo.requeue_download_jobs(conn, op.unit_id)
+                return "requeued"
+            j.finish_add(conn, op.id, entry)
+            return "add"
+        j.unlink(target, self.root / defaults.CONTENT_LIBRARY_DIR)
+        j.finish_delete(conn, op.id, op.unit_id, op.rel_path)
+        return "delete"
 
     def _remove_orphan_staging(self, conn: Any) -> None:
         try:
