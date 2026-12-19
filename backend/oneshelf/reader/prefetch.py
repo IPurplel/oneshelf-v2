@@ -24,6 +24,12 @@ class Job:
     then_pages: tuple[int, ...] = ()  # kind "descriptor": pages to schedule (same priority) once it is stored
 
 
+def _windowed(unit: UnitRef) -> bool:
+    """PDF pages are rendered, local CBZ pages read from disk: both are fetched on demand within a window instead of
+    queueing the whole unit (a 300-page volume must not fill the RAM tier behind the page on screen)."""
+    return unit.page_source == "pdf" or unit.local is not None
+
+
 def on_context(unit: UnitRef, kind: str) -> list[Job]:
     """E29: descriptor + first pages (images), or the book file (+ spine 0 once present)."""
     p = Priority.PREFETCH
@@ -42,7 +48,7 @@ def on_page_list(
     unit: UnitRef, desc: PageDescriptor, cached: Set[int], next_unit: UnitRef | None
 ) -> list[Job]:
     n = desc.count
-    if unit.page_source == "pdf":
+    if _windowed(unit):
         n = min(n, defaults.PDF_AHEAD_PAGES)
     jobs = [Job("page", unit, Priority.AHEAD, i, unit.unit_id) for i in range(n) if i not in cached]
     if next_unit is not None and unit.page_source == "images":
@@ -57,12 +63,12 @@ def on_view(unit: UnitRef, desc: PageDescriptor, index: int, cached: Set[int]) -
     near_idx = [index + d for d in range(1, defaults.READER_NEAR_PAGES + 1)] + [index - 1]
     near = [i for i in near_idx if 0 <= i < n and i not in cached]
     jobs = [Job("page", unit, Priority.NEAR, i, unit.unit_id) for i in near]
-    if unit.page_source == "pdf":
+    if _windowed(unit):
         ahead_range = range(index + defaults.READER_NEAR_PAGES + 1, min(n, index + defaults.PDF_AHEAD_PAGES))
     else:
         ahead_range = range(index + defaults.READER_NEAR_PAGES + 1, n)
     ahead = [i for i in ahead_range if i not in cached]
-    if unit.page_source != "pdf":  # wrap round: pages before k last (the reader may have jumped ahead)
+    if not _windowed(unit):  # wrap round: pages before k last (the reader may have jumped ahead)
         ahead += [i for i in range(0, max(index - 1, 0)) if i not in cached]
     jobs.extend(Job("page", unit, Priority.AHEAD, i, unit.unit_id) for i in ahead)
     return jobs
