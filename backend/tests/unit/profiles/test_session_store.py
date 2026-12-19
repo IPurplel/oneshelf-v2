@@ -247,3 +247,51 @@ def test_flusher_thread_flushes_and_stops(db: Path) -> None:
         threading.Event().wait(0.05)
     s.stop()
     assert got == clock.to_iso(T0 + timedelta(seconds=30))
+
+
+def _set_pin_verified(db: Path, iso: str) -> None:
+    c = connect(db)
+    c.execute("UPDATE sessions SET pin_verified_at = ? WHERE token_hash = ?", (iso, hash_token("tok")))
+    c.close()
+
+
+def test_idle_owner_can_unlock_again_after_pin_reentry(db: Path, counted: tuple) -> None:  # type: ignore[type-arg]
+    factory, _ = counted
+    th, _, _ = seed(db, owner_pin_verified=clock.to_iso(T0))
+    now = FakeNow()
+    s = store(db, now)
+    v = s.resolve("tok", factory)
+    assert v is not None and s.is_unlocked(v)
+    now.advance(defaults.OWNER_PIN_IDLE_S + 60)
+    v = s.resolve("tok", factory)
+    assert v is not None and not s.is_unlocked(v)
+    _set_pin_verified(db, clock.to_iso(now.t))  # what E5 does; no last_seen_at write
+    s.invalidate(th)
+    v = s.resolve("tok", factory)
+    assert v is not None and s.is_unlocked(v)
+    assert clock.from_iso(v.last_seen_at) >= now.t  # the overlaid activity is never older than the PIN entry
+    now.advance(30)
+    v = s.resolve("tok", factory)
+    assert v is not None and s.is_unlocked(v)  # and activity was recorded, so it stays unlocked
+
+
+def test_stale_pin_verification_still_locks(db: Path, counted: tuple) -> None:  # type: ignore[type-arg]
+    factory, _ = counted
+    seed(db, owner_pin_verified=clock.to_iso(T0))
+    now = FakeNow()
+    now.advance(defaults.OWNER_PIN_IDLE_S + 60)
+    v = store(db, now).resolve("tok", factory)
+    assert v is not None and not store(db, now).is_unlocked(v)
+
+
+def test_default_clock_follows_clock_now(db: Path, counted: tuple, monkeypatch: pytest.MonkeyPatch) -> None:  # type: ignore[type-arg]
+    factory, _ = counted
+    seed(db, owner_pin_verified=clock.to_iso(T0))
+    fake = FakeNow()
+    monkeypatch.setattr(clock, "now", fake)
+    s = SessionStore(db)  # no explicit now
+    v = s.resolve("tok", factory)
+    assert v is not None and s.is_unlocked(v)
+    fake.advance(defaults.OWNER_PIN_IDLE_S + 60)
+    v = s.resolve("tok", factory)
+    assert v is not None and not s.is_unlocked(v)

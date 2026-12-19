@@ -70,6 +70,14 @@ def flush_activity(conn: Any, touches: Mapping[str, str]) -> None:
         )
 
 
+def _last_activity(view: SessionView) -> datetime:
+    """Latest of last_seen_at and pin_verified_at: entering the PIN counts as activity (M1)."""
+    seen = clock.from_iso(view.last_seen_at)
+    if view.pin_verified_at is None:
+        return seen
+    return max(seen, clock.from_iso(view.pin_verified_at))
+
+
 @dataclass
 class _Memo:
     view: SessionView
@@ -81,12 +89,12 @@ class SessionStore:
         self,
         db_path: Path,
         *,
-        now: Callable[[], datetime] = clock.now,
+        now: Callable[[], datetime] | None = None,
         memo_ttl_s: float = defaults.SESSION_MEMO_TTL_S,
         flush_every_s: float = defaults.SESSION_TOUCH_INTERVAL_S,
     ) -> None:
         self._db_path = db_path
-        self._now = now
+        self._now: Callable[[], datetime] = now or (lambda: clock.now())  # late-bound: tests patch clock.now
         self._ttl = memo_ttl_s
         self._flush_every = flush_every_s
         self._lock = threading.Lock()
@@ -119,7 +127,7 @@ class SessionStore:
                 self._memo[th] = _Memo(view, now)
         with self._lock:
             prev = self._activity.get(th)
-            db_seen = clock.from_iso(view.last_seen_at)
+            db_seen = _last_activity(view)
             last = db_seen if prev is None or db_seen > prev else prev
             out = replace(view, last_seen_at=clock.to_iso(last))
             if self._unlocked(out, now):
@@ -132,7 +140,7 @@ class SessionStore:
             return True
         if view.pin_verified_at is None:
             return False
-        idle = (now - clock.from_iso(view.last_seen_at)).total_seconds()
+        idle = (now - _last_activity(view)).total_seconds()
         return idle <= defaults.OWNER_PIN_IDLE_S
 
     def is_unlocked(self, view: SessionView) -> bool:
