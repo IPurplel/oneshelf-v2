@@ -33,6 +33,7 @@ from oneshelf.sources.base import (
     UnitMeta,
     WorkMeta,
 )
+from oneshelf.sources.http import HttpStack
 
 ORIGIN = "https://www.noor-book.com"
 _HOST = "www.noor-book.com"
@@ -84,6 +85,7 @@ class NoorBookAdapter:
             rating_scheme=None,
         )
         self._http = http
+        self._stack: HttpStack | None = None
         self._clock = clock
         self._down: tuple[str, float] | None = None
         self._no_pdf: set[str] = set()
@@ -98,8 +100,15 @@ class NoorBookAdapter:
         if settings:
             raise ValueError("Noor Book has no settings")
 
+    def bind_stack(self, stack: HttpStack) -> None:
+        """Bind a registry-built stack and own its connection pool (released by ``close``)."""
+        self._stack = stack
+        self._http = stack.http
+
     def close(self) -> None:
-        return None
+        if self._stack is not None:
+            self._stack.close()
+            self._stack = None
 
     def status(self) -> tuple[Literal["ok", "unavailable"], str | None]:
         if self._http is None:

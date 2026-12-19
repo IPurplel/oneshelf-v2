@@ -256,6 +256,9 @@ def test_s4_view_beats_a_prefetch_only_queue(
 
     s = seed("fake-long", "ar")
     u = s.units[1]
+    # FastAPI builds each route's dependency state lazily on its first request (~20-30 ms on the merged app):
+    # pay that outside the timed region so the bound measures queue priority, not cold-start.
+    signed_in.get("/api/reader/units/no-such-unit/pages/0?hint=view")
     ref = UnitRef(u.id, "fake", u.source_key, "orig")
     f = fetcher_of(signed_in)
     f.descriptor(ref, Priority.VIEW)

@@ -32,6 +32,7 @@ from oneshelf.sources.base import (
     UnitMeta,
     WorkMeta,
 )
+from oneshelf.sources.http import HttpStack
 
 ORIGIN = "https://3asq.online"
 _HOST = "3asq.online"
@@ -147,6 +148,7 @@ class ThreeAsqAdapter:
     def __init__(self, http: HttpClientLike | None = None) -> None:
         self.host_classes: tuple[HostClass, ...] = host_classes_from_defaults()
         self._http = http
+        self._stack: HttpStack | None = None
 
     def bind_http(self, http: HttpClientLike) -> None:
         """The registry builds ``SourceHttp`` from ``self.host_classes`` and binds it here."""
@@ -162,8 +164,15 @@ class ThreeAsqAdapter:
         if settings:
             raise ValueError("3asq has no settings")
 
+    def bind_stack(self, stack: HttpStack) -> None:
+        """Bind a registry-built stack and own its connection pool (released by ``close``)."""
+        self._stack = stack
+        self._http = stack.http
+
     def close(self) -> None:
-        return None
+        if self._stack is not None:
+            self._stack.close()
+            self._stack = None
 
     def status(self) -> tuple[Literal["ok", "unavailable"], str | None]:
         if self._http is None:
