@@ -153,6 +153,7 @@ MANGADEX_CLASSES: dict[str, dict[str, object]] = {
 MANGADEX_FEED_PAGE = 500
 ATHOME_BASEURL_TTL_S = 600
 ATHOME_REPORT_QUEUE_MAX = 200
+BOOK_REF_TTL_S = 600  # a source's FileRef (download link) is reused by classify and the download job
 
 GUTENBERG_CLASSES: dict[str, dict[str, object]] = {
     "gutenberg": {"rate_per_s": 0.5, "burst": 1, "concurrency": 1},

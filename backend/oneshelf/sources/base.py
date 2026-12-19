@@ -115,6 +115,9 @@ class SourceInfo:
     default_settings: Mapping[str, Any]
     rating_scheme: str | None = None  # key into ContentFilter: 'mangadex'; None = unrated
     progressive_catalog: bool = False  # True: list_units reports batches through `progress` (3asq)
+    book_format: Literal["epub", "pdf"] | None = (
+        None  # the one file format of a book-file source; None = ask book_file
+    )
 
 
 @dataclass(frozen=True)

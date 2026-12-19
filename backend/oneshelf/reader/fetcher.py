@@ -28,7 +28,15 @@ from oneshelf.reader.pages import TtlMemo
 from oneshelf.reader.pdf_types import PdfError, PdfInfo, PdfRenderer
 from oneshelf.reader.verify import Verifier
 from oneshelf.settings import defaults
-from oneshelf.sources.base import RESERVED_FOR, PageDescriptor, Priority, SourceError, SourceRegistry, Ticket
+from oneshelf.sources.base import (
+    RESERVED_FOR,
+    FileRef,
+    PageDescriptor,
+    Priority,
+    SourceError,
+    SourceRegistry,
+    Ticket,
+)
 
 if TYPE_CHECKING:
     from oneshelf.reader.prefetch import Job
@@ -152,6 +160,8 @@ class ReaderFetcher:
         self.verifier = Verifier(caches)
         self.epub = EpubStore(caches)
         self.unit_memo: TtlMemo[Any] = TtlMemo(defaults.PAGE_UNIT_MEMO_TTL_S, clock)
+        self._book_refs: TtlMemo[FileRef] = TtlMemo(defaults.BOOK_REF_TTL_S, clock)
+        self._book_ref_locks: dict[str, threading.Lock] = {}
         self._clock = clock
         self._cv = threading.Condition()
         self._tasks: dict[str, _Task] = {}
@@ -367,11 +377,27 @@ class ReaderFetcher:
             return BookState("failed", error=err)
         return BookState("absent")
 
+    def book_ref(self, unit: UnitRef) -> FileRef:
+        """The source's FileRef for ``unit``: one ``book_file()`` call per unit per ``BOOK_REF_TTL_S``, shared by the
+        classification of a cold open and the download job (single-flight per unit)."""
+        hit = self._book_refs.get(unit.unit_id)
+        if hit is not None:
+            return hit
+        with self._cv:
+            lock = self._book_ref_locks.setdefault(unit.unit_id, threading.Lock())
+        with lock:
+            hit = self._book_refs.get(unit.unit_id)
+            if hit is not None:
+                return hit
+            ref = self.registry.get(unit.source_id).book_file(unit.unit_key)
+            self._book_refs.put(unit.unit_id, ref)
+            return ref
+
     def _run_book(self, t: _Task) -> None:
         unit = t.unit
         adapter = self.registry.get(unit.source_id)
         try:
-            ref = adapter.book_file(unit.unit_key)
+            ref = self.book_ref(unit)
             max_bytes = defaults.PDF_MAX_BYTES if ref.format == "pdf" else defaults.BOOK_MAX_BYTES
             dest = self.caches.books.path_for_new(book_key(unit))
             t.dest, t.total = dest, ref.size_hint
@@ -381,6 +407,7 @@ class ReaderFetcher:
                 self.caches.books.put_file(book_key(unit), dest, media)
             except BaseException:
                 dest.unlink(missing_ok=True)
+                self._book_refs.pop(unit.unit_id)  # the link may be stale: the next attempt asks again
                 raise
         except BaseException as e:
             with self._cv:

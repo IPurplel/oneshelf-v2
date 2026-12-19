@@ -83,6 +83,7 @@ class NoorBookAdapter:
             attribution="Noor Book",
             default_settings=defaults.SOURCE_DEFAULT_SETTINGS["noorbook"],
             rating_scheme=None,
+            book_format="pdf",
         )
         self._http = http
         self._stack: HttpStack | None = None

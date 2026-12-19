@@ -34,6 +34,10 @@ class TtlMemo(Generic[T]):  # noqa: UP046  (kept simple for readability)
                 self._data.clear()
             self._data[key] = (self._clock() + self._ttl, value)
 
+    def pop(self, key: object) -> None:
+        with self._lock:
+            self._data.pop(key, None)
+
     def clear(self) -> None:
         with self._lock:
             self._data.clear()

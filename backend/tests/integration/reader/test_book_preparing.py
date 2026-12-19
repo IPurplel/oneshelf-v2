@@ -3,10 +3,12 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 
+import pytest
 from fastapi.testclient import TestClient
 
 from oneshelf.reader.pdf_types import FAKE_PDF_ASPECTS, FakePdfRenderer, PdfError
 from oneshelf.settings import defaults
+from oneshelf.sources.base import FileRef
 from oneshelf.sources.fake import FakeAdapter
 from tests.integration.reader.conftest import Seeded
 
@@ -182,3 +184,50 @@ def test_pages_of_a_book_unit_and_book_of_a_manga_unit_are_not_readable(
     m = seed("fake-manga").unit("fm-1").id
     assert signed_in.get(f"/api/reader/units/{b}/pages").json()["code"] == "UNIT_NOT_READABLE"
     assert signed_in.get(f"/api/reader/units/{m}/book").json()["code"] == "UNIT_NOT_READABLE"
+
+
+def test_cold_open_asks_the_source_for_the_book_file_once(
+    signed_in: TestClient, seed: Callable[..., Seeded], fake: FakeAdapter
+) -> None:
+    """Review M3: E29 (classify) + the download job + E32/E33 share one book_file() call."""
+    uid = seed("fake-book").units[0].id
+    assert signed_in.get(f"/api/reader/units/{uid}").status_code == 200
+    status, man = until_ready(signed_in, f"/api/reader/units/{uid}/book")
+    assert status == 200
+    signed_in.get(man["spine"][0]["url"])
+    assert signed_in.app.state.fetcher.wait_idle(10)  # type: ignore[attr-defined]
+    assert count(fake, "book_file") == 1
+
+
+def test_context_never_asks_the_source_on_the_request_thread_for_a_declared_format(
+    signed_in: TestClient, seed: Callable[..., Seeded], fake: FakeAdapter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A source that declares ``book_format`` is classified without a network call on the request thread."""
+    import dataclasses
+    import threading
+
+    uid = seed("fake-book").units[0].id
+    monkeypatch.setattr(fake, "info", dataclasses.replace(fake.info, book_format="epub"))
+    threads: list[str] = []
+    real = fake.book_file
+
+    def spy(unit_key: str) -> FileRef:
+        threads.append(threading.current_thread().name)
+        return real(unit_key)
+
+    monkeypatch.setattr(fake, "book_file", spy)
+    r = signed_in.get(f"/api/reader/units/{uid}")
+    assert r.status_code == 200 and r.json()["kind"] == "epub"
+    assert signed_in.app.state.fetcher.wait_idle(10)  # type: ignore[attr-defined]
+    assert threads and all(n.startswith("reader-fetch-") for n in threads)  # only the download job asked
+
+
+def test_context_with_a_failing_book_file_is_unavailable_not_an_error(
+    signed_in: TestClient, seed: Callable[..., Seeded], fake: FakeAdapter
+) -> None:
+    from oneshelf.sources.base import SourceError
+
+    uid = seed("fake-book").units[0].id
+    fake.fail_next("book_file", SourceError("unavailable", "down", retry_after=3))
+    r = signed_in.get(f"/api/reader/units/{uid}")
+    assert r.status_code == 200 and r.json()["kind"] == "unavailable"

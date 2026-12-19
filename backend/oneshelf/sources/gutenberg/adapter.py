@@ -86,6 +86,7 @@ class GutenbergAdapter:
         attribution="Project Gutenberg",
         default_settings=defaults.SOURCE_DEFAULT_SETTINGS["gutenberg"],
         rating_scheme=None,
+        book_format="epub",
     )
     host_classes: tuple[HostClass, ...] = (
         HostClass("gutenberg", ALLOWED_HOSTS, **defaults.GUTENBERG_CLASSES["gutenberg"]),  # type: ignore[arg-type]

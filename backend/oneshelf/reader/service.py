@@ -7,6 +7,7 @@ warm, a page request answered from the cache opens no database connection (``con
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -23,7 +24,6 @@ from oneshelf.api.schemas import (
     Unit,
     WorkSummary,
 )
-from oneshelf.core.caches import Caches
 from oneshelf.core.diskcache import CachedFile
 from oneshelf.core.errors import ApiError
 from oneshelf.library import catalog_read
@@ -44,6 +44,8 @@ from oneshelf.reader.fetcher import (
 from oneshelf.reader.pdf_types import PdfError
 from oneshelf.settings import defaults
 from oneshelf.sources.base import PageDescriptor, Priority, SourceError, SourceRegistry
+
+log = logging.getLogger("oneshelf.reader.service")
 
 Kind = Literal["pages", "epub", "external", "unavailable"]
 Hint = Literal["view", "near", "ahead"]
@@ -72,7 +74,7 @@ def _quality(registry: SourceRegistry, source_id: str) -> str:
 
 
 def _classify(
-    registry: SourceRegistry, caches: Caches, unit: UnitRow, track: TrackRow, work: WorkRow
+    registry: SourceRegistry, fetcher: ReaderFetcher, unit: UnitRow, track: TrackRow, work: WorkRow
 ) -> tuple[Kind, Literal["images", "pdf"] | None]:
     if unit.availability == "external":
         return "external", None
@@ -84,11 +86,19 @@ def _classify(
         return "unavailable", None
     book_first = "book_file" in caps and (work.content_type in _BOOK_TYPES or "pages" not in caps)
     if book_first:
-        got = caches.books.get(f"book:{unit.id}")  # stat + 16 bytes
+        got = fetcher.caches.books.get(f"book:{unit.id}")  # stat + 16 bytes
+        fmt: str | None
         if got is not None:
             fmt = "pdf" if got.media_type == "application/pdf" else "epub"
         else:
-            fmt = registry.get(track.source_id).book_file(unit.source_key).format
+            fmt = registry.info(track.source_id).book_format  # declared: no network on the request thread
+            if fmt is None:
+                ref = UnitRef(unit.id, track.source_id, unit.source_key, "orig")
+                try:
+                    fmt = fetcher.book_ref(ref).format  # memoised: the download job reuses it
+                except SourceError as e:
+                    log.info("book_file for %s failed (%s): classified unavailable", unit.id, e.code)
+                    return "unavailable", None
         return ("pages", "pdf") if fmt == "pdf" else ("epub", None)
     if "pages" in caps:
         return "pages", "images"
@@ -121,7 +131,7 @@ def _load(
     allowed = settings_repo.allowed_ratings(conn, profile.id, scheme)
     if not catalog_read.rating_allowed(work.content_rating, allowed):
         raise ApiError(404, "NOT_FOUND", "unit not found")
-    kind, page_source = _classify(registry, fetcher.caches, unit, track, work)
+    kind, page_source = _classify(registry, fetcher, unit, track, work)
     ref = UnitRef(
         unit.id,
         track.source_id,
