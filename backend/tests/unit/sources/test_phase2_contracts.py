@@ -29,6 +29,8 @@ def test_registry_registers_the_five_stubs_unavailable(tmp_path: Path) -> None:
     reg = build_registry(Config(data_dir=tmp_path))
     assert reg.ids() == list(defaults.SOURCE_ORDER)
     for sid in NEW:
+        if sid == "safahat":  # implemented by P2-3 (tests/unit/sources/test_safahat.py)
+            continue
         adapter = reg.get(sid)
         assert adapter.status() == ("unavailable", "not implemented")
         assert adapter.info.rating_scheme is None
