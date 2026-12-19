@@ -107,7 +107,12 @@ the cloud reading in section 2). Step 0 replaces the guesses with real captures.
 5. Cover host seen on a series page is in `WEBTOON_HOSTS`; the Referer need on covers.
 
 ## 7. Live bench numbers
-P2-8: S-1b (only at access `read`), episode-list timings.
+At access `read`: **not applicable yet.** `read` is not built (owner decision O-11; `_READ_BUILT = False`), so S-1b, S-2 and S-6
+have no WEBTOON numbers. `test_webtoon_read_is_not_built_so_it_has_no_page_numbers` fails the day `read` lands, as the
+reminder to copy the Tapas speed tests. Link/catalog timings (episode list over `api`, 0.5 req/s) are recorded here after V-1.
+
+Home server (live): **not run yet** (the cloud environment cannot reach the host). Run the commands in `docs/source-ledger.md` "Phase-2 home-server session" and paste median/p95 here.
+Command: `scripts/bench_open.py --source webtoon --url <series url>` (refuses unless the owner set `access=read`).
 
 ## 8. Open items
 - **O-11** (owner): access level. **O-8** (owner): hidden sources per profile.

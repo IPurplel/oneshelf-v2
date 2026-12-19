@@ -100,3 +100,57 @@ def test_smoke_refuses_a_non_empty_database() -> None:
 
 def test_smoke_accepts_an_empty_database() -> None:
     smoke.require_empty({"setup_required": True, "profile": None})
+
+
+# ---- phase 2 (P2-8): new --source values ----------------------------------------------------------
+NEW_SOURCES = ("webtoon", "tapas", "safahat", "arxiv", "standardebooks")
+
+
+@pytest.mark.parametrize("source", NEW_SOURCES)
+def test_phase2_sources_have_a_target_and_a_query_or_an_url_mode(source: str) -> None:
+    assert source in bench_open.TARGETS
+    assert source in bench_open.DEFAULT_QUERY or source in bench_open.URL_ONLY
+
+
+def test_comic_sources_use_the_s1b_target_and_only_at_read() -> None:
+    for s in ("webtoon", "tapas"):
+        assert bench_open.TARGETS[s] == defaults.TARGET_FIRST_PAGE_COLD_WEBCOMIC_S
+        assert s in bench_open.URL_ONLY and s in bench_open.NEEDS_READ_ACCESS
+
+
+def test_book_file_sources_use_the_s8_overhead_target() -> None:
+    for s in ("safahat", "standardebooks"):
+        assert bench_open.TARGETS[s] == defaults.TARGET_BOOK_FILE_OVERHEAD_S
+        assert s in bench_open.EPUB_SOURCES
+
+
+def test_arxiv_is_a_pdf_source_median_only_with_the_pdf_overhead_target() -> None:
+    assert bench_open.TARGETS["arxiv"] == defaults.TARGET_PDF_RENDER_OVERHEAD_S
+    assert "arxiv" in bench_open.MEDIAN_ONLY and "arxiv" not in bench_open.EPUB_SOURCES
+
+
+def test_epub_overhead_is_what_remains_after_the_download() -> None:
+    o = bench_open.EpubOpened("u", "t", download_s=4.0, parse_s=0.3, spine_s=0.2, cache="ram", timing="")
+    assert o.overhead_s == pytest.approx(0.5)
+    assert o.total_s == pytest.approx(4.5)
+
+
+def test_epub_verdict_ignores_a_slow_download_but_not_slow_overhead() -> None:
+    fast = bench_open.EpubOpened("u", "t", 30.0, 0.4, 0.2, "miss", "")
+    slow = bench_open.EpubOpened("u", "t", 1.0, 1.5, 0.2, "miss", "")
+    assert bench_open.epub_verdict([fast, fast], target_s=1.0).ok
+    v = bench_open.epub_verdict([fast, slow], target_s=1.0)
+    assert not v.ok and any("run 2" in r for r in v.reasons)
+
+
+def test_read_access_gate_refuses_link_and_catalog_only() -> None:
+    assert bench_open.access_problem("tapas", {"settings": {"access": "link"}}) is not None
+    assert bench_open.access_problem("webtoon", {"settings": {"access": "catalog"}}) is not None
+    assert bench_open.access_problem("tapas", {"settings": {"access": "read"}}) is None
+    assert bench_open.access_problem("safahat", {"settings": {}}) is None
+
+
+def test_book_download_is_taken_from_the_preparing_progress() -> None:
+    polls = [(0.0, 10, 100), (0.2, 100, 100), (0.4, 100, 100)]
+    assert bench_open.download_done_at(polls) == pytest.approx(0.2)
+    assert bench_open.download_done_at([(0.0, 5, None)]) is None

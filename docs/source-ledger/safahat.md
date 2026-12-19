@@ -95,7 +95,13 @@ cover), both EPUB and PDF links, a 2.3 MB EPUB opened.
 5. Save a current book page as `book-signin.html` and re-run `pytest tests/unit/sources/test_safahat.py`.
 
 ## 7. Live bench numbers
-P2-8: S-8 (download time + first spine item), S-9 search.
+Offline (MockTransport, fake clock, real governed stack; the network is free, so these are OUR overhead), `tests/integration/test_phase2_speed.py`, run with `-s`, 2026-12-19, 20 runs, p95:
+- S-8 local half (download free): ~20-30 ms cold E29+E32+E33(0); S-3 RAM E32+E33 p95 ~6-8 ms (targets: download + 1 s; RAM <= 150 ms). One EPUB download per open, none on a repeat.
+
+Home server (live): **not run yet** (the cloud environment cannot reach the host). Run the commands in `docs/source-ledger.md` "Phase-2 home-server session" and paste median/p95 here.
+Command: `scripts/bench_open.py --source safahat` records download (from the 202 progress of E32), parse and first spine item separately;
+the verdict is overhead after the download <= 1 s per run. Then `--cached` (S-3) and `--cached --cold-ram` (S-6). S-9:
+`--search-timing --search-query ...` (median cold <= 3 s). Only meaningful after V-3 flips `SAFAHAT_BOOK_FILES_ENABLED`; before that the book is "open on Safahat" and nothing is timed.
 
 ## 8. Open items
 - **O-13** (owner, after V-3). **O-8** (owner).

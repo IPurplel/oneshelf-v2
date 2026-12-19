@@ -4,11 +4,11 @@
 
 مكتبة قراءة منزلية تعمل على جهازك أنت: مانغا وكوميكس تُقرأ كصفحات صور، وكتب تُقرأ بصيغة EPUB أو PDF (تُحوَّل صفحاتها
 على الخادم). لكل فرد من العائلة ملفّه الشخصي (مثل نتفليكس) بلا كلمة مرور؛ المالك وحده له رمز PIN، وهو الذي يحدد
-مرشّح المحتوى لكل ملف. المصادر في المرحلة الأولى: MangaDex، مشروع غوتنبرغ، 3asq (العاشق)، ونور بوك.
+مرشّح المحتوى لكل ملف. المصادر تسعة: MangaDex، مشروع غوتنبرغ، 3asq (العاشق)، نور بوك، ثم (المرحلة الثانية) WEBTOON وTapas وصفحات (هنداوي) وarXiv وStandard Ebooks.
 
 A self-hosted reading library for one household on a home LAN. Netflix-style profiles without passwords; only the
-owner profile has a PIN, and the owner sets each profile's content filter. Arabic first in the UI. Sources in phase 1:
-MangaDex, Project Gutenberg, 3asq, Noor Book.
+owner profile has a PIN, and the owner sets each profile's content filter. Arabic first in the UI. Nine sources: MangaDex,
+Project Gutenberg, 3asq, Noor Book (phase 1) and WEBTOON, Tapas, Safahat (Hindawi), arXiv, Standard Ebooks (phase 2).
 
 > **للشبكة المنزلية أو Tailscale فقط. لا تفتحه على الإنترنت أبداً** · **LAN / Tailscale only. Never expose it to the internet.**
 > الخادم لا يقبل إلا الأجهزة في الشبكات الخاصة (`192.168.x.x`, `10.x.x.x`, `172.16-31.x.x`, الحلقة المحلية) ويردّ 403 على غيرها،
@@ -84,16 +84,53 @@ podman stop oneshelf && cp -a /mnt/disk1/oneshelf /mnt/backup/oneshelf-$(date +%
 
 (النسخ الليلي الآلي يأتي في المرحلة 3. اللقطات التي تسبق كل ترحيل موجودة في `data/snapshots/`.)
 
-## 4. المصادر · The four sources
+## 4. المصادر · The nine sources
 
 | المصدر | ماذا يفعل | ملاحظات صادقة |
 |---|---|---|
 | MangaDex | بحث، فصول، قراءة | واجهة رسمية؛ مرشّح المحتوى حسب كل ملف (الافتراضي: آمن + إيحائي) |
 | غوتنبرغ | بحث في فهرس محلي، قراءة EPUB | الفهرس يُبنى مرة ثم يُحدَّث أسبوعياً |
-| 3asq (العاشق) | بحث، قائمة فصول تصل تدريجياً، قراءة | لا يوفّر تصنيف محتوى، فيراه كل الملفات |
+| 3asq (العاشق) | بحث، قائمة فصول تصل تدريجياً، قراءة، صف «جديد في 3asq» | لا يوفّر تصنيف محتوى، فيراه كل الملفات |
 | نور بوك | بحث وصفحة الكتاب | ثلاث حالات صادقة: **قابل للقراءة** (إن وُجد رابط PDF عام وسمح robots)، أو **خارجي فقط** (زر «افتح في نور بوك»)، أو **غير متاح من هذه الشبكة** (يظهر السبب). لا انتحال متصفح ولا تجاوز CAPTCHA |
+| WEBTOON | الصق رابط مسلسل؛ العنوان والغلاف؛ (حسب المستوى) قائمة الحلقات | **لا بحث** (robots يمنعه). الافتراضي «رابط فقط». شروط الموقع تقيّد الجلب الآلي، فقراءة الحلقات داخل OneShelf **غير مكتوبة** حتى يختارها المالك (O-11) |
+| Tapas | الصق رابط مسلسل؛ العنوان والغلاف؛ قائمة الحلقات؛ قراءة الحلقات المجانية | **لا بحث** و`/mature` ممنوعة في robots. الحلقات المدفوعة أو «انتظر لتصبح مجانية» تُفتح دائماً في Tapas ولا تُجلب أبداً. الافتراضي «رابط فقط» (O-12) |
+| صفحات (هنداوي) | بحث عربي، صفحة الكتاب، وقراءة EPUB فقط إن أثبت الفحص V-3 أن طلباً عادياً بلا كوكي يعيد الملف | حتى ذلك الحين زر «افتح في صفحات». علم التفعيل: `SAFAHAT_BOOK_FILES_ENABLED` |
+| arXiv | بحث (الواجهة الرسمية، طلب كل 3 ثوانٍ)، الصق رابط أو رقم، قراءة PDF كصفحات | تنزيل PDF واحد كل 15 ثانية (Crawl-delay): ورقة ثانية خلال 15 ث من الأولى تنتظر. إن منع robots واجهة `/api` فالمصدر «رابط أو رقم فقط» (علم `ARXIV_REDUCED`، O-15) |
+| Standard Ebooks | بحث، قراءة EPUB إنجليزي حر الملكية | موقع عام بلا حساب ولا بيانات اعتماد، وطلب واحد لكل إجراء من المستخدم (O-14). OPDS لأعضاء Patrons Circle فقط ولا نستعمله |
 
-التطبيق يحترم `robots.txt` لكل طلب ويلتزم بحدود المعدّل لكل مضيف؛ التفاصيل في `docs/source-ledger/`.
+التطبيق يحترم `robots.txt` لكل طلب ويلتزم بحدود المعدّل لكل مضيف؛ التفاصيل في `docs/source-ledger/` (والفهرس `docs/source-ledger.md`).
+· Every request obeys robots.txt and the per-host-class budgets; verdicts, quotes and bench numbers are in `docs/source-ledger/`.
+
+### مستويات الوصول: رابط / فهرس / قراءة · Access levels: link / catalog / read (WEBTOON, Tapas)
+
+يختارها **المالك** لكل مصدر في الإعدادات ← المصادر، ويراها بقية الأعضاء للقراءة فقط. تغييرها يسري فوراً على ما هو مخزَّن.
+
+| المستوى | ماذا يعني |
+|---|---|
+| `link` · رابط فقط (الافتراضي) | تلصق رابط المسلسل فيظهر العنوان والغلاف وزر «افتح في المصدر». لا قائمة حلقات ولا أي طلب لصفحات الحلقات |
+| `catalog` · قائمة الفصول | نفس السابق مع قائمة الحلقات؛ كل حلقة تُفتح في الموقع الأصلي |
+| `read` · القراءة داخل OneShelf | الحلقات **المجانية** تُفتح هنا كصفحات صور بوتيرة يسمح بها المصدر؛ المقفلة أو المدفوعة تبقى «افتح في المصدر». **Tapas فقط الآن**: كود `read` لـ WEBTOON غير موجود حتى يقرّر المالك (O-11) |
+
+Access levels are chosen by the owner per source (Settings > Sources): `link` = paste a URL, title/cover, open on the
+source; `catalog` = also the episode list (each opens on the source); `read` = free episodes read inside OneShelf (Tapas
+today; WEBTOON `read` is not built until the owner asks, O-11). Locked and paid episodes are never fetched.
+
+### مصادر مخفيّة لكل ملف · Hidden sources per profile (O-8)
+
+3asq ونور بوك والمصادر الجديدة بلا تصنيف محتوى، فلا يستطيع مرشّح المحتوى التأثير عليها. يستطيع المالك **إخفاء مصدر كامل** عن
+ملف معيّن (مثلاً ملف طفل): الإعدادات ← الملفات ← «مصادر {الاسم}». المصدر المخفي لا يظهر في القائمة ولا في البحث ولا في «تابع
+القراءة»، وأعماله تردّ 404 لذلك الملف. · The owner can hide whole sources from one profile; hidden means absent (404), not greyed out.
+
+### المجموعة المفضّلة (MangaDex) · Preferred scanlation group (MangaDex)
+
+في صفحة العمل (مسار MangaDex) يختار كل ملف مجموعة ترجمة مفضّلة لذلك المسار: قائمة الفصول و«ابدأ» و«السابق/التالي» تتبعها، وإن
+غابت المجموعة عن فصل ما رجع إلى الرفع المتوفر دون تخطّي فصل. لا تؤثر على ملفات أخرى. · Per profile and track; lists, Start and
+previous/next follow it; a chapter without that group falls back to another upload and navigation never skips a chapter.
+
+### «جديد في 3asq» · "New on 3asq" row
+
+صف في الرئيسية من صفحة «الأحدث» في 3asq (`/manga/page/{n}/?m_orderby=latest`)، يُخزَّن 10 دقائق ويظهر فقط إن كان المصدر متاحاً
+وسمح robots بالمسار (فحص V-6). · Shown on Home only when 3asq is reachable and robots allows that path; cached 10 minutes.
 
 ## 5. رمز المالك PIN · The owner PIN
 
@@ -122,6 +159,9 @@ cd frontend && npm ci && npm run lint && npm run typecheck && npm test && npm ru
 ONESHELF_DATA_DIR=.dev-data ONESHELF_FAKE_SOURCES=1 uv run python -m oneshelf   # http://127.0.0.1:8420 (من backend/)
 ```
 
+**اختبارات السرعة المحلية** (بلا شبكة؛ أرقام تُطبع مع `-s`): `uv run pytest tests/integration/test_phase2_speed.py tests/integration/reader/test_reader_speed.py -s`
+(مصدر كل رقم موضّح في `docs/source-ledger/*.md` القسم 7). · Offline speed tests print their numbers with `-s`.
+
 **Smoke** (مصادر وهمية، قاعدة بيانات فارغة؛ يولّد PIN عشوائياً ولا يطبعه):
 
 ```sh
@@ -136,7 +176,7 @@ cd backend && ONESHELF_LIVE=1 uv run pytest -m live tests/live -s
 ONESHELF_LIVE=1 ONESHELF_LIVE_REPORT=/tmp/arabic-live.json uv run pytest -m live tests/live/test_live_arabic_sources.py -s
 ```
 
-**`bench_open.py`**: يقيس زمن فتح أول صفحة (طلبات E29 ← E30 ← E31) إلى آخر بايت. لا يأخذ PIN كوسيط: إن كان الملف المحدد
+**`bench_open.py`**: يقيس زمن فتح أول صفحة (طلبات E29 ← E30 ← E31) إلى آخر بايت (وللـ EPUB: E29 ← E32 ← E33). لا يأخذ PIN كوسيط: إن كان الملف المحدد
 محميّاً يسأل في الطرفية (أو `ONESHELF_BENCH_PIN`). يكتب الفصول التي فتحها في `.bench-open-state.json`.
 
 | الهدف | الأمر | الحد |
@@ -146,6 +186,10 @@ ONESHELF_LIVE=1 ONESHELF_LIVE_REPORT=/tmp/arabic-live.json uv run pytest -m live
 | S-2 كاش RAM | `... --cached` | ≤ 150 مللي ث، وكل E31 `ram` |
 | S-6 القرص (HDD) | أعد تشغيل الخادم ثم `... --cached --cold-ram` | ≤ 400 مللي ث، وكل E31 `disk` |
 | S-7 PDF نور بوك | `... --source noorbook` | زمن التنزيل منفصل؛ ثم أول صفحة من القرص ≤ 400 م ث ومن RAM ≤ 150 م ث |
+| S-1b WEBTOON / Tapas بارد | `... --source tapas --url https://tapas.io/series/<id>/info` (يرفض إن كان المستوى ليس `read`) | الوسيط ≤ 2.5 ث (HTML الحلقة على `site` ثم أول صورة على `images`) |
+| S-7 arXiv | `... --source arxiv` | كنور بوك: زمن التنزيل (يشمل انتظار Crawl-delay) منفصل؛ الوسيط للزمن بعده ≤ 1 ث |
+| S-8 EPUB (صفحات، Standard Ebooks) | `... --source safahat` / `... --source standardebooks` | يطبع التنزيل والتحليل وأول عنصر spine منفصلة؛ الزمن بعد التنزيل ≤ 1 ث لكل تشغيل. `--cached [--cold-ram]` لـ S-3/S-6 |
+| S-9 أول إجابة بحث | `... --source arxiv --search-timing --search-query transformer --search-query diffusion` | الوسيط البارد ≤ 3 ث (arXiv ≤ 4 ث)؛ والتكرار من كاش 10 دقائق. WEBTOON وTapas بلا بحث |
 
 لقياس القرص بلا كاش نظام التشغيل (اختياري، root على المضيف): `sync; echo 3 > /proc/sys/vm/drop_caches` ثم أعد التشغيل. لا يرفع أي
 ميزانية لتحقيق هدف؛ إن فُوِّت الهدف يُقاس (`Server-Timing`, `py-spy`, `iostat -x`) ويُسجَّل. · Never raise a budget to pass a target.
@@ -158,7 +202,7 @@ python scripts/soak_rss.py --base http://server:8420 --pid $(pgrep -f "python -m
 
 داخل الحاوية PID هو 1 في مساحة الحاوية؛ شغّل السكربت على المضيف مع `--pid $(podman inspect -f '{{.State.Pid}}' oneshelf)`.
 
-## 7. قائمة فحص الخادم المنزلي · Home-server checklist (open items)
+## 7. قائمة فحص الخادم المنزلي · Home-server checklist, phase 1 (open items)
 
 لم تُنفَّذ هذه البنود بعد (بيئة التطوير لا تصل إلى المواقع). سجّل النتائج في `docs/source-ledger/<source>.md`:
 
@@ -175,3 +219,55 @@ python scripts/soak_rss.py --base http://server:8420 --pid $(pgrep -f "python -m
    ونسخة HTTP لكل مضيف؛ وافتح فصلاً من MangaDex وآخر من 3asq على الهاتف مع `localStorage['oneshelf.debug']='1'` وسجّل `reader:first-page`.
 
 التصميم النهائي: لقطات المراجعة في `docs/design-review/phase-1/`.
+
+## 8. قائمة فحص الخادم المنزلي للمرحلة الثانية · Phase-2 home-server checklist (V-1 … V-6)
+
+جلسة واحدة على الخادم المنزلي (الشبكة المنزلية، لا بيئة الـ cloud التي تحجب مواقع المصادر). بعد كل خطوة الصق النتائج في القسم المذكور
+من ledger المصدر؛ ولا ترفع أي ميزانية لتنجح الأرقام. المرجع الموحّد: `docs/source-ledger.md` («Phase-2 home-server session»).
+· One session on the LAN server; paste results into each ledger; never raise a budget to pass.
+
+```sh
+cd backend
+export ONESHELF_LIVE=1          # كل أوامر -m live تحتاجه
+# V-1 WEBTOON (docs/source-ledger/webtoon.md §6c) + V-2 Tapas (§7a)
+ONESHELF_LIVE_REPORT=/tmp/webtoon-live.json uv run pytest -m live tests/live/test_live_webtoon.py -s
+uv run pytest -m live tests/live/test_live_tapas.py -s
+# V-3 صفحات (§6c): الأول بلا ONESHELF_SAFAHAT_EPUB، ثم بعد موافقة المالك على طلب EPUB واحد:
+ONESHELF_LIVE_REPORT=/tmp/safahat-live.json uv run pytest -m live tests/live/test_live_safahat.py -s
+ONESHELF_SAFAHAT_EPUB=1 uv run pytest -m live tests/live/test_live_safahat.py -s
+# V-4 arXiv (§8)
+ONESHELF_LIVE_REPORT=/tmp/arxiv-live.json uv run pytest -m live tests/live/test_live_arxiv.py -s
+# V-5 Standard Ebooks (§6b)
+uv run pytest -m live tests/live/test_live_standardebooks.py -s
+# V-6 3asq latest + بقية بنود المرحلة الأولى (المقطع 7 أعلاه)
+uv run pytest -m live tests/live/test_live_arabic_sources.py -s
+```
+
+| # | الفحص | إن نجح | إن فشل |
+|---|---|---|---|
+| V-1 | robots الفعلي لـ `www.`/`m.webtoons.com` ومضيفات الصور؛ حقل قفل الحلقات؛ شكل رابط العمل؛ بوابة العمر | يبقى المستوى كما اختاره المالك (الافتراضي `link`) | مسار ممنوع = القدرة غائبة وتُسجَّل في ledger |
+| V-2 | robots الفعلي لـ `tapas.io` والـ CDN؛ علامات القفل الأربع؛ مضيف صور آخر غير `us-a.tapas.io` | كما فوق | مضيف جديد يُضاف عبر المراجع إلى `TAPAS_HOSTS` |
+| V-3 | robots لـ `downloads.hindawi.org` وطلب GET عادي بلا كوكي لملف `.epub` يعيد بايتات تبدأ بـ `PK` | **اقلب `SAFAHAT_BOOK_FILES_ENABLED = True`** (انظر أدناه) | اترك العلم `False`: الوحدات «افتح في صفحات» |
+| V-4 | robots لـ `export.arxiv.org` و`arxiv.org`؛ استعلام API واحد؛ PDF واحد (`1706.03762`) | العلم `ARXIV_REDUCED` يبقى `False` | `/api` ممنوع: **اقلب `ARXIV_REDUCED = True`** (رابط أو رقم فقط، O-15) |
+| V-5 | شكل ترقيم صفحات البحث؛ رابط «Compatible epub»؛ هل GET عادي يعيد `PK`؟ | لا شيء | يحتاج سكربت/توكن/كوكي = الوحدات «افتح في Standard Ebooks» ويُبلَّغ المراجع |
+| V-6 | robots يسمح بـ `/manga/page/{n}/?m_orderby=latest` على 3asq | صف «جديد في 3asq» يظهر | الصف يختفي وتُسجَّل القدرة غائبة |
+
+**أعلام التفعيل** (ثابتان في `backend/oneshelf/settings/defaults.py`، يقلبهما المراجع بتغيير مُراجَع ثم إعادة بناء الصورة؛ ليسا متغيّر بيئة
+عمداً حتى لا يتغيّرا بلا أثر في Git):
+
+- `SAFAHAT_BOOK_FILES_ENABLED` (الافتراضي `False`): `True` فقط بعد نجاح V-3.
+- `ARXIV_REDUCED` (الافتراضي `False`): `True` فقط إن منع robots واجهة `/api` (V-4).
+
+بعد الفحوص الحيّة، على الخادم نفسه (يحفظ كل أمر أرقامه في القسم 7 من ledger المصدر):
+
+```sh
+python scripts/bench_open.py --base http://server:8420 --source tapas --url https://tapas.io/series/<id>/info   # بعد أن يضبط المالك access=read
+python scripts/bench_open.py --base http://server:8420 --source standardebooks
+python scripts/bench_open.py --base http://server:8420 --source safahat          # فقط بعد قلب العلم
+python scripts/bench_open.py --base http://server:8420 --source arxiv
+python scripts/bench_open.py --base http://server:8420 --source arxiv --search-timing --search-query transformer --search-query diffusion
+python scripts/bench_open.py --base http://server:8420 --source standardebooks --search-timing --search-query sherlock
+```
+
+قرارات المالك المؤقتة (O-8، O-11…O-15) مسجّلة في `docs/ARCHITECTURE.md` §15؛ يستطيع المالك تغييرها بعد الفحص.
+· Provisional owner decisions O-8, O-11…O-15 are in ARCHITECTURE §15 and may be changed after these checks.

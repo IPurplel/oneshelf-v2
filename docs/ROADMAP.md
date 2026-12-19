@@ -107,6 +107,12 @@ robots/terms forbid what we need is reduced (e.g. URL paste only) or left out, a
 budgets, and meets the phase-1 speed targets for its kind (or the ledger says why it cannot); all nine v1
 sources are present in v2 or have an owner-approved ledger entry saying why not.
 
+**Exit status (P2-8, 2026-12-19):** done offline: fixture tests, a ledger, declared host-class budgets and local speed numbers
+(`tests/integration/test_phase2_speed.py`) for all five sources; `bench_open.py` supports the five sources and S-9; all nine
+sources are present (WEBTOON and Tapas at the owner-provisional level `link`; WEBTOON `read` deliberately not built, O-11).
+**Not ticked until the home-server session** (`docs/source-ledger.md`, README section 8): V-1…V-6 verdicts, the two flags
+(`SAFAHAT_BOOK_FILES_ENABLED`, `ARXIV_REDUCED`), live S-1b/S-8/S-9 numbers, owner answers to O-8 and O-11…O-15.
+
 ## Phase 3 — Files
 
 **Scope:** storage roots (database on one 500 GB HDD, caches on the other, content on the 1 TB HDD — see
