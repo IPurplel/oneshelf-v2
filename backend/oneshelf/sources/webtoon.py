@@ -286,7 +286,7 @@ class WebtoonAdapter:
         )
         return FetchedImage(res.data, res.media_type)
 
-    def book_file(self, unit_key: str) -> FileRef:
+    def book_file(self, unit_key: str, *, ticket: Ticket | None = None) -> FileRef:
         raise SourceError("capability", "WEBTOON has no book files")
 
     def fetch_book(self, ref: FileRef, dest: Path, *, max_bytes: int, ticket: Ticket) -> int:

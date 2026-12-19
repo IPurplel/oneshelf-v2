@@ -287,14 +287,14 @@ class SafahatAdapter:
             self._no_file.pop(next(iter(self._no_file)))
         self._no_file[book_id] = None
 
-    def book_file(self, unit_key: str) -> FileRef:
+    def book_file(self, unit_key: str, *, ticket: Ticket | None = None) -> FileRef:
         if not self._book_files:
             raise SourceError("capability", "Safahat book files are not enabled")
         book_id = _check_id(unit_key)
         if book_id in self._no_file:
             raise SourceError("capability", "this book's file was not an EPUB")
         url = _book_url(book_id)
-        link = self._epub_link(self._page(url, Priority.INTERACTIVE), url, book_id)
+        link = self._epub_link(self._page(url, ticket or Priority.INTERACTIVE), url, book_id)
         if link is None:
             raise SourceError("capability", "no EPUB link on this book page")
         self._remember_ref(link, book_id)

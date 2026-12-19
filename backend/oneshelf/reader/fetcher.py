@@ -437,7 +437,7 @@ class ReaderFetcher:
             return BookState("failed", error=err)
         return BookState("absent")
 
-    def book_ref(self, unit: UnitRef) -> FileRef:
+    def book_ref(self, unit: UnitRef, *, ticket: Ticket | None = None) -> FileRef:
         """The source's FileRef for ``unit``: one ``book_file()`` call per unit per ``BOOK_REF_TTL_S``, shared by the
         classification of a cold open and the download job (single-flight per unit)."""
         hit = self._book_refs.get(unit.unit_id)
@@ -449,7 +449,7 @@ class ReaderFetcher:
             hit = self._book_refs.get(unit.unit_id)
             if hit is not None:
                 return hit
-            ref = self.registry.get(unit.source_id).book_file(unit.unit_key)
+            ref = self.registry.get(unit.source_id).book_file(unit.unit_key, ticket=ticket)
             self._book_refs.put(unit.unit_id, ref)
             return ref
 

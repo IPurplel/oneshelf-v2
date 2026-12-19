@@ -125,3 +125,11 @@ def test_requeue_running_leaves_import_jobs_to_the_importer(db: sqlite3.Connecti
     after = jobs_repo.get(db, job.id)
     assert after is not None and after.state == "running"
     assert [j.id for j in jobs_repo.list_running(db, "import")] == [job.id]
+
+
+def test_error_reason_is_kept_in_the_import_meta(db: sqlite3.Connection) -> None:
+    job = jobs_repo.insert_import(db, None, {"name": "a.cbz", "type": "cbz", "size": 1})
+    out = jobs_repo.transition(db, job.id, "failed", error_code="IMPORT_INVALID", error_reason="no_images")
+    assert out.error_reason == "no_images" and out.import_meta["name"] == "a.cbz"
+    again = jobs_repo.transition(db, job.id, "queued")  # a later transition without a reason keeps it
+    assert again.error_reason == "no_images"

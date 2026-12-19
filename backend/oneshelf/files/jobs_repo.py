@@ -39,6 +39,12 @@ class JobRow:
     updated_at: str
     import_meta: dict[str, Any] = field(default_factory=dict)
 
+    @property
+    def error_reason(self) -> str | None:
+        """Why an import was refused (a stable token, kept in ``import_json``); None for downloads."""
+        reason = self.import_meta.get("reason")
+        return reason if isinstance(reason, str) else None
+
 
 def _row(r: Any) -> JobRow:
     return JobRow(
@@ -101,13 +107,28 @@ def transition(
     next_attempt_at: str | None = None,
     attempts: int | None = None,
     unit_id: str | None = None,
+    error_reason: str | None = None,
 ) -> JobRow:
     """Move a job to ``state`` in one statement. ``wait_reason``, ``error_code`` and ``next_attempt_at`` are
-    *replaced* (None clears them); ``attempts`` and ``unit_id`` only change when given."""
+    *replaced* (None clears them); ``attempts``, ``unit_id`` and ``error_reason`` (stored as ``reason`` in
+    ``import_json``, no migration) only change when given."""
     conn.execute(
         "UPDATE file_jobs SET state = ?, wait_reason = ?, error_code = ?, next_attempt_at = ?,"
-        " attempts = COALESCE(?, attempts), unit_id = COALESCE(?, unit_id), updated_at = ? WHERE id = ?",
-        (state, wait_reason, error_code, next_attempt_at, attempts, unit_id, clock.now_iso(), job_id),
+        " attempts = COALESCE(?, attempts), unit_id = COALESCE(?, unit_id), updated_at = ?,"
+        " import_json = CASE WHEN ? IS NULL THEN import_json ELSE json_set(import_json, '$.reason', ?) END"
+        " WHERE id = ?",
+        (
+            state,
+            wait_reason,
+            error_code,
+            next_attempt_at,
+            attempts,
+            unit_id,
+            clock.now_iso(),
+            error_reason,
+            error_reason,
+            job_id,
+        ),
     )
     job = get(conn, job_id)
     if job is None:
@@ -143,6 +164,11 @@ def list_for(conn: Any, profile_id: str | None, scope: Scope) -> list[JobRow]:
             (profile_id, *states),
         ).fetchall()
     return [_row(r) for r in rows]
+
+
+def has_pending_op(conn: Any, unit_id: str) -> bool:
+    """True while the commit journal holds an operation for ``unit_id``: recovery owns that unit's rows."""
+    return conn.execute("SELECT 1 FROM file_ops WHERE unit_id = ? LIMIT 1", (unit_id,)).fetchone() is not None
 
 
 def requeue_running(conn: Any) -> int:

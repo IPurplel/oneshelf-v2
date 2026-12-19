@@ -1250,6 +1250,30 @@ Reading never creates a permanent file (INV-7); a download is an explicit job. C
 
 ---
 
+#### Import failure reasons (E54 `reason`, E46 `error_reason`)
+
+One token set serves both places. E54 answers 422 `IMPORT_INVALID` with `reason` for what it can see while the body
+streams; the `ImportWorker` stores the reason of everything else on the job, and E46 returns it as
+`FileJob.error_reason` (with `error_code: "IMPORT_INVALID"`; it is kept in `file_jobs.import_json` as `reason`, no
+migration). Unknown tokens must render as a generic sentence.
+
+- Immediate and worker: `type_mismatch` (extension, declared type and magic bytes disagree), `incomplete_upload`,
+  `too_large`.
+- Worker, any format: `missing_upload`, `crashed` (the validator itself crashed), `not_a_local_work` (E54 `work_id`
+  no longer a local work), `commit_failed` (with `error_code: "INTERNAL"`).
+- CBZ: `bad_magic`, `bad_zip`, `bad_page`, `no_images`, `missing_pages`, `unreadable`, `unsafe_name`, `duplicate_name`,
+  `symlink`, `nested_archive`, `encrypted`, `member_too_large`, `missing_member`, `ratio` (compression bomb),
+  `too_many_entries`, `too_many_pages`.
+- EPUB: `invalid_epub`, `encrypted`, `drm`.
+- PDF: `invalid_pdf`, `encrypted`, `too_many_pages`.
+
+A client that disconnects mid-upload is not an error: the job ends `cancelled` with no `error_code`, and the request
+is answered 499 (nobody reads it). E49 retry of an import is 404 by design (the bytes are gone). E22/E20 for the
+`local` source accepts an empty `q` and then lists every local work (title order), for "add to an existing work".
+`FileJob.unit_number`, `unit_volume` and `unit_title` carry the unit's own fields (the screen formats them like the
+work page); `unit_label` stays for compatibility.
+
+
 ## 9. Frontend
 
 - **Routing**: `/setup`, `/profiles` (picker), and inside `RequireProfile`: `/` (home), `/search`,

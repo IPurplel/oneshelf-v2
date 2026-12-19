@@ -17,6 +17,9 @@ class UnitInfo:
     unit_label: str
     source_id: str
     track_id: str
+    unit_number: str | None = None
+    unit_volume: str | None = None
+    unit_title: str | None = None
 
 
 def has_active_download(conn: Any, unit_id: str) -> bool:
@@ -38,7 +41,7 @@ def unit_infos(conn: Any, unit_ids: Iterable[str]) -> dict[str, UnitInfo]:
         chunk = ids[i : i + 400]
         marks = ",".join("?" * len(chunk))
         rows = conn.execute(
-            "SELECT u.id AS unit_id, w.id AS work_id, w.title AS work_title, u.title AS utitle, u.number AS unumber,"  # noqa: S608
+            "SELECT u.id AS unit_id, w.id AS work_id, w.title AS work_title, u.title AS utitle, u.number AS unumber, u.volume AS uvolume,"  # noqa: S608
             " t.source_id AS source_id, t.id AS track_id"
             f" FROM units u JOIN tracks t ON t.id = u.track_id JOIN works w ON w.id = t.work_id WHERE u.id IN ({marks})",
             chunk,
@@ -46,7 +49,15 @@ def unit_infos(conn: Any, unit_ids: Iterable[str]) -> dict[str, UnitInfo]:
         for r in rows:
             label = r["utitle"] or (f"#{r['unumber']}" if r["unumber"] else r["work_title"])
             out[r["unit_id"]] = UnitInfo(
-                r["unit_id"], r["work_id"], r["work_title"], label, r["source_id"], r["track_id"]
+                r["unit_id"],
+                r["work_id"],
+                r["work_title"],
+                label,
+                r["source_id"],
+                r["track_id"],
+                r["unumber"],
+                r["uvolume"],
+                r["utitle"],
             )
     return out
 

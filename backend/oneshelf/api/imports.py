@@ -11,8 +11,9 @@ import os
 from typing import Any
 
 import anyio.to_thread
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 from starlette.concurrency import run_in_threadpool
+from starlette.requests import ClientDisconnect
 
 from oneshelf.api import schemas
 from oneshelf.api.deps import get_conn, get_content_store, get_import_worker, require_owner
@@ -49,6 +50,7 @@ def job_view(job: JobRow, *, mine: bool, requester: str | None = None) -> schema
         attempts=job.attempts,
         next_attempt_at=job.next_attempt_at,
         error_code=job.error_code,
+        error_reason=job.error_reason,
         created_at=job.created_at,
         updated_at=job.updated_at,
         mine=mine,
@@ -143,6 +145,10 @@ async def import_file(
             code = "STORAGE_UNAVAILABLE"
             raise errors.storage_unavailable() from None
         await _receive(request, dest, fmt, length)
+    except ClientDisconnect:
+        # the browser went away mid-upload: nothing is wrong on our side, so no INTERNAL, no traceback
+        await run_in_threadpool(_abort, conn, store, job.id, None)
+        return Response(status_code=499)  # type: ignore[return-value]
     except BaseException as e:
         code = (
             "IMPORT_TOO_LARGE"

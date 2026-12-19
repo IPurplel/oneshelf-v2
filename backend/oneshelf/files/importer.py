@@ -78,7 +78,8 @@ def normalise_language(value: str | None) -> str:
 
 
 def stem_of(name: str) -> str:
-    stem = name.rsplit(".", 1)[0] if "." in name else name
+    """The file name without its extension, but only a supported one: "Vol 1.5 notes" keeps its ".5 notes"."""
+    stem = name.rsplit(".", 1)[0] if type_for_name(name) is not None else name
     stem = "".join(c for c in unicodedata.normalize("NFC", stem) if unicodedata.category(c) != "Cc")
     return stem.strip()[: defaults.IMPORT_NAME_MAX_CHARS] or "?"
 
@@ -313,7 +314,7 @@ def _finish(conn: Any, store: ContentStore, job: JobRow, error: str | None, reas
     store.discard_staging(job.id)
     if error is not None:
         log.info("import %s refused: %s %s", job.id, error, reason)
-    return jobs_repo.transition(conn, job.id, "failed", error_code=error)
+    return jobs_repo.transition(conn, job.id, "failed", error_code=error, error_reason=reason or None)
 
 
 def run_import(
@@ -396,7 +397,7 @@ def run_import(
     except Exception:  # noqa: BLE001
         log.exception("import %s failed to commit", job.id)
         if created:
-            _undo(conn, job.id)
+            _undo(conn, job.id)  # skipped while the journal holds an op for the unit: recovery finishes it
         return _finish(conn, store, job, "INTERNAL", "commit_failed")
     store.discard_staging(job.id)
     key = catalog_local.track_source_key(conn, tid)
@@ -410,6 +411,8 @@ def _undo(conn: Any, job_id: str) -> None:
     job = jobs_repo.get(conn, job_id)
     if job is None or not job.unit_id:
         return
+    if jobs_repo.has_pending_op(conn, job.unit_id):
+        return  # begin_add ran: the file may already be in place, and recovery must find the unit row (S2)
     with transaction(conn):
         conn.execute(
             "UPDATE file_jobs SET unit_id = NULL WHERE id = ?", (job_id,)

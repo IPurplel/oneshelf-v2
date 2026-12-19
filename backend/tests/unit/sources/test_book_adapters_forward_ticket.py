@@ -79,3 +79,44 @@ def test_arxiv(tmp_path: Path) -> None:
     t = _ticket()
     ad.fetch_book(ad.book_file("1109.2262"), tmp_path / "p.pdf", max_bytes=defaults.PDF_MAX_BYTES, ticket=t)
     _only_download(http, t)
+
+
+# ---- M5: book_file resolves the link with the caller's ticket (the engine passes BACKGROUND) ------------
+def _bg() -> Ticket:
+    return Ticket(Priority.BACKGROUND)
+
+
+def test_book_file_safahat_uses_the_ticket() -> None:
+    a, http = safahat_tests.make(safahat_tests.book_routes(), files=True)
+    t = _bg()
+    a.book_file(safahat_tests.BID, ticket=t)
+    assert [c.priority for c in http.calls] == [Priority.BACKGROUND]
+
+
+def test_book_file_safahat_default_stays_interactive() -> None:
+    a, http = safahat_tests.make(safahat_tests.book_routes(), files=True)
+    a.book_file(safahat_tests.BID)
+    assert [c.priority for c in http.calls] == [Priority.INTERACTIVE]
+
+
+def test_book_file_standardebooks_uses_the_ticket() -> None:
+    a, http = standardebooks_tests.make(
+        {
+            (
+                "GET",
+                f"{standardebooks_tests.BASE}/ebooks/{standardebooks_tests.KEY}",
+            ): standardebooks_tests.fx("ebook.html")
+        }
+    )
+    a.book_file(standardebooks_tests.KEY, ticket=_bg())
+    assert [c.priority for c in http.calls] == [Priority.BACKGROUND]
+
+
+def test_book_file_noorbook_gutenberg_signatures_take_a_ticket() -> None:
+    import inspect
+
+    from oneshelf.sources import arxiv, noorbook
+    from oneshelf.sources.gutenberg.adapter import GutenbergAdapter
+
+    for cls in (noorbook.NoorBookAdapter, GutenbergAdapter, arxiv.ArxivAdapter):
+        assert "ticket" in inspect.signature(cls.book_file).parameters, cls

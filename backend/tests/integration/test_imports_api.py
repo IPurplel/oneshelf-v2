@@ -229,3 +229,49 @@ def test_local_source_is_hidden_per_profile(
     owner_c.put(f"/api/profiles/{member.id}/hidden-sources", json={"source_ids": ["local"]})
     as_profile(stack.client, member)
     assert stack.client.get("/api/sources/local/search", params={"q": "secret"}).status_code == 404
+
+
+# ---- fix round B ---------------------------------------------------------------------------------------------
+def test_failed_import_job_carries_reason(owner_c: TestClient, stack: Stack, config: Config) -> None:
+    r = put(owner_c, build.HOSTILE["no_images"][1](), "x.cbz")
+    assert r.status_code == 202
+    wait_for(owner_c, r.json()["id"], config, "failed")
+    jobs = owner_c.get("/api/files/jobs", params={"scope": "finished"}).json()["jobs"]
+    assert [(j["error_code"], j["error_reason"]) for j in jobs] == [("IMPORT_INVALID", "no_images")]
+
+
+def test_an_upload_disconnect_is_a_quiet_cancel(
+    owner_c: TestClient, stack: Stack, config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from starlette.requests import ClientDisconnect
+
+    from oneshelf.api import imports as imports_api
+
+    async def gone(*a: Any, **kw: Any) -> None:
+        raise ClientDisconnect
+
+    monkeypatch.setattr(imports_api, "_receive", gone)
+    r = put(owner_c, build.cbz(1), "a.cbz")  # a server error would be re-raised by the TestClient
+    assert r.status_code == 499
+    conn = connect(config.db_path)
+    try:
+        (job,) = jobs_repo.list_for(conn, None, "finished")
+    finally:
+        conn.close()
+    assert job.state == "cancelled" and job.error_code is None
+    assert not (stack.store.root / ".oneshelf/staging" / job.id).exists()
+
+
+def test_local_search_with_an_empty_query_lists_every_local_work(
+    owner_c: TestClient, stack: Stack, config: Config
+) -> None:
+    for name, series in (("a.cbz", "Beta"), ("b.cbz", "Alpha")):
+        data = build.cbz(1, info=ComicInfo(series=series, number="1", language_iso="en"))
+        wait_for(owner_c, put(owner_c, data, name).json()["id"], config)
+    r = owner_c.get("/api/sources/local/search", params={"q": ""})
+    assert r.status_code == 200
+    assert [i["title"] for i in r.json()["items"]] == ["Alpha", "Beta"]
+    assert owner_c.get("/api/sources/local/search").status_code == 200  # q may be left out too
+    assert (
+        owner_c.get("/api/sources/fake/search", params={"q": ""}).status_code == 422
+    )  # others still need one

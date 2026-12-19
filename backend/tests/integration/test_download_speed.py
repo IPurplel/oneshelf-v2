@@ -123,7 +123,7 @@ class RealHttpBook(FakeAdapter):
         super().__init__()
         self._http = http
 
-    def book_file(self, unit_key: str) -> FileRef:
+    def book_file(self, unit_key: str, *, ticket: Ticket | None = None) -> FileRef:
         return FileRef(URL, "epub", len(BODY))
 
     def fetch_book(self, ref, dest, *, max_bytes, ticket):  # type: ignore[no-untyped-def]

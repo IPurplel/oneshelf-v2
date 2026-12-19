@@ -437,6 +437,9 @@ class DownloadEngine:
         except Exception:  # noqa: BLE001  (an unmounted disk: the recovery pass removes orphans later)
             log.debug("discarding staging of %s failed", job_id, exc_info=True)
 
+    def _wants_stop(self, run: _Run) -> bool:
+        return run.cancel.is_set() or self._stopping.is_set() or self._manual_pause
+
     def _interrupt(self, run: _Run) -> None:
         if run.cancel.is_set():
             raise _Cancelled
@@ -448,6 +451,10 @@ class DownloadEngine:
     # ---- executing ----------------------------------------------------------------------------------
     def _execute(self, conn: Any, job: JobRow, run: _Run) -> None:
         self._interrupt(run)
+        if (
+            job.requested_by is None
+        ):  # the requesting profile was deleted: never run as the unfiltered "system"
+            raise _Fail("UNIT_NOT_READABLE")
         unit_id = job.unit_id or ""
         unit = catalog_read.get_unit(conn, unit_id)
         track = catalog_read.get_track(conn, unit.track_id) if unit else None
@@ -486,7 +493,9 @@ class DownloadEngine:
         else:
             staged = self._book_job(run, u, staging)
         self._interrupt(run)
-        self._store.ensure_space(staged.size_bytes)
+        self._store.ensure_space(
+            0
+        )  # the staged bytes already sit on this disk: counting them again would starve
         target = paths.target_rel(track.source_id, work.title, work.id, _label(unit), unit.id, staged.format)
         self._finish(conn, job, run, (staged, target))
 
@@ -557,7 +566,11 @@ class DownloadEngine:
         if not full_decode_ok(tmp):  # the one full decode of this page (the hot path never does it)
             tmp.unlink(missing_ok=True)
             raise SourceError("parse_error", "page failed a full decode")
-        os.replace(tmp, staging / f"{i + 1:04d}.{_EXT[media]}")
+        ext = _EXT.get(media)
+        if ext is None:
+            tmp.unlink(missing_ok=True)
+            raise SourceError("parse_error", f"unsupported page type {media}")
+        os.replace(tmp, staging / f"{i + 1:04d}.{ext}")
 
     # ---- books --------------------------------------------------------------------------------------
     def _book_job(self, run: _Run, u: _Unit, staging: Path) -> StagedFile:
@@ -578,15 +591,20 @@ class DownloadEngine:
             part.with_name(part.name + ".validator").unlink(missing_ok=True)
             shutil.copyfile(got.path, part)
         else:
-            fref = self._fetcher.book_ref(ref)
+            fref = self._fetcher.book_ref(ref, ticket=Ticket(Priority.BACKGROUND))
             fmt = fref.format
             run.dest, run.total_bytes = part, fref.size_hint
             self._store.ensure_space(fref.size_hint or 0)
             cap = defaults.PDF_MAX_BYTES if fmt == "pdf" else defaults.BOOK_MAX_BYTES
             # preemptible: between chunks the download yields to a waiting reader request and resumes with Range
-            self._registry.get(source).fetch_book(
-                fref, part, max_bytes=cap, ticket=Ticket(Priority.BACKGROUND, preemptible=True)
-            )
+            # the abort check makes cancel / pause / shutdown take effect at the next chunk, not at the end of the file
+            ticket = Ticket(Priority.BACKGROUND, preemptible=True, should_abort=lambda: self._wants_stop(run))
+            try:
+                self._registry.get(source).fetch_book(fref, part, max_bytes=cap, ticket=ticket)
+            except SourceError as e:
+                if e.code == "preempted":
+                    self._interrupt(run)  # raises _Cancelled / _Stopped / _Paused when that is why it yielded
+                raise
         self._interrupt(run)
         books_mod.validate_book(part, fmt)
         digest = sha256()
@@ -602,7 +620,7 @@ class DownloadEngine:
         if renderer is None:
             return None
         try:
-            return renderer.info(path).page_count
+            return renderer.info(path, priority=Priority.BACKGROUND).page_count
         except PdfError as e:
             if e.code in ("timeout", "crashed"):
                 raise _Transient("PDF_" + e.code.upper()) from e

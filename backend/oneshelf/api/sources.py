@@ -116,7 +116,7 @@ def patch_source(
 @router.get("/sources/{source_id}/search", response_model=schemas.SearchPage)
 def search(
     source_id: str,
-    q: Annotated[str, Query(min_length=1, max_length=_MAX_URL)],
+    q: Annotated[str, Query(max_length=_MAX_URL)] = "",
     page: Annotated[int, Query(ge=1, le=50)] = 1,
     lang: Annotated[list[str] | None, Query()] = None,
     profile: ProfileRow = Depends(require_profile),
@@ -124,7 +124,9 @@ def search(
     conn: LazyConnection = Depends(get_conn),
 ) -> schemas.SearchPage:
     query = q.strip()
-    if not query:
+    if (
+        not query and source_id != "local"
+    ):  # "My files" lists every local work for an empty query (add to a work)
         raise validation(["query", "q"], "must not be empty")
     if len(query) > _MAX_Q and not query.startswith("https://"):
         raise validation(["query", "q"], f"must be at most {_MAX_Q} characters")

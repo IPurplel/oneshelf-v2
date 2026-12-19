@@ -34,6 +34,7 @@ class Server:
         self, *, etag: str | None = ETAG, last_modified: str | None = None, honour_range: bool = True
     ) -> None:
         self.etag, self.last_modified, self.honour_range = etag, last_modified, honour_range
+        self.date = "Wed, 21 Oct 2026 07:30:00 GMT"
         self.requests: list[httpx.Request] = []
 
     def __call__(self, req: httpx.Request) -> httpx.Response:
@@ -47,6 +48,7 @@ class Server:
             headers["ETag"] = self.etag
         if self.last_modified:
             headers["Last-Modified"] = self.last_modified
+            headers["Date"] = self.date
         rng = req.headers.get("Range")
         if rng and self.honour_range and req.headers.get("If-Range") in (self.etag, self.last_modified):
             start = int(rng.removeprefix("bytes=").rstrip("-"))
@@ -232,3 +234,86 @@ def test_a_progress_callback_reports_resumed_totals(tmp_path: Path, monkeypatch:
         URL, rig.dest, priority=bg(), max_bytes=10**7, on_progress=lambda a, b: seen.append((a, b))
     )
     assert seen[0][0] == 11 * CHUNK and seen[-1] == (len(BODY), len(BODY))
+
+
+def test_preempted_on_the_last_chunk_completes_without_416_loop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Server416(Server):
+        def __call__(self, req: httpx.Request) -> httpx.Response:
+            rng = req.headers.get("Range")
+            if rng and req.url.path != "/robots.txt":
+                start = int(rng.removeprefix("bytes=").rstrip("-"))
+                if start >= len(BODY):
+                    self.requests.append(req)
+                    return httpx.Response(416, headers={"Content-Range": f"bytes */{len(BODY)}"})
+            return super().__call__(req)
+
+    rig = Rig(tmp_path, Server416(), monkeypatch)
+    n = rig.http.download(
+        URL, rig.dest, priority=bg(), max_bytes=10**7, on_progress=rig.view_request_arrives_after(CHUNKS)
+    )
+    rig.join()
+    assert n == len(BODY) and rig.dest.read_bytes() == BODY  # the body was complete: no yield
+
+
+def test_416_on_a_resume_of_a_complete_file_accepts_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Server416(Server):
+        def __call__(self, req: httpx.Request) -> httpx.Response:
+            rng = req.headers.get("Range")
+            if rng and req.url.path != "/robots.txt":
+                self.requests.append(req)
+                return httpx.Response(416, headers={"Content-Range": f"bytes */{len(BODY)}"})
+            return super().__call__(req)
+
+    rig = Rig(tmp_path, Server416(), monkeypatch)
+    rig.dest.write_bytes(BODY)  # an earlier attempt left the whole file and its validator
+    rig.sidecar.write_text(ETAG)
+    n = rig.http.download(URL, rig.dest, priority=bg(), max_bytes=10**7)
+    assert n == len(BODY) and rig.dest.read_bytes() == BODY and not rig.sidecar.exists()
+
+
+def test_416_with_a_mismatched_size_restarts_without_range(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Server416(Server):
+        def __call__(self, req: httpx.Request) -> httpx.Response:
+            if req.headers.get("Range") and req.url.path != "/robots.txt":
+                self.requests.append(req)
+                return httpx.Response(416, headers={"Content-Range": f"bytes */{len(BODY)}"})
+            return super().__call__(req)
+
+    rig = Rig(tmp_path, Server416(), monkeypatch)
+    rig.dest.write_bytes(BODY[:100] + b"junk-past-the-end" * 400)  # bigger than the real file
+    rig.sidecar.write_text(ETAG)
+    n = rig.http.download(URL, rig.dest, priority=bg(), max_bytes=10**7)
+    assert n == len(BODY) and rig.dest.read_bytes() == BODY
+
+
+def test_an_aborted_ticket_stops_the_download_at_the_next_chunk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig = Rig(tmp_path, Server(), monkeypatch)
+    seen: list[int] = []
+    t = Ticket(Priority.BACKGROUND, preemptible=True, should_abort=lambda: len(seen) >= 5)
+    with pytest.raises(SourceError) as e:
+        rig.http.download(
+            URL, rig.dest, priority=t, max_bytes=10**7, on_progress=lambda w, _t: seen.append(w)
+        )
+    assert e.value.code == "preempted" and len(seen) == 5
+    assert rig.dest.stat().st_size == 5 * CHUNK and rig.sidecar.exists()  # kept for a later resume
+
+
+def test_a_last_modified_within_a_second_of_date_is_not_a_validator(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    srv = Server(etag=None, last_modified="Wed, 21 Oct 2026 07:30:00 GMT")  # same second as Date: weak
+    rig = Rig(tmp_path, srv, monkeypatch)
+    with pytest.raises(SourceError):
+        rig.http.download(
+            URL, rig.dest, priority=bg(), max_bytes=10**7, on_progress=rig.view_request_arrives_after(4)
+        )
+    rig.join()
+    assert not rig.sidecar.exists()

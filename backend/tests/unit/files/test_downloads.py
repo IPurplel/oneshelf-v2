@@ -544,3 +544,91 @@ def test_an_already_local_unit_finishes_without_a_fetch(rig: Rig) -> None:
     rig.index.put(LocalFile(ids[0], "library/x.cbz", "cbz", 1, "0" * 64, (), None, "import", "t"))
     rig.engine.step()
     assert rig.job(job.id).state == "done" and rig.adapter.calls == []  # type: ignore[attr-defined]
+
+
+# ---- fix round B: M5, S3, S4, S7 ----------------------------------------------------------------------
+def test_book_job_resolves_the_link_at_background(rig: Rig) -> None:
+    from oneshelf.sources.base import Priority
+
+    ids = _manga(rig, "fake-book")
+    rig.job_for(ids[0])
+    rig.engine.step()
+    prios = [c[3] for c in rig.adapter.calls if c[0] == "book_file"]  # type: ignore[attr-defined]
+    assert prios == [Priority.BACKGROUND]
+
+
+def test_pdf_page_count_runs_at_background(rig: Rig) -> None:
+    from oneshelf.sources.base import Priority
+
+    ids = _manga(rig, "fake-pdf")
+    rig.job_for(ids[0])
+    rig.engine.step()
+    calls = [c for c in rig.fetcher.pdf_renderer.calls if c[0] == "info"]  # type: ignore[union-attr]
+    assert calls and all(c[4] == Priority.BACKGROUND for c in calls)
+
+
+class ChunkedBook(FakeAdapter):
+    """fetch_book writes chunks and honours the ticket's abort check as SourceHttp does between chunks."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.chunks_written = 0
+        self.on_chunk = lambda n: None
+
+    def fetch_book(self, ref, dest, *, max_bytes, ticket):  # type: ignore[no-untyped-def]
+        with dest.open("wb") as f:
+            for _ in range(50):
+                f.write(b"x" * 100)
+                self.chunks_written += 1
+                self.on_chunk(self.chunks_written)
+                if ticket.aborted:
+                    raise SourceError("preempted", "stopped by the owner of the request")
+        return 5000
+
+
+def test_cancel_stops_a_running_book_download_at_the_next_chunk(
+    tmp_path: Path, db: sqlite3.Connection
+) -> None:
+    adapter = ChunkedBook()
+    r = Rig(tmp_path, db, adapter)
+    try:
+        ids = _manga(r, "fake-book")
+        job = r.job_for(ids[0])
+        adapter.on_chunk = lambda n: r.engine.cancel(db, job.id) if n == 3 else None
+        r.engine.step()
+        assert r.job(job.id).state == "cancelled"
+        assert adapter.chunks_written == 3
+        assert not (r.store.root / defaults.CONTENT_STAGING_DIR / job.id).exists()
+    finally:
+        r.engine.stop()
+        r.fetcher.close()
+
+
+def test_stop_interrupts_a_running_book_download_and_keeps_the_partial(
+    tmp_path: Path, db: sqlite3.Connection
+) -> None:
+    adapter = ChunkedBook()
+    r = Rig(tmp_path, db, adapter)
+    try:
+        ids = _manga(r, "fake-book")
+        job = r.job_for(ids[0])
+        adapter.on_chunk = lambda n: r.engine.pause() if n == 2 else None
+        r.engine.step()
+        row = r.job(job.id)
+        assert (row.state, row.wait_reason) == ("waiting", "paused")
+        assert adapter.chunks_written == 2
+    finally:
+        r.engine.stop()
+        r.fetcher.close()
+
+
+def test_jobs_of_a_deleted_profile_never_run_unfiltered(rig: Rig) -> None:
+    ids = _manga(rig, "fake-manga")
+    job = rig.job_for(ids[0])
+    rig.db.execute(
+        "UPDATE file_jobs SET requested_by=NULL WHERE id=?", (job.id,)
+    )  # what ON DELETE SET NULL does
+    rig.engine.step()
+    row = rig.job(job.id)
+    assert row.state == "failed" and row.error_code == "UNIT_NOT_READABLE"
+    assert rig.adapter.calls == [] and rig.store.commits == []  # type: ignore[attr-defined]

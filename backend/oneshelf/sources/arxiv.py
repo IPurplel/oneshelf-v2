@@ -353,7 +353,7 @@ class ArxivAdapter:
         return CatalogResult((unit,), True)
 
     # ---- the PDF ---------------------------------------------------------------------------
-    def book_file(self, unit_key: str) -> FileRef:
+    def book_file(self, unit_key: str, *, ticket: Ticket | None = None) -> FileRef:
         return FileRef(f"{ORIGIN}/pdf/{self._need_key(unit_key)}", "pdf")
 
     def fetch_book(

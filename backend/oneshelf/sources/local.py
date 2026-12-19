@@ -95,8 +95,6 @@ class LocalTitles:
 
     def search(self, query: str, languages: Sequence[str]) -> tuple[WorkMeta, ...]:
         q = normalize_key(query)
-        if not q:
-            return ()
         wanted = {lang.lower() for lang in languages}
         out = [
             meta
@@ -177,7 +175,7 @@ class LocalAdapter:
     def fetch_page(self, unit_key: str, desc: PageDescriptor, index: int, *, ticket: Ticket) -> FetchedImage:
         raise SourceError("capability", "local units are read through the local index")
 
-    def book_file(self, unit_key: str) -> FileRef:
+    def book_file(self, unit_key: str, *, ticket: Ticket | None = None) -> FileRef:
         raise SourceError("capability", "local units are read through the local index")
 
     def fetch_book(self, ref: FileRef, dest: Path, *, max_bytes: int, ticket: Ticket) -> int:

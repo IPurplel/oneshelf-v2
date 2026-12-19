@@ -228,7 +228,7 @@ class PoolPdfRenderer:
         return job
 
     # -- PdfRenderer
-    def info(self, path: Path) -> PdfInfo:
+    def info(self, path: Path, *, priority: Priority = Priority.VIEW) -> PdfInfo:
         try:
             st = path.stat()
         except OSError as e:
@@ -239,7 +239,7 @@ class PoolPdfRenderer:
             if hit is not None:
                 self._info.move_to_end(key)
                 return hit
-        h = self._submit({"op": "info", "path": str(path)}, Priority.VIEW).head
+        h = self._submit({"op": "info", "path": str(path)}, priority).head
         if h is None:
             raise PdfError("crashed", "no response")
         result = PdfInfo(

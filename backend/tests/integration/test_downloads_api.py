@@ -228,3 +228,56 @@ def test_e49_retry_conflicts_with_a_newer_active_job_for_the_unit(
 def test_the_endpoints_need_a_profile(client: TestClient) -> None:
     assert client.get("/api/files/jobs").status_code in (401, 409)
     assert client.post("/api/files/downloads", json={"unit_ids": ["x"]}).status_code in (401, 409)
+
+
+# ---- fix round B ---------------------------------------------------------------------------------------------
+def test_e46_carries_unit_number_volume_and_title(me: TestClient, manga: list[str]) -> None:
+    _post(me, unit_ids=[manga[0]])
+    job = me.get("/api/files/jobs").json()["jobs"][0]
+    assert job["unit_number"] == "1" and job["unit_title"] == "Chapter 1" and job["unit_volume"] is None
+
+
+def test_e46_import_title_is_the_stem_without_extension(
+    client: TestClient, conn: Any, owner: ProfileRow, as_profile: Callable[..., str]
+) -> None:
+    as_profile(client, owner, pin_verified_at=clock.now_iso())
+    jobs_repo.insert_import(conn, owner.id, {"name": "هجوم العمالقة 3.cbz", "type": "cbz", "size": 5})
+    jobs_repo.insert_import(conn, owner.id, {"name": "no extension at all", "type": "cbz", "size": 5})
+    titles = [j["work_title"] for j in client.get("/api/files/jobs").json()["jobs"]]
+    assert titles == ["هجوم العمالقة 3", "no extension at all"]
+
+
+def test_e46_failed_import_exposes_its_reason(
+    client: TestClient, conn: Any, owner: ProfileRow, as_profile: Callable[..., str]
+) -> None:
+    as_profile(client, owner, pin_verified_at=clock.now_iso())
+    job = jobs_repo.insert_import(conn, owner.id, {"name": "a.cbz", "type": "cbz", "size": 5})
+    jobs_repo.transition(conn, job.id, "failed", error_code="IMPORT_INVALID", error_reason="no_images")
+    got = client.get("/api/files/jobs?scope=finished").json()["jobs"][0]
+    assert got["error_code"] == "IMPORT_INVALID" and got["error_reason"] == "no_images"
+
+
+def test_retry_of_an_import_stays_404(
+    client: TestClient, conn: Any, owner: ProfileRow, as_profile: Callable[..., str]
+) -> None:
+    as_profile(client, owner, pin_verified_at=clock.now_iso())
+    job = jobs_repo.insert_import(conn, owner.id, {"name": "a.cbz", "type": "cbz", "size": 5})
+    jobs_repo.transition(conn, job.id, "failed", error_code="IMPORT_INVALID", error_reason="no_images")
+    assert client.post(f"/api/files/jobs/{job.id}/retry").status_code == 404
+
+
+def test_download_all_is_one_commit(
+    me: TestClient, manga: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """S5: every job insert of one E47 request runs inside the same open transaction (one fsync, not N)."""
+    inside: list[bool] = []
+    real = jobs_repo.insert_download
+
+    def spy(conn: Any, unit_id: str, requested_by: str | None) -> Any:
+        inside.append(bool(conn.in_transaction))
+        return real(conn, unit_id, requested_by)
+
+    monkeypatch.setattr(jobs_repo, "insert_download", spy)
+    r = _post(me, unit_ids=[manga[0], manga[1], manga[2], manga[4]])
+    assert r.status_code == 200 and len(r.json()["created"]) >= 2
+    assert inside and all(inside)

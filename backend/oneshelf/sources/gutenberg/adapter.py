@@ -192,11 +192,13 @@ class GutenbergAdapter:
         return CatalogResult((unit,), True)
 
     # ---- book file -------------------------------------------------------------------------
-    def book_file(self, unit_key: str) -> FileRef:
+    def book_file(self, unit_key: str, *, ticket: Ticket | None = None) -> FileRef:
         if not unit_key.isdigit():
             raise SourceError("not_found", "invalid book number")
         base = f"{BASE}/ebooks/{unit_key}.opds"
-        text = self._http.get_text(base, priority=Priority.INTERACTIVE, accept="application/atom+xml")
+        text = self._http.get_text(
+            base, priority=ticket or Priority.INTERACTIVE, accept="application/atom+xml"
+        )
         try:
             root = ElementTree.fromstring(text)
         except (ElementTree.ParseError, ValueError) as e:  # defusedxml errors subclass ValueError

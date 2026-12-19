@@ -6,7 +6,7 @@ cancels all. Every job shown honours the viewer's hidden sources and content fil
 from __future__ import annotations
 
 import sqlite3
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Request
 
@@ -20,8 +20,8 @@ from oneshelf.api.schemas import (
 )
 from oneshelf.core.caches import Caches
 from oneshelf.core.errors import ApiError, not_downloadable
-from oneshelf.db.connection import LazyConnection
-from oneshelf.files import downloads_repo, eligibility, jobs_repo
+from oneshelf.db.connection import LazyConnection, transaction
+from oneshelf.files import downloads_repo, eligibility, importer, jobs_repo
 from oneshelf.files.downloads import DownloadEngine, JobProgress
 from oneshelf.files.household_repo import get_files_settings
 from oneshelf.files.jobs_repo import JobRow
@@ -81,7 +81,11 @@ def _schema(
     me: ProfileRow,
     requester: str | None = None,
 ) -> FileJob:
-    title = info.work_title if info is not None else row.import_meta.get("name")
+    title: Any = info.work_title if info is not None else None
+    if title is None and row.kind == "import":
+        title = (
+            importer.stem_of(str(row.import_meta.get("name", ""))) if row.import_meta.get("name") else None
+        )
     return FileJob(
         id=row.id,
         kind=row.kind,
@@ -91,6 +95,9 @@ def _schema(
         work_id=info.work_id if info else None,
         work_title=title if isinstance(title, str) else None,
         unit_label=info.unit_label if info else None,
+        unit_number=info.unit_number if info else None,
+        unit_volume=info.unit_volume if info else None,
+        unit_title=info.unit_title if info else None,
         source_id=info.source_id if info else None,
         pages_done=progress.pages_done if progress else None,
         pages_total=progress.pages_total if progress else None,
@@ -99,6 +106,7 @@ def _schema(
         attempts=row.attempts,
         next_attempt_at=row.next_attempt_at,
         error_code=row.error_code,
+        error_reason=row.error_reason,
         created_at=row.created_at,
         updated_at=row.updated_at,
         mine=row.requested_by == me.id,
@@ -164,18 +172,22 @@ def request_downloads(
         unit_ids = _track_units(conn, registry, me, body)
     created: list[JobRow] = []
     skipped: list[DownloadSkip] = []
+    eligible: list[str] = []
     for unit_id in unit_ids:
-        if len(created) >= defaults.DOWNLOAD_REQUEST_MAX_UNITS:
+        if len(eligible) >= defaults.DOWNLOAD_REQUEST_MAX_UNITS:
             break
         verdict = eligibility.check(conn, registry, local_index, settings, me.id, unit_id, caches=caches)
         if verdict != "ok":
             skipped.append(DownloadSkip(unit_id=unit_id, reason=verdict))
-            continue
-        job = _insert(conn, unit_id, me)
-        if job is None:  # lost a race with another request for the same unit
-            skipped.append(DownloadSkip(unit_id=unit_id, reason="queued"))
         else:
-            created.append(job)
+            eligible.append(unit_id)
+    with transaction(conn):  # one commit (one fsync on the HDD) for the whole request, not one per unit
+        for unit_id in eligible:
+            job = _insert(conn, unit_id, me)
+            if job is None:  # lost a race with another request for the same unit
+                skipped.append(DownloadSkip(unit_id=unit_id, reason="queued"))
+            else:
+                created.append(job)
     if not created and skipped and all(s.reason == "source_policy" for s in skipped):
         raise not_downloadable()
     engine = _engine(request)

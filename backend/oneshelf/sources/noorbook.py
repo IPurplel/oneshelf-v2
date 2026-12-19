@@ -278,14 +278,14 @@ class NoorBookAdapter:
             progress((unit,))
         return CatalogResult((unit,), complete=True)
 
-    def book_file(self, unit_key: str) -> FileRef:
+    def book_file(self, unit_key: str, *, ticket: Ticket | None = None) -> FileRef:
         if not self._file_hosts:
             raise SourceError("capability", "Noor Book has no reachable PDF host")
         path = _check_path(unit_key)
         if path in self._no_pdf:
             raise SourceError("capability", "this book's file was not a PDF")
         url = _book_url(path)
-        link = self._download_link(self._page(url, Priority.INTERACTIVE), url)
+        link = self._download_link(self._page(url, ticket or Priority.INTERACTIVE), url)
         if link is None:
             raise SourceError("capability", "no PDF link on this book page")
         self._ref_book[link] = path

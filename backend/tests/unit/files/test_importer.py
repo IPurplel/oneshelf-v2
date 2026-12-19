@@ -230,3 +230,41 @@ def test_rerunning_a_committed_job_is_idempotent(env: Env) -> None:
     again = jobs_repo.transition(env.db, job.id, "queued")  # a crash re-queued it after the commit
     out = env.run(again)
     assert out.state == "done" and env.counts()["units"] == 1 and env.store.commits == [job.unit_id]
+
+
+# ---- fix round B ---------------------------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    ("case", "reason"),
+    [("no_images", "no_images"), ("traversal", "unsafe_name"), ("not_an_epub", "invalid_epub")],
+)
+def test_a_refused_import_stores_its_reason_token(env: Env, case: str, reason: str) -> None:
+    fmt, make = build.HOSTILE[case]
+    job = env.run(env.upload(make(), f"x.{fmt}"))
+    assert job.state == "failed" and job.error_code == "IMPORT_INVALID"
+    assert job.error_reason == reason
+    assert jobs_repo.get(env.db, job.id).error_reason == reason  # type: ignore[union-attr]
+
+
+def test_a_commit_that_left_a_journal_op_never_removes_the_unit_row(env: Env) -> None:
+    """S2 (importer side): once ``begin_add`` ran, recovery owns the unit; ``_undo`` would orphan the op."""
+    real = env.store.commit
+
+    def commit_then_fail(conn: Any, staged: Any, *, unit_id: str, target_rel: str, origin: Any) -> Any:
+        conn.execute(
+            "INSERT INTO file_ops(id, op, unit_id, rel_path, staged_path, entry_json, created_at)"
+            " VALUES ('op1', 'add', ?, ?, 's', '{}', 't')",
+            (unit_id, target_rel),
+        )
+        raise OSError("fsync_dir EIO after the op row")
+
+    env.store.commit = commit_then_fail  # type: ignore[method-assign]
+    job = env.run(env.upload(build.cbz(1), "a.cbz"))
+    env.store.commit = real  # type: ignore[method-assign]
+    assert job.state == "failed"
+    assert env.counts()["units"] == 1  # still there: recovery will finish the add
+
+
+def test_the_name_stem_drops_only_a_known_extension() -> None:
+    assert importer.stem_of("هجوم العمالقة 3.cbz") == "هجوم العمالقة 3"
+    assert importer.stem_of("Vol 1.5 notes") == "Vol 1.5 notes"
+    assert importer.stem_of("My Book") == "My Book"

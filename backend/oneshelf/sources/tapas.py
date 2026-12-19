@@ -167,7 +167,7 @@ class TapasAdapter:
     def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
         raise SourceError("capability", "this source has no latest list")
 
-    def book_file(self, unit_key: str) -> FileRef:
+    def book_file(self, unit_key: str, *, ticket: Ticket | None = None) -> FileRef:
         raise SourceError("capability", "Tapas has no book files")
 
     def fetch_book(self, ref: FileRef, dest: Path, *, max_bytes: int, ticket: Ticket) -> int:

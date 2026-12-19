@@ -285,10 +285,10 @@ class StandardEbooksAdapter:
             progress((unit,))
         return CatalogResult((unit,), complete=True)
 
-    def book_file(self, unit_key: str) -> FileRef:
+    def book_file(self, unit_key: str, *, ticket: Ticket | None = None) -> FileRef:
         key = _check_key(unit_key)
         url = _page_url(key)
-        link = self._epub_link(self._page(url, Priority.INTERACTIVE), url, key)
+        link = self._epub_link(self._page(url, ticket or Priority.INTERACTIVE), url, key)
         if link is None:
             raise SourceError("capability", "no compatible EPUB link on this book page")
         return FileRef(url=link, format="epub")

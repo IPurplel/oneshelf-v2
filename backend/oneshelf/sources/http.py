@@ -37,6 +37,7 @@ _DEFAULT_RETRY_AFTER_S = 30.0
 _MAX_RETRY_AFTER_S = 3600.0
 _CHUNK = 64 * 1024
 _CONTENT_RANGE = re.compile(r"bytes (\d+)-\d+/(\d+|\*)")
+_CONTENT_RANGE_UNSAT = re.compile(r"bytes \*/(\d+)")
 
 
 class ClientPool:
@@ -251,6 +252,10 @@ class SourceHttp:
                             raise SourceError("not_found", f"HTTP {status}")
                         if status >= 500:
                             raise _Retryable(SourceError("unavailable", f"HTTP {status}"))
+                        if status == 416 and req.headers_fn is not None:
+                            return sink(
+                                resp
+                            )  # a resumable download decides what an unsatisfiable range means
                         if status >= 400:
                             raise SourceError("unavailable", f"HTTP {status}")
                         if status >= 300:
@@ -448,10 +453,19 @@ class SourceHttp:
             etag = r.headers.get("ETag")
             if etag and not etag.startswith("W/"):
                 return etag
-            return r.headers.get("Last-Modified") or None
+            return _strong_last_modified(r)
 
         def sink(r: httpx.Response) -> int:
             offset, _ = resume_point()
+            if r.status_code == 416:
+                # RFC 9110 §14.4: the Range start is at or past the end. ``bytes */N`` with N == what we hold means
+                # the file is complete; anything else means the partial is useless: restart without Range.
+                m416 = _CONTENT_RANGE_UNSAT.fullmatch(r.headers.get("Content-Range", ""))
+                if offset and m416 is not None and int(m416.group(1)) == offset:
+                    return offset
+                dest.unlink(missing_ok=True)
+                sidecar.unlink(missing_ok=True)
+                raise _Retryable(SourceError("unavailable", "range not satisfiable; restarting"))
             validator = strong_validator(r)
             declared = r.headers.get("Content-Length")
             body_len = int(declared) if declared and declared.isdigit() else None
@@ -482,6 +496,10 @@ class SourceHttp:
                     f.write(part)
                     if on_progress is not None:
                         on_progress(written, total)
+                    if total is not None and written >= total:
+                        continue  # the body is complete: never yield with the whole file on disk (S1)
+                    if ticket.aborted:
+                        raise SourceError("preempted", "stopped by the owner of the request")
                     if ticket.preemptible and self._governor.better_waiting(url_checked, ticket):
                         raise SourceError("preempted", "yielded to a better waiter")
             return written
@@ -500,6 +518,19 @@ class SourceHttp:
             raise
         sidecar.unlink(missing_ok=True)
         return n
+
+
+def _strong_last_modified(r: httpx.Response) -> str | None:
+    """``Last-Modified`` is a strong validator only when it is at least 1 s older than ``Date`` (RFC 9110 §13.1.5);
+    a missing or unparsable ``Date`` means we cannot tell, so we do not resume against it."""
+    lm, date = r.headers.get("Last-Modified"), r.headers.get("Date")
+    if not lm or not date:
+        return None
+    try:
+        gap = parsedate_to_datetime(date) - parsedate_to_datetime(lm)
+    except (TypeError, ValueError):
+        return None
+    return lm if gap.total_seconds() >= 1 else None
 
 
 class _Retryable(Exception):
