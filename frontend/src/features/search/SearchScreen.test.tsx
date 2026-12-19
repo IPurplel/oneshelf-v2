@@ -23,6 +23,7 @@ const settings = (langs: string[]): ProfileSettings => ({
   content_languages: langs,
   reader_pages: { mode: 'paged', direction: 'auto', fit: 'width' },
   reader_book: { theme: 'light', font: 'serif', font_scale: 1, line_height: 1.6 },
+  auto_download: { next_units: 0 },
   content_filter: { mangadex: ['safe', 'suggestive'] },
 });
 const page = (source_id: string, items: ReturnType<typeof listing>[], extra = {}) => ({

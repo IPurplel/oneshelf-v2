@@ -30,6 +30,7 @@ export const routes: RouteObject[] = [
       { index: true, lazy: page(() => import('../features/home/HomeScreen')) },
       { path: 'search', lazy: page(() => import('../features/search/SearchScreen')) },
       { path: 'shelf', lazy: page(() => import('../features/shelf/ShelfScreen')) },
+      { path: 'downloads', lazy: page(() => import('../features/downloads/DownloadsScreen')) },
       { path: 'works/:workId', lazy: page(() => import('../features/work/WorkScreen')) },
       { path: 'settings', lazy: page(() => import('../features/settings/SettingsScreen')) },
     ],
