@@ -1,0 +1,40 @@
+import type { ComponentType } from 'react';
+import type { RouteObject } from 'react-router';
+import { RequireProfile } from './RequireProfile';
+import Shell from './Shell';
+
+type Loader = () => Promise<{ default: ComponentType }>;
+const page = (load: Loader) => async () => ({ Component: (await load()).default });
+/** A route outside the shell that still needs a profile (the reader). */
+const guarded = (load: Loader) => async () => {
+  const Screen = (await load()).default;
+  return {
+    element: (
+      <RequireProfile>
+        <Screen />
+      </RequireProfile>
+    ),
+  };
+};
+
+export const routes: RouteObject[] = [
+  { path: '/setup', lazy: page(() => import('../features/profiles/SetupScreen')) },
+  { path: '/profiles', lazy: page(() => import('../features/profiles/ProfilePickerScreen')) },
+  {
+    element: (
+      <RequireProfile>
+        <Shell />
+      </RequireProfile>
+    ),
+    children: [
+      { index: true, lazy: page(() => import('../features/home/HomeScreen')) },
+      { path: 'search', lazy: page(() => import('../features/search/SearchScreen')) },
+      { path: 'shelf', lazy: page(() => import('../features/shelf/ShelfScreen')) },
+      { path: 'works/:workId', lazy: page(() => import('../features/work/WorkScreen')) },
+      { path: 'settings', lazy: page(() => import('../features/settings/SettingsScreen')) },
+    ],
+  },
+  { path: '/read/:unitId', lazy: guarded(() => import('../features/reader/ReaderRoute')) },
+  // Dev builds only: Vite replaces import.meta.env.DEV with false, so production drops the route and its chunk.
+  ...(import.meta.env.DEV ? [{ path: '/dev/design', lazy: page(() => import('./dev/DesignPage')) }] : []),
+];

@@ -1,0 +1,73 @@
+/* Element defaults only (DESIGN §13): no component styles, no colour literals. */
+
+/* In the base layer so Tailwind utilities (and components) always win over element defaults. */
+@layer base {
+  html {
+    color-scheme: light;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-ui);
+    font-size: 100%;
+    -webkit-text-size-adjust: 100%;
+  }
+  [data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    font-variant-numeric: normal;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Hierarchy comes from size and weight, never from case or tracking (S-11). */
+  h1,
+  h2,
+  h3,
+  h4 {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  a {
+    color: var(--color-text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  :where(button, input, select, textarea) {
+    font: inherit;
+    color: inherit;
+  }
+  :where(button) {
+    cursor: pointer;
+  }
+
+  /* One focus ring, everywhere, never removed (DESIGN §12). */
+  :focus-visible {
+    outline: var(--focus-width) solid var(--color-focus);
+    outline-offset: var(--focus-offset);
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-accent) 25%, transparent);
+  }
+
+  :where(bdi) {
+    unicode-bidi: isolate;
+  }
+
+  /* Native scrolling: no smooth-scroll anywhere (DESIGN §6). */
+
+  /* Forced colours: boundaries use system colours, the focus ring stays visible (DESIGN §4.1). */
+  @media (forced-colors: active) {
+    :focus-visible {
+      outline-color: Highlight;
+    }
+  }
+}
