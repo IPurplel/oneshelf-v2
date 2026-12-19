@@ -279,3 +279,60 @@ def test_recovery_runs_again_when_the_disk_comes_back(stack: Stack) -> None:
     assert c2.execute("SELECT count(*) FROM file_ops").fetchone()[0] == 0
     assert s2.index.get(uid) is not None
     c2.close()
+
+
+def test_an_op_for_a_vanished_unit_never_blocks_startup(tmp_path: Path) -> None:
+    stack = make_stack(build_env(tmp_path))
+    (uid,) = make_unit_ids(stack.env, 1)
+    staged = stage(stack.store, "j")
+    stack.store._crash_at = "after_rename"
+    with pytest.raises(SimulatedCrash):
+        stack.store.commit(stack.env.conn, staged, unit_id=uid, target_rel="library/a/b.cbz", origin="import")
+    stack.env.conn.execute("DELETE FROM units WHERE id = ?", (uid,))  # what importer._undo does
+    s2, c2 = restart(stack)
+    report = s2.store.recover(c2, sync_strays=True)  # must not raise
+    assert c2.execute("SELECT count(*) FROM file_ops").fetchone()[0] == 0  # the op is dropped
+    assert "library/a/b.cbz" in report.strays  # the file stays, reported, never deleted
+    assert (stack.env.config.content_dir / "library/a/b.cbz").exists()
+
+
+def test_another_failing_op_stays_pending_and_is_counted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stack = make_stack(build_env(tmp_path))
+    (uid,) = make_unit_ids(stack.env, 1)
+    stack.store._crash_at = "after_op_row"
+    with pytest.raises(SimulatedCrash):
+        stack.store.commit(
+            stack.env.conn,
+            stage(stack.store, "j"),
+            unit_id=uid,
+            target_rel="library/a/b.cbz",
+            origin="import",
+        )
+    s2, c2 = restart(stack)
+
+    def boom(*_a: object, **_k: object) -> None:
+        raise PermissionError("denied")
+
+    monkeypatch.setattr(s2.store._journal, "place", boom)
+    report = s2.store.recover(c2, sync_strays=True)
+    assert report.failed == 1
+    assert c2.execute("SELECT count(*) FROM file_ops").fetchone()[0] == 1
+
+
+def test_place_fsyncs_every_folder_it_created_from_the_top_down(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from oneshelf.files import journal as jmod
+
+    root = tmp_path / "content"
+    (root / "library").mkdir(parents=True)
+    staged = root / "staging" / "j" / "x.cbz"
+    staged.parent.mkdir(parents=True)
+    staged.write_bytes(b"PK")
+    synced: list[Path] = []
+    real = jmod.fsync_dir
+    monkeypatch.setattr(jmod, "fsync_dir", lambda p: (synced.append(p), real(p))[1])
+    jmod.Journal().place(staged, root / "library" / "src" / "work" / "x.cbz")
+    assert synced == [root / "library", root / "library" / "src", root / "library" / "src" / "work"]

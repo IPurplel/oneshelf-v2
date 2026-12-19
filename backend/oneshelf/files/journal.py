@@ -55,8 +55,15 @@ class Journal:
         return op_id
 
     def place(self, staged: Path, target: Path) -> None:
-        """Step 3: ``mkdir -p`` the folder, atomic rename, fsync the folder."""
+        """Step 3: ``mkdir -p`` the folder (fsync each folder it created), atomic rename, fsync the folder."""
+        missing: list[Path] = []
+        for d in (target.parent, *target.parent.parents):
+            if d.exists():
+                break
+            missing.append(d)
         target.parent.mkdir(parents=True, exist_ok=True)
+        for d in reversed(missing):  # top down: each new folder's entry lives in its parent
+            fsync_dir(d.parent)
         os.replace(staged, target)
         fsync_dir(target.parent)
 

@@ -183,3 +183,21 @@ def local_unit_ids_for_work(conn: Any, work_id: str) -> list[str]:
         (work_id,),
     ).fetchall()
     return [r[0] for r in rows]
+
+
+def neutralise_restored_copy(conn: Any, install_id: str) -> None:
+    """``restore-backup --into``: a scratch copy gets a new install id and no remembered roots, no pending file
+    ops and no active jobs, so it never replays, cleans, resumes or prunes anything on the live disks."""
+    with transaction(conn):
+        conn.execute(
+            "INSERT INTO app_meta(key, value) VALUES ('install_id', ?)"
+            " ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (install_id,),
+        )
+        conn.execute("DELETE FROM storage_roots")
+        conn.execute("DELETE FROM file_ops")
+        conn.execute(
+            "UPDATE file_jobs SET state = 'cancelled', wait_reason = NULL, error_code = 'RESTORED_COPY',"
+            " updated_at = ? WHERE state IN ('queued', 'running', 'waiting')",
+            (clock.now_iso(),),
+        )

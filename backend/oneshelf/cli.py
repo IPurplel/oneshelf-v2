@@ -16,8 +16,10 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from oneshelf.config import Config
+from oneshelf.core.ids import new_id
 from oneshelf.db.connection import connect, transaction
 from oneshelf.files import backup as backup_mod
+from oneshelf.files import content_repo
 from oneshelf.profiles import pin as pin_mod
 from oneshelf.profiles import repo
 from oneshelf.settings import defaults
@@ -162,10 +164,21 @@ def restore_backup(config: Config, path: Path, into: Path) -> Path:
         finally:
             os.close(fd)
         os.replace(part, dest)
+        _neutralise_copy(dest)
     except BaseException:
         part.unlink(missing_ok=True)
+        dest.unlink(missing_ok=True)
         raise
     return dest
+
+
+def _neutralise_copy(db: Path) -> None:
+    """The copy must not own the live disks (see ``content_repo.neutralise_restored_copy``)."""
+    conn = connect(db)
+    try:
+        content_repo.neutralise_restored_copy(conn, new_id())
+    finally:
+        conn.close()
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -230,7 +243,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"error: {e}", file=sys.stderr)
             return 1
         print(f"Restored to {dest}")
-        print(f"Start a scratch instance with: ONESHELF_DATA_DIR={dest.parent} python -m oneshelf")
+        print(
+            "Start a scratch instance with: "
+            f"ONESHELF_DATA_DIR={dest.parent} ONESHELF_CONTENT_DIR={dest.parent}/content "
+            f"ONESHELF_BACKUP_DIR={dest.parent}/backup python -m oneshelf"
+        )
+        print("(the content and backup folders must not be the live ones; the scratch copy never owns them)")
         return 0
     return 2  # pragma: no cover  (argparse requires a command)
 

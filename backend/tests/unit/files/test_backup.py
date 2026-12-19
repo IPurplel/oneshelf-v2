@@ -215,3 +215,15 @@ def test_s13_a_progress_write_during_a_backup_is_not_stalled(
     p95 = latencies[int(len(latencies) * 0.95) - 1]
     print(f"S-13: {len(latencies)} writes during backup, p95={p95:.1f} ms, max={latencies[-1]:.1f} ms")
     assert p95 <= 250
+
+
+def test_a_clock_that_jumps_back_never_prunes_the_backup_just_made(
+    db: sqlite3.Connection, cfg: Config, roots: FakeRoots, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hr.put_files_settings(db, hr.FilesSettings(keep_daily=1, keep_weekly=0))
+    current = {"now": _at(10)}
+    monkeypatch.setattr(clock, "now", lambda: current["now"])
+    bk.run_backup(cfg, roots)  # type: ignore[arg-type]
+    current["now"] = _at(1)  # the wall clock jumps back
+    item = bk.run_backup(cfg, roots)  # type: ignore[arg-type]
+    assert item.name in [i.name for i in bk.list_backups(roots.backup_dir)]

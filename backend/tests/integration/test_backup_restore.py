@@ -21,6 +21,7 @@ from oneshelf.profiles.models import ProfileRow
 from oneshelf.sources.fake import FakeAdapter
 from oneshelf.sources.registry_core import SimpleRegistry
 from tests import factories
+from tests.integration.test_phase3_seams import _start as _start_app
 from tests.unit.files.fake_roots import FakeRoots
 
 
@@ -153,3 +154,41 @@ def test_main_restore_command_end_to_end(
     assert cli.main(["restore-backup", str(roots.backup_dir / item.name), "--into", str(target)]) == 0
     assert (target / "oneshelf.db").exists()
     assert cli.main(["restore-backup", str(roots.backup_dir / item.name), "--into", str(target)]) == 1
+
+
+def test_scratch_restore_never_touches_the_live_disks(tmp_path: Path) -> None:
+    from oneshelf.files import backup as backup_mod
+
+    content, backups = tmp_path / "content", tmp_path / "backup"
+    live = Config(data_dir=tmp_path / "data", content_dir_override=content, backup_dir_override=backups)
+    with _start_app(live) as c:
+        conn = connect(live.db_path)
+        factories.make_owner(conn)
+        conn.close()
+        item = backup_mod.run_backup(live, c.app.state.storage_roots)
+        job_id = "LIVEJOB123"
+        staging = c.app.state.content_store.staging_dir(job_id)
+        (staging / "0001.jpg").write_bytes(b"x")
+        conn = connect(live.db_path)
+        conn.execute(
+            "INSERT INTO file_jobs(id, kind, requested_by, state, created_at, updated_at)"
+            " VALUES (?, 'import', NULL, 'queued', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            (job_id,),
+        )
+        conn.close()
+    before_backup = sorted(p.name for p in backups.iterdir())
+    dest = cli.restore_backup(live, backups / item.name, tmp_path / "scratch")
+    scratch = Config(data_dir=dest.parent, content_dir_override=content, backup_dir_override=backups)
+    with _start_app(scratch) as c:
+        roots = c.app.state.storage_roots
+        assert roots.status("content").state == "unavailable"
+        assert roots.status("backup").state == "unavailable"
+        assert (staging / "0001.jpg").read_bytes() == b"x"
+    assert sorted(p.name for p in backups.iterdir()) == before_backup
+    conn = connect(dest)
+    assert conn.execute("SELECT count(*) FROM file_ops").fetchone()[0] == 0
+    assert (
+        conn.execute("SELECT count(*) FROM storage_roots WHERE kind IN ('content', 'backup')").fetchone()[0]
+        == 0
+    )
+    conn.close()

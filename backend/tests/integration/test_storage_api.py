@@ -96,3 +96,13 @@ def test_owner_only_member_403_locked_owner_401_nobody(
 def test_the_data_root_guard_flag_is_exposed_on_the_app(client: TestClient) -> None:
     assert client.app.state.storage_roots.blocked_reason is None  # type: ignore[attr-defined]
     assert factories  # keeps the import used for the fixtures' side effects
+
+
+def test_e50_does_not_run_the_root_listeners_on_the_request_thread(
+    client: TestClient, as_owner: Callable[[TestClient], str]
+) -> None:
+    as_owner(client)
+    calls: list[object] = []
+    client.app.state.storage_roots.add_listener(calls.append)  # type: ignore[attr-defined]
+    assert client.get("/api/storage").status_code == 200
+    assert calls == []

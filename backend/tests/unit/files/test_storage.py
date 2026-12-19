@@ -320,3 +320,102 @@ def test_cli_main_wires_the_sub_command(env: Env, monkeypatch: pytest.MonkeyPatc
     assert cli._parser()  # reset-owner-pin is still there
     with pytest.raises(SystemExit):
         cli.main(["adopt-root", "floppy"])
+
+
+def _make_foreign_content(tmp_path: Path) -> Path:
+    other = build_env(tmp_path / "other")
+    other.roots().ensure_marker("content")
+    other.conn.close()
+    return other.config.content_dir
+
+
+def test_guard_also_trips_on_a_foreign_backup_marker(tmp_path: Path) -> None:
+    other = build_env(tmp_path / "other")
+    other.roots().ensure_marker("backup")
+    other.conn.close()
+    config = Config(
+        data_dir=tmp_path / "data",
+        content_dir_override=tmp_path / "content",
+        backup_dir_override=other.config.backup_dir,
+    )
+    migrate(config.db_path, config.snapshots_dir)
+    conn = connect(config.db_path)
+    assert StorageRoots.open(config, conn).blocked_reason is not None
+    conn.close()
+
+
+def _unmount_content(env: Env, roots: StorageRoots) -> Path:
+    import shutil
+
+    roots.ensure_marker("content")
+    content = env.config.content_dir
+    (content / "library").mkdir(exist_ok=True)
+    (content / "library" / "a.cbz").write_bytes(b"PK")
+    real = env.root / "real-disk"
+    shutil.move(str(content), real)
+    content.mkdir()
+    roots.recheck()
+    assert roots.status("content").state == "unavailable"
+    return real
+
+
+def test_adopt_refuses_an_empty_mount_point_while_files_are_recorded(tmp_path: Path) -> None:
+    env = build_env(tmp_path)
+    roots = env.roots()
+    from oneshelf.files.content import ContentStoreImpl
+    from tests.unit.files.test_content import make_unit_ids, stage
+
+    index = LocalIndex.load(env.conn, "unadopted")
+    store = ContentStoreImpl(env.config, roots, index)
+    (uid,) = make_unit_ids(env, 1)
+    store.commit(env.conn, stage(store, "j"), unit_id=uid, target_rel="library/s/w.cbz", origin="download")
+    _unmount_content(env, roots)
+    with pytest.raises(AdoptRefused) as e:
+        roots.adopt("content")
+    assert e.value.reason == "files_on_missing_disk"
+    env.conn.close()
+
+
+def test_the_original_disk_can_be_readopted_after_a_wrong_adopt(tmp_path: Path) -> None:
+    import shutil
+
+    env = build_env(tmp_path)
+    roots = env.roots()
+    real = _unmount_content(env, roots)  # nothing recorded in the database, so the empty folder is adoptable
+    content = env.config.content_dir
+    assert roots.adopt("content").state == "ok"
+    shutil.rmtree(content)
+    shutil.move(str(real), content)  # the real disk is back; its marker has the old root id
+    roots.recheck()
+    assert roots.status("content").state == "unavailable"
+    assert roots.adopt("content").state == "ok"  # same install and kind: adoptable although not empty
+    assert (content / "library" / "a.cbz").exists()
+    env.conn.close()
+
+
+def test_adopt_refuses_another_installs_non_empty_disk(tmp_path: Path) -> None:
+    env = build_env(tmp_path)
+    roots = env.roots()
+    roots.ensure_marker("content")
+    other = _make_foreign_content(tmp_path)
+    import shutil
+
+    shutil.rmtree(env.config.content_dir)
+    shutil.copytree(other, env.config.content_dir)
+    roots.recheck()
+    with pytest.raises(AdoptRefused) as e:
+        roots.adopt("content")
+    assert e.value.reason == "not_empty"
+    env.conn.close()
+
+
+def test_a_cache_folder_without_a_marker_is_adoptable(tmp_path: Path) -> None:
+    env = build_env(tmp_path)
+    roots = env.roots()
+    cache = env.config.cache_dir
+    (cache / defaults.ROOT_MARKER_NAME).unlink()
+    (cache / "stale.bin").write_bytes(b"x")  # the real cache disk, from before this install wrote markers
+    roots.recheck()
+    assert roots.status("cache").state == "unavailable"
+    assert roots.adopt("cache").state == "ok"
+    env.conn.close()

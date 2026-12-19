@@ -35,7 +35,8 @@ _INSTALL_KEY = "install_id"
 
 
 class AdoptRefused(Exception):
-    """E51: the root is ok already, or its folder is not empty. ``reason`` is a stable token."""
+    """E51: the root is ok already, its folder is not empty, or the files it should hold are recorded (reason
+    ``files_on_missing_disk``: connect the original disk instead). ``reason`` is a stable token."""
 
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
@@ -119,11 +120,15 @@ class StorageRoots:
         row = conn.execute("SELECT value FROM app_meta WHERE key = ?", (_INSTALL_KEY,)).fetchone()
         db_install = row[0] if row else None
         profiles = int(conn.execute("SELECT count(*) FROM profiles").fetchone()[0])
-        content_marker = read_marker(self._paths["content"])
-        foreign = content_marker.get("install_id") if content_marker else None
-        if foreign and profiles == 0 and foreign != db_install:
+        foreign = None
+        for disk in ("content", "backup"):  # either disk can show that another install's library exists
+            marker = read_marker(self._paths[disk])
+            if marker and marker.get("install_id") and marker["install_id"] != db_install:
+                foreign = marker["install_id"]
+                break
+        if foreign and profiles == 0:
             self.blocked_reason = (
-                "the content disk belongs to another install and this database is new and empty; "
+                "the content or backup disk belongs to another install and this database is new and empty; "
                 "the data disk may not be mounted. Mount it, or run `python -m oneshelf.cli adopt-root data` "
                 "to start a new library on it"
             )
@@ -168,6 +173,16 @@ class StorageRoots:
         with self._lock:
             for kind in KINDS:
                 self._state[kind], self._ids[kind] = self._compute(kind)
+
+    def refresh(self) -> None:
+        """Re-stat every marker and update the cached states only; the listeners run on the recheck thread."""
+        self._refresh_all()
+
+    def check(self, kind: RootKind) -> RootState:
+        """Re-stat one root without writing anything (no marker, no row)."""
+        with self._lock:
+            self._refresh_one(kind)
+            return self._state[kind]
 
     def recheck(self) -> None:
         """Re-stat every marker (one small read each) and tell the listeners the content state."""
@@ -262,8 +277,27 @@ class StorageRoots:
                 finally:
                     conn.close()
                 self.blocked_reason = None
-            elif not _is_empty(path):
-                raise AdoptRefused("not_empty")
+            else:
+                own = read_marker(path)
+                if (
+                    own
+                    and own["kind"] == kind
+                    and self.install_id
+                    and own.get("install_id") == self.install_id
+                ):
+                    # the original disk (or a copy of it) of this install: take it back, whatever it holds
+                    self._record(kind, own["root_id"])
+                    self._refresh_all()
+                    return self.status(kind)
+                if not (
+                    kind == "cache" and own is None
+                ):  # a cache is disposable: adopt it even when not empty
+                    if not _is_empty(path):
+                        raise AdoptRefused("not_empty")
+                    if (kind == "content" and self._content_is_recorded()) or (
+                        kind == "backup" and kind in self._known
+                    ):
+                        raise AdoptRefused("files_on_missing_disk")
             if kind == "backup" and self._nested_in_content():
                 self._refresh_one("content")
                 if self._state["content"] != "ok":
@@ -271,6 +305,16 @@ class StorageRoots:
             self._write_new(kind)
             self._refresh_all()
             return self.status(kind)
+
+    def _content_is_recorded(self) -> bool:
+        conn = connect(self._config.db_path)
+        try:
+            return (
+                conn.execute("SELECT 1 FROM local_files LIMIT 1").fetchone() is not None
+                or conn.execute("SELECT 1 FROM file_ops LIMIT 1").fetchone() is not None
+            )
+        finally:
+            conn.close()
 
     # ---- background re-check -----------------------------------------------------------------
     def add_listener(self, fn: Callable[[RootState], None]) -> None:

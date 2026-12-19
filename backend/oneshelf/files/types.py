@@ -111,6 +111,7 @@ class RecoveryReport:
     completed_deletes: int = 0
     requeued_units: tuple[str, ...] = ()  # an 'add' whose file vanished: its download job runs again
     strays: tuple[str, ...] = ()  # rel_paths under library/ with no row: reported, never deleted
+    failed: int = 0  # ops that raised and stay pending (logged)
 
 
 class StorageUnavailable(Exception):
