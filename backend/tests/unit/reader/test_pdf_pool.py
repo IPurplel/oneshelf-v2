@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import heapq
 import os
 import signal
 import threading
@@ -75,18 +74,17 @@ def _bg(fn, *args, **kw):  # type: ignore[no-untyped-def]
     return t
 
 
-@pytest.fixture
-def dispatched(monkeypatch: pytest.MonkeyPatch) -> list[Priority]:
-    """Priorities in the order the pool hands jobs to a worker (patched in once the fixture is requested)."""
+def record_dispatch(pool: PoolPdfRenderer) -> list[Priority]:
+    """Priorities in the order *this pool* hands jobs to a worker (a pool-local seam, no global patching)."""
     log: list[Priority] = []
-    real_pop = heapq.heappop
+    real_pop = pool.pop
 
     def recording_pop(heap):  # type: ignore[no-untyped-def]
         job = real_pop(heap)
         log.append(Priority(job.priority))
         return job
 
-    monkeypatch.setattr(pdf_mod.heapq, "heappop", recording_pop)
+    pool.pop = recording_pop
     return log
 
 
@@ -97,7 +95,7 @@ def _wait_until(cond, what: str, timeout: float = 20.0) -> None:  # type: ignore
         time.sleep(0.002)
 
 
-def test_view_overtakes_ten_queued_ahead_jobs(dispatched: list[Priority]) -> None:
+def test_view_overtakes_ten_queued_ahead_jobs() -> None:
     # Root cause of an earlier flake: the test slept 0.3 s "until the blocker runs", slept 10 ms between submits
     # and read the order in which the *caller threads* returned. Under CPU load the sleeps stretched past the
     # blocker's 1.3 s render (so ahead jobs ran before the VIEW job was even queued) and a caller thread woken
@@ -106,7 +104,7 @@ def test_view_overtakes_ten_queued_ahead_jobs(dispatched: list[Priority]) -> Non
     pool = PoolPdfRenderer(workers=1)
     try:
         pool.info(TEXT)  # warm
-        dispatched.clear()
+        dispatched = record_dispatch(pool)
         jobs = [_bg(lambda: pool.render(EXPENSIVE, 0, width_px=300, priority=Priority.AHEAD))]
         _wait_until(lambda: len(dispatched) == 1, "the blocker to be dispatched")
         for _ in range(10):
@@ -121,20 +119,19 @@ def test_view_overtakes_ten_queued_ahead_jobs(dispatched: list[Priority]) -> Non
         pool.close()
 
 
-def test_reserved_worker_serves_view_while_the_others_are_busy(dispatched: list[Priority]) -> None:
+def test_reserved_worker_serves_view_while_the_others_are_busy() -> None:
     # Same flake class as above: fixed sleeps stood in for "the blocker is running" / "the AHEAD job is queued"
     # and a wall-clock bound for "VIEW was not delayed". State and ordering are observed instead.
     pool = PoolPdfRenderer(workers=2)
     try:
         pool.info(TEXT)
-        dispatched.clear()
+        dispatched = record_dispatch(pool)
         blocker = _bg(lambda: pool.render(EXPENSIVE, 0, width_px=300, priority=Priority.AHEAD))
         _wait_until(lambda: len(dispatched) == 1, "the blocker to be dispatched")
         ahead = _bg(lambda: pool.render(TEXT, 0, width_px=300, priority=Priority.AHEAD))
         _wait_until(lambda: len(pool.heap) == 1, "the AHEAD job to be queued")
         pool.render(TEXT, 1, width_px=300, priority=Priority.VIEW)  # served by the reserved worker
-        # the blocker (1.3 s) is still rendering and the reserved worker did not take the waiting AHEAD job
-        assert blocker.is_alive() and ahead.is_alive()
+        # dispatch order proves the reserved worker took VIEW ahead of the queued AHEAD job (no liveness timing)
         assert dispatched == [Priority.AHEAD, Priority.VIEW]
         blocker.join(30)
         ahead.join(30)
