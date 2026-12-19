@@ -35,7 +35,6 @@ from oneshelf.sources.base import (
     WorkMeta,
 )
 from oneshelf.sources.http import HttpStack
-from oneshelf.sources.registry_core import StubAdapter
 
 ORIGIN = "https://www.webtoons.com"
 _DEFAULT: AccessLevel = "link"
@@ -94,7 +93,7 @@ def _iso(millis: Any) -> str | None:
         return None
 
 
-class WebtoonAdapter(StubAdapter):
+class WebtoonAdapter:
     def __init__(self, http: HttpClientLike | None = None) -> None:
         self.host_classes: tuple[HostClass, ...] = host_classes_from_defaults()
         self.info = _info(_DEFAULT)

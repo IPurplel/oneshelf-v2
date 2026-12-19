@@ -36,7 +36,6 @@ from oneshelf.sources.base import (
     WorkMeta,
 )
 from oneshelf.sources.http import HttpStack
-from oneshelf.sources.registry_core import StubAdapter
 
 ORIGIN = "https://www.safahat.org"
 _SITE_HOSTS = ("www.safahat.org", "safahat.org", "www.hindawi.org", "hindawi.org")
@@ -75,7 +74,7 @@ def _node_text(node: Any) -> str:
     return _clean(h.text(node))
 
 
-class SafahatAdapter(StubAdapter):
+class SafahatAdapter:
     def __init__(
         self,
         http: HttpClientLike | None = None,
@@ -114,12 +113,16 @@ class SafahatAdapter(StubAdapter):
     def bind_http(self, http: HttpClientLike) -> None:
         self._http = http
 
+    _stack: HttpStack | None = None
+
     def bind_stack(self, stack: HttpStack) -> None:
         self._stack = stack
         self._http = stack.http
 
     def close(self) -> None:
-        super().close()
+        if self._stack is not None:
+            self._stack.close()
+            self._stack = None
 
     def configure(self, settings: Mapping[str, Any]) -> None:
         if settings:

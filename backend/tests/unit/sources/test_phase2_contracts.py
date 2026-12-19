@@ -12,9 +12,10 @@ from oneshelf.api import schemas
 from oneshelf.config import Config
 from oneshelf.settings import defaults
 from oneshelf.sources import base
-from oneshelf.sources.base import SourceError, Ticket
+from oneshelf.sources.base import Ticket
 from oneshelf.sources.fake import FakeAdapter
 from oneshelf.sources.registry import build_registry
+from oneshelf.sources.registry_core import StubAdapter
 
 NEW = ("safahat", "standardebooks", "arxiv", "webtoon", "tapas")
 
@@ -25,16 +26,16 @@ def test_source_order_has_nine_sources() -> None:
     )  # fmt: skip
 
 
-def test_registry_registers_the_five_stubs_unavailable(tmp_path: Path) -> None:
+def test_registry_registers_the_five_phase2_sources_as_real_adapters(tmp_path: Path) -> None:
     reg = build_registry(Config(data_dir=tmp_path))
     assert reg.ids() == list(defaults.SOURCE_ORDER)
-    for sid in (s for s in NEW if s != "webtoon"):  # webtoon is implemented (P2-1)
+    for sid in NEW:
         adapter = reg.get(sid)
-        assert adapter.status() == ("unavailable", "not implemented")
-        assert adapter.info.rating_scheme is None
-        with pytest.raises(SourceError) as e:
-            adapter.get_work("x")
-        assert e.value.code == "disabled"
+        assert not isinstance(adapter, StubAdapter), sid  # none is a placeholder any more
+        assert adapter.status() == ("ok", None), sid  # bound, no transport error yet
+        assert adapter.info.id == sid
+        assert adapter.info.capabilities, sid
+        assert {c.name for c in adapter.host_classes}, sid
     reg.close()
 
 

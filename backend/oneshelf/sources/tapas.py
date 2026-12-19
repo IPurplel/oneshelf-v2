@@ -38,7 +38,6 @@ from oneshelf.sources.base import (
     WorkMeta,
 )
 from oneshelf.sources.http import HttpStack
-from oneshelf.sources.registry_core import StubAdapter
 
 ORIGIN = "https://tapas.io"
 _HOST = "tapas.io"
@@ -93,13 +92,14 @@ def _check_episode(unit_key: str) -> str:
     return unit_key
 
 
-class TapasAdapter(StubAdapter):
-    """Subclasses ``StubAdapter`` only because ``registry._bound`` is typed on it; every method is overridden."""
+class TapasAdapter:
+    """Tapas (webtoon-style comics) at link / catalog / read access levels."""
 
     def __init__(self) -> None:
         self.host_classes: tuple[HostClass, ...] = host_classes_from_defaults()
         self.info = _info(_DEFAULT)
         self._http: HttpClientLike | None = None
+        self._stack: HttpStack | None = None
         self._lock = threading.Lock()
         self._locked: set[str] = set()  # episode ids the list marked locked (never fetched)
         self._signed: dict[str, dict[str, str]] = {}  # episode id -> {stable path: signed URL}
@@ -122,6 +122,11 @@ class TapasAdapter(StubAdapter):
     def bind_stack(self, stack: HttpStack) -> None:
         self._stack = stack
         self._http = stack.http
+
+    def close(self) -> None:
+        if self._stack is not None:
+            self._stack.close()
+            self._stack = None
 
     def status(self) -> tuple[Literal["ok", "unavailable"], str | None]:
         if self._http is None:

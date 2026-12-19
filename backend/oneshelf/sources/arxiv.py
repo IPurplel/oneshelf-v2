@@ -17,10 +17,10 @@ import re
 import threading
 import time
 from collections import OrderedDict
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import quote, urlsplit
 
 from defusedxml import ElementTree  # type: ignore[import-untyped]  # no stubs; same as Gutenberg
@@ -45,7 +45,6 @@ from oneshelf.sources.base import (
     WorkMeta,
 )
 from oneshelf.sources.http import HttpStack
-from oneshelf.sources.registry_core import StubAdapter
 
 ORIGIN = "https://arxiv.org"
 API = "https://export.arxiv.org/api/query"
@@ -121,7 +120,7 @@ def host_classes_from_defaults() -> tuple[HostClass, ...]:
     return h.build_host_classes(defaults.ARXIV_HOSTS, defaults.ARXIV_CLASSES)
 
 
-class ArxivAdapter(StubAdapter):
+class ArxivAdapter:
     def __init__(
         self,
         http: HttpClientLike | None = None,
@@ -147,6 +146,7 @@ class ArxivAdapter(StubAdapter):
             book_format="pdf",
         )
         self._http: HttpClientLike | None = http
+        self._stack: HttpStack | None = None
         self._clock = clock
         self._cache: OrderedDict[str, tuple[float, _Paper]] = OrderedDict()
         self._lock = threading.Lock()
@@ -156,8 +156,17 @@ class ArxivAdapter(StubAdapter):
         self._http = http
 
     def bind_stack(self, stack: HttpStack) -> None:
-        super().bind_stack(stack)
+        self._stack = stack
         self._http = stack.http
+
+    def close(self) -> None:
+        if self._stack is not None:
+            self._stack.close()
+            self._stack = None
+
+    def configure(self, settings: Mapping[str, Any]) -> None:
+        if settings:
+            raise ValueError("arXiv has no settings")
 
     def _client(self) -> HttpClientLike:
         if self._http is None:

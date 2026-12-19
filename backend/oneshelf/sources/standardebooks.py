@@ -34,7 +34,6 @@ from oneshelf.sources.base import (
     WorkMeta,
 )
 from oneshelf.sources.http import HttpStack
-from oneshelf.sources.registry_core import StubAdapter
 
 ORIGIN = "https://standardebooks.org"
 _HOST = "standardebooks.org"
@@ -66,7 +65,7 @@ def host_classes_from_defaults() -> tuple[HostClass, ...]:
     return h.build_host_classes(defaults.STANDARDEBOOKS_HOSTS, defaults.STANDARDEBOOKS_CLASSES)
 
 
-class StandardEbooksAdapter(StubAdapter):
+class StandardEbooksAdapter:
     def __init__(
         self, http: HttpClientLike | None = None, *, clock: Callable[[], float] = time.monotonic
     ) -> None:
