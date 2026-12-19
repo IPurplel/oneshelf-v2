@@ -1,0 +1,47 @@
+# OneShelf v2: one image, SPA + API on one origin. Works with Podman and Docker.
+#   build (from the repository root):  podman build -f deploy/Containerfile -t oneshelf .
+# The image contains no PIN, no secret and no data; the owner PIN is chosen in the browser on first run.
+
+# ---- stage 1: build the SPA ---------------------------------------------------------------------------
+FROM docker.io/library/node:22-slim AS web
+WORKDIR /src/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
+
+# ---- stage 2: backend runtime -------------------------------------------------------------------------
+FROM docker.io/library/python:3.13-slim AS runtime
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    PATH=/opt/venv/bin:$PATH \
+    ONESHELF_DATA_DIR=/data \
+    ONESHELF_WEB_DIR=/app/web \
+    ONESHELF_PORT=8420
+
+RUN pip install uv
+
+WORKDIR /app/backend
+COPY backend/pyproject.toml backend/uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+COPY backend/oneshelf ./oneshelf
+RUN uv sync --frozen --no-dev
+COPY --from=web /src/frontend/dist /app/web
+
+# uid 10001, no login shell; /data (database) and /cache (disk cache) are volumes owned by that uid
+RUN useradd --uid 10001 --user-group --no-create-home --shell /usr/sbin/nologin oneshelf \
+    && mkdir -p /data /cache \
+    && chown -R 10001:10001 /data /cache
+USER 10001:10001
+VOLUME ["/data", "/cache"]
+EXPOSE 8420
+
+# /api/ready is true once migrations are done (not after the cache scan); loopback is always a trusted peer
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+    CMD ["python", "-c", "import os,sys,urllib.request as u; sys.exit(0 if u.urlopen('http://127.0.0.1:%s/api/ready' % os.environ.get('ONESHELF_PORT','8420'), timeout=4).status == 200 else 1)"]
+
+CMD ["python", "-m", "oneshelf"]

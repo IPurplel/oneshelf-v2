@@ -63,6 +63,8 @@ class EgressPolicy:
         host = u.host
         if not host:
             raise SourceError("forbidden_host", "no host")
+        if u.port not in (None, 443):
+            raise SourceError("forbidden_host", "only the default https port is allowed")
         try:
             ipaddress.ip_address(host.strip("[]"))
         except ValueError:

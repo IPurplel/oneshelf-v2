@@ -23,6 +23,8 @@ def policy(**kw: object) -> EgressPolicy:
         "https://evilapi.mangadex.org/x",
         "https://mangadex.network/x",  # apex is not matched by *.suffix
         "ftp://api.mangadex.org/x",
+        "https://api.mangadex.org:8443/x",  # LATER 8: only the default https port
+        "https://api.mangadex.org:80/x",
         "not a url",
     ],
 )
@@ -33,7 +35,11 @@ def test_check_url_rejects(url: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "url", ["https://api.mangadex.org/manga?x=1", "https://abc.mangadex.network/data/x/1.png"]
+    "url",
+    [
+        "https://api.mangadex.org/manga?x=1",
+        "https://abc.mangadex.network/data/x/1.png",
+    ],
 )
 def test_check_url_accepts(url: str) -> None:
     assert str(policy().check_url(url)) == url
@@ -92,3 +98,7 @@ def test_resolution_error_is_unavailable() -> None:
     with pytest.raises(SourceError) as e:
         policy(resolver=boom).check_resolved("api.mangadex.org")
     assert e.value.code == "unavailable"
+
+
+def test_explicit_default_port_is_accepted() -> None:
+    assert policy().check_url("https://api.mangadex.org:443/manga").host == "api.mangadex.org"

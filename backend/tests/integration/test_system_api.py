@@ -67,6 +67,15 @@ def test_spa_fallback_serves_index_for_client_routes_but_not_for_api(tmp_path: P
         assert asset.status_code == 200 and "immutable" in asset.headers["cache-control"]
 
 
+def test_spa_responses_cannot_be_framed_or_sniffed(tmp_path: Path, config: Config) -> None:
+    with spa_app(tmp_path, config) as c:
+        for path in ("/shelf", "/assets/app.js"):
+            h = c.get(path).headers
+            assert h["x-content-type-options"] == "nosniff"
+            assert h["content-security-policy"] == "frame-ancestors 'self'"
+            assert h["x-frame-options"] == "SAMEORIGIN"
+
+
 def test_spa_does_not_escape_the_web_dir(tmp_path: Path, config: Config) -> None:
     with spa_app(tmp_path, config) as c:
         for probe in ("/..%2fsecret.txt", "/%2e%2e/secret.txt", "/assets/../../secret.txt"):

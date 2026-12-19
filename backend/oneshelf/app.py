@@ -118,6 +118,13 @@ def create_app(
     return app
 
 
+_SPA_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "frame-ancestors 'self'",
+    "X-Frame-Options": "SAMEORIGIN",
+}
+
+
 def _mount_spa(app: FastAPI, web_dir: Path) -> None:
     root = web_dir.resolve()
 
@@ -127,13 +134,11 @@ def _mount_spa(app: FastAPI, web_dir: Path) -> None:
             raise ApiError(404, "NOT_FOUND", "not found")
         candidate = (root / full_path).resolve()
         if full_path and candidate.is_file() and candidate.is_relative_to(root):
-            headers = (
-                {"Cache-Control": "public, max-age=31536000, immutable"}
-                if full_path.startswith("assets/")
-                else {}
-            )
+            headers = dict(_SPA_HEADERS)
+            if full_path.startswith("assets/"):
+                headers["Cache-Control"] = "public, max-age=31536000, immutable"
             return FileResponse(candidate, headers=headers)
         index = root / "index.html"
         if not index.is_file():
             raise ApiError(404, "NOT_FOUND", "not found")
-        return FileResponse(index, headers={"Cache-Control": "no-cache"})
+        return FileResponse(index, headers={**_SPA_HEADERS, "Cache-Control": "no-cache"})
