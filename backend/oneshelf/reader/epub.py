@@ -1,3 +1,387 @@
-"""Stub (owned by P3; replaced there). See docs/plan/phase-1.md 4.5."""
+"""EPUB reading (ARCHITECTURE 8.3): manifest/TOC parsing (defusedxml), sanitising (nh3), zip handle LRU.
+
+Everything derived from the book is computed once and stored in the ``book_html`` namespace (RAM tier first):
+the manifest JSON (``manifest:{unit}:{SANITIZER_VERSION}``) and each sanitised spine item
+(``spine:{unit}:{SANITIZER_VERSION}:{index}``, ``text/html; charset=utf-8``). Book images are kept in the RAM
+tier only (``book_res``): the zip on disk is already their disk copy.
+"""
 
 from __future__ import annotations
+
+import html
+import posixpath
+import re
+import threading
+import zipfile
+from collections import OrderedDict
+from pathlib import Path, PurePosixPath
+from typing import Any, Literal
+from urllib.parse import quote, unquote
+
+import nh3
+from defusedxml import ElementTree as SafeET  # type: ignore[import-untyped]
+from selectolax.lexbor import LexborHTMLParser as HTMLParser
+from selectolax.lexbor import LexborNode as Node
+
+from oneshelf.core.caches import Caches
+from oneshelf.core.diskcache import CachedFile
+from oneshelf.core.imagecheck import check_image
+from oneshelf.reader.books import BookInvalid, safe_member
+from oneshelf.settings import defaults
+from oneshelf.sources.base import SourceError
+
+Source = Literal["ram", "disk", "miss"]
+
+
+def _words(s: str) -> frozenset[str]:
+    return frozenset(s.split())
+
+
+ALLOWED_TAGS = _words(
+    "a abbr article aside b bdi bdo blockquote br caption cite code col colgroup dd del details dfn div dl dt em "
+    "figcaption figure footer h1 h2 h3 h4 h5 h6 header hr i img ins kbd li mark ol p pre q rp rt ruby s samp "
+    "section small span strong sub summary sup table tbody td tfoot th thead time tr u ul"
+)
+CLEAN_CONTENT_TAGS = _words("script style title head svg math object embed iframe noscript template form")
+ATTRIBUTES: dict[str, set[str]] = {
+    "*": {"id", "lang", "dir", "title"},
+    "img": {"alt", "width", "height", "src"},
+    "td": {"colspan", "rowspan"},
+    "th": {"colspan", "rowspan"},
+    "a": {"href", "data-href"},
+}
+_SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.\-]*:")
+_SHOWN_URL = re.compile(r"^(https?://|mailto:)", re.I)
+_SRCLESS_IMG = re.compile(r"<img(?![^>]*\ssrc=)[^>]*>")
+_A_HREF = re.compile(r"""(<a\b[^>]*?\s)href\s*=\s*("([^"]*)"|'([^']*)')""", re.I)
+_RTL_LANGS = ("ar", "he", "fa", "ur")
+_MAX_MEMBER_BYTES = 64 * 2**20
+
+
+class ResourceNotFound(Exception):
+    """A spine index or resource path that the book does not have (404)."""
+
+
+def manifest_key(unit_id: str) -> str:
+    return f"manifest:{unit_id}:{defaults.SANITIZER_VERSION}"
+
+
+def spine_key(unit_id: str, index: int) -> str:
+    return f"spine:{unit_id}:{defaults.SANITIZER_VERSION}:{index}"
+
+
+def res_key(unit_id: str, path: str) -> str:
+    return f"res:{unit_id}:{path}"
+
+
+def _resolve(base_dir: str, href: str) -> str | None:
+    """A zip path from a (possibly relative, possibly percent-encoded) href; None for URLs and escapes."""
+    if not href or _SCHEME.match(href) or href.startswith("//"):
+        return None
+    path = unquote(href.split("#", 1)[0].split("?", 1)[0])
+    full = posixpath.normpath(posixpath.join(base_dir, path)) if path else None
+    if full is None or full.startswith("..") or full.startswith("/"):
+        return None
+    return full
+
+
+def _read(z: zipfile.ZipFile, name: str) -> bytes:
+    try:
+        info = z.getinfo(name)
+    except KeyError as e:
+        raise BookInvalid(f"missing {name}") from e
+    if info.file_size > _MAX_MEMBER_BYTES:
+        raise BookInvalid("an entry is too large")
+    return z.read(info)
+
+
+def _text(node: Any) -> str:
+    return " ".join("".join(node.itertext()).split()) if node is not None else ""
+
+
+def parse_book(z: zipfile.ZipFile) -> dict[str, Any]:
+    """Container -> OPF -> manifest, spine, direction, TOC. Raises BookInvalid."""
+    try:
+        container = SafeET.fromstring(_read(z, "META-INF/container.xml"))
+        rootfile = container.find(".//{*}rootfile")
+        opf_path = rootfile.get("full-path") if rootfile is not None else None
+        if not opf_path or not safe_member(opf_path):
+            raise BookInvalid("no package document")
+        opf = SafeET.fromstring(_read(z, opf_path))
+    except (SafeET.ParseError, ValueError) as e:  # defusedxml also raises on entity/DTD abuse
+        raise BookInvalid("unreadable package document") from e
+    opf_dir = posixpath.dirname(opf_path)
+    items: dict[str, dict[str, str]] = {}
+    for it in opf.iterfind(".//{*}manifest/{*}item"):
+        iid, href = it.get("id"), it.get("href")
+        path = _resolve(opf_dir, href or "")
+        if iid and path:
+            items[iid] = {"path": path, "media": it.get("media-type", ""), "props": it.get("properties", "")}
+    spine_el = opf.find(".//{*}spine")
+    if spine_el is None:
+        raise BookInvalid("no spine")
+    spine: list[dict[str, Any]] = []
+    for ref in spine_el.iterfind("{*}itemref"):
+        item = items.get(ref.get("idref", ""))
+        if item is not None:
+            spine.append({"path": item["path"], "linear": ref.get("linear", "yes") != "no"})
+    if not spine:
+        raise BookInvalid("empty spine")
+    title = _text(opf.find(".//{*}metadata/{*}title"))
+    language = _text(opf.find(".//{*}metadata/{*}language")) or None
+    ppd = (spine_el.get("page-progression-direction") or "").lower()
+    rtl = ppd == "rtl" or (ppd == "" and bool(language) and language.lower().split("-")[0] in _RTL_LANGS)  # type: ignore[union-attr]
+    index_of = {s["path"]: i for i, s in enumerate(spine)}
+    toc = _parse_toc(z, items, spine_el, index_of)
+    resources = {
+        i["path"]: i["media"]
+        for i in items.values()
+        if i["media"].startswith("image/") and "svg" not in i["media"]
+    }
+    return {
+        "title": title,
+        "language": language,
+        "direction": "rtl" if rtl else "ltr",
+        "spine": spine,
+        "toc": toc,
+        "resources": resources,
+    }
+
+
+def _toc_target(base_dir: str, href: str, index_of: dict[str, int]) -> tuple[int, str | None] | None:
+    path = _resolve(base_dir, href)
+    if path is None or path not in index_of:
+        return None
+    frag = unquote(href.split("#", 1)[1]) if "#" in href else None
+    return index_of[path], frag or None
+
+
+def _parse_toc(
+    z: zipfile.ZipFile, items: dict[str, dict[str, str]], spine_el: Any, index_of: dict[str, int]
+) -> list[dict[str, Any]]:
+    nav = next((i for i in items.values() if "nav" in i["props"].split()), None)
+    try:
+        if nav is not None:
+            return _toc_from_nav(
+                _read(z, nav["path"]).decode("utf-8", "replace"), posixpath.dirname(nav["path"]), index_of
+            )
+        ncx = items.get(spine_el.get("toc", "")) or next(
+            (i for i in items.values() if i["media"] == "application/x-dtbncx+xml"), None
+        )
+        if ncx is not None:
+            return _toc_from_ncx(_read(z, ncx["path"]), posixpath.dirname(ncx["path"]), index_of)
+    except (BookInvalid, SafeET.ParseError, ValueError):
+        return []  # a broken table of contents never blocks reading
+    return []
+
+
+def _toc_from_nav(text: str, base_dir: str, index_of: dict[str, int]) -> list[dict[str, Any]]:
+    tree = HTMLParser(text)
+    nav = next((n for n in tree.css("nav") if "toc" in (n.attributes.get("epub:type") or "").split()), None)
+    out: list[dict[str, Any]] = []
+
+    def walk(ol: Node, depth: int) -> None:
+        for li in ol.iter(include_text=False):
+            if li.tag != "li":
+                continue
+            link = next((c for c in li.iter(include_text=False) if c.tag in ("a", "span")), None)
+            if link is not None and link.tag == "a":
+                target = _toc_target(base_dir, link.attributes.get("href") or "", index_of)
+                label = " ".join((link.text() or "").split())
+                if target is not None and label:
+                    out.append(
+                        {"label": label, "spine_index": target[0], "fragment": target[1], "depth": depth}
+                    )
+            for sub in li.iter(include_text=False):
+                if sub.tag == "ol":
+                    walk(sub, depth + 1)
+
+    if nav is not None:
+        top = next((c for c in nav.iter(include_text=False) if c.tag == "ol"), None)
+        if top is not None:
+            walk(top, 0)
+    return out
+
+
+def _toc_from_ncx(raw: bytes, base_dir: str, index_of: dict[str, int]) -> list[dict[str, Any]]:
+    root = SafeET.fromstring(raw)
+    out: list[dict[str, Any]] = []
+
+    def walk(parent: Any, depth: int) -> None:
+        for p in parent.iterfind("{*}navPoint"):
+            content = p.find("{*}content")
+            target = _toc_target(base_dir, content.get("src", "") if content is not None else "", index_of)
+            label = _text(p.find("{*}navLabel/{*}text"))
+            if target is not None and label:
+                out.append({"label": label, "spine_index": target[0], "fragment": target[1], "depth": depth})
+            walk(p, depth + 1)
+
+    nav_map = root.find("{*}navMap")
+    if nav_map is not None:
+        walk(nav_map, 0)
+    return out
+
+
+def sanitize_xhtml(
+    raw: str,
+    *,
+    unit_id: str,
+    index: int,
+    item_dir: str,
+    lang: str | None,
+    direction: str,
+    resources: dict[str, str],
+    spine_index: dict[str, int],
+) -> str:
+    """One spine item -> the final XHTML document served by E33 (docs/plan/phase-1.md, P3 EPUB rules)."""
+
+    def attribute_filter(tag: str, attr: str, value: str) -> str | None:
+        if tag == "img" and attr == "src":
+            path = _resolve(item_dir, value)
+            if path is not None and path in resources:
+                return f"/api/reader/units/{unit_id}/book/res/{quote(path)}"
+            return None
+        if tag == "a" and attr == "href":
+            if value.startswith("#"):
+                return f"#os:{index}:{value[1:]}"
+            path = _resolve(item_dir, value)
+            if path is not None and path in spine_index:
+                frag = value.split("#", 1)[1] if "#" in value else ""
+                return f"#os:{spine_index[path]}:{frag}"
+            return None  # external or unknown: the link loses its href
+        if tag == "a" and attr == "data-href":
+            return value if _SHOWN_URL.match(value) else None
+        return value
+
+    def show_external(m: re.Match[str]) -> str:
+        url = html.unescape(m.group(3) if m.group(3) is not None else m.group(4) or "").strip()
+        if _SHOWN_URL.match(url):  # the sanitiser drops the href; the URL stays visible as data-href text
+            return f'{m.group(1)}data-href="{html.escape(url, quote=True)}" href={m.group(2)}'
+        return m.group(0)
+
+    cleaned = nh3.clean(
+        _A_HREF.sub(show_external, raw),
+        tags=set(ALLOWED_TAGS),
+        clean_content_tags=set(CLEAN_CONTENT_TAGS),
+        attributes={k: set(v) for k, v in ATTRIBUTES.items()},
+        attribute_filter=attribute_filter,
+        link_rel=None,
+        url_schemes=set(),
+        strip_comments=True,
+    )
+    cleaned = _SRCLESS_IMG.sub(
+        "", cleaned
+    )  # an image we refused to point anywhere is dropped, not left empty
+    return (
+        f'<!doctype html><html lang="{html.escape(lang or "und", quote=True)}" dir="{direction}">'
+        f'<head><meta charset="utf-8"></head><body>{cleaned}</body></html>'
+    )
+
+
+class EpubStore:
+    def __init__(self, caches: Caches) -> None:
+        self._caches = caches
+        self._zips: OrderedDict[str, zipfile.ZipFile] = OrderedDict()
+        self._zip_lock = threading.Lock()
+        self._locks = [threading.Lock() for _ in range(32)]
+
+    def _lock_for(self, key: str) -> threading.Lock:
+        return self._locks[hash(key) % len(self._locks)]
+
+    # ---- zip handles (LRU of EPUB_OPEN_HANDLES) ------------------------------------------------
+    def _zip(self, unit_id: str) -> zipfile.ZipFile:
+        got = self._caches.books.get(f"book:{unit_id}")  # stat + 16 bytes, never the body
+        if got is None:
+            raise SourceError("unavailable", "book file not cached")
+        key = str(got.path)
+        with self._zip_lock:
+            z = self._zips.get(key)
+            if z is not None:
+                self._zips.move_to_end(key)
+                return z
+            try:
+                z = zipfile.ZipFile(got.path)
+            except zipfile.BadZipFile as e:
+                raise BookInvalid("not a valid zip") from e
+            self._zips[key] = z
+            while len(self._zips) > defaults.EPUB_OPEN_HANDLES:
+                _, old = self._zips.popitem(last=False)
+                old.close()
+            return z
+
+    def close(self) -> None:
+        with self._zip_lock:
+            for z in self._zips.values():
+                z.close()
+            self._zips.clear()
+
+    # ---- manifest ------------------------------------------------------------------------------
+    def manifest_cached(self, unit_id: str) -> dict[str, Any] | None:
+        got = self._caches.book_html.get_json(manifest_key(unit_id))
+        return got if isinstance(got, dict) else None
+
+    def manifest(self, unit_id: str) -> dict[str, Any]:
+        cached = self.manifest_cached(unit_id)
+        if cached is not None:
+            return cached
+        with self._lock_for(manifest_key(unit_id)):
+            cached = self.manifest_cached(unit_id)
+            if cached is not None:
+                return cached
+            parsed = parse_book(self._zip(unit_id))
+            self._caches.book_html.put_json(manifest_key(unit_id), parsed)
+            return parsed
+
+    # ---- spine ---------------------------------------------------------------------------------
+    def spine_cached(self, unit_id: str, index: int) -> bool:
+        return self._caches.book_html.contains(spine_key(unit_id, index))
+
+    def spine(self, unit_id: str, index: int) -> tuple[CachedFile, Source]:
+        key = spine_key(unit_id, index)
+        hit = self._caches.book_html.get(key)
+        if hit is not None:
+            return hit, hit.tier
+        man = self.manifest(unit_id)
+        if not 0 <= index < len(man["spine"]):
+            raise ResourceNotFound(f"spine item {index}")
+        with self._lock_for(key):
+            hit = self._caches.book_html.get(key)
+            if hit is not None:
+                return hit, hit.tier
+            path = man["spine"][index]["path"]
+            raw = _read(self._zip(unit_id), path).decode("utf-8", "replace")
+            doc = sanitize_xhtml(
+                raw,
+                unit_id=unit_id,
+                index=index,
+                item_dir=posixpath.dirname(path),
+                lang=man.get("language"),
+                direction=man["direction"],
+                resources=man["resources"],
+                spine_index={s["path"]: i for i, s in enumerate(man["spine"])},
+            )
+            cf = self._caches.book_html.put_bytes(key, doc.encode(), "text/html; charset=utf-8")
+            return cf, "miss"
+
+    def warm(self, unit_id: str, index: int) -> None:
+        man = self.manifest(unit_id)
+        if 0 <= index < len(man["spine"]):
+            self.spine(unit_id, index)
+
+    # ---- images --------------------------------------------------------------------------------
+    def resource(self, unit_id: str, path: str) -> tuple[CachedFile, Source]:
+        norm = posixpath.normpath(path)
+        key = res_key(unit_id, norm)
+        hit = self._caches.mem.get("book_res", key)
+        if hit is not None:
+            return CachedFile(Path(), hit.media_type, len(hit.data), "ram", hit.data), "ram"
+        man = self.manifest(unit_id)
+        if norm not in man["resources"] or not safe_member(norm):
+            raise ResourceNotFound(path)
+        data = _read(self._zip(unit_id), norm)
+        info = check_image(data, max_bytes=defaults.PAGE_MAX_BYTES)
+        self._caches.mem.put("book_res", key, data, info.media_type)
+        return CachedFile(Path(norm), info.media_type, len(data), "disk", data), "miss"
+
+
+__all__ = ["BookInvalid", "EpubStore", "PurePosixPath", "ResourceNotFound", "sanitize_xhtml"]
