@@ -116,18 +116,20 @@ export function ChapterList({ rows, progress, onMark, downloads }: Props) {
               <span className="text-text-muted"> · {t('work.volume', { n: u.volume })}</span>
             ) : null}
           </span>
-          <span className="truncate text-caption text-text-muted">
-            {u.missing ? (
-              t('work.unit.missing')
-            ) : external ? (
-              t('work.unit.external')
-            ) : u.availability === 'unavailable' ? (
-              t('work.unit.unavailable')
-            ) : u.groups.length > 0 ? (
-              <bdi dir="auto">{u.groups.join(' · ')}</bdi>
-            ) : null}
+          <span className="flex min-w-0 items-center gap-2 text-caption text-text-muted">
+            <span className="min-w-0 truncate">
+              {u.missing ? (
+                t('work.unit.missing')
+              ) : external ? (
+                t('work.unit.external')
+              ) : u.availability === 'unavailable' ? (
+                t('work.unit.unavailable')
+              ) : u.groups.length > 0 ? (
+                <bdi dir="auto">{u.groups.join(' · ')}</bdi>
+              ) : null}
+            </span>
             {job || u.local !== 'none' ? (
-              <span className="inline-flex items-center gap-1 ps-2 align-middle">
+              <span className="inline-flex shrink-0 items-center gap-1">
                 {job ? (
                   job.state === 'queued' ? (
                     <Clock aria-hidden="true" size={14} strokeWidth={1.75} />

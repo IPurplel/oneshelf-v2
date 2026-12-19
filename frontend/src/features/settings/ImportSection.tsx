@@ -173,7 +173,7 @@ export function ImportSection() {
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-col">
                   <span className="break-words font-medium">
-                    <bdi>{entry.file.name}</bdi>
+                    <bdi dir="ltr">{entry.file.name}</bdi>
                   </span>
                   <span className="text-small text-text-muted">
                     {t(`import.type.${entry.type}` as StringKey)}
