@@ -53,7 +53,7 @@ export function Segmented<V extends string>({
 
   return (
     <div className={cx('flex flex-col gap-1', className)}>
-      <span id={labelId} className="text-small text-text-muted">
+      <span id={labelId} className="text-small font-medium">
         {label}
       </span>
       <div

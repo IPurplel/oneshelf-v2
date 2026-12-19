@@ -75,6 +75,26 @@ describe('SettingsScreen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Another profile already has this name');
   });
 
+  it('the device-local appearance control sits in its own "This device" section, not in the profile form', async () => {
+    mockApi(common(['safe']));
+    mount(member);
+    const device = (await screen.findByRole('heading', { name: 'This device' })).closest('section') as HTMLElement;
+    expect(within(device).getByRole('radiogroup', { name: 'Appearance' })).toBeInTheDocument();
+    const profile = screen.getByRole('heading', { name: 'My profile' }).closest('section') as HTMLElement;
+    expect(within(profile).queryByRole('radiogroup', { name: 'Appearance' })).not.toBeInTheDocument();
+  });
+
+  it('every field label uses one style (strong), including Language, Appearance and "Or two letters"', async () => {
+    mockApi(common(['safe']));
+    mount(member);
+    await screen.findByRole('heading', { name: 'This device' });
+    for (const text of ['Name', 'Avatar', 'Colour', 'Or two letters', 'Language', 'Appearance']) {
+      const label = screen.getAllByText(new RegExp(`^${text}`))[0];
+      expect(label, text).toHaveClass('font-medium');
+      expect(label, text).not.toHaveClass('text-text-muted');
+    }
+  });
+
   it('theme choice is stored', async () => {
     mockApi(common(['safe']));
     mount(member);

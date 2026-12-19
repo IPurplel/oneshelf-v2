@@ -58,6 +58,9 @@ export default function SettingsScreen() {
       <Section id="reading" title={t('settings.section.reading')}>
         <Reading isOwner={isOwner} />
       </Section>
+      <Section id="device" title={t('settings.section.device')}>
+        <ThisDevice />
+      </Section>
       {isOwner ? (
         <>
           <Section id="security" title={t('settings.section.security')}>
@@ -81,7 +84,6 @@ function MyProfile({ profile }: { profile: Profile }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const update = useUpdateMe();
-  const { theme, setTheme } = useTheme();
 
   const switchProfile = async () => {
     try {
@@ -103,20 +105,28 @@ function MyProfile({ profile }: { profile: Profile }) {
         extra={update.isError ? <ErrorState error={update.error} /> : null}
         onSubmit={(values) => update.mutate(values, { onSuccess: () => toast.confirm(t('settings.saved')) })}
       />
-      <Segmented<ThemeChoice>
-        label={t('settings.profile.theme')}
-        value={theme}
-        onChange={setTheme}
-        options={[
-          { value: 'system', label: t('settings.profile.theme.system') },
-          { value: 'light', label: t('settings.profile.theme.light') },
-          { value: 'dark', label: t('settings.profile.theme.dark') },
-        ]}
-      />
       <Button variant="quiet" className="w-fit" onClick={switchProfile}>
         {t('settings.profile.switch')}
       </Button>
     </div>
+  );
+}
+
+/** Stored in this browser (localStorage), not on the profile, so it lives apart from the profile form. */
+function ThisDevice() {
+  const { t } = useT();
+  const { theme, setTheme } = useTheme();
+  return (
+    <Segmented<ThemeChoice>
+      label={t('settings.profile.theme')}
+      value={theme}
+      onChange={setTheme}
+      options={[
+        { value: 'system', label: t('settings.profile.theme.system') },
+        { value: 'light', label: t('settings.profile.theme.light') },
+        { value: 'dark', label: t('settings.profile.theme.dark') },
+      ]}
+    />
   );
 }
 

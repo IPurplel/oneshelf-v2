@@ -53,7 +53,7 @@ export function AvatarField({
           </button>
         ))}
       </div>
-      <label htmlFor={lettersId} className="mt-2 text-small text-text-muted">
+      <label htmlFor={lettersId} className="mt-2 text-small font-medium">
         {t('profiles.setup.avatar.letters')}
       </label>
       <input
