@@ -43,6 +43,7 @@ export class ProgressSyncCore {
     const progress = await this.deps.get();
     this.baseRevision = progress.revision;
     this.local = progress.locator;
+    this.last = progress.locator ? { locator: progress.locator, fraction: progress.fraction ?? 0 } : null;
     return progress;
   }
 

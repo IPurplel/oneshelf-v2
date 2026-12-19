@@ -213,7 +213,7 @@ function PagesViewer({ ctx, list, stored, patch, sync }: ViewerProps) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
+      const target = event.target instanceof Element ? event.target : null;
       if (target?.closest('input, select, textarea')) return;
       if (document.querySelector('dialog[open]')) return;
       if (event.key === 'f') {

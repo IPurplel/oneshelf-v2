@@ -175,7 +175,8 @@ function EpubViewer({ ctx, manifest, stored, patch, sync }: ViewerProps) {
   const handleKey = useCallback(
     (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-      if ((event.target as HTMLElement | null)?.closest?.('input, select, textarea, button, a')) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('input, select, textarea, button, a')) return;
       if (document.querySelector('dialog[open]')) return;
       if (event.key === 'm' || event.key === 'Enter') {
         event.preventDefault();

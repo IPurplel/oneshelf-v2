@@ -179,6 +179,17 @@ describe('ProgressSyncCore', () => {
     expect(writes.at(-1)).toMatchObject({ base_revision: 5, locator: loc(2) });
   });
 
+  it('Stay here with no unsaved change re-sends the position the reader opened at', async () => {
+    const { core, writes, conflicts, setServer, setPut } = setup(progress(2, 6, { fraction: 0.35 }));
+    await core.load();
+    setServer(progress(7, 12));
+    await core.refetch();
+    expect(conflicts.at(-1)?.revision).toBe(7);
+    setPut(async (b) => progress(b.base_revision + 1, 6));
+    await core.stayHere();
+    expect(writes.at(-1)).toMatchObject({ base_revision: 7, locator: loc(6), fraction: 0.35 });
+  });
+
   it('a refetch with a newer revision and a different locator is a conflict', async () => {
     const { core, conflicts, setServer } = setup();
     await core.load();
