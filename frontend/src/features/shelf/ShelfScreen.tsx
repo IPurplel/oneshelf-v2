@@ -49,11 +49,11 @@ export default function ShelfScreen() {
   };
 
   // The filter box is local; the URL (and the request) follow it after a short pause.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: update closes over params on purpose
   useEffect(() => {
     if (draft === q) return;
     const id = setTimeout(() => update({ q: draft.trim() }), 300);
     return () => clearTimeout(id);
-    // biome-ignore lint/correctness/useExhaustiveDependencies: update closes over params on purpose
   }, [draft, q]);
 
   const list = useQuery({
