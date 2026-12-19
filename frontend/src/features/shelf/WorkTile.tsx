@@ -40,7 +40,7 @@ export function WorkTile({
     <>
       <span className="flex flex-col">
         <span aria-hidden="true" className="relative block">
-          <Cover coverId={coverId} title={title} size="lg" />
+          {coverId ? <Cover coverId={coverId} title={title} size="lg" /> : <TitleCover title={title} />}
           {ribbon ? <span className="absolute end-2 top-0 h-4 w-1.5 bg-accent" /> : null}
         </span>
         {fraction !== null && fraction !== undefined ? (
@@ -65,6 +65,23 @@ export function WorkTile({
         </button>
       )}
       {action ? <div className="absolute end-0 top-0">{action}</div> : null}
+    </div>
+  );
+}
+
+/** A work with no cover image: a printed title page, not an icon. The title in the reading face at the top, a rule
+ * under it, on the sunk surface with a strong hairline so the block holds its own against the page in both themes. */
+function TitleCover({ title }: { title: string }) {
+  return (
+    <div
+      role="img"
+      aria-label={title}
+      className="flex aspect-[2/3] w-full flex-col gap-3 overflow-hidden rounded-cover border border-border-strong bg-surface-sunk p-3 text-start"
+    >
+      <span aria-hidden="true" className="line-clamp-5 font-read text-lead font-semibold text-text">
+        <bdi>{title}</bdi>
+      </span>
+      <span aria-hidden="true" className="h-px w-8 bg-border-strong" />
     </div>
   );
 }

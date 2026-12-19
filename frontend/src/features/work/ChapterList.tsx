@@ -1,4 +1,4 @@
-import { Check, ExternalLink } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import type { Unit, WorkProgress } from '../../api/types';
@@ -77,9 +77,11 @@ export function ChapterList({ rows, progress, onMark }: Props) {
     const readable = !u.missing && u.availability !== 'unavailable' && !external;
     const body = (
       <>
-        <span aria-hidden="true" className="w-12 shrink-0 text-end text-small text-text-muted tabular-nums">
-          {nested ? '' : (u.number ?? '')}
-        </span>
+        {nested ? null : (
+          <span aria-hidden="true" className="w-12 shrink-0 text-end text-small text-text-muted tabular-nums">
+            {u.number ?? ''}
+          </span>
+        )}
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-body">
             {u.title && u.number ? (
@@ -197,6 +199,11 @@ export function ChapterList({ rows, progress, onMark }: Props) {
                   }
                 >
                   {tn('work.uploads.more', others.length)}
+                  {expanded ? (
+                    <ChevronUp aria-hidden="true" size={16} strokeWidth={1.75} />
+                  ) : (
+                    <ChevronDown aria-hidden="true" size={16} strokeWidth={1.75} />
+                  )}
                 </Button>
                 {expanded ? (
                   <ul id={listId} className="m-0 list-none border-t border-border p-0">

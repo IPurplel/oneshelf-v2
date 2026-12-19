@@ -16,8 +16,9 @@ export const LATEST_ROW_LIMIT = 20;
 export const latestSources = (sources: SourceInfo[]): SourceInfo[] =>
   sources.filter((s) => s.enabled && s.status === 'ok' && s.capabilities.includes('latest'));
 
-const ROW_CLASS =
-  'm-0 flex list-none snap-x snap-mandatory gap-3 overflow-x-auto p-0 pb-2 lg:grid lg:grid-cols-[repeat(auto-fill,minmax(152px,1fr))] lg:gap-4 lg:overflow-visible';
+// One scrolling row at every width: up to LATEST_ROW_LIMIT tiles would make a wall as a desktop grid. Search finds
+// the same works, so the row is never the only way in (UX-MEDIA-003).
+const ROW_CLASS = 'm-0 flex list-none snap-x snap-mandatory gap-3 overflow-x-auto p-0 pb-2 lg:gap-4';
 
 /** E43 page 1 as cover tiles. A listing opens through E22 (resolve) and then the work page. The row is a
  * shortcut, never the only way to reach anything (UX-MEDIA-003): search finds the same works. */
@@ -30,7 +31,6 @@ export function LatestRow({ source }: { source: SourceInfo }) {
       api.get<SearchPage>(`/api/sources/${source.id}/latest`, { query: { page: 1 }, signal }),
   });
   const headingId = `home-latest-${source.id}`;
-  const title = t('home.latest.title', { source: source.name });
 
   const open = (listing: Listing) =>
     resolve.mutate({
@@ -45,7 +45,7 @@ export function LatestRow({ source }: { source: SourceInfo }) {
   const frame = (children: React.ReactNode) => (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
       <h2 id={headingId} className="text-title-3 font-semibold">
-        {title}
+        {t('home.latest.title')} <bdi>{source.name}</bdi>
       </h2>
       {children}
     </section>
@@ -73,7 +73,7 @@ export function LatestRow({ source }: { source: SourceInfo }) {
     <>
       <ul className={ROW_CLASS}>
         {items.map((item) => (
-          <li key={item.source_key} className="w-30 shrink-0 snap-start lg:w-auto">
+          <li key={item.source_key} className="w-30 shrink-0 snap-start lg:w-38">
             <WorkTile onOpen={() => open(item)} title={item.title} coverId={item.cover_id} />
           </li>
         ))}
