@@ -89,3 +89,7 @@ Run `ONESHELF_LIVE=1 uv run pytest -m live tests/live/test_live_arabic_sources.p
 4. Search pagination: does a broad query show a next link, and what is its URL scheme?
 5. A public PDF link downloaded with a plain request: first bytes `%PDF-`, size, time; render page 1 with P3b's
    renderer once merged.
+
+## 9. Downloads (phase 3)
+
+Off by default (O-16): v1 recorded rights `reader_cache_only`, so permanent copies need the owner's switch in Settings (E55 `source_downloads`). When on, PDFs are stored as the original file and fetched at BACKGROUND priority within the existing budget. Policy lives in `settings/defaults.py` (`SOURCE_DOWNLOADS_DEFAULT`, `DOWNLOADS_NEVER`), decided 2026-12-19, provisional.

@@ -103,3 +103,7 @@ Run `ONESHELF_LIVE=1 uv run pytest -m live tests/live/test_live_arabic_sources.p
 4. Whether a next-page link exists on page 1 of a broad search and which selector carries it.
 Deciding items: robots verdicts (lead; fallbacks apply automatically), off-host image hosts (owner), O-8
 (hidden sources per profile).
+
+## 9. Downloads (phase 3)
+
+Allowed (O-16). Chapter images at BACKGROUND priority within the `site` budget (robots and Crawl-delay still obeyed); stored as CBZ. Policy lives in `settings/defaults.py` (`SOURCE_DOWNLOADS_DEFAULT`, `DOWNLOADS_NEVER`), decided 2026-12-19, provisional.
