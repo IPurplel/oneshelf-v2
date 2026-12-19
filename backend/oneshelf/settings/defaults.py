@@ -193,7 +193,7 @@ SOURCE_ORDER = ("mangadex", "3asq", "noorbook", "gutenberg")
 
 PROFILE_CONTENT_LANGUAGES_BY_UI: dict[str, list[str]] = {"ar": ["ar", "en"], "en": ["en"]}
 PROFILE_SETTINGS_DEFAULTS: dict[str, object] = {
-    "reader_pages": {"mode": "vertical", "direction": "auto", "fit": "width"},
+    "reader_pages": {"mode": "auto", "direction": "auto", "fit": "auto"},
     "reader_book": {"theme": "light", "font": "serif", "font_scale": 1.0, "line_height": 1.6},
     "content_filter": PROFILE_CONTENT_FILTER_DEFAULT,
 }

@@ -178,9 +178,9 @@ class ContentFilter(_Strict):
 
 
 class ReaderPagesSettings(_Strict):
-    mode: Literal["vertical", "paged"]
+    mode: Literal["auto", "vertical", "paged"]
     direction: Literal["auto", "ltr", "rtl"]
-    fit: Literal["width", "height", "original"]
+    fit: Literal["auto", "width", "height", "original"]
 
 
 class ReaderBookSettings(_Strict):

@@ -7,6 +7,7 @@ import pytest
 from oneshelf.db.connection import connect, transaction
 from oneshelf.db.migrate import migrate, schema_version
 
+LATEST = 2
 PIN_HASH = "scrypt$15$8$1$salt$hash"
 
 
@@ -43,11 +44,11 @@ def insert_profile(conn: sqlite3.Connection, pid: str, name: str, *, owner: int,
     )
 
 
-def test_fresh_db_reaches_version_1_and_pragmas(paths: tuple[Path, Path]) -> None:
+def test_fresh_db_reaches_latest_version_and_pragmas(paths: tuple[Path, Path]) -> None:
     db, snaps = paths
-    assert migrate(db, snaps) == 1
+    assert migrate(db, snaps) == LATEST
     conn = connect(db)
-    assert schema_version(conn) == 1
+    assert schema_version(conn) == LATEST
     assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
     assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
     assert conn.execute("PRAGMA synchronous").fetchone()[0] == 2
@@ -57,7 +58,7 @@ def test_fresh_db_reaches_version_1_and_pragmas(paths: tuple[Path, Path]) -> Non
 def test_running_twice_is_noop_and_makes_no_snapshot(paths: tuple[Path, Path]) -> None:
     db, snaps = paths
     migrate(db, snaps)
-    assert migrate(db, snaps) == 1
+    assert migrate(db, snaps) == LATEST
     assert not snaps.exists() or not list(snaps.iterdir())
 
 
@@ -141,3 +142,37 @@ def test_transaction_commits_and_rolls_back(paths: tuple[Path, Path]) -> None:
         insert_profile(conn, "m2", "Two", owner=0, pin=None)
         raise ValueError("boom")
     assert [r[0] for r in conn.execute("SELECT id FROM profiles")] == ["m1"]
+
+
+def test_0002_turns_legacy_reader_defaults_into_auto_and_keeps_explicit_choices(
+    paths: tuple[Path, Path],
+) -> None:
+    db, snaps = paths
+    migrate(db, snaps)
+    conn = connect(db)
+    for pid, value in (
+        ("p1", '{"mode":"vertical","direction":"rtl","fit":"width"}'),  # the old defaults, stored whole
+        ("p2", '{"mode":"paged","direction":"auto","fit":"height"}'),  # explicit choices
+        ("p3", '{"mode":"auto","direction":"auto","fit":"auto"}'),  # already new
+    ):
+        insert_profile(conn, pid, pid, owner=0, pin=None)
+        conn.execute(
+            "INSERT INTO profile_settings(profile_id,key,value_json,updated_at) VALUES (?,?,?,?)",
+            (pid, "reader_pages", value, now()),
+        )
+    conn.execute("INSERT INTO profile_settings VALUES ('p1','reader_book','{\"theme\":\"dark\"}',?)", (now(),))
+    conn.execute("DELETE FROM schema_migrations WHERE version = 2")
+    conn.commit()
+    conn.close()
+    assert migrate(db, snaps) == LATEST
+    conn = connect(db)
+    rows = dict(conn.execute("SELECT profile_id, value_json FROM profile_settings WHERE key='reader_pages'"))
+    import json
+
+    assert json.loads(rows["p1"]) == {"mode": "auto", "direction": "rtl", "fit": "auto"}
+    assert json.loads(rows["p2"]) == {"mode": "paged", "direction": "auto", "fit": "height"}
+    assert json.loads(rows["p3"]) == {"mode": "auto", "direction": "auto", "fit": "auto"}
+    assert conn.execute("SELECT value_json FROM profile_settings WHERE key='reader_book'").fetchone()[0] == (
+        '{"theme":"dark"}'
+    )
+    conn.close()

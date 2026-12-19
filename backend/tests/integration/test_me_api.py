@@ -25,7 +25,7 @@ def test_settings_defaults_by_ui_language(
     as_profile(client, ar)
     j = client.get("/api/me/settings").json()
     assert j["content_languages"] == ["ar", "en"]
-    assert j["reader_pages"] == {"mode": "vertical", "direction": "auto", "fit": "width"}
+    assert j["reader_pages"] == {"mode": "auto", "direction": "auto", "fit": "auto"}
     assert j["reader_book"] == {"theme": "light", "font": "serif", "font_scale": 1.0, "line_height": 1.6}
     assert j["content_filter"] == {"mangadex": ["safe", "suggestive"]}
     as_profile(client, en)
@@ -39,7 +39,7 @@ def test_patch_deep_merge_and_array_replace(me: TestClient) -> None:
     )
     assert r.status_code == 200
     j = r.json()
-    assert j["reader_pages"] == {"mode": "paged", "direction": "auto", "fit": "width"}
+    assert j["reader_pages"] == {"mode": "paged", "direction": "auto", "fit": "auto"}
     assert j["content_languages"] == ["pt-br", "en"]
     r = me.patch("/api/me/settings", json={"reader_book": {"font_scale": 1.5}, "content_languages": ["ar"]})
     j = r.json()
@@ -96,3 +96,16 @@ def test_content_filter_in_patch_is_rejected_and_nothing_written(me: TestClient)
     err = next(e for e in r.json()["errors"] if e["loc"] == ["body", "content_filter"])
     assert err["msg"] == "set by the owner"
     assert me.get("/api/me/settings").json() == before
+
+
+def test_reader_pages_accept_auto_and_explicit_values(me: TestClient) -> None:
+    r = me.patch("/api/me/settings", json={"reader_pages": {"mode": "vertical", "fit": "width"}})
+    assert r.status_code == 200 and r.json()["reader_pages"] == {
+        "mode": "vertical",
+        "direction": "auto",
+        "fit": "width",
+    }
+    r = me.patch("/api/me/settings", json={"reader_pages": {"mode": "auto", "fit": "auto"}})
+    assert r.status_code == 200 and r.json()["reader_pages"]["mode"] == "auto"
+    assert r.json()["reader_pages"]["fit"] == "auto"
+    assert me.patch("/api/me/settings", json={"reader_pages": {"fit": "stretch"}}).status_code == 422
