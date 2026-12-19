@@ -1,0 +1,428 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronLeft, ChevronRight, Settings } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { api } from '../../api/client';
+import { keys } from '../../api/keys';
+import type { PageList, ProfileSettings, Progress, ReaderContext } from '../../api/types';
+import { useT } from '../../i18n';
+import { cx } from '../../lib/cx';
+import { ChromeIconButton, ChromeIconLink } from './ChromeControls';
+import { ConflictDialog } from './ConflictDialog';
+import { type FitMode, keyAction, pagedDirection, resolveFit, resolveMode } from './direction';
+import { EndCard } from './EndCard';
+import { PagedView } from './PagedView';
+import { debugEnabled, measureFirstPage } from './perf';
+import { BottomBar, TopBar } from './ReaderChrome';
+import { InlineError, PreparingView, ReaderFrame, ReaderLoading } from './ReaderFrame';
+import { fetchBook, fetchPages, isPreparing, readerContextQuery } from './readerApi';
+import { Scrubber } from './Scrubber';
+import { PagesSettingsSheet } from './SettingsSheet';
+import { StripView } from './StripView';
+import { unitLabel } from './unitLabel';
+import { useThrottledText } from './useAnnouncer';
+import { useBookResource } from './useBookResource';
+import { useChrome } from './useChrome';
+import { useMediaQuery } from './useMediaQuery';
+import { usePagePreloader } from './usePagePreloader';
+import { useProgressSync } from './useProgressSync';
+import { useReaderSettings } from './useReaderSettings';
+
+type Pages = ProfileSettings['reader_pages'];
+const DEFAULT_PAGES: Pages = { mode: 'auto', direction: 'auto', fit: 'auto' };
+const FALLBACK_ASPECT = 2 / 3;
+
+function restoredIndex(progress: Progress | null | undefined, count: number): number {
+  const locator = progress?.locator;
+  if (locator?.type !== 'pages' || progress?.state === 'read') return 0;
+  return Math.min(Math.max(0, locator.page_index), Math.max(0, count - 1));
+}
+
+/** Pages (manga, comics, PDF pages): loads E30, polls while a PDF is `preparing`, then shows the viewer. */
+export function PagesReader({ ctx }: { ctx: ReaderContext }) {
+  const unitId = ctx.unit.id;
+  const backTo = `/works/${ctx.work.id}`;
+  const settings = useReaderSettings();
+  const sync = useProgressSync(unitId, ctx.work.id);
+  const pages = useBookResource(keys.pages(unitId), () => fetchPages(unitId));
+
+  if (pages.isError) {
+    return (
+      <ReaderFrame backTo={backTo}>
+        <InlineError error={pages.error} onRetry={() => void pages.refetch()} />
+      </ReaderFrame>
+    );
+  }
+  if (pages.isPending || !settings.settled) return <ReaderLoading />;
+  if (isPreparing(pages.data)) return <PreparingView preparing={pages.data} backTo={backTo} />;
+  return (
+    <PagesViewer
+      ctx={ctx}
+      list={pages.data}
+      stored={settings.settings?.reader_pages}
+      patch={settings.patch}
+      sync={sync}
+    />
+  );
+}
+
+interface ViewerProps {
+  ctx: ReaderContext;
+  list: PageList;
+  stored: Pages | undefined;
+  patch: ReturnType<typeof useReaderSettings>['patch'];
+  sync: ReturnType<typeof useProgressSync>;
+}
+
+function PagesViewer({ ctx, list, stored, patch, sync }: ViewerProps) {
+  const { t, dir: uiDir, formatNumber } = useT();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const count = list.pages.length;
+  const pdf = ctx.page_source === 'pdf';
+  const backTo = `/works/${ctx.work.id}`;
+  const base = stored ?? DEFAULT_PAGES;
+  const wide = useMediaQuery('(min-width: 1024px), (orientation: landscape)');
+
+  const [local, setLocal] = useState<Partial<Pages>>({});
+  const mode = resolveMode(local.mode ?? base.mode, ctx.reading_direction);
+  const pagedDir = pagedDirection(local.direction ?? base.direction, ctx.reading_direction);
+  const fit: FitMode = resolveFit(local.fit ?? base.fit, { pdf, wide });
+  const layoutDir = mode === 'strip' ? uiDir : pagedDir;
+
+  const [index, setIndex] = useState(() => restoredIndex(sync.initial, count));
+  const [stripStart, setStripStart] = useState(index);
+  const [stripKey, setStripKey] = useState(0);
+  const [endReached, setEndReached] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [firstShown, setFirstShown] = useState(false);
+  const [firstMs, setFirstMs] = useState<number | null>(null);
+  const [marked, setMarked] = useState(false);
+
+  const pageUrls = useMemo(() => list.pages.map((p) => p.url), [list]);
+  const preloader = usePagePreloader(pageUrls, Math.min(index, count - 1));
+  const chrome = useChrome(settingsOpen);
+  const indexRef = useRef(index);
+  indexRef.current = index;
+  const userMoved = useRef(false);
+  const restored = useRef(sync.initial !== undefined);
+  const measured = useRef(new Map<number, number>());
+  const lastAspect = useRef(FALLBACK_ASPECT);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const showEnd = mode === 'paged' ? index >= count : endReached;
+  const lastLocator = useMemo(
+    () => ({ type: 'pages' as const, page_index: Math.max(0, count - 1), page_count: count }),
+    [count],
+  );
+
+  // Restore the saved page once E35 arrives, unless the reader has already moved.
+  useEffect(() => {
+    if (restored.current || sync.initial === undefined) return;
+    restored.current = true;
+    const target = restoredIndex(sync.initial, count);
+    if (userMoved.current || target === 0) return;
+    setIndex(target);
+    setStripStart(target);
+    setStripKey((k) => k + 1);
+  }, [sync.initial, count]);
+
+  const { save, flush } = sync;
+  // Save the position after the reader moves it (never on open: that would overwrite the saved page).
+  useEffect(() => {
+    if (!userMoved.current) return;
+    if (showEnd) {
+      save(lastLocator, 1, 'read');
+      void flush();
+      return;
+    }
+    const page = Math.min(index, count - 1);
+    save({ type: 'pages', page_index: page, page_count: count }, (page + 1) / count, 'partial');
+  }, [index, showEnd, count, lastLocator, save, flush]);
+
+  // Next chapter: its context and pages are warmed cheaply once the end card shows (server-side warm).
+  const nextId = ctx.next_unit_id;
+  const nextCtx = useQuery({ ...readerContextQuery(nextId ?? ''), enabled: showEnd && nextId !== null });
+  const nextKind = nextCtx.data?.kind;
+  useEffect(() => {
+    if (!nextId || !nextKind) return;
+    if (nextKind === 'pages')
+      void queryClient.prefetchQuery({
+        queryKey: keys.pages(nextId),
+        queryFn: () => fetchPages(nextId),
+        staleTime: 60_000,
+      });
+    else if (nextKind === 'epub')
+      void queryClient.prefetchQuery({
+        queryKey: keys.book(nextId),
+        queryFn: () => fetchBook(nextId),
+        staleTime: 60_000,
+      });
+  }, [nextId, nextKind, queryClient]);
+
+  const markRead = useMutation({
+    mutationFn: () => api.post<Progress>(`/api/progress/units/${ctx.unit.id}/read`, { read: true }),
+    onSuccess: (progress) => {
+      setMarked(true);
+      queryClient.setQueryData(keys.progressUnit(ctx.unit.id), progress);
+      void queryClient.invalidateQueries({ queryKey: keys.progressWork(ctx.work.id) });
+      void queryClient.invalidateQueries({ queryKey: keys.continue });
+      void queryClient.invalidateQueries({ queryKey: keys.shelfAll });
+    },
+  });
+
+  const openUnit = useCallback(
+    (id: string | null) => {
+      if (id) navigate(`/read/${id}`, { replace: true });
+    },
+    [navigate],
+  );
+
+  const jump = useCallback((target: number) => {
+    userMoved.current = true;
+    setIndex(target);
+    setStripStart(target);
+    setStripKey((k) => k + 1);
+  }, []);
+
+  const step = useCallback(
+    (action: 'next' | 'prev') => {
+      const i = indexRef.current;
+      if (action === 'next') {
+        if (i >= count) return openUnit(ctx.next_unit_id);
+        userMoved.current = true;
+        setIndex(i + 1);
+      } else if (i > 0) {
+        userMoved.current = true;
+        setIndex(i - 1);
+      }
+    },
+    [count, ctx.next_unit_id, openUnit],
+  );
+
+  // Keys follow the work's direction (DESIGN §11). Controls and open dialogs keep their own keys.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('input, select, textarea')) return;
+      if (document.querySelector('dialog[open]')) return;
+      if (event.key === 'f') {
+        event.preventDefault();
+        if (document.fullscreenElement) void document.exitFullscreen?.();
+        else void document.documentElement.requestFullscreen?.();
+        return;
+      }
+      if ((event.key === ' ' || event.key === 'Enter') && target?.closest('button, a')) return;
+      const action = keyAction(event.key, event.shiftKey, pagedDir, mode);
+      if (!action) return;
+      event.preventDefault();
+      const box = scrollRef.current;
+      if (action === 'chrome') chrome.toggle();
+      else if (action === 'next' || action === 'prev') step(action);
+      else if (action === 'first') jump(0);
+      else if (action === 'last') jump(count - 1);
+      else if (box) {
+        const screen = box.clientHeight - 64;
+        const top =
+          action === 'scroll-down'
+            ? box.clientHeight * 0.1
+            : action === 'scroll-up'
+              ? -box.clientHeight * 0.1
+              : action === 'screen-down'
+                ? screen
+                : -screen;
+        box.scrollBy({ top });
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [pagedDir, mode, step, jump, count, chrome.toggle]);
+
+  const onSettled = useCallback(
+    (i: number, ok: boolean) => {
+      preloader.settled(i);
+      if (i === indexRef.current || mode === 'strip') {
+        setFirstShown(true);
+        const ms = measureFirstPage();
+        if (ms !== null) setFirstMs(ms);
+      }
+      void ok;
+    },
+    [preloader, mode],
+  );
+  const onNatural = useCallback((i: number, aspect: number) => {
+    measured.current.set(i, aspect);
+    lastAspect.current = aspect;
+  }, []);
+
+  const onStripIndex = useCallback((i: number) => {
+    userMoved.current = true;
+    setIndex(i);
+  }, []);
+
+  // Mode and fit are profile preferences (stored, shown as stored, with Auto). Direction is a per-session override
+  // only (DESIGN §11): it is never stored, so one mis-tagged comic cannot flip every other work.
+  const changeSettings = (patch_: Partial<Pages>) => {
+    setLocal((l) => ({ ...l, ...patch_ }));
+    const { direction: _session, ...stored_ } = patch_;
+    if (Object.keys(stored_).length > 0) patch({ reader_pages: stored_ });
+  };
+
+  const current = Math.min(index, count - 1);
+  const announce = useThrottledText(
+    t('reader.page.announce', { n: formatNumber(current + 1), total: formatNumber(count) }),
+  );
+
+  const nextLabel = nextCtx.data ? unitLabel(nextCtx.data.unit, t) : null;
+  const endCard = (
+    <EndCard
+      title={
+        pdf
+          ? t('reader.end.titleBook')
+          : t('reader.end.title', { chapter: ctx.unit.number ?? ctx.unit.title ?? '' })
+      }
+      upNext={nextLabel}
+      onNext={ctx.next_unit_id ? () => openUnit(ctx.next_unit_id) : null}
+      onMarkRead={() => markRead.mutate()}
+      marked={marked}
+      markPending={markRead.isPending}
+      backTo={backTo}
+      error={
+        markRead.isError ? <InlineError error={markRead.error} onRetry={() => markRead.mutate()} /> : null
+      }
+    />
+  );
+
+  const prevIcon = layoutDir === 'rtl' ? ChevronRight : ChevronLeft;
+  const nextIcon = layoutDir === 'rtl' ? ChevronLeft : ChevronRight;
+  const chapterLabel = pdf ? '' : unitLabel(ctx.unit, t);
+
+  return (
+    <div className="reader-ink fixed inset-0 overflow-hidden bg-reader-canvas text-reader-chrome-text">
+      <button
+        type="button"
+        onClick={chrome.show}
+        className="sr-only z-(--layer-reader-chrome) focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:rounded-control focus:bg-reader-chrome-bg focus:px-3 focus:py-2 focus:text-reader-chrome-text"
+      >
+        {t('reader.controls.show')}
+      </button>
+      <div
+        className="absolute inset-0"
+        onPointerMove={(event) => {
+          if (event.pointerType === 'mouse' && !chrome.visible) chrome.show();
+        }}
+      >
+        {mode === 'paged' ? (
+          <PagedView
+            pages={list.pages}
+            index={index}
+            dir={pagedDir}
+            fit={fit}
+            urlFor={preloader.urlFor}
+            onSettled={onSettled}
+            onRetry={preloader.retry}
+            onAction={(action) => (action === 'chrome' ? chrome.toggle() : step(action))}
+            endCard={endCard}
+            fallbackAspect={lastAspect.current}
+            onNatural={onNatural}
+          />
+        ) : (
+          <StripView
+            key={stripKey}
+            pages={list.pages}
+            startIndex={stripStart}
+            scrollRef={scrollRef}
+            urlFor={preloader.urlFor}
+            isLoaded={preloader.isLoaded}
+            onSettled={onSettled}
+            onRetry={preloader.retry}
+            onIndex={onStripIndex}
+            onChromeTap={chrome.toggle}
+            onReachEnd={() => {
+              userMoved.current = true;
+              setEndReached(true);
+            }}
+            endCard={endReached ? endCard : null}
+            measured={measured}
+            dir={uiDir}
+          />
+        )}
+      </div>
+
+      <TopBar visible={chrome.visible} onActivity={chrome.touch}>
+        <ChromeIconLink to={backTo} label={t('reader.back')} icon={ChevronLeft} mirrorInRtl />
+        <p className="min-w-0 flex-1 truncate text-body">
+          <bdi className="font-read">{ctx.work.title}</bdi>
+          {chapterLabel ? <span className="text-reader-chrome-muted"> · {chapterLabel}</span> : null}
+        </p>
+        <ChromeIconButton
+          label={t('reader.settings.open')}
+          icon={Settings}
+          onClick={() => setSettingsOpen(true)}
+        />
+      </TopBar>
+
+      <BottomBar visible={chrome.visible} onActivity={chrome.touch} className="[&>div]:px-1">
+        <div dir={layoutDir} className="mx-auto flex w-full max-w-180 items-center gap-1">
+          {ctx.prev_unit_id ? (
+            <ChromeIconButton
+              label={t('reader.chapter.prev')}
+              icon={prevIcon}
+              onClick={() => openUnit(ctx.prev_unit_id)}
+            />
+          ) : null}
+          <Scrubber
+            value={current}
+            count={count}
+            dir={layoutDir}
+            label={t('reader.page.scrubber')}
+            valueText={t('reader.page.alt', { n: formatNumber(current + 1), total: formatNumber(count) })}
+            onChange={jump}
+          />
+          <bdi dir="ltr" className="min-w-14 text-center text-small tabular-nums">
+            {t('reader.page.counter', { n: formatNumber(current + 1), total: formatNumber(count) })}
+          </bdi>
+          {ctx.next_unit_id ? (
+            <ChromeIconButton
+              label={t('reader.chapter.next')}
+              icon={nextIcon}
+              onClick={() => openUnit(ctx.next_unit_id)}
+            />
+          ) : null}
+        </div>
+      </BottomBar>
+
+      <div role="status" aria-live="polite" className="sr-only">
+        {announce}
+      </div>
+      {debugEnabled() && firstMs !== null ? (
+        <p
+          className={cx(
+            'absolute bottom-1 start-1 rounded-control bg-reader-chrome-bg px-2 text-caption text-reader-chrome-muted',
+          )}
+        >
+          {t('reader.debug.firstPage', { ms: formatNumber(firstMs) })}
+        </p>
+      ) : null}
+
+      <PagesSettingsSheet
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        mode={local.mode ?? base.mode}
+        direction={local.direction ?? base.direction}
+        fit={local.fit ?? base.fit}
+        onChange={changeSettings}
+      />
+      <ConflictDialog
+        server={firstShown ? sync.conflict : null}
+        onGo={() => {
+          const server = sync.goThere();
+          if (server?.locator?.type === 'pages') jump(Math.min(server.locator.page_index, count - 1));
+          userMoved.current = false;
+        }}
+        onStay={() => void sync.stayHere()}
+      />
+    </div>
+  );
+}

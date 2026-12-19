@@ -1,0 +1,56 @@
+/* Keyframes the utility classes cannot express. Tokens only (DESIGN §6): fade, 8 px rise, indeterminate bar. */
+@keyframes os-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes os-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes os-indeterminate {
+  from {
+    transform: translateX(calc(var(--dir-sign) * -100%));
+  }
+  to {
+    transform: translateX(calc(var(--dir-sign) * 300%));
+  }
+}
+
+dialog.os-dialog[open] {
+  animation: os-fade-in var(--dur-slow) var(--ease-enter);
+}
+dialog.os-dialog[open]::backdrop {
+  animation: os-fade-in var(--dur-slow) var(--ease-enter);
+}
+dialog.os-sheet[open] {
+  animation: os-fade-in var(--dur-slow) var(--ease-enter);
+}
+@media (width < 64rem) {
+  dialog.os-sheet[open] {
+    animation-name: os-sheet-in;
+  }
+}
+
+.os-indeterminate {
+  width: 33.333%;
+  animation: os-indeterminate 1.4s var(--ease-standard) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.os-sheet[open] {
+    animation-name: os-fade-in;
+    animation-duration: var(--feedback-dur);
+  }
+  dialog.os-dialog[open],
+  dialog.os-dialog[open]::backdrop {
+    animation-duration: var(--feedback-dur);
+  }
+  .os-indeterminate {
+    animation: none;
+    width: 100%;
+    opacity: 0.4;
+  }
+}

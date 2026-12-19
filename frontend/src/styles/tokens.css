@@ -1,0 +1,190 @@
+/*
+ * OneShelf design tokens: DESIGN.md §3-§6. The only file that defines a colour, size, radius, shadow or
+ * duration. Owned by P0-FE; read-only for P4/P5 (changes go through the lead).
+ *
+ * Structure (tokens.test.ts parses these selectors, keep them):
+ *   @theme static                       light UI theme + paper reading theme + everything theme-independent
+ *   [data-theme="dark"]                 dark UI theme overrides
+ *   [data-reading-theme="sepia|dark"]   reading-theme overrides (EPUB text and the reader around it)
+ *   :lang(ar)                           Arabic type scale (one step larger, DESIGN §3.2)
+ *   @media (prefers-reduced-motion)     every --dur-* to 0.01ms
+ * Tailwind 4 turns the --color-*, --text-*, --font-*, --radius-*, --shadow-*, --ease-* names into utilities
+ * (bg-surface, text-text-muted, rounded-control, shadow-overlay, ...).
+ */
+
+@theme static {
+  /* Drop Tailwind's default palette, radii and shadows so only these tokens exist as utilities. */
+  --color-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --ease-*: initial;
+
+  /* §4.1 interface colours, light (paper) */
+  --color-bg: #f4efe6;
+  --color-surface: #fbf8f2;
+  --color-surface-sunk: #eae3d6;
+  --color-text: #1f1a14;
+  --color-text-muted: #5c5246;
+  --color-border: #dcd2c2;
+  --color-border-strong: #8e8170;
+  --color-accent: #9e3f1c;
+  --color-on-accent: #fff8ef;
+  --color-focus: #1f1a14;
+  --color-success: #356338;
+  --color-warning: #7f5300;
+  --color-danger: #a1262a;
+  --color-scrim: rgb(22 20 15 / 48%);
+  --color-progress-track: #dcd2c2;
+
+  /* §4.2 reading themes: "light" (paper) is the default; sepia and dark override below */
+  --color-reading-bg: #faf7f0;
+  --color-reading-text: #1f1a14;
+  --color-reading-muted: #5c5246;
+  --color-reading-link: #8a3615;
+
+  /* §4.2 reader canvas and chrome (identical in every theme). Chrome is used at 94 % opacity: bg-reader-chrome-bg/94 */
+  --color-reader-canvas: #000000;
+  --color-reader-chrome-bg: #0b0a09;
+  --color-reader-chrome-text: #f2eee6;
+  --color-reader-chrome-muted: #a8a093;
+  --color-reader-chrome-accent: #e58a5c;
+
+  /* §4.3 profile colours; names are the ProfileColor contract */
+  --color-profile-forest: #2f5d46;
+  --color-profile-olive: #58662a;
+  --color-profile-clay: #9a4a2f;
+  --color-profile-sky: #2d5f80;
+  --color-profile-plum: #6b3a5e;
+  --color-profile-sand: #80622a;
+  --color-on-profile: #fff8ef;
+
+  /* §3.1 families (Arabic faces first: unicode-range subsets make the browser pick per script) */
+  --font-ui: "IBM Plex Sans Arabic", "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-read: "Noto Naskh Arabic", "Literata", "Iowan Old Style", Georgia, serif;
+
+  /* §3.2 type scale, Latin values; :lang(ar) overrides below */
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.25rem;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-lead: 1.125rem;
+  --text-lead--line-height: 1.625rem;
+  --text-title-3: 1.25rem;
+  --text-title-3--line-height: 1.75rem;
+  --text-title-2: 1.625rem;
+  --text-title-2--line-height: 2rem;
+  --text-title-1: 2rem;
+  --text-title-1--line-height: 2.5rem;
+
+  /* §5.2 radius */
+  --radius-cover: 2px;
+  --radius-control: 6px;
+  --radius-sheet: 12px;
+  --radius-round: 999px;
+
+  /* §5.4 elevation: two levels. --shadow-overlay is the utility, --elev-overlay the raw value (dark overrides it) */
+  --elev-overlay: 0 1px 0 rgb(31 26 20 / 6%), 0 16px 40px rgb(31 26 20 / 18%);
+  --shadow-overlay: var(--elev-overlay);
+
+  /* §6 motion */
+  --dur-fast: 110ms;
+  --dur-moderate: 150ms;
+  --dur-slow: 240ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0.38, 0.9);
+  --ease-enter: cubic-bezier(0, 0, 0.38, 0.9);
+  --ease-exit: cubic-bezier(0.2, 0, 1, 0.9);
+  /* non-spatial opacity feedback stays perceivable under reduced motion (§6) */
+  --feedback-dur: 110ms;
+
+  /* §5.1 spacing scale (Tailwind p-1..p-4 etc. use the same 4 px base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  /* §5.5 layers */
+  --layer-sticky: 10;
+  --layer-nav: 20;
+  --layer-reader-chrome: 30;
+  --layer-overlay: 40;
+  --layer-toast: 50;
+
+  /* §12 focus ring */
+  --focus-width: 2px;
+  --focus-offset: 2px;
+}
+
+[data-theme="dark"] {
+  --color-bg: #16140f;
+  --color-surface: #201d17;
+  --color-surface-sunk: #100f0c;
+  --color-text: #ece4d6;
+  --color-text-muted: #b0a592;
+  --color-border: #2e2a23;
+  --color-border-strong: #7a6f5f;
+  --color-accent: #e58a5c;
+  --color-on-accent: #1a0f08;
+  --color-focus: #ece4d6;
+  --color-success: #8cc48a;
+  --color-warning: #e0b45c;
+  --color-danger: #f08a80;
+  --color-scrim: rgb(0 0 0 / 60%);
+  --color-progress-track: #38322a;
+  --elev-overlay: 0 16px 40px rgb(0 0 0 / 55%);
+}
+
+[data-reading-theme="sepia"] {
+  --color-reading-bg: #f0e4cc;
+  --color-reading-text: #3a2d1e;
+  --color-reading-muted: #6a5741;
+  --color-reading-link: #7e3212;
+}
+
+[data-reading-theme="dark"] {
+  --color-reading-bg: #100f0d;
+  --color-reading-text: #d6cdbd;
+  --color-reading-muted: #9c927f;
+  --color-reading-link: #e39a72;
+}
+
+/* Arabic: one step larger for x-height parity (§3.2). Components never pick a script-specific size. */
+:lang(ar) {
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.25rem;
+  --text-small: 0.9375rem;
+  --text-small--line-height: 1.5rem;
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.75rem;
+  --text-lead: 1.1875rem;
+  --text-lead--line-height: 1.875rem;
+  --text-title-3: 1.3125rem;
+  --text-title-3--line-height: 2rem;
+  --text-title-2: 1.75rem;
+  --text-title-2--line-height: 2.5rem;
+  --text-title-1: 2.125rem;
+  --text-title-1--line-height: 3.125rem;
+}
+
+/* §6: logical sign for directional translates */
+:root {
+  --dir-sign: 1;
+}
+:root[dir="rtl"] {
+  --dir-sign: -1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0.01ms;
+    --dur-moderate: 0.01ms;
+    --dur-slow: 0.01ms;
+  }
+}

@@ -1,0 +1,41 @@
+# OneShelf v2 on the home server.  From this directory:
+#   cp .env.example .env        (edit the paths; there is no PIN in it)
+#   podman compose up -d --build        (or: docker compose up -d --build)
+# Open http://<server-ip>:8420 on a phone or laptop on the same Wi-Fi; the first screen asks you to choose the PIN.
+#
+# NOT for the internet: the server answers only peers on private/loopback networks (everything else gets 403)
+# and has no TLS. Never port-forward it. Remote use goes through Tailscale (see README).
+name: oneshelf
+services:
+  oneshelf:
+    container_name: oneshelf          # so `podman exec -it oneshelf ...` (PIN reset) works as documented
+    image: oneshelf:2
+    build:
+      context: ..
+      dockerfile: deploy/Containerfile
+    restart: unless-stopped
+    # Host network: the app must see each client's real LAN address to apply its trusted-network check.
+    # With it, `ports:` does not apply; ONESHELF_BIND / ONESHELF_PORT choose where it listens.
+    network_mode: host
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      ONESHELF_DATA_DIR: /data
+      ONESHELF_CACHE_DIR: /cache
+      # RAM cache for opened pages and chapters (MiB). Default 2048 = 2 GiB; the server has 64 GB, so 8192 is fine.
+      # ONESHELF_RAM_CACHE_MIB: "2048"
+    volumes:
+      # Database, snapshots and the Gutenberg index: small random writes that each wait for an fsync.
+      # Put this on the first 500 GB disk (ARCHITECTURE 8.4 / 12). One disk for everything also works.
+      - ${ONESHELF_DATA_HOST_DIR:-./data}:/data
+      # Disk cache of pages and books: many small files, disposable. Put this on the SECOND 500 GB disk so cache
+      # churn never queues behind the database's fsyncs. Leave ONESHELF_CACHE_HOST_DIR unset to share the first disk.
+      - ${ONESHELF_CACHE_HOST_DIR:-./cache}:/cache
+      # The 1 TB disk is for permanent downloads in phase 3 (a /content mount); nothing uses it in phase 1.
+    # No memory limit on purpose: the RAM cache lives inside the process. If you set one, it must be at least
+    # ONESHELF_RAM_CACHE_MIB + 1 GiB (2 GiB cache -> 3 GiB), or the kernel will kill the server under load:
+    # mem_limit: 3g
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]

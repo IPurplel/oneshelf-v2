@@ -1,0 +1,29 @@
+{
+ "result": "ok",
+ "response": "collection",
+ "data": [
+  {
+   "id": "ch-0005",
+   "type": "chapter",
+   "attributes": {
+    "volume": null,
+    "chapter": "4",
+    "title": null,
+    "translatedLanguage": "en",
+    "externalUrl": null,
+    "isUnavailable": false,
+    "publishAt": "2023-10-28T18:13:12+00:00",
+    "pages": 0
+   },
+   "relationships": [
+    {
+     "id": "u1",
+     "type": "user"
+    }
+   ]
+  }
+ ],
+ "limit": 2,
+ "offset": 4,
+ "total": 5
+}

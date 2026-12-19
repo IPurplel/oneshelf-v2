@@ -1,0 +1,56 @@
+/* Reader-only CSS. Tokens only (DESIGN §4.2, §6, §13). */
+
+/* The canvas and chrome are always dark ink, so the focus ring there uses the chrome text colour. */
+.reader-ink {
+  --color-focus: var(--color-reader-chrome-text);
+}
+
+/* Chrome show/hide is the one fade in the reader; reduced motion removes it (plan P5). */
+.reader-chrome {
+  transition: opacity var(--dur-fast) var(--ease-standard);
+}
+.reader-chrome[data-visible="false"] {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reader-chrome {
+    transition: none;
+  }
+}
+
+/* Safe areas: chrome and the end card respect them; the canvas extends under them (DESIGN §11). */
+.reader-top {
+  padding-block-start: env(safe-area-inset-top);
+  padding-inline: max(var(--space-2), env(safe-area-inset-left))
+    max(var(--space-2), env(safe-area-inset-right));
+}
+.reader-bottom {
+  padding-block-end: env(safe-area-inset-bottom);
+  padding-inline: max(var(--space-2), env(safe-area-inset-left))
+    max(var(--space-2), env(safe-area-inset-right));
+}
+.reader-safe {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+/* Native pinch-zoom is never disabled (DESIGN §11). Paged views allow vertical panning for tall pages. */
+.reader-touch-paged {
+  touch-action: pan-y pinch-zoom;
+}
+.reader-touch-free {
+  touch-action: pan-x pan-y pinch-zoom;
+}
+
+/* Scrubber: the real <input type=range> sits invisibly over a drawn track so it keeps native keyboard,
+   touch and screen-reader behaviour while the fill follows the work's direction. */
+.reader-scrubber input[type="range"] {
+  appearance: none;
+  background: transparent;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}

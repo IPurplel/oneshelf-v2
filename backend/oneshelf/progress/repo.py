@@ -1,0 +1,128 @@
+"""Progress SQL (per-profile table: every query filters by profile_id). Writes happen only in the service's
+single ``BEGIN IMMEDIATE`` transaction; nothing here is on a read path of the reader (P-7)."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Any
+
+from oneshelf.library.catalog_read import rating_sql
+
+_COLS = "unit_id, work_id, state, locator_json, fraction, revision, client_id, client_label, updated_at"
+
+
+def unit_work(conn: Any, unit_id: str) -> str | None:
+    r = conn.execute(
+        "SELECT t.work_id FROM units u JOIN tracks t ON t.id = u.track_id WHERE u.id = ?", (unit_id,)
+    ).fetchone()
+    return None if r is None else str(r["work_id"])
+
+
+def work_exists(conn: Any, work_id: str) -> bool:
+    return conn.execute("SELECT 1 FROM works WHERE id = ?", (work_id,)).fetchone() is not None
+
+
+def get_row(conn: Any, profile_id: str, unit_id: str) -> Any | None:
+    return conn.execute(
+        f"SELECT {_COLS} FROM reading_state WHERE profile_id = ? AND unit_id = ?",  # noqa: S608
+        (profile_id, unit_id),
+    ).fetchone()
+
+
+def insert_new(
+    conn: Any,
+    profile_id: str,
+    unit_id: str,
+    work_id: str,
+    *,
+    state: str,
+    locator_json: str | None,
+    fraction: float | None,
+    client_id: str | None,
+    client_label: str | None,
+    updated_at: str,
+) -> bool:
+    """Revision 1. False when a row already exists (someone else wrote first)."""
+    cur = conn.execute(
+        "INSERT INTO reading_state(profile_id, unit_id, work_id, state, locator_json, fraction, revision,"
+        " client_id, client_label, updated_at) VALUES (?,?,?,?,?,?,1,?,?,?) ON CONFLICT DO NOTHING",
+        (profile_id, unit_id, work_id, state, locator_json, fraction, client_id, client_label, updated_at),
+    )
+    return bool(cur.rowcount == 1)
+
+
+def update_cas(
+    conn: Any,
+    profile_id: str,
+    unit_id: str,
+    base_revision: int,
+    *,
+    state: str,
+    locator_json: str | None,
+    fraction: float | None,
+    client_id: str | None,
+    client_label: str | None,
+    updated_at: str,
+) -> bool:
+    cur = conn.execute(
+        "UPDATE reading_state SET state=?, locator_json=?, fraction=?, revision=revision+1, client_id=?,"
+        " client_label=?, updated_at=? WHERE profile_id=? AND unit_id=? AND revision=?",
+        (
+            state,
+            locator_json,
+            fraction,
+            client_id,
+            client_label,
+            updated_at,
+            profile_id,
+            unit_id,
+            base_revision,
+        ),
+    )
+    return bool(cur.rowcount == 1)
+
+
+def work_rows(conn: Any, profile_id: str, work_id: str) -> list[Any]:
+    return list(
+        conn.execute(
+            "SELECT unit_id, state, fraction, updated_at FROM reading_state"
+            " WHERE profile_id = ? AND work_id = ? ORDER BY updated_at DESC, unit_id",
+            (profile_id, work_id),
+        ).fetchall()
+    )
+
+
+def continue_rows(conn: Any, profile_id: str, allowed: frozenset[str] | None) -> list[Any]:
+    """The latest non-unread row per work, newest first, minus completed shelf entries and filtered works."""
+    cond, params = rating_sql(allowed, "w")
+    return list(
+        conn.execute(
+            "SELECT rs.unit_id, rs.work_id, rs.state, rs.fraction, rs.updated_at,"  # noqa: S608
+            " w.title AS w_title, w.content_type, w.creator,"
+            " u.track_id, u.title AS u_title, u.number AS u_number, t.source_id, t.cover_url"
+            " FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY work_id ORDER BY updated_at DESC, unit_id) AS rn"
+            "       FROM reading_state WHERE profile_id = ? AND state != 'unread') rs"
+            " JOIN works w ON w.id = rs.work_id"
+            " JOIN units u ON u.id = rs.unit_id"
+            " JOIN tracks t ON t.id = u.track_id"
+            " LEFT JOIN shelf_entries se ON se.profile_id = ? AND se.work_id = rs.work_id"
+            f" WHERE rs.rn = 1 AND se.completed_at IS NULL AND {cond}"
+            " ORDER BY rs.updated_at DESC, rs.unit_id",
+            [profile_id, profile_id, *params],
+        ).fetchall()
+    )
+
+
+def profile_ids(conn: Any) -> list[str]:
+    return [r["id"] for r in conn.execute("SELECT id FROM profiles ORDER BY created_at, id").fetchall()]
+
+
+def warm_targets(conn: Any, profile_id: str, limit: int) -> Sequence[Any]:
+    """(unit_id, locator_json, track source/quality hint) of the profile's newest continue targets."""
+    return conn.execute(
+        "SELECT rs.unit_id, rs.locator_json FROM"
+        " (SELECT *, ROW_NUMBER() OVER (PARTITION BY work_id ORDER BY updated_at DESC, unit_id) AS rn"
+        "  FROM reading_state WHERE profile_id = ? AND state != 'unread') rs"
+        " WHERE rs.rn = 1 ORDER BY rs.updated_at DESC LIMIT ?",
+        (profile_id, limit),
+    ).fetchall()

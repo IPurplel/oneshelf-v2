@@ -1,0 +1,204 @@
+"""Every default value lives here and nowhere else (CLAUDE.md "Conventions").
+
+Host-class budgets double as caps: an adapter that declares more fails at startup (sources.governor.check_caps).
+"""
+
+from __future__ import annotations
+
+from ipaddress import IPv4Network, IPv6Network, ip_network
+
+from oneshelf.sources.base import Priority
+
+KiB = 1024
+MiB = 1024 * KiB
+GiB = 1024 * MiB
+
+MAX_PROFILES = 8
+SESSION_COOKIE_MAX_AGE_S = 400 * 86400
+SESSION_TOUCH_INTERVAL_S = 600  # activity flush period (one background transaction)
+SESSION_MEMO_TTL_S = 30  # SessionStore memo; bounds how long another process's change takes to apply
+
+# owner PIN (ARCHITECTURE 4.4). There is NO default PIN anywhere.
+PIN_MIN_DIGITS = 4
+PIN_MAX_DIGITS = 8
+PIN_SCRYPT_LOG2_N = 15
+PIN_SCRYPT_R = 8
+PIN_SCRYPT_P = 1
+PIN_SCRYPT_DKLEN = 32
+PIN_SALT_BYTES = 16
+PIN_SCRYPT_MAXMEM = 64 * MiB
+OWNER_PIN_IDLE_S = 12 * 3600
+PIN_MAX_FAILURES_PER_CLIENT = 5
+PIN_MAX_FAILURES_PER_PROFILE = 10
+PIN_FAILURE_WINDOW_S = 900
+PIN_LOCKOUT_S = 300
+PIN_LOCKOUT_MAX_S = 3600
+
+# content filter (ARCHITECTURE 4.5)
+CONTENT_RATINGS = ("safe", "suggestive", "erotica", "pornographic")
+PROFILE_CONTENT_FILTER_DEFAULT: dict[str, list[str]] = {"mangadex": ["safe", "suggestive"]}
+
+TRUSTED_NETWORKS: tuple[IPv4Network | IPv6Network, ...] = tuple(
+    ip_network(n)
+    for n in (
+        "127.0.0.0/8",
+        "::1/128",
+        "10.0.0.0/8",
+        "172.16.0.0/12",
+        "192.168.0.0/16",
+        "fc00::/7",
+        "fe80::/10",
+    )
+)
+
+CATALOG_STALE_AFTER_S = 3600
+WORK_LANGUAGES_TTL_S = 3600
+CATALOG_INTERACTIVE_PAGES = 2
+CATALOG_FULL_REFRESH_S = 7 * 86400
+CATALOG_POLL_INTERVAL_MS = 2000
+SEARCH_CACHE_TTL_S = 600
+SEARCH_CACHE_MAX_ENTRIES = 500
+
+# RAM tier (ARCHITECTURE 8.4)
+RAM_CACHE_MAX_BYTES = 2 * GiB
+RAM_CACHE_MAX_ITEM_BYTES = 16 * MiB
+RAM_WARM_ON_START_UNITS = 3
+RAM_WARM_MAX_BYTES = 256 * MiB
+
+# disk tier (HDD)
+CACHE_PAGES_MAX_BYTES = 20 * GiB
+CACHE_DESCRIPTORS_MAX_BYTES = 64 * MiB
+CACHE_BOOKS_MAX_BYTES = 10 * GiB
+CACHE_BOOK_HTML_MAX_BYTES = 512 * MiB
+CACHE_COVERS_MAX_BYTES = 500 * MiB
+CACHE_MIN_AGE_BEFORE_EVICT_S = 600
+CACHE_SWEEP_INTERVAL_S = 900
+PAGE_MAX_BYTES = 25 * MiB
+COVER_MAX_BYTES = 5 * MiB
+IMAGE_MAX_PIXELS = 60_000_000
+IMAGE_MAX_SIDE = 20_000
+
+# reader speed (ARCHITECTURE 8.2, 8.6)
+READER_FETCH_WORKERS = 8
+READER_NEAR_PAGES = 3
+NEXT_UNIT_WARM_PAGES = 3
+CONTEXT_WARM_PAGES = 2
+PREFETCH_TASK_TTL_S = 120
+PREFETCH_QUEUE_MAX = 300
+PAGE_UNIT_MEMO_TTL_S = 300
+VERIFY_PER_S = 4
+READER_CLIENT_PRELOAD_AHEAD = 3
+READER_CLIENT_PRELOAD_BEHIND = 1
+READER_CLIENT_MAX_INFLIGHT = 3
+SANITIZER_VERSION = 1
+EPUB_OPEN_HANDLES = 4
+TARGET_FIRST_PAGE_COLD_S = 2.0
+TARGET_CACHED_OPEN_MS = 150
+TARGET_DISK_OPEN_MS = 400
+TARGET_FIRST_PAGE_COLD_3ASQ_S = 2.5
+TARGET_PDF_DISK_OPEN_MS = 400
+TARGET_PDF_RAM_OPEN_MS = 150
+TARGET_PDF_RENDER_OVERHEAD_S = 1.0
+BOOK_MAX_BYTES = 200 * MiB
+EPUB_MAX_ENTRIES = 10_000
+EPUB_MAX_UNCOMPRESSED = 1 * GiB
+EPUB_MAX_RATIO = 100
+
+# PDF (ARCHITECTURE 8.3a)
+PDF_MAX_BYTES = 300 * MiB
+PDF_MAX_PAGES = 3000
+PDF_RENDER_WORKERS = 2  # ONESHELF_PDF_RENDER_WORKERS overrides
+PDF_RENDER_WIDTH = 1600
+PDF_MAX_HEIGHT_PX = 4800
+PDF_JPEG_QUALITY = 82
+PDF_AHEAD_PAGES = 10
+PDF_PAGE_TIMEOUT_S = 20
+PDF_WORKER_MEM_BYTES = 1 * GiB
+PDF_WORKER_CPU_S = 60
+PDF_RENDERER_VERSION = 1
+
+READ_THRESHOLD = 0.97
+CONTINUE_LIMIT = 20
+
+HTTP_CONNECT_TIMEOUT_S = 10
+HTTP_READ_TIMEOUT_S = 30
+HTTP_MAX_REDIRECTS = 5
+HTTP_MAX_JSON_BYTES = 10 * MiB
+HTTP_RETRY_ATTEMPTS = 3
+HTTP_KEEPALIVE_EXPIRY_S = 90
+DNS_CHECK_TTL_S = 60
+HTTP2_ENABLED = True  # kill switch: False -> HTTP/1.1 keep-alive only
+
+GOVERNOR_MAX_WAIT_S: dict[Priority, float] = {
+    Priority.VIEW: 20,
+    Priority.NEAR: 30,
+    Priority.INTERACTIVE: 15,
+    Priority.AHEAD: 120,
+    Priority.PREFETCH: 120,
+    Priority.BACKGROUND: 300,
+}
+ROBOTS_TTL_S = 86400
+ROBOTS_FAILURE_RETRY_S = 3600
+USER_AGENT = "OneShelf/2.0 (self-hosted personal reader; +https://github.com/IPurplel/oneshelf-v2)"
+ROBOTS_UA_TOKEN = "OneShelf"  # noqa: S105  (a robots.txt user-agent token, not a secret)
+
+# Host-class budgets (ARCHITECTURE 7.3). Each is also the CAP for its adapter.
+MANGADEX_CLASSES: dict[str, dict[str, object]] = {
+    "api": {"rate_per_s": 4.0, "burst": 4, "concurrency": 3},
+    "athome": {"rate_per_s": 40 / 60, "burst": 3, "concurrency": 2},
+    "nodes": {"rate_per_s": 8.0, "burst": 8, "concurrency": 4, "per_host": True},
+    "uploads": {"rate_per_s": 8.0, "burst": 8, "concurrency": 4},
+    "report": {"rate_per_s": 2.0, "burst": 2, "concurrency": 1, "min_priority": Priority.BACKGROUND},
+}
+MANGADEX_FEED_PAGE = 500
+ATHOME_BASEURL_TTL_S = 600
+ATHOME_REPORT_QUEUE_MAX = 200
+BOOK_REF_TTL_S = 600  # a source's FileRef (download link) is reused by classify and the download job
+
+GUTENBERG_CLASSES: dict[str, dict[str, object]] = {
+    "gutenberg": {
+        "rate_per_s": 0.5,
+        "burst": 1,
+        "concurrency": 2,
+    },  # 2: one slot stays free for VIEW/INTERACTIVE
+}
+GUTENBERG_CATALOG_MAX_AGE_S = 7 * 86400
+
+THREEASQ_HOSTS = ("3asq.online",)
+THREEASQ_CLASSES: dict[str, dict[str, object]] = {
+    "site": {
+        "rate_per_s": 1 / 3,
+        "burst": 3,
+        "concurrency": 2,
+        "exclude_prefixes": ("/wp-content/uploads/",),
+    },
+    "uploads": {"rate_per_s": 2.0, "burst": 4, "concurrency": 2, "path_prefix": "/wp-content/uploads/"},
+}
+THREEASQ_CHAPTERS_PER_PAGE = 50
+THREEASQ_MAX_LIST_PAGES = 100
+
+NOORBOOK_HOSTS = ("www.noor-book.com",)
+NOORBOOK_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 2, "exclude_prefixes": ("/publice/",)},
+    "covers": {"rate_per_s": 2.0, "burst": 4, "concurrency": 2, "path_prefix": "/publice/"},
+    "files": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1},
+}
+FAKE_CLASSES: dict[str, dict[str, object]] = {
+    "fake": {"rate_per_s": 1000.0, "burst": 1000, "concurrency": 2},
+}
+
+SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
+    "mangadex": {"data_saver": False},
+    "gutenberg": {},
+    "3asq": {},
+    "noorbook": {},
+    "fake": {},
+}
+SOURCE_ORDER = ("mangadex", "3asq", "noorbook", "gutenberg")
+
+PROFILE_CONTENT_LANGUAGES_BY_UI: dict[str, list[str]] = {"ar": ["ar", "en"], "en": ["en"]}
+PROFILE_SETTINGS_DEFAULTS: dict[str, object] = {
+    "reader_pages": {"mode": "auto", "direction": "auto", "fit": "auto"},
+    "reader_book": {"theme": "light", "font": "serif", "font_scale": 1.0, "line_height": 1.6},
+    "content_filter": PROFILE_CONTENT_FILTER_DEFAULT,
+}

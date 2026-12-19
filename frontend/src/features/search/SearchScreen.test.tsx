@@ -1,0 +1,374 @@
+import { act, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ProfileSettings } from '../../api/types';
+import { member, mockApi, owner, problem, renderWithProviders, sessionFor } from '../../test';
+import { axeViolations } from '../../test/axe';
+import { listing, sources } from '../shelf/testdata';
+import SearchScreen from './SearchScreen';
+
+const settings = (langs: string[]): ProfileSettings => ({
+  content_languages: langs,
+  reader_pages: { mode: 'paged', direction: 'auto', fit: 'width' },
+  reader_book: { theme: 'light', font: 'serif', font_scale: 1, line_height: 1.6 },
+  content_filter: { mangadex: ['safe', 'suggestive'] },
+});
+const page = (source_id: string, items: ReturnType<typeof listing>[], extra = {}) => ({
+  source_id,
+  query: 'x',
+  page: 1,
+  items,
+  next_page: null,
+  resolved_from_url: false,
+  hidden_by_filter: 0,
+  ...extra,
+});
+const search = (id: string, body: unknown, status = 200) => ({
+  method: 'GET' as const,
+  path: `/api/sources/${id}/search`,
+  status,
+  body,
+});
+const base = (langs = ['ar', 'en'], srcs = sources) => [
+  { method: 'GET' as const, path: '/api/sources', body: { items: srcs } },
+  { method: 'GET' as const, path: '/api/me/settings', body: settings(langs) },
+];
+const mount = (route: string, language: 'ar' | 'en' = 'en') =>
+  renderWithProviders(<SearchScreen />, {
+    route,
+    path: '/search',
+    language,
+    session: sessionFor(language === 'ar' ? owner : member),
+    routes: [{ path: '/works/:id', element: <p>work reached</p> }],
+  });
+const searchCalls = (api: { calls: { path: string }[] }) =>
+  api.calls.filter((c) => c.path.includes('/search')).map((c) => c.path.split('/')[3]);
+
+describe('SearchScreen', () => {
+  it('shows the hint and sends nothing before a query', async () => {
+    const api = mockApi(base());
+    mount('/search');
+    expect(
+      await screen.findByText(/Search 3asq, MangaDex, Noor Book and Project Gutenberg/),
+    ).toBeInTheDocument();
+    expect(searchCalls(api)).toEqual([]);
+  });
+
+  it('does not search while typing, only on submit, and puts the query in the URL', async () => {
+    const api = mockApi([
+      ...base(),
+      search('3asq', page('3asq', [])),
+      search('mangadex', page('mangadex', [])),
+      search('noorbook', page('noorbook', [])),
+      search('gutenberg', page('gutenberg', [])),
+    ]);
+    const view = mount('/search');
+    await screen.findByText(/Search 3asq/);
+    await userEvent.type(screen.getByLabelText('Search'), 'vagabond');
+    expect(searchCalls(api)).toEqual([]);
+    await userEvent.keyboard('{Enter}');
+    await vi.waitFor(() => expect(searchCalls(api)).toHaveLength(4));
+    expect(view.router.state.location.search).toBe('?q=vagabond');
+  });
+
+  it.each([
+    [
+      ['ar', 'en'],
+      ['العاشق', 'MangaDex', 'نور بوك', 'Project Gutenberg'],
+    ],
+    [['en'], ['MangaDex', 'Project Gutenberg', 'العاشق', 'نور بوك']],
+  ])('orders sources for content languages %j', async (langs, order) => {
+    mockApi([
+      ...base(langs),
+      search('3asq', page('3asq', [])),
+      search('mangadex', page('mangadex', [])),
+      search('noorbook', page('noorbook', [])),
+      search('gutenberg', page('gutenberg', [])),
+    ]);
+    mount('/search?q=x');
+    await screen.findAllByRole('heading', { level: 2 });
+    const headings = (await screen.findAllByRole('heading', { level: 2 })).map((h) => h.textContent);
+    expect(headings).toEqual(order);
+  });
+
+  it('sends lang once per content language, repeated', async () => {
+    const api = mockApi([
+      ...base(['ar', 'en']),
+      search('mangadex', page('mangadex', [])),
+      search('3asq', page('3asq', [])),
+      search('noorbook', page('noorbook', [])),
+      search('gutenberg', page('gutenberg', [])),
+    ]);
+    mount('/search?q=x');
+    await vi.waitFor(() => expect(searchCalls(api)).toHaveLength(4));
+    const md = api.calls.find((c) => c.path === '/api/sources/mangadex/search');
+    expect(md?.url.searchParams.getAll('lang')).toEqual(['ar', 'en']);
+    expect(md?.url.searchParams.get('page')).toBe('1');
+  });
+
+  it('one failing source shows its error while the others show results', async () => {
+    mockApi([
+      ...base(),
+      search('3asq', problem('SOURCE_UNAVAILABLE', 503), 503),
+      search('mangadex', page('mangadex', [listing()])),
+      search('noorbook', page('noorbook', [])),
+      search('gutenberg', page('gutenberg', [])),
+    ]);
+    mount('/search?q=vagabond');
+    expect(await screen.findByRole('button', { name: /Open Vagabond/ })).toBeInTheDocument();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("Couldn't reach العاشق right now");
+    expect(within(alert).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('a slow source does not delay the others', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const real = globalThis.fetch;
+    mockApi([
+      ...base(),
+      search('3asq', page('3asq', [])),
+      search('mangadex', page('mangadex', [listing()])),
+      search('noorbook', page('noorbook', [])),
+      search('gutenberg', page('gutenberg', [])),
+    ]);
+    const mocked = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/sources/3asq/search')) await gate;
+      return mocked(input, init);
+    }) as typeof fetch;
+    try {
+      mount('/search?q=vagabond');
+      expect(await screen.findByRole('button', { name: /Open Vagabond/ })).toBeInTheDocument();
+      expect(screen.queryByText(/No results for “vagabond” in العاشق/)).not.toBeInTheDocument();
+      await act(async () => release());
+      expect(await screen.findByText(/No results for “vagabond” in العاشق/)).toBeInTheDocument();
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+
+  it('shows the Gutenberg catalogue message and retries by itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let n = 0;
+      const api = mockApi([
+        ...base(['en']),
+        search('mangadex', page('mangadex', [])),
+        search('3asq', page('3asq', [])),
+        search('noorbook', page('noorbook', [])),
+        {
+          method: 'GET',
+          path: '/api/sources/gutenberg/search',
+          handler: () =>
+            ++n === 1
+              ? { status: 503, body: problem('CATALOG_BUILDING', 503, { retry_after: 20 }) }
+              : {
+                  status: 200,
+                  body: page('gutenberg', [
+                    listing({ source_id: 'gutenberg', title: 'Pride and Prejudice', creator: 'Jane Austen' }),
+                  ]),
+                },
+        },
+      ]);
+      mount('/search?q=pride');
+      expect(await screen.findByText(/Preparing the Gutenberg catalogue/)).toBeInTheDocument();
+      await act(async () => {
+        vi.advanceTimersByTime(21_000);
+      });
+      expect(await screen.findByRole('button', { name: /Open Pride and Prejudice/ })).toBeInTheDocument();
+      expect(api.calls.filter((c) => c.path.includes('gutenberg/search'))).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('an unavailable source sends no request and shows its reason', async () => {
+    const down = sources.map((s) =>
+      s.id === 'noorbook'
+        ? { ...s, status: 'unavailable' as const, status_detail: 'TLS handshake failed' }
+        : s,
+    );
+    const api = mockApi([
+      ...base(['ar', 'en'], down),
+      search('3asq', page('3asq', [])),
+      search('mangadex', page('mangadex', [])),
+      search('gutenberg', page('gutenberg', [])),
+    ]);
+    mount('/search?q=x');
+    expect(
+      await screen.findByText("Couldn't reach نور بوك right now. The other sources still work."),
+    ).toBeInTheDocument();
+    expect(searchCalls(api)).not.toContain('noorbook');
+    expect(searchCalls(api)).toContain('3asq');
+  });
+
+  it('skips disabled sources', async () => {
+    const off = sources.map((s) => (s.id === 'gutenberg' ? { ...s, enabled: false } : s));
+    const api = mockApi([
+      ...base(['en'], off),
+      search('3asq', page('3asq', [])),
+      search('mangadex', page('mangadex', [])),
+      search('noorbook', page('noorbook', [])),
+    ]);
+    mount('/search?q=x');
+    await vi.waitFor(() => expect(searchCalls(api)).toHaveLength(3));
+    expect(searchCalls(api)).not.toContain('gutenberg');
+  });
+
+  it('a pasted 3asq link queries only 3asq and opens the work', async () => {
+    const api = mockApi([
+      ...base(),
+      search(
+        '3asq',
+        page(
+          '3asq',
+          [listing({ source_id: '3asq', source_key: 'one-piece', title: 'ون بيس', languages: ['ar'] })],
+          { resolved_from_url: true },
+        ),
+      ),
+      {
+        method: 'POST',
+        path: '/api/works/resolve',
+        status: 201,
+        body: { work_id: 'w-op', track_id: 't-op', created: true },
+      },
+    ]);
+    mount(`/search?q=${encodeURIComponent('https://3asq.org/manga/one-piece/')}`);
+    await screen.findByText('work reached');
+    expect(searchCalls(api)).toEqual(['3asq']);
+    expect(api.calls.find((c) => c.path === '/api/works/resolve')?.body).toEqual({
+      source_id: '3asq',
+      source_key: 'one-piece',
+      language: 'ar',
+    });
+  });
+
+  it('a pasted link from an unknown site sends nothing and says so', async () => {
+    const api = mockApi(base());
+    mount(`/search?q=${encodeURIComponent('https://example.org/book/1')}`);
+    expect(await screen.findByText(/isn't from a source OneShelf knows/)).toBeInTheDocument();
+    expect(searchCalls(api)).toEqual([]);
+  });
+
+  it('says that some results are hidden by the profile content settings, only where the server hid some', async () => {
+    mockApi([
+      ...base(['en']),
+      search('3asq', page('3asq', [])),
+      search('noorbook', page('noorbook', [])),
+      search('gutenberg', page('gutenberg', [])),
+      search('mangadex', page('mangadex', [listing()], { hidden_by_filter: 2 })),
+    ]);
+    mount('/search?q=x');
+    expect(await screen.findByRole('button', { name: /Open Vagabond/ })).toBeInTheDocument();
+    const notes = screen.getAllByText("Some results are hidden by this profile's content settings.");
+    expect(notes).toHaveLength(1);
+    const section = notes[0]?.closest('section');
+    expect(within(section as HTMLElement).getByRole('heading', { name: 'MangaDex' })).toBeInTheDocument();
+  });
+
+  it('shows the hidden-results note even when every result was hidden, in Arabic too', async () => {
+    mockApi([
+      ...base(['ar']),
+      search('3asq', page('3asq', [])),
+      search('noorbook', page('noorbook', [])),
+      search('gutenberg', page('gutenberg', [])),
+      search('mangadex', page('mangadex', [], { hidden_by_filter: 1 })),
+    ]);
+    mount('/search?q=x', 'ar');
+    expect(await screen.findByText('بعض النتائج مخفية بإعدادات المحتوى لهذا الملف.')).toBeInTheDocument();
+  });
+
+  it('More loads the next page inside that section', async () => {
+    const api = mockApi([
+      ...base(['en']),
+      search('3asq', page('3asq', [])),
+      search('noorbook', page('noorbook', [])),
+      search('gutenberg', page('gutenberg', [])),
+      {
+        method: 'GET',
+        path: '/api/sources/mangadex/search',
+        handler: ({ url }) =>
+          url.searchParams.get('page') === '2'
+            ? { body: page('mangadex', [listing({ source_key: 'md-2', title: 'Berserk' })], { page: 2 }) }
+            : { body: page('mangadex', [listing()], { next_page: 2 }) },
+      },
+    ]);
+    mount('/search?q=x');
+    await userEvent.click(await screen.findByRole('button', { name: 'More from MangaDex' }));
+    expect(await screen.findByRole('button', { name: /Open Berserk/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Open Vagabond/ })).toBeInTheDocument();
+    expect(
+      api.calls.filter((c) => c.path.includes('mangadex/search')).map((c) => c.url.searchParams.get('page')),
+    ).toEqual(['1', '2']);
+  });
+
+  it('opens a work with one matching language directly (resolve navigates)', async () => {
+    const api = mockApi([
+      ...base(['en']),
+      search('mangadex', page('mangadex', [listing({ languages: ['en', 'fr'] })])),
+      search('3asq', page('3asq', [])),
+      search('noorbook', page('noorbook', [])),
+      search('gutenberg', page('gutenberg', [])),
+      {
+        method: 'POST',
+        path: '/api/works/resolve',
+        status: 201,
+        body: { work_id: 'w-vg', track_id: 't', created: true },
+      },
+    ]);
+    mount('/search?q=x');
+    await userEvent.click(await screen.findByRole('button', { name: /Open Vagabond/ }));
+    await screen.findByText('work reached');
+    expect(api.calls.find((c) => c.path === '/api/works/resolve')?.body).toEqual({
+      source_id: 'mangadex',
+      source_key: 'md-1',
+      language: 'en',
+    });
+  });
+
+  it('asks for a language when several of the profile’s languages are offered', async () => {
+    const api = mockApi([
+      ...base(['ar', 'en']),
+      search('mangadex', page('mangadex', [listing({ languages: ['en', 'ar'] })])),
+      search('3asq', page('3asq', [])),
+      search('noorbook', page('noorbook', [])),
+      search('gutenberg', page('gutenberg', [])),
+      {
+        method: 'POST',
+        path: '/api/works/resolve',
+        status: 201,
+        body: { work_id: 'w-vg', track_id: 't', created: true },
+      },
+    ]);
+    mount('/search?q=x');
+    await userEvent.click(await screen.findByRole('button', { name: /Open Vagabond/ }));
+    const sheet = await screen.findByRole('dialog');
+    const radios = within(sheet).getAllByRole('radio');
+    // profile order first: Arabic, then English; first match is the default
+    expect(radios[0]).toBeChecked();
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'English' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Open' }));
+    await screen.findByText('work reached');
+    expect(api.calls.find((c) => c.path === '/api/works/resolve')?.body).toMatchObject({ language: 'en' });
+  });
+
+  it.each(['ar', 'en'] as const)('renders results in %s and passes axe', async (language) => {
+    mockApi([
+      ...base(['ar', 'en']),
+      search(
+        '3asq',
+        page('3asq', [
+          listing({ source_id: '3asq', title: 'ون بيس', creator: 'إييتشيرو أودا', languages: ['ar'] }),
+        ]),
+      ),
+      search('mangadex', page('mangadex', [listing()])),
+      search('noorbook', page('noorbook', [])),
+      search('gutenberg', page('gutenberg', [])),
+    ]);
+    const { container } = mount('/search?q=x', language);
+    await screen.findByRole('button', { name: /Vagabond/ });
+    expect(await axeViolations(container)).toEqual([]);
+  });
+});

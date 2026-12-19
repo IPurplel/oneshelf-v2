@@ -1,0 +1,131 @@
+"""Request dependencies (CONTRACT FILE; docs/plan/phase-1.md 4.2). The one place the PIN-unlock rule is enforced."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+
+from fastapi import Depends, Request, Response
+
+from oneshelf.config import Config
+from oneshelf.core.caches import Caches
+from oneshelf.core.errors import ApiError
+from oneshelf.db.connection import LazyConnection
+from oneshelf.profiles.models import ProfileRow, SessionView
+from oneshelf.profiles.pin_guard import PinGuard
+from oneshelf.profiles.session_repo import SessionStore, count_profiles
+from oneshelf.reader.fetcher import ReaderFetcher
+from oneshelf.reader.pdf_types import PdfRenderer
+from oneshelf.settings import defaults
+from oneshelf.sources.base import SourceRegistry
+
+SESSION_COOKIE = "oneshelf_session"
+
+
+def get_config(request: Request) -> Config:
+    config: Config = request.app.state.config
+    return config
+
+
+def get_conn(request: Request) -> Iterator[LazyConnection]:
+    """Connects on first use; a request answered from the SessionStore memo + RAM tier opens no connection (P-7)."""
+    conn = LazyConnection(get_config(request).db_path)
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+def get_registry(request: Request) -> SourceRegistry:
+    registry: SourceRegistry = request.app.state.registry
+    return registry
+
+
+def get_caches(request: Request) -> Caches:
+    caches: Caches = request.app.state.caches
+    return caches
+
+
+def get_fetcher(request: Request) -> ReaderFetcher:
+    fetcher: ReaderFetcher = request.app.state.fetcher
+    return fetcher
+
+
+def get_pdf_renderer(request: Request) -> PdfRenderer:
+    renderer: PdfRenderer = request.app.state.pdf_renderer
+    return renderer
+
+
+def get_sessions(request: Request) -> SessionStore:
+    sessions: SessionStore = request.app.state.sessions
+    return sessions
+
+
+def get_pin_guard(request: Request) -> PinGuard:
+    guard: PinGuard = request.app.state.pin_guard
+    return guard
+
+
+def client_address(request: Request) -> str:
+    """ASGI peer host: the PIN guard's per-client key. X-Forwarded-For is ignored in phase 1."""
+    return request.client.host if request.client else "unknown"
+
+
+def current_session(request: Request, conn: LazyConnection = Depends(get_conn)) -> SessionView | None:
+    """Never raises PIN_REQUIRED; used by the open routes E4-E6, which report the lock instead."""
+    token = request.cookies.get(SESSION_COOKIE)
+    if not token:
+        return None
+    return get_sessions(request).resolve(token, lambda: conn)
+
+
+def current_profile(
+    request: Request,
+    session: SessionView | None = Depends(current_session),
+) -> ProfileRow | None:
+    """The session's profile. An owner session that is not PIN-unlocked -> 401 PIN_REQUIRED, so a locked owner
+    session can use no profile route at all."""
+    if session is None or session.profile is None:
+        return None
+    if not get_sessions(request).is_unlocked(session):
+        raise ApiError(401, "PIN_REQUIRED", "the owner PIN is required", profile_id=session.profile.id)
+    return session.profile
+
+
+def require_profile(
+    profile: ProfileRow | None = Depends(current_profile),
+    conn: LazyConnection = Depends(get_conn),
+) -> ProfileRow:
+    if profile is not None:
+        return profile
+    if count_profiles(conn) == 0:
+        raise ApiError(409, "SETUP_REQUIRED", "no profile exists yet")
+    raise ApiError(401, "PROFILE_REQUIRED", "choose a profile first")
+
+
+def require_owner(
+    request: Request,
+    session: SessionView | None = Depends(current_session),
+    profile: ProfileRow = Depends(require_profile),
+) -> ProfileRow:
+    """Owner profile AND a PIN-unlocked session, re-checked here (defence in depth)."""
+    if not profile.is_owner:
+        raise ApiError(403, "OWNER_REQUIRED", "only the owner can do this")
+    if session is None or not get_sessions(request).is_unlocked(session):
+        raise ApiError(401, "PIN_REQUIRED", "the owner PIN is required", profile_id=profile.id)
+    return profile
+
+
+def set_session_cookie(response: Response, token: str, *, secure: bool) -> None:
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        max_age=defaults.SESSION_COOKIE_MAX_AGE_S,
+        path="/",
+        httponly=True,
+        samesite="lax",
+        secure=secure,
+    )
+
+
+def clear_session_cookie(response: Response) -> None:
+    response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="lax")

@@ -1,0 +1,17 @@
+{
+ "result": "ok",
+ "baseUrl": "https://cmdxd98sb0x3yprd.mangadex.network",
+ "chapter": {
+  "hash": "9e5e3dbd88387a2bb89acd21aefd91a6",
+  "data": [
+   "1-aaa1.png",
+   "2-aaa2.png",
+   "3-aaa3.png"
+  ],
+  "dataSaver": [
+   "1-bbb1.jpg",
+   "2-bbb2.jpg",
+   "3-bbb3.jpg"
+  ]
+ }
+}
