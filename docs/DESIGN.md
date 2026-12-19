@@ -1,0 +1,555 @@
+# OneShelf v2 — Design direction
+
+Status: accepted for phase 1 · Owner decision 2026-12-19: "UI/UX may be completely redesigned; it must not look
+like generic AI output" · Applies to every frontend package (P0-FE, P4, P5) and every later screen.
+
+This is the visual and interaction contract for the SPA. `docs/ARCHITECTURE.md` §9 says *what* the frontend
+does; this file says *how it looks, reads and moves*. Where this file and a package description disagree,
+stop and ask the lead. Reference IDs in brackets point into the owner's reference library (`/home/user/refs`,
+routed via `REFERENCE_INDEX.md` → UI, DS, UX, MOT, LIB, BRAND §8, GD-ARABIC; excerpts only). A reference is a
+principle borrowed, never a look copied [GD AP-05, BRAND §12 #1].
+
+---
+
+## 1. Character
+
+**In three words:** هادئ · ورقي · دقيق — *calm, papery, exact.*
+
+OneShelf is a household reading room: a shelf of manga and books in Arabic first, English second, opened on
+a phone in bed or on a PC at a desk. The interface is the wooden shelf and the reading lamp, not the books:
+it stays quiet so covers, titles and pages carry the colour and the voice.
+
+- **Arabic-first.** Every screen is designed in RTL Arabic first; the English LTR screen is a deliberate
+  second version of the same design, not a mirror of an English original [BRAND §8.3 item 4; GD P-30;
+  BRAND-ARABIC-012]. Arabic copy is written first, in clear modern Arabic, and English is written to match,
+  not translated word for word [BRAND §8.6].
+- **Print, not glass.** Paper-and-ink colours, hairline rules, real typographic hierarchy, flat surfaces.
+  Depth appears only where something truly floats above the page (a dialog, a sheet, a menu).
+- **The content's voice vs. the app's voice.** Work titles and book text are set in the *reading* faces
+  (Naskh / Literata). Everything the app itself says is set in the *interface* face (IBM Plex). That one rule
+  gives the product its editorial look without decoration.
+- **Fast feels calm.** Nothing animates for show; a page appears the moment it exists
+  [MOT §13 #1, #20; UX-FB-003].
+
+**It must never feel like:** a SaaS landing page, a crypto/AI dashboard, a streaming service with an
+auto-playing hero carousel, a game, a template from a component gallery, or a "tech demo" of effects.
+The marketing sites in the UI library (UI §1 #1 Linear, #2 Stripe, #3 Raycast) are exactly the gradients,
+mesh backgrounds and glass we are *not* making; the useful lessons there are UI §1 #9 Cron (typographic
+precision, calm) and UI §3 #26 Paco Coursey (fine lines, calm contrast, instant interactions), UI §3 #32
+Maggie Appleton (editorial UI) and UI §4 #38 Aesop (warm earthy palette, unhurried browsing).
+
+---
+
+## 2. Anti-slop list (hard rules; each is a review item)
+
+A PR that does any of these is rejected at design review (§14). The lint in §13 catches the mechanical ones.
+
+| # | Never | Do instead |
+|---|---|---|
+| S-1 | Purple/blue/teal gradient heroes, mesh or aurora backgrounds, gradient text | Flat paper or ink background; colour comes from covers |
+| S-2 | Glassmorphism: `backdrop-filter` blur, translucent frosted panels (incl. the reader chrome) | Solid surfaces; reader chrome is solid ink at 94 % opacity, no blur |
+| S-3 | Emoji as icons or decoration in UI copy (✨🚀📚) | Lucide line icons with a text label (§8). The only emoji allowed is a profile avatar the user picked (user content) |
+| S-4 | Identical card grids with drop shadows and rounded-2xl corners for everything | Covers sit on the page with a 2 px radius and a hairline; lists are lists; shadows only on overlays (§5.4) |
+| S-5 | Lorem ipsum, "Item 1", fake numbers, placeholder avatars in shipped UI or screenshots | Real copy from §10, real fixture titles (incl. Arabic) [GD AP-11] |
+| S-6 | Decorative icons with no meaning (a sparkle beside a heading, an icon on every list row) | An icon only when it names an action or a state, always with text or an accessible name |
+| S-7 | Centered-everything marketing layouts (big centered headline + subline + two buttons) | Start-aligned content on a grid. Centering is allowed only on one-decision screens: setup, picker, PIN |
+| S-8 | Generic greetings and filler: "Welcome back!", "Let's get started", "Oops! Something went wrong", "Unleash…", "Seamless" | Say what is there and what to do (§10) [UX-ERROR-002] |
+| S-9 | A hero/banner on Home, auto-rotating carousels, "featured" slabs | Home opens on "Continue reading" — the thing you came for [LIB-UX-001] |
+| S-10 | Pill-shaped everything, chunky 3D buttons, neon focus glows | 6 px control radius, flat fills, a 2 px solid focus ring (§5) |
+| S-11 | Arabic as an afterthought: smaller, lighter or squeezed beside Latin; letter-spaced; italicised; all-caps Latin labels next to it | Equal visual weight and x-height parity; no tracking on Arabic; no faux italic; no `uppercase` on labels [BRAND §8.2, §8.4; GD AP-09, AP-10] |
+| S-12 | Mechanically mirrored images, logos, numerals or media controls | Mirror only directional icons; never mirror covers, pages or the clock/search icons (§8) [BRAND §8.3] |
+| S-13 | Spinners for everything, skeletons that shimmer forever, a spinner that never turns into an error | Loading rules in §9: nothing < 400 ms, static skeleton of the real layout, a percentage past 10 s, an explicit error state [UX-PERF-001, MOT §13 #17] |
+| S-14 | Colour-only state (a red dot means error) | Icon + text + colour [UX-A11Y-017, DS-ANTI-020] |
+| S-15 | Placeholder text as the only label | A visible label above every field [DS-ANTI-021] |
+| S-16 | More than two type families in the UI, or a third accent colour | Two families (Plex for UI, Naskh/Literata for content) and one accent [GD AP-02, AP-17; BRAND §12 #7, #8] |
+| S-17 | Stock/AI imagery or illustrations of "people reading" in empty states | Empty states are a sentence and an action; the only images in the app are covers and pages [BRAND §12 #14, #22] |
+| S-18 | Toasts for errors that need action, or toasts that stack | Inline errors where the problem is; a single toast queue only for confirmations ("Added to shelf") [DS-PATTERN-033/034] |
+
+---
+
+## 3. Typography
+
+### 3.1 Families (self-hosted, no font CDN)
+
+| Role | Arabic | Latin | Package (`@fontsource`, OFL) | Why |
+|---|---|---|---|---|
+| Interface (all app text, buttons, labels, numbers) | **IBM Plex Sans Arabic** 400 / 500 / 600 | **IBM Plex Sans** 400 / 500 / 600 | `@fontsource/ibm-plex-sans-arabic`, `@fontsource/ibm-plex-sans` | Drawn as one family across both scripts, so weights and proportions match without guesswork — the "choose the two together" rule [BRAND §8.2; GD P-30, GD-ARABIC-021]. Plex Arabic stays legible at 13–15 px on phones. |
+| Reading (EPUB text, work titles, the "Continue" card titles) | **Noto Naskh Arabic** (variable 400–700) | **Literata** (variable, optical sizes) | `@fontsource-variable/noto-naskh-arabic`, `@fontsource-variable/literata` | Naskh is the book hand Arabic readers expect for long text; Literata was drawn for long reading on screens. Both carry a calm, bookish voice distinct from the UI face. |
+
+Fallback stacks (tokens `--font-ui`, `--font-read`):
+`--font-ui: "IBM Plex Sans Arabic", "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;`
+`--font-read: "Noto Naskh Arabic", "Literata", "Iowan Old Style", Georgia, serif;`
+(Arabic fonts first in both stacks: their Latin glyphs are never used because the Latin face follows and
+`unicode-range` subsets make the browser pick per script.)
+
+Loading [PERF-FRONTEND-009]: only the `arabic` and `latin` subsets; WOFF2 only; `font-display: swap` for the UI
+face, `font-display: swap` for reading faces (the reader shows text immediately, re-flows once); preload exactly
+two files (Plex Arabic 400 and 600) from `index.html`. Budget: ≤ 350 KB of fonts on first load; the reading faces
+load only on the reader and work routes. Numerals use `font-variant-numeric: tabular-nums` in counters, lists of
+chapters and the scrubber.
+
+### 3.2 Scale (rem at a 16 px root; Arabic one step larger for x-height parity [BRAND §8.2])
+
+| Token | Use | Latin size / line | Arabic size / line | Weight |
+|---|---|---|---|---|
+| `--text-caption` | metadata, chip labels, timestamps | 12 / 16 | 13 / 20 | 400 |
+| `--text-small` | secondary lines, helper text | 14 / 20 | 15 / 24 | 400 |
+| `--text-body` | default UI text, buttons | 16 / 24 | 17 / 28 | 400 (buttons 500) |
+| `--text-lead` | list titles, card titles (reading face) | 18 / 26 | 19 / 30 | 500 |
+| `--text-title-3` | section headings ("Continue reading") | 20 / 28 | 21 / 32 | 600 |
+| `--text-title-2` | screen titles | 26 / 32 | 28 / 40 | 600 |
+| `--text-title-1` | the work title on the work page (reading face) | 32 / 40 | 34 / 50 | 600 |
+
+Implementation: the size tokens are defined once with `:root` values for Latin and overridden under
+`:lang(ar)`; components never pick a script-specific size themselves [DS-PATTERN-005]. Minimum text size is
+12 px Latin / 13 px Arabic, and nothing that must be read is below 14 px Arabic on a phone [BRAND §8.8 small-size
+test]. Hierarchy comes from size, weight and space — never from capital letters, letter-spacing or colour alone
+[BRAND §8.4]. No `letter-spacing` on any text in Arabic; no `text-transform: uppercase` anywhere (S-11).
+Mixed-script lines (an English title inside Arabic UI) are wrapped in `<bdi>` and keep their own font via the
+stack.
+
+### 3.3 Reading typography (EPUB; injected by the reader, Readium CSS as the reference for user settings [LIB-EBOOK-015])
+
+| | Arabic book (`dir=rtl` or `lang=ar`) | Latin book |
+|---|---|---|
+| Face | Noto Naskh Arabic | Literata |
+| Default size | 20 px × `font_scale` | 18 px × `font_scale` |
+| Line height | `line_height` + 0.3 (default 1.9) — diacritics and descenders need room [BRAND §8.4] | `line_height` (default 1.6) |
+| Measure | max 34 em | max 66 ch |
+| Paragraphs | first-line indent 1.5 em, no extra space between paragraphs; `text-align: start` (never `justify` with kashida stretching [BRAND §8.4]) | indent 1.5 em, `text-align: start`, `hyphens: auto` |
+| Margins | inline 6 vw on phones (min 20 px), centred column on desktop | same |
+
+---
+
+## 4. Colour
+
+All colours are semantic tokens in `frontend/src/styles/tokens.css`; components never contain hex/rgb values
+[DS-PATTERN-002/012, DS-ANTI-001]. Themes switch by `[data-theme="light"|"dark"]` on `<html>` with `system`
+following `prefers-color-scheme`, set before first paint by an inline script that reads `localStorage` (no theme
+flash) [DS-PATTERN-050, UX-PERS-001]. One accent — **henna** (حنّاء), a red-brown taken from paper, leather and
+ink, not from tech blue — and it is rare: the primary action of a screen, progress, the bookmark ribbon and the
+active navigation item. Everything else is ink on paper.
+
+### 4.1 Interface tokens (contrast measured with the WCAG 2.x formula, 2026-12-19)
+
+| Token | Light | Dark | Checked pair → ratio (light / dark) |
+|---|---|---|---|
+| `--color-bg` (page) | `#F4EFE6` paper | `#16140F` ink | — |
+| `--color-surface` (raised: sheets, dialogs, menus) | `#FBF8F2` | `#201D17` | — |
+| `--color-surface-sunk` (search field, chapter-list band) | `#EAE3D6` | `#100F0C` | — |
+| `--color-text` | `#1F1A14` | `#ECE4D6` | on bg 15.08 / 14.58; on surface 16.29 / 13.31 |
+| `--color-text-muted` | `#5C5246` | `#B0A592` | on bg 6.67 / 7.57; on sunk 5.98 / — ; on surface — / 6.92 |
+| `--color-border` (hairline, decorative only) | `#DCD2C2` | `#2E2A23` | 1.31 / 1.29 — never the only boundary of a control |
+| `--color-border-strong` (inputs, toggles, focusable boundaries) | `#8E8170` | `#7A6F5F` | on bg 3.32 / 3.74 (≥ 3:1, WCAG 1.4.11) |
+| `--color-accent` (fill of the one primary action, progress, ribbon) | `#9E3F1C` | `#E58A5C` | as text on bg 5.76 / 7.12; on surface 6.23 / 6.50 |
+| `--color-on-accent` | `#FFF8EF` | `#1A0F08` | on accent 6.26 / 7.28 |
+| `--color-focus` (focus ring) | `#1F1A14` | `#ECE4D6` | 15.08 / 14.58 |
+| `--color-success` | `#356338` | `#8CC48A` | on bg 6.13 / 9.09 |
+| `--color-warning` | `#7F5300` | `#E0B45C` | on bg 5.84 / 9.51 |
+| `--color-danger` | `#A1262A` | `#F08A80` | on bg 6.49 / 7.58 |
+| `--color-scrim` | `rgb(22 20 15 / 48%)` | `rgb(0 0 0 / 60%)` | — |
+| `--color-progress-track` | `#DCD2C2` | `#38322A` | progress fill is accent (≥ 3:1 against the track is not required: progress also has a text value) |
+
+Links are `--color-text` with a 1 px underline offset 3 px (not accent), so the accent keeps its meaning.
+Selection: accent at 25 % opacity. Forced-colours mode: every boundary uses `CanvasText`/`Highlight`
+system colours; the focus ring stays visible [DS-PATTERN-052].
+
+### 4.2 Reading themes (EPUB text and the reader around it)
+
+| Theme | Page bg | Text | Muted | Link | Text ratio |
+|---|---|---|---|---|---|
+| `light` (paper) | `#FAF7F0` | `#1F1A14` | `#5C5246` (7.14) | `#8A3615` (7.49) | 16.14 |
+| `sepia` | `#F0E4CC` | `#3A2D1E` | `#6A5741` (5.46) | `#7E3212` (7.09) | 10.59 |
+| `dark` (night) | `#100F0D` | `#D6CDBD` | `#9C927F` (6.23) | `#E39A72` (8.33) | 12.16 |
+
+Page images (manga, PDF) sit on `--reader-canvas: #000000` in every theme (a black surround is what manga readers
+expect and it hides letterboxing) [LIB-MANGA-006]. Reader chrome: `--reader-chrome-bg` `#0B0A09` at 94 % opacity,
+text `#F2EEE6` (17.10), muted `#A8A093` (7.64), accent `#E58A5C` (7.65). No blur (S-2).
+
+### 4.3 Profile colours (avatar circles; text `#FFF8EF` on each)
+
+`forest #2F5D46` (7.18) · `olive #58662A` (5.95) · `clay #9A4A2F` (5.87) · `sky #2D5F80` (6.51) · `plum #6B3A5E`
+(8.33) · `sand #80622A` (5.39). Names stay as in the contract (`ProfileColor`); values change only here.
+
+---
+
+## 5. Space, shape, depth, layers
+
+### 5.1 Spacing (one scale, 4 px base) [DS-ANTI-002]
+
+`--space-1` 4 · `--space-2` 8 · `--space-3` 12 · `--space-4` 16 · `--space-5` 24 · `--space-6` 32 · `--space-7` 48 ·
+`--space-8` 64 (px). Screen gutters: 16 phone, 24 tablet, 32 desktop. Vertical rhythm between sections: 32
+(phone) / 48 (desktop). Generous negative space is a feature [GD AP-24].
+
+### 5.2 Radius [DS-PATTERN-006]
+
+`--radius-cover` 2 px (books have near-square corners) · `--radius-control` 6 px (buttons, inputs, chips) ·
+`--radius-sheet` 12 px (top corners of bottom sheets, dialogs) · `--radius-round` 999 px (avatars and the
+scrubber thumb only).
+
+### 5.3 Borders and rules
+
+Hairline `1px solid var(--color-border)` separates sections and list rows like rules in a printed index.
+Controls use `--color-border-strong`. No double borders, no border + shadow on the same element.
+
+### 5.4 Elevation [DS-PATTERN-007]
+
+Two levels only. `--elev-0`: none — everything on the page, including covers and cards. `--elev-overlay`:
+`0 1px 0 rgb(31 26 20 / 6%), 0 16px 40px rgb(31 26 20 / 18%)` (dark: `0 16px 40px rgb(0 0 0 / 55%)`) for dialogs,
+sheets, menus and the toast — things that truly float.
+
+### 5.5 Layers [DS-PATTERN-009]
+
+`--layer-sticky` 10 (search field, work header on scroll) · `--layer-nav` 20 · `--layer-reader-chrome` 30 ·
+`--layer-overlay` 40 (scrim + dialog/sheet/menu) · `--layer-toast` 50.
+
+### 5.6 Breakpoints [DS-PATTERN-010, DS-PATTERN-017]
+
+Tailwind 4 defaults, read from the same tokens [DS-TOKEN-013]: phone < 640 · tablet 640–1023 · desktop ≥ 1024
+(sidebar appears) · wide ≥ 1280 (content stays capped: lists 880 px, shelf grid 1200 px). Components prefer
+container queries for their own layout.
+
+---
+
+## 6. Motion
+
+Tokens (Carbon's documented values [MOT §6]): `--dur-fast` 110 ms (state changes, chrome show/hide) ·
+`--dur-moderate` 150 ms (menus) · `--dur-slow` 240 ms (sheets, dialogs) · `--ease-standard`
+`cubic-bezier(0.2,0,0.38,0.9)` · `--ease-enter` `cubic-bezier(0,0,0.38,0.9)` · `--ease-exit`
+`cubic-bezier(0.2,0,1,0.9)`. Entering and exiting use different curves [MOT §13 #4].
+
+Rules:
+- Only `transform` and `opacity` animate [MOT §8; MOT §13 #5]. Nothing animates `width/height/top/left`.
+- **Allowed motion, all of it:** press/hover colour change (`--dur-fast`); menu fade + 4 px translate; dialog
+  and sheet fade + 8 px translate from the bottom (sheets) or none (dialogs, fade only); reader chrome fade;
+  the progress bar filling once when a value changes. That is the whole list.
+- **Page turns are instant.** No slide, curl or crossfade between manga pages or PDF pages; a transition that
+  delays the content is an anti-pattern [MOT §13 #20]. Scrolling is native (no smooth-scroll library) [MOT §13 #15].
+- No staggered list entrances, no parallax, no skeleton shimmer (skeleton blocks are static) [MOT §13 #1, #18].
+- Interruptible: any motion yields to input immediately [MOT §13 #19].
+- **Reduced motion** [UX-A11Y-005, DS-PATTERN-054, MOT §9, MOT-A11Y-001]: under `prefers-reduced-motion: reduce`
+  every spatial transform is removed and durations drop to 0.01 ms, except non-spatial opacity feedback which
+  stays at ≤ 110 ms so state changes are still perceivable [MOT §13 #11]. Tested by toggling the OS setting.
+- RTL: a translate that suggests direction uses the logical sign (`calc(var(--dir-sign) * 8px)`, with
+  `--dir-sign` = 1 in LTR and −1 in RTL); bottom sheets are direction-neutral.
+
+---
+
+## 7. Layout, screen by screen
+
+General: one language at a time — the active profile's UI language; never side-by-side Arabic/English labels
+(each language is its own full version of the screen [GD-ARABIC-004]). Content titles appear in whatever
+language the source gives, isolated with `<bdi>`. Logical CSS only [DS-PATTERN-015, UX-PERS-002].
+
+**Navigation shell** [UX-NAV-001, UX-NAV-006, UX-NAV-013]
+- Phone/tablet: bottom bar, 4 destinations always labelled (الرئيسية · بحث · رفّي · الإعدادات / Home · Search ·
+  My shelf · Settings), 64 px + `env(safe-area-inset-bottom)`, solid `--color-bg` with a top hairline, active item in
+  accent text with a 2 px accent rule above it. No floating action button.
+- Desktop: a 232 px sidebar on the inline-start side: the wordmark (text "OneShelf" in Plex 600 — the Arabic
+  name is an open owner decision, §15), the four destinations, and the profile (avatar + name, opens the menu with
+  "Switch profile / تبديل الملف") at the bottom. Content area starts with the screen title (`--text-title-2`,
+  start-aligned), no top app bar.
+- Skip link ("تخطَّ إلى المحتوى" / "Skip to content") and landmarks on every screen.
+
+**Setup (first run)** — the one place with a stepped flow [UX-NAV-007]. Centred single column, max 420 px. Step 1:
+name, avatar (a small grid of 24 emoji + "two letters" option), colour swatches, language. Step 2: choose PIN,
+confirm PIN (PIN pad below), one sentence on what it protects and the reset command. Step indicator as text
+"1 من 2" / "Step 1 of 2" (Arabic UI digits: see §8.3). No illustration.
+
+**Profile picker** ("مين يقرأ؟" / "Who's reading?") [FEAT-PERS-006]
+- Phone: a vertical list of large rows (avatar 56 px, name `--text-lead`, lock icon + "محمي برمز" / "PIN" for the
+  owner), full-width 64 px targets, centred block max 420 px.
+- Desktop: a single row (wrapping) of 96 px avatars with names below, centred — the one screen where centring is
+  the content. Arrow keys move focus in visual order (RTL-aware), Enter selects.
+- The owner sees "إدارة الملفات" / "Manage profiles" as a quiet text link below.
+
+**PIN pad** [UX-FORM-011/012] — phone: a bottom sheet; desktop: a 360 px dialog. Masked dots (4–8) in a row
+inside `<bdi dir="ltr">`; the 3×4 keypad (1–9, then empty · 0 · backspace) in LTR order in both languages
+(a keypad is a physical convention, not text — S-12); keys 64 px tall, `--radius-control`, sunk surface; real
+`<input inputmode="numeric">` so a hardware keyboard and paste work. Error line under the dots in
+`--color-danger` with an icon. Locked state: keys disabled, countdown text in a polite live region.
+"نسيت الرمز؟" / "Forgot the PIN?" disclosure at the bottom.
+
+**Home** [LIB-UX-001, FEAT-MEDIA-001/002/005]
+- Screen title: the profile's name, not a greeting (S-8): e.g. "سارة" with the date-free subtitle "تابع
+  القراءة" as the first section heading.
+- *Continue reading*: phone — a horizontal row with scroll-snap, each item a 120 px cover with the bookmark
+  ribbon (a 6 × 16 px accent tab on the cover's top inline-end corner when in progress) and below it the title
+  (reading face, 2 lines max), "الفصل 12 · ص 40" / "Ch. 12 · p. 40" in muted caption and a 2 px progress line.
+  Desktop — a 4–6 column grid of the same items, no row scrolling. One tap opens the reader at the saved position.
+- *Recently on your shelf*: same item without the ribbon, up to 12, then "عرض الرف" / "Open shelf".
+- Nothing else on Home in phase 1 (no Discover, no banners, S-9).
+
+**Search** [UX-SEARCH-009/010, UX-CM-005]
+- One field at the top (sticky on scroll, sunk surface, visible label "ابحث" / "Search", search icon at
+  inline-start, clear button at inline-end). Search runs **on submit**, not per keystroke — the Arabic sources are
+  HTML sites with small budgets (ARCHITECTURE §7.3). A pasted link to a MangaDex, 3asq, Noor Book or Gutenberg
+  work resolves directly.
+- Results: one section per source, stacked in a fixed order (العاشق، MangaDex، نور بوك، غوتنبرغ for an
+  Arabic profile; MangaDex, Gutenberg, 3asq, Noor Book for English — the profile's first content language
+  first), each with its own header row (source name + result count or status) and its own loading/error state
+  [UX-ERROR-005]. Results are a **list**, not a card grid: 56 × 80 px cover, title (reading face), creator,
+  language chips; rows separated by hairlines. Desktop: the same list, max 880 px, start-aligned.
+- "المزيد من {source}" / "More from {source}" loads the next page inside that section [UX-SEARCH-010].
+
+**Work page**
+- Phone: cover (112 px) at inline-start beside the title block (title `--text-title-1` reading face, original
+  title, creator, source + attribution line [LIB-UX-024]); below it the primary action — one full-width accent
+  button "ابدأ القراءة" / "Start" or "تابع: الفصل 12" / "Continue: Ch. 12"; then a row of secondary text
+  buttons (إلى الرف / Add to shelf, مفضّل / Favourite, أُكمل / Completed); language chips per source; the
+  description collapsed to 4 lines with "المزيد" / "More".
+- Desktop: two columns — a 300 px sticky inline-start column (large cover, actions, metadata) and the chapter
+  list in the main column.
+- Chapter list = a printed table of contents: each row is number (tabular, muted, fixed width) · title · groups
+  (caption, muted) · date at inline-end; read rows show a check icon + "مقروء" in the accessible name, partial
+  rows a 2 px progress line under the row; external rows show an "external link" icon and the label "عند الناشر" /
+  "On publisher's site". Newest-first / oldest-first toggle; the list is virtualised over 200 rows
+  [PERF-FRONTEND-013]. Progressive catalogue (3asq): rows appear as they arrive with a muted line "نحمّل
+  الفصول الأقدم… (50 حتى الآن)" at the end of the list.
+
+**Shelf** ("رفّي" / "My shelf")
+- Text tabs with a 2 px underline: الكل · أقرأ الآن · مكتملة · المفضّلة / All · Reading · Completed · Favourites;
+  sort as a compact select at inline-end; a local filter field.
+- Grid of covers, `minmax(104px, 1fr)` on phones (3 columns at 390 px), `minmax(152px, 1fr)` on desktop; cover
+  2 px radius + hairline, no shadow; title below in the reading face (2 lines); a 2 px progress line under the
+  cover; the bookmark ribbon when in progress. Long-press / right-click / a "⋯" icon button opens the row menu
+  (keyboard reachable) [UX-CM-004].
+
+**Reader** — full screen, no shell (§11 for ergonomics).
+- Chrome hidden by default after the first page shows; tap the middle zone, press `m`/Enter, or move the mouse to
+  show it. Top bar (52 px): back (to the work), work title + chapter in one line, and the settings button. Bottom
+  bar: chapter-previous · scrubber [UX-MEDIA-002] · page counter "3 / 18" in `<bdi>` · chapter-next. Hidden
+  chrome is `inert`.
+- Settings sheet: mode (صفحة صفحة / شريط متصل — Paged / Long strip), direction (تلقائي / من اليمين / من اليسار —
+  Auto / Right to left / Left to right), fit (عرض / الصفحة كاملة / الحجم الأصلي — Width / Whole page / Original);
+  for EPUB: theme swatches (ورق / سيبيا / ليلي), font (نسخ / بلا زوائد — Naskh/Literata vs Plex), size, line height.
+  [LIB-UX-017]
+- End of chapter: a full-height card on the canvas: "انتهى الفصل 12" / "End of chapter 12", the next chapter's
+  title, primary "الفصل التالي" / "Next chapter" (focused), secondary "تعليمه كمقروء" / "Mark as read". Moving past
+  it opens the next chapter in place [LIB-UX-018].
+
+**Settings** — a single column (max 720 px) of sections with `--text-title-3` headings and hairline separators:
+ملفي / My profile · القراءة / Reading · (owner) الأمان / Security · الملفات / Profiles · المصادر / Sources.
+Toggles are real switches with labels at inline-start and the control at inline-end [UX-PERS-007]. Source rows
+show name, status in words ("يعمل" / "Working", "الموقع يمنع الوصول الآلي" / "The site blocks automated access",
+"لا يمكن الوصول إليه من هذا الخادم" / "Not reachable from this server") and the attribution line.
+
+---
+
+## 8. Iconography and numerals
+
+### 8.1 Icons
+
+`lucide-react` only (already a dependency), stroke 1.75, sizes 20 (UI) and 24 (reader chrome), colour
+`currentColor`. Icons name actions or states (S-6); an icon without visible text is an `IconButton` with a
+required accessible name and a tooltip on hover/focus [UX-A11Y-013]. No filled/duotone mixing, no custom
+illustration set.
+
+### 8.2 Direction [BRAND §8.3 item 3, DS-ANTI-012]
+
+Mirrored in RTL: back/forward chevrons and arrows, "next/previous chapter", list disclosure chevrons, the scrubber
+fill direction **of the UI**. Not mirrored: search, settings, clock, check, lock, external-link, download,
+play/pause shapes, covers, page images. **Inside the reader, page-turn icons, tap zones, swipe and the scrubber
+follow the work's reading direction, not the UI direction** — an English UI reading an RTL manga turns pages to
+the left (§11).
+
+### 8.3 Numerals [BRAND §8.3 item 2 — decide once, be consistent]
+
+Decision: **Western digits (0–9) for all data** in both languages — chapter numbers, page counters, sizes, times,
+PIN — formatted with `Intl` locale `ar-u-nu-latn` in Arabic. Reason: sources publish chapter numbers in Western
+digits, the PIN pad is a physical keypad, and mixing digit systems on one screen reads as a mistake. Arabic-Indic
+digits typed by the user are still accepted everywhere (PIN, search, page jump).
+
+---
+
+## 9. Loading, empty and error states
+
+Timing rule [UX-FB-003, UX-PERF-001, UX-PERF-009]: under 400 ms show nothing new (no flash); 400 ms – 10 s show a
+**static skeleton of the real layout** (same sizes as the content, so nothing jumps [UX-PERF-002,
+DS-PATTERN-031]) or, for a single action, the button's own inline spinner with its label kept; over 10 s (a PDF
+download) show a determinate bar with a percentage and what is happening. Every loading state has a terminal
+error state with a retry [MOT §13 #17]. Empty states are a sentence + one action, no illustration
+[DS-PATTERN-032]; they distinguish *nothing yet*, *no results* and *filtered out*.
+
+Errors say what happened, why if known, and what to do, near where it happened [UX-ERROR-002, LIB-UX-029]; one
+failing source never blanks the others [UX-ERROR-005]; raw codes and server text are never shown
+(ARCHITECTURE §9).
+
+## 10. Copy (real strings; Arabic written first)
+
+Voice: plain, warm, short; second person singular; no exclamation marks; no "Oops"; no blame. Arabic is modern
+standard Arabic with a light, friendly register, proofread by the owner (native speaker) before release
+[BRAND §8.5, §8.8]. Placeholders in `{braces}`; plurals through `tn()` (Arabic: zero/one/two/few/many/other).
+
+| Key (area) | Arabic | English |
+|---|---|---|
+| `profiles.title` | مين يقرأ؟ | Who's reading? |
+| `profiles.pin.title` | أدخل رمز {name} | Enter {name}'s PIN |
+| `profiles.pin.wrong` (plural) | الرمز غير صحيح. بقيت {n} محاولات. (محاولة واحدة / محاولتان / 11 محاولة) | Wrong PIN. {n} tries left. |
+| `profiles.pin.locked` | محاولات خاطئة كثيرة. جرّب بعد {time}. | Too many wrong tries. Try again in {time}. |
+| `profiles.pin.forgot` | نسيت الرمز؟ أعد تعيينه من جهاز الخادم بهذا الأمر: | Forgot the PIN? Reset it on the server with: |
+| `home.continue.title` | تابع القراءة | Continue reading |
+| `home.continue.empty` | لا شيء قيد القراءة بعد. ابحث عن عمل وافتح أول فصل. | Nothing in progress yet. Find a work and open its first chapter. |
+| `home.continue.empty.action` | ابحث | Search |
+| `home.continue.resume` | الفصل {chapter} · صفحة {page} | Ch. {chapter} · p. {page} |
+| `home.continue.next` | التالي: الفصل {chapter} | Next: Ch. {chapter} |
+| `search.hint` | ابحث في العاشق وMangaDex ونور بوك وغوتنبرغ، أو الصق رابط عمل. | Search 3asq, MangaDex, Noor Book and Project Gutenberg, or paste a link to a work. |
+| `search.none` | لا نتائج لـ «{q}» في {source}. جرّب كلمة أقصر أو العنوان بالإنجليزية. | No results for “{q}” on {source}. Try a shorter word or the English title. |
+| `search.filtered` | بعض النتائج مخفية بإعدادات المحتوى لهذا الملف. | Some results are hidden by this profile's content settings. |
+| `search.source.unavailable` | تعذّر الوصول إلى {source} الآن. المصادر الأخرى تعمل. | Couldn't reach {source} right now. The other sources still work. |
+| `search.source.rateLimited` | طلب {source} منّا التمهّل. نعيد المحاولة بعد {seconds} ث. | {source} asked us to slow down. Retrying in {seconds}s. |
+| `search.source.robots` | {source} لا يسمح بالبحث الآلي، فأوقفناه. الصق رابط العمل بدلًا من ذلك. | {source} doesn't allow automated search, so it's off. Paste a link to the work instead. |
+| `search.catalogBuilding` | نجهّز فهرس غوتنبرغ لأول مرة، قرابة دقيقة. ستظهر النتائج وحدها. | Preparing the Gutenberg catalogue for the first time — about a minute. Results will appear on their own. |
+| `shelf.empty.all` | رفّك فارغ. أضف عملًا من صفحته بزر «إلى الرف». | Your shelf is empty. Add a work from its page with “Add to shelf”. |
+| `shelf.empty.favorites` | لا مفضّلات بعد. | No favourites yet. |
+| `shelf.empty.filtered` | لا شيء على رفّك يطابق «{q}». | Nothing on your shelf matches “{q}”. |
+| `work.catalog.loadingOlder` | نحمّل الفصول الأقدم… ({n} حتى الآن) | Loading older chapters… ({n} so far) |
+| `work.catalog.stale` | تعذّر تحديث قائمة الفصول. هذه النسخة المحفوظة من {time}. | Couldn't refresh the chapter list. Showing the copy saved {time}. |
+| `work.unit.external` | عند الناشر | On the publisher's site |
+| `work.remove.confirm` | إزالة «{title}» من رفّك؟ يبقى تقدّمك في القراءة محفوظًا. | Remove “{title}” from your shelf? Your reading progress is kept. |
+| `reader.page.failed` | لم تُحمَّل هذه الصفحة. | This page didn't load. |
+| `reader.page.retry` | أعد المحاولة | Try again |
+| `reader.offline` | لا نصل إلى المصدر الآن؛ الصفحات المحفوظة فقط تعمل. | The source can't be reached; only saved pages open. |
+| `reader.external` | هذا الفصل منشور عند الناشر فقط. | This chapter is only on the publisher's site. |
+| `reader.external.open` | افتحه عند الناشر | Open on the publisher's site |
+| `reader.book.preparing` | نجهّز الكتاب… {percent}٪ ({received} من {total}) | Preparing the book… {percent}% ({received} of {total}) |
+| `reader.book.invalid` | ملف الكتاب تالف أو محمي بكلمة مرور، فلا يمكن فتحه هنا. | The book file is damaged or password-protected, so it can't be opened here. |
+| `reader.book.tooLarge` | الكتاب أكبر من الحد المسموح ({size}). | This book is larger than the {size} limit. |
+| `reader.noor.unreachable` | لا يصل الخادم إلى نور بوك الآن. يمكنك فتح الكتاب على موقعهم. | The server can't reach Noor Book right now. You can open the book on their site. |
+| `reader.end.title` | انتهى الفصل {chapter} | End of chapter {chapter} |
+| `reader.end.next` | الفصل التالي | Next chapter |
+| `reader.conflict` | وصلت إلى {where} على {device} قبل {time}. | You reached {where} on {device} {time}. |
+| `reader.conflict.go` / `.stay` | اذهب إلى هناك / ابقَ هنا | Go there / Stay here |
+| `settings.saved` | حُفظ | Saved |
+| `settings.filter.readonly` | يحدّد {owner} إعدادات المحتوى لهذا الملف. | {owner} sets the content settings for this profile. |
+| `errors.SOURCE_FAILED` | ردّ {source} بشيء لم نفهمه. ربما تغيّر الموقع؛ أخبر صاحب الخادم. | {source} sent something we couldn't read. The site may have changed; tell the server's owner. |
+| `errors.INTERNAL` | حدث خطأ في الخادم (الرمز {id}). أعد المحاولة، وإن تكرّر فأخبر صاحب الخادم. | The server hit an error (code {id}). Try again; if it keeps happening, tell the server's owner. |
+
+P4/P5 own the remaining strings; every new string follows this voice and gets both languages in the same PR.
+
+---
+
+## 11. Reader ergonomics [LIB-MANGA-006, LIB-UX-017/018, UX-A11Y-012, UX-MEDIA-002]
+
+**Direction comes from the work** (`ReaderContext.reading_direction`, overridable per reader session), never from
+the UI language.
+
+| Mode | Tap zones (thirds of the width) | Swipe | Keys |
+|---|---|---|---|
+| Paged, RTL (manga, Arabic books, Arabic PDFs) | **left third = next**, right third = previous, middle = chrome | finger moves left → right = next (the next page comes in from the left, as in a printed manga) | ← next, → previous; Space / PageDown next; Shift+Space / PageUp previous |
+| Paged, LTR | right third = next, left third = previous, middle = chrome | finger moves right → left = next | → next, ← previous; same Space/Page keys |
+| Long strip (webtoon / vertical) | middle tap = chrome; no page-turn zones (scrolling is the navigation) | native scroll | ↓/↑ scroll 10 %, Space/Shift+Space one screen minus 64 px, Home/End |
+
+- The scrubber fills in the work's direction (an RTL work's scrubber starts at the right) and has a visible
+  label and value text "صفحة 3 من 18" / "Page 3 of 18" [UX-MEDIA-002]; keyboard arrows on it also follow the work
+  direction. Every gesture has a button alternative (chrome buttons, the scrubber) [UX-A11Y-012].
+- **Fit modes**: `width` (page fills the width, scrolls vertically if taller — phone portrait default for manga),
+  `height` = **whole page** visible (contain; desktop and landscape default, PDF default), `original` (1:1, pans).
+  Native pinch-zoom is never disabled (`touch-action` allows it); double-tap toggles 2× at the tap point in paged
+  mode.
+- **Long strip** (default for manhwa/manhua/webtoons, `reading_direction = vertical`): pages stacked with **no
+  gap** (webtoons are drawn as one continuous strip), width capped at 720 px on desktop and centred on the black
+  canvas, height placeholders reserve the last known aspect ratio (default 2:3 manga / 1:4 strips) so nothing jumps
+  [PERF-FRONTEND-004]. Only a window of pages is mounted (3 before, 6 after) [PERF-FRONTEND-013].
+- **Paged manga**: one page at a time; a two-page spread on wide landscape screens is a later option (Kavita has
+  it [LIB-MANGA-006]), not phase 1.
+- **PDF** (Noor Book): paged, fit = whole page, direction from the book (`rtl` for Arabic books); the same chrome as
+  manga; while the file is downloading the reader shows `reader.book.preparing` with a determinate bar.
+- **EPUB**: vertical scrolling inside the sandboxed iframe, chapter navigation buttons in the chrome, TOC in a
+  sheet; tap zones are off (text selection and links must work); keys ←/→ follow the book's `dir` for
+  previous/next spine item.
+- Safe areas: chrome and the end card respect `env(safe-area-inset-*)`; the canvas extends under them.
+- The first page is never hidden behind chrome, a dialog or a progress fetch; the conflict dialog appears only
+  after the page is visible (ARCHITECTURE §8.5).
+- Screen readers: each page image has `alt` "صفحة {n} من {total}" / "Page {n} of {total}"; page changes are
+  announced through one polite live region, throttled to one announcement per second [UX-A11Y-004].
+
+---
+
+## 12. Accessibility (WCAG 2.2 AA; the bar for every PR) [DS-A11Y-002]
+
+- Full keyboard operation, including the reader and the PIN pad; no traps [UX-A11Y-001]; dialogs use the native
+  `<dialog>` element with `showModal()` (focus containment and `inert` background for free), labelled by the title,
+  described by the description, focus restored on close [UX-A11Y-003, DS-PATTERN-024, DS-ANTI-019].
+- Focus ring: `outline: 2px solid var(--color-focus); outline-offset: 2px` on `:focus-visible`, everywhere, never
+  removed, never covered by sticky elements [UX-A11Y-002, DS-PATTERN-053, DS-ANTI-008].
+- Targets: ≥ 44 × 44 px for primary touch targets (nav, reader buttons, PIN keys, list rows) and never below
+  24 × 24 px [UX-A11Y-006].
+- Text resizes to 200 % and reflows at 320 px width without loss; spacing overrides do not break layout
+  [UX-A11Y-007, UX-A11Y-016].
+- Status is never colour-only [UX-A11Y-017]; contrast pairs in §4 are enforced by the token test (§13).
+- Live regions for async status (search per source, PIN lockout countdown, book preparing) [UX-A11Y-004].
+- `lang` and `dir` on `<html>` from the profile; every foreign-script fragment in `<bdi>` with its own `lang` when
+  known [UX-PERS-002].
+- Reduced motion per §6; forced colours per §4.1.
+- `axe-core` runs in the Vitest suites named in the phase plan [DS-A11Y-003]; it is necessary, not sufficient
+  (manual keyboard + screen-reader pass in the design review).
+
+---
+
+## 13. Implementation contract (files, components, enforcement)
+
+- **`frontend/src/styles/tokens.css`** (owner: P0-FE; read-only for P4/P5 — a change goes through the lead): every
+  token in §3–§6 as CSS custom properties: primitives first, then semantic tokens for `light`/`dark`, the three
+  reading themes, the reader canvas/chrome, profile colours, type scale (+ `:lang(ar)` overrides), spacing, radius,
+  elevation, layers, motion (+ reduced-motion overrides). Tailwind 4's `@theme` maps utilities onto these variables
+  so `bg-surface`, `text-muted`, `p-4`, `rounded-control` etc. are the only way to style [DS-TOKEN-013,
+  DS-ANTI-018].
+- **`frontend/src/styles/fonts.css`** (P0-FE): `@font-face` imports from the four `@fontsource` packages, subsets
+  `arabic` + `latin` only.
+- **`frontend/src/styles/tokens.test.ts`** (P0-FE) — the token test [DS-PATTERN-056]: parses `tokens.css`; asserts
+  every semantic token exists in both UI themes and every reading token in all three reading themes; computes
+  the contrast of each pair listed in §4 (≥ 4.5:1 text, ≥ 3:1 `--color-border-strong`/focus/accent-as-boundary);
+  asserts the reduced-motion block sets every `--dur-*` to ≤ 0.01 ms; asserts the Arabic type sizes are ≥ the
+  Latin ones and ≥ 13 px.
+- **`frontend/scripts/check-design.mjs`** (P0-FE), run by `npm run lint` after Biome: fails on, outside
+  `src/styles/`: hex/`rgb(`/`hsl(` colour literals [DS-ANTI-001]; physical-direction CSS or utilities (`left:`,
+  `right:`, `margin-left`, `padding-right`, Tailwind `ml-/mr-/pl-/pr-/left-/right-/text-left/text-right/
+  rounded-l/rounded-r`) [DS-ANTI-012]; `backdrop-filter`/`backdrop-blur` (S-2); `gradient` utilities or
+  `linear-/radial-gradient(` (S-1); `uppercase`/`tracking-*`/`letter-spacing` (S-11); Extended_Pictographic emoji
+  in `.tsx`/`.ts` outside `src/features/profiles/avatars.ts` (S-3); `shadow-*` utilities other than
+  `shadow-overlay` (S-4); `lorem`/`ipsum` anywhere (S-5). Each rule prints the DESIGN.md rule number.
+- **Components** stay the small set from the phase plan §5.5 (Button, IconButton, Spinner, Skeleton, ErrorState,
+  EmptyState, Cover, Avatar, Dialog, Segmented) plus `Sheet` (bottom sheet on phones, dialog on desktop) and
+  `ProgressLine` — about a dozen, nothing speculative [DS §9.2, DS-ANTI-014/015]. Button variants: `primary`
+  (accent fill — at most one per view), `secondary` (border-strong outline), `quiet` (text only), `danger`; sizes
+  `md` (44 px) and `sm` (36 px, desktop only) [DS-ANTI-004]. Every component ships its full state matrix: default,
+  hover, active, focus-visible, disabled, loading, error where relevant [DS-ANTI-006].
+- `Cover` draws the fallback for a missing image as the title set in the reading face on `--color-surface-sunk`
+  inside the same 2:3 box — not a generic icon.
+
+## 14. Design review (acceptance step for P0-FE, P4, P5)
+
+Each frontend PR attaches screenshots of every screen it changed at **390 × 844** and **1440 × 900**, in
+**Arabic/light** and **English/dark** (the reader also in sepia and with an RTL and an LTR work), taken from the
+dev server with fixture data (any browser's device mode; no new dependency). The lead reviews them against:
+
+1. The anti-slop list §2 — every row, S-1 … S-18, answered "pass" or fixed.
+2. Typography §3 (two families, Arabic sizes, no tracking/uppercase, `<bdi>` on mixed text).
+3. Colour §4 (one accent use per view; links not accent; no colour-only state).
+4. Layout §7 for that screen on both widths; RTL and LTR each look *designed*, not mirrored.
+5. Motion §6 with reduced motion on.
+6. Copy §10 voice; no string missing in either language.
+7. Accessibility §12: keyboard pass, axe green, focus visible on every control shown.
+
+`npm run lint` (incl. `check-design.mjs`) and the token test must be green before review.
+
+## 15. Open design decisions for the owner
+
+- **Arabic name / wordmark.** Branding is the owner's call (ARCHITECTURE §9). Until decided the wordmark is the
+  Latin "OneShelf" in Plex 600 in both languages; an Arabic-led bilingual lockup is recommended once a name exists
+  [BRAND §8.1, §8.8].
+- **Home density.** Phase 1 shows two rows; a "Discover" row arrives only in phase 6.
+
+## 16. References used
+
+UI §1 #1–#3 (counter-examples), UI §1 #9, UI §3 #26, #32, UI §4 #38 · DS §9.2, DS-TOKEN-013, DS-A11Y-002/003,
+DS-PATTERN-002/005/006/007/009/010/012/015/017/024/031/032/033/034/050/052/053/054/056, DS-ANTI-001/002/004/006/008/
+012/014/015/018/019/020/021 · UX-NAV-001/006/007/013, UX-SEARCH-009/010, UX-FB-003, UX-ERROR-002/005,
+UX-PERF-001/002/009, UX-A11Y-001/002/003/004/005/006/007/012/013/016/017, UX-PERS-001/002/007, UX-MEDIA-002,
+UX-CM-004/005, UX-FORM-011/012 · MOT §6, §8, §9, §13 (#1, #4, #5, #11, #15, #17, #18, #19, #20), MOT-A11Y-001 ·
+LIB-UX-001/017/018/024/029, LIB-MANGA-006, LIB-EBOOK-015 · BRAND §8.1–§8.6, §8.8, §12 (#1, #7, #8, #14, #22),
+BRAND-ARABIC-012 · GD P-30, GD-ARABIC-004/021, GD AP-02/05/09/10/11/17/24 · FEAT-PERS-006,
+FEAT-MEDIA-001/002/005 · PERF-FRONTEND-004/009/013. Contrast ratios in §4 were computed, not taken from a
+reference. No reference covers Arabic UI font metrics for these exact faces: the sizes in §3.2 are a starting
+point that the design review checks on real phones.
