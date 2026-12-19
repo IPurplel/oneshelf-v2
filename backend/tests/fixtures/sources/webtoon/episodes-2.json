@@ -1,0 +1,27 @@
+{
+ "result": {
+  "episodeList": [
+   {
+    "episodeNo": 646,
+    "thumbnail": "/x.jpg",
+    "episodeTitle": "[Season 3] Ep. 228",
+    "viewerLink": "/en/fantasy/tower-of-god/ep-646/viewer?title_no=95&episode_no=646",
+    "exposureDateMillis": 1404176400646,
+    "displayUp": false,
+    "hasBgm": false
+   },
+   {
+    "episodeNo": 647,
+    "thumbnail": "/x.jpg",
+    "episodeTitle": "[Season 3] Ep. 229",
+    "viewerLink": "/en/fantasy/tower-of-god/ep-647/viewer?title_no=95&episode_no=647",
+    "exposureDateMillis": 1404176400647,
+    "displayUp": false,
+    "hasBgm": false,
+    "isFree": false
+   }
+  ],
+  "nextCursor": 60
+ },
+ "success": true
+}

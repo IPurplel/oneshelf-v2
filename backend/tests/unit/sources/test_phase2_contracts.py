@@ -28,7 +28,7 @@ def test_source_order_has_nine_sources() -> None:
 def test_registry_registers_the_five_stubs_unavailable(tmp_path: Path) -> None:
     reg = build_registry(Config(data_dir=tmp_path))
     assert reg.ids() == list(defaults.SOURCE_ORDER)
-    for sid in NEW:
+    for sid in (s for s in NEW if s != "webtoon"):  # webtoon is implemented (P2-1)
         adapter = reg.get(sid)
         assert adapter.status() == ("unavailable", "not implemented")
         assert adapter.info.rating_scheme is None
