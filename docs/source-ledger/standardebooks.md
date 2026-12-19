@@ -1,8 +1,8 @@
 # Standard Ebooks ledger
 
-Status: **draft (phase-2 lead, 2026-12-19). Not implemented.** Robots and policy pages read from the cloud with
+Status: **implemented (P2-5, 2026-12-19) against SYNTHETIC fixtures; V-5 live verification pending on the home server.** Robots and policy pages read from the cloud with
 WebFetch (robots from its stored copy of 2026-12-19). P2-5 step 0 (V-5) re-fetches on the home server and
-captures the HTML fixtures. Owner decision **O-14** (website instead of the members-only feed) is open.
+captures the HTML fixtures. Owner decision **O-14** (website, no credential) is decided.
 
 ## 1. Identity and hosts
 - Source id `standardebooks`, module `backend/oneshelf/sources/standardebooks.py`, homepage
@@ -50,21 +50,40 @@ No published rate limit for the website. One search = one page request; one book
   to O-14). The free New Releases feed could feed a later "new on Standard Ebooks" row (phase 6 Discover).
 
 ## 6. Capabilities verified
-Nothing in v2 yet. Cloud (WebFetch, 2026-12-19) of `/ebooks?query=sherlock`: result links
-`/ebooks/{author-slug}/{title-slug}`, covers `/images/covers/{author}_{title}/{hash}/cover@2x.jpg`, a per-page
-selector (12/24/48); the paging parameter could not be read (search results suggest `?page=N&per-page=48`).
-v1's note: the website's download link "answers with a thank-you page instead of the book" — to be re-checked
-(V-5).
+Implemented in `sources/standardebooks.py` (P2-5): `search`, `work`, `catalog`, `book_file`; `latest` and page
+images raise `capability`. Nothing here is live-verified yet (the cloud proxy blocks the host).
+- `search(q, page)`: `GET /ebooks?query={q}&page={p}&per-page=24` (`site` class, INTERACTIVE). Cards are
+  `ol.ebooks-list > li`; the book link is the first `a` whose path is `/ebooks/{a}/{t}[/{translator}]` (1 to 3
+  segments below `/ebooks/`, reserved words `downloads`, `text`, `feeds` rejected, so author pages and file links
+  are skipped); title `p:not(.author) [property=schema:name]`; author `p.author [property=schema:name]`; cover the
+  card `img` on `/images/` (`images` class). `next_page` only from `a[rel=next]` whose `page` parameter is p+1.
+- `get_work`: `h1`, `p.author`, `#description p` (joined), cover `[property=schema:image]` or `og:image`.
+- `list_units`: one `one_shot` unit, `available` when the page has the compatible-EPUB link, else `external`.
+- `book_file`: link under `/ebooks/{key}/downloads/` ending `.epub`, not `_advanced.epub`, not `.kepub.epub`, text
+  "compatible" preferred. `fetch_book`: GET on `site`, `BOOK_MAX_BYTES`, `PK\x03\x04` magic; an HTML body
+  (thank-you page) is `unavailable` and the file is removed. The adapter does not follow a thank-you page's link
+  (form unknown, see V-5 below).
 
-## 6a. Fixture provenance (planned)
-v1's OPDS fixtures are not usable for the website path. P2-5 captures `search.html`, `search-page2.html`,
-`ebook.html`, the download response (or thank-you page) and robots in step 0; until then tests use synthetic
-markup, marked as such here.
+## 6a. Fixture provenance
+`tests/fixtures/sources/standardebooks/`: `robots.txt`, `search.html`, `search-page2.html`, `search-empty.html`,
+`ebook.html`, `ebook-no-epub.html` are **SYNTHETIC** (hand-built from the markup described in section 6 and the
+cloud WebFetch notes; each file says so in a leading comment). They are not captures. V-5 replaces them.
+
+## 6b. Home-server checklist (V-5)
+1. Fetch `https://standardebooks.org/robots.txt`; save as `robots.txt` and confirm `*` still allows `/ebooks`.
+2. Save `/ebooks?query=sherlock&page=1&per-page=24` and `page=2` (check the paging parameter names, that
+   `rel="next"` exists, the card markup, the cover path).
+3. Save one ebook page; confirm `h1`, `p.author`, `#description`, the "Compatible epub" link text and path, and the
+   absence/presence of `_advanced.epub`.
+4. Cookie-less `GET` of the compatible-EPUB link (with our UA): is the body `PK\x03\x04`, or an HTML thank-you
+   page? If HTML: record the plain link it carries and extend `book_file`; if a script/token/cookie is needed,
+   `book_file` is absent and units are `external` (report to the lead).
+5. Run `ONESHELF_LIVE=1 uv run pytest -m live tests/live/test_live_standardebooks.py -s`; copy the S-8/S-9 numbers
+   to section 7; replace the synthetic fixtures with the captures and re-run the unit suite.
 
 ## 7. Live bench numbers
 P2-8: S-8 (download time + first spine item), S-9 search.
 
 ## 8. Open items
-- **O-14** (owner): website path instead of the members-only feed.
 - **V-5** (P2-5 step 0): search paging parameters, the compatible-EPUB link and what a cookie-less GET of it
   returns; if a script, token or cookie is needed, `book_file` is absent and units are external.
