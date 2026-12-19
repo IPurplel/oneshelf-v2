@@ -216,20 +216,9 @@ def call(c: TestClient, method: str, path: str, body: Any, member: str) -> Any:
     return c.request(method, path.format(m=member), json=body)
 
 
-def route_exists(app: FastAPI, path: str, method: str) -> bool:
-    pattern = re.compile("^" + re.sub(r"\{[^/]+\}", "[^/]+", path) + "$")
-    return any(
-        getattr(r, "path", None)
-        and pattern.match(r.path.replace("{id}", "x"))
-        and method.upper() in getattr(r, "methods", ())
-        for r in app.routes
-    )
-
-
 @pytest.mark.parametrize(("method", "path", "body"), OWNER_ROUTES)
 def test_member_gets_owner_required_everywhere(
     client: TestClient,
-    app: FastAPI,
     member: ProfileRow,
     owner: ProfileRow,
     as_profile: Callable[..., str],
@@ -237,8 +226,6 @@ def test_member_gets_owner_required_everywhere(
     path: str,
     body: Any,
 ) -> None:
-    if path.startswith("/api/sources") and not route_exists(app, "/api/sources/{id}", method):
-        pytest.skip("sources routes belong to P2a")
     as_profile(client, member)
     r = call(client, method, path, body, member.id)
     assert r.status_code == 403 and r.json()["code"] == "OWNER_REQUIRED"
@@ -247,7 +234,6 @@ def test_member_gets_owner_required_everywhere(
 @pytest.mark.parametrize(("method", "path", "body"), OWNER_ROUTES)
 def test_locked_owner_session_gets_pin_required_everywhere(
     client: TestClient,
-    app: FastAPI,
     member: ProfileRow,
     owner: ProfileRow,
     as_profile: Callable[..., str],
@@ -255,8 +241,6 @@ def test_locked_owner_session_gets_pin_required_everywhere(
     path: str,
     body: Any,
 ) -> None:
-    if path.startswith("/api/sources") and not route_exists(app, "/api/sources/{id}", method):
-        pytest.skip("sources routes belong to P2a")
     as_profile(client, owner, pin_verified_at=None)
     r = call(client, method, path, body, member.id)
     assert r.status_code == 401 and r.json()["code"] == "PIN_REQUIRED" and r.json()["profile_id"] == owner.id
