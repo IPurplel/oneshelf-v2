@@ -68,6 +68,58 @@ def reset_owner_pin(
     )
 
 
+def adopt_root(
+    config: Config,
+    kind: str,
+    *,
+    confirm: Callable[[str], str] = input,
+    is_tty: Callable[[], bool] = sys.stdin.isatty,
+) -> None:
+    """Take the folder configured for ``kind`` as that storage root (replacement disk, or ``data`` after the
+    data-root guard refused a fresh library). Prints what will change and asks before touching anything."""
+    from oneshelf.db.migrate import migrate
+    from oneshelf.files.storage import KINDS, AdoptRefused, StorageRoots, read_marker
+
+    if kind not in KINDS:
+        raise CliError(f"unknown root {kind!r}; one of: {', '.join(KINDS)}")
+    if not is_tty():
+        raise CliError("refusing to run without a terminal: run this interactively")
+    if kind == "data":
+        migrate(config.db_path, config.snapshots_dir)  # a replaced data disk has no database yet
+    elif not config.db_path.exists():
+        raise CliError("no database found: is ONESHELF_DATA_DIR right?")
+    conn = connect(config.db_path)
+    try:
+        roots = StorageRoots.open(config, conn)
+        st = roots.status(kind)
+        print(f"Root '{kind}': {st.path}")
+        print(f"State now: {st.state}")
+        if st.state == "ok":
+            raise CliError("this root is fine already; nothing to adopt")
+        print("What will change:")
+        print(f"  - a marker file {defaults.ROOT_MARKER_NAME} is written into {st.path}")
+        print("  - the database remembers this folder as the root (the old disk's id is forgotten)")
+        if kind == "data":
+            other = read_marker(config.content_dir)
+            if other and other.get("install_id"):
+                print("  - this database becomes the library of the content disk found there;")
+                print("    files that were listed in the lost database will show up as strays, not deleted")
+        else:
+            print("  - nothing is deleted anywhere; files of the old disk stay unavailable until it returns")
+        if confirm("Type 'yes' to continue: ").strip().lower() != "yes":
+            raise CliError("not confirmed; nothing was changed")
+        try:
+            result = roots.adopt(kind)
+        except AdoptRefused as e:
+            reason = {"not_empty": "the folder is not empty", "already_ok": "the root is fine already"}.get(
+                e.reason, e.reason
+            )
+            raise CliError(f"cannot adopt: {reason}") from None
+        print(f"Root '{kind}' is now {result.state}.")
+    finally:
+        conn.close()
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m oneshelf.cli", description="OneShelf maintenance commands."
@@ -78,6 +130,12 @@ def _parser() -> argparse.ArgumentParser:
         help="set a new owner PIN (prompts twice, no echo); locks every owner session",
         description="Set a new owner PIN. The PIN is read from the terminal only, never from an argument.",
     )
+    adopt = sub.add_parser(
+        "adopt-root",
+        help="take a replacement folder as a storage root (data, cache, content, backup)",
+        description="Adopt the configured folder as a storage root. Prints what changes and asks first.",
+    )
+    adopt.add_argument("kind", choices=["data", "cache", "content", "backup"])
     return parser
 
 
@@ -90,6 +148,13 @@ def main(argv: Sequence[str] | None = None) -> int:
                 read_pin=lambda prompt: getpass.getpass(prompt),
                 is_tty=lambda: sys.stdin.isatty(),
             )
+        except CliError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 1
+        return 0
+    if args.command == "adopt-root":
+        try:
+            adopt_root(Config.from_env(), args.kind)
         except CliError as e:
             print(f"error: {e}", file=sys.stderr)
             return 1
