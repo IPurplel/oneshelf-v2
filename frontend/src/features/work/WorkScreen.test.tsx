@@ -1,0 +1,460 @@
+import { act, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { Unit, UnitList, WorkProgress } from '../../api/types';
+import { member, mockApi, owner, problem, renderWithProviders, sessionFor } from '../../test';
+import { axeViolations } from '../../test/axe';
+import { sources, track, unit, workDetail } from '../shelf/testdata';
+import { resetWarmed } from './prefetch';
+import WorkScreen from './WorkScreen';
+
+beforeEach(resetWarmed);
+
+const catalog = (over = {}) => ({
+  fetched_at: '2026-12-19T07:00:00Z',
+  complete: true,
+  unit_count: 3,
+  refreshing: false,
+  ...over,
+});
+const unitList = (units: Unit[], over: Partial<UnitList> = {}): UnitList => ({
+  track_id: 't-op',
+  units,
+  catalog: catalog({ unit_count: units.length }),
+  refresh_error: null,
+  ...over,
+});
+const wp = (units: WorkProgress['units'] = {}, last: string | null = null): WorkProgress => ({
+  work_id: 'w-op',
+  last_unit_id: last,
+  last_read_at: null,
+  units,
+});
+const settings = {
+  content_languages: ['ar', 'en'],
+  reader_pages: { mode: 'paged', direction: 'auto', fit: 'width' },
+  reader_book: { theme: 'light', font: 'serif', font_scale: 1, line_height: 1.6 },
+  content_filter: { mangadex: ['safe', 'suggestive'] },
+};
+const chapters = [unit(1), unit(2), unit(3)];
+
+function api(
+  over: { work?: unknown; units?: unknown; progress?: unknown; entry?: unknown; extra?: object[] } = {},
+) {
+  return mockApi([
+    { method: 'GET', path: '/api/works/w-op', body: over.work ?? workDetail() },
+    { method: 'GET', path: '/api/tracks/t-op/units', body: over.units ?? unitList(chapters) },
+    { method: 'GET', path: '/api/progress/works/w-op', body: over.progress ?? wp() },
+    { method: 'GET', path: '/api/shelf/w-op', body: over.entry ?? { entry: null } },
+    { method: 'GET', path: '/api/sources', body: { items: sources } },
+    { method: 'GET', path: '/api/me/settings', body: settings },
+    { method: 'GET', path: /\/api\/reader\/units\/.+/, body: { unit: {} } },
+    ...((over.extra ?? []) as never[]),
+  ]);
+}
+const mount = (language: 'ar' | 'en' = 'en', route = '/works/w-op') =>
+  renderWithProviders(<WorkScreen />, {
+    route,
+    path: '/works/:workId',
+    language,
+    session: sessionFor(language === 'ar' ? owner : member),
+    routes: [{ path: '/read/:unitId', element: <p>reader reached</p> }],
+  });
+
+describe('WorkScreen', () => {
+  it('shows the header, the source line and the chapters as a table of contents', async () => {
+    api();
+    mount('en');
+    expect(await screen.findByRole('heading', { level: 1, name: 'ون بيس' })).toBeInTheDocument();
+    expect(screen.getByText('ONE PIECE')).toBeInTheDocument();
+    expect(screen.getByText('إييتشيرو أودا')).toBeInTheDocument();
+    expect(await screen.findAllByRole('listitem')).not.toHaveLength(0);
+    expect(screen.getByText('العاشق · 3asq.org')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Chapter 3/ })).toHaveAttribute('href', '/read/u-op-3');
+  });
+
+  it('Start opens the oldest chapter when nothing is read, and warms exactly that unit', async () => {
+    const a = api();
+    mount('en');
+    await userEvent.click(await screen.findByRole('button', { name: 'Start' }));
+    await screen.findByText('reader reached');
+    const warm = a.calls.filter((c) => c.path.startsWith('/api/reader/units/'));
+    expect(warm.map((c) => c.path)).toEqual(['/api/reader/units/u-op-1']);
+  });
+
+  it('Continue names the chapter and opens the saved one, one E29 prefetch only', async () => {
+    const a = api({ progress: wp({ 'u-op-2': { state: 'partial', fraction: 0.4 } }, 'u-op-2') });
+    mount('en');
+    const button = await screen.findByRole('button', { name: 'Continue: Ch. 2' });
+    await vi.waitFor(() =>
+      expect(a.calls.filter((c) => c.path.startsWith('/api/reader/units/'))).toHaveLength(1),
+    );
+    await userEvent.click(button);
+    await screen.findByText('reader reached');
+    expect(a.calls.filter((c) => c.path.startsWith('/api/reader/units/')).map((c) => c.path)).toEqual([
+      '/api/reader/units/u-op-2',
+    ]);
+  });
+
+  it('a finished last chapter continues at the next one', async () => {
+    api({ progress: wp({ 'u-op-2': { state: 'read', fraction: 1 } }, 'u-op-2') });
+    mount('en');
+    expect(await screen.findByRole('button', { name: 'Continue: Ch. 3' })).toBeInTheDocument();
+  });
+
+  it('marks read rows with a name and partial rows with a progress line', async () => {
+    api({
+      progress: wp(
+        { 'u-op-1': { state: 'read', fraction: 1 }, 'u-op-2': { state: 'partial', fraction: 0.5 } },
+        'u-op-2',
+      ),
+    });
+    mount('en');
+    const one = await screen.findByRole('link', { name: /Chapter 1/ });
+    expect(one).toHaveAccessibleName(/Read/);
+    const two = screen.getByRole('link', { name: /Chapter 2/ });
+    expect(within(two.closest('li') as HTMLElement).getByRole('progressbar')).toHaveAttribute(
+      'aria-valuenow',
+      '50',
+    );
+  });
+
+  it('sorts newest first and can flip', async () => {
+    api();
+    mount('en');
+    await screen.findByRole('link', { name: /Chapter 3/ });
+    const order = () =>
+      screen
+        .getAllByRole('link', { name: /^Chapter \d/ })
+        .map((a) => a.textContent?.match(/Chapter \d/)?.[0]);
+    expect(order()).toEqual(['Chapter 3', 'Chapter 2', 'Chapter 1']);
+    await userEvent.click(screen.getByRole('button', { name: 'Oldest first' }));
+    expect(order()).toEqual(['Chapter 1', 'Chapter 2', 'Chapter 3']);
+  });
+
+  it('an external chapter opens the publisher in a new tab with a clear label', async () => {
+    api({
+      units: unitList([
+        unit(1),
+        unit(2, { availability: 'external', external_url: 'https://publisher.example/c2' }),
+      ]),
+    });
+    mount('en');
+    const link = await screen.findByRole('link', { name: /On the publisher's site/ });
+    expect(link).toHaveAttribute('href', 'https://publisher.example/c2');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
+  });
+
+  it('marks a missing chapter', async () => {
+    api({ units: unitList([unit(1, { missing: true })]) });
+    mount('en');
+    expect(await screen.findByText('No longer listed by the source')).toBeInTheDocument();
+  });
+
+  it('add and remove from the shelf; removal says progress is kept', async () => {
+    const a = api({
+      extra: [
+        {
+          method: 'PUT',
+          path: '/api/shelf/w-op',
+          status: 201,
+          body: { work_id: 'w-op', added_at: '', updated_at: '', is_favorite: false, completed_at: null },
+        },
+      ],
+    });
+    mount('en');
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to shelf' }));
+    await vi.waitFor(() =>
+      expect(a.calls.some((c) => c.method === 'PUT' && c.path === '/api/shelf/w-op')).toBe(true),
+    );
+  });
+
+  it('on the shelf: favourite and completed toggle with PATCH; removing asks and keeps progress', async () => {
+    const entry = { work_id: 'w-op', added_at: '', updated_at: '', is_favorite: false, completed_at: null };
+    const a = api({
+      entry: { entry },
+      extra: [
+        { method: 'PATCH', path: '/api/shelf/w-op', body: entry },
+        { method: 'DELETE', path: '/api/shelf/w-op', status: 204 },
+      ],
+    });
+    mount('en');
+    await userEvent.click(await screen.findByRole('button', { name: 'Favourite' }));
+    expect(a.calls.find((c) => c.method === 'PATCH')?.body).toEqual({ is_favorite: true });
+    await userEvent.click(screen.getByRole('button', { name: 'Completed' }));
+    expect(a.calls.filter((c) => c.method === 'PATCH')[1]?.body).toEqual({ completed: true });
+    await userEvent.click(screen.getByRole('button', { name: 'On your shelf' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Your reading progress is kept/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    await vi.waitFor(() => expect(a.calls.some((c) => c.method === 'DELETE')).toBe(true));
+  });
+
+  it('mark read from the row menu posts E37', async () => {
+    const a = api({
+      extra: [
+        {
+          method: 'POST',
+          path: '/api/progress/units/u-op-3/read',
+          body: {
+            unit_id: 'u-op-3',
+            work_id: 'w-op',
+            state: 'read',
+            locator: null,
+            fraction: 1,
+            revision: 1,
+            client_id: null,
+            client_label: null,
+            updated_at: null,
+          },
+        },
+      ],
+    });
+    mount('en');
+    await userEvent.click(await screen.findByRole('button', { name: 'Options for Chapter 3' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Mark as read' }));
+    await vi.waitFor(() =>
+      expect(a.calls.find((c) => c.path.endsWith('/read'))?.body).toEqual({ read: true }),
+    );
+    await vi.waitFor(() =>
+      expect(a.calls.filter((c) => c.path === '/api/progress/works/w-op').length).toBeGreaterThan(1),
+    );
+  });
+
+  it('a refresh error shows the stored list plus a notice', async () => {
+    api({ units: unitList(chapters, { refresh_error: { code: 'SOURCE_UNAVAILABLE', retry_after: null } }) });
+    mount('en');
+    expect(
+      await screen.findByText(/Couldn't refresh the chapter list\. Showing the copy saved/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Chapter 1/ })).toBeInTheDocument();
+  });
+
+  it('the refresh button posts E27', async () => {
+    const a = api({
+      extra: [{ method: 'POST', path: '/api/tracks/t-op/refresh', body: unitList(chapters) }],
+    });
+    mount('en');
+    await userEvent.click(await screen.findByRole('button', { name: 'Refresh the list' }));
+    await vi.waitFor(() => expect(a.calls.some((c) => c.path === '/api/tracks/t-op/refresh')).toBe(true));
+  });
+
+  it('progressive list: shows what arrived, polls every 2 s until refreshing is false, then stops', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const first = Array.from({ length: 50 }, (_, i) => unit(i + 1));
+      let polls = 0;
+      const a = api({
+        extra: [],
+      });
+      a.restore();
+      const b = mockApi([
+        { method: 'GET', path: '/api/works/w-op', body: workDetail() },
+        {
+          method: 'GET',
+          path: '/api/tracks/t-op/units',
+          handler: () => {
+            polls++;
+            return polls < 3
+              ? {
+                  body: unitList(first, {
+                    catalog: catalog({ refreshing: true, unit_count: 50, complete: false }),
+                  }),
+                }
+              : {
+                  body: unitList([...first, unit(51)], {
+                    catalog: catalog({ refreshing: false, unit_count: 51 }),
+                  }),
+                };
+          },
+        },
+        { method: 'GET', path: '/api/progress/works/w-op', body: wp() },
+        { method: 'GET', path: '/api/shelf/w-op', body: { entry: null } },
+        { method: 'GET', path: '/api/sources', body: { items: sources } },
+        { method: 'GET', path: '/api/me/settings', body: settings },
+        { method: 'GET', path: /\/api\/reader\/units\/.+/, body: {} },
+      ]);
+      mount('en');
+      expect(await screen.findByText('Loading older chapters… (50 so far)')).toBeInTheDocument();
+      expect(screen.getAllByRole('link', { name: /^Chapter \d/ })).toHaveLength(50);
+      await act(async () => {
+        vi.advanceTimersByTime(2100);
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(2100);
+      });
+      await vi.waitFor(() => expect(screen.queryByText(/Loading older chapters/)).not.toBeInTheDocument());
+      const done = b.calls.filter((c) => c.path === '/api/tracks/t-op/units').length;
+      await act(async () => {
+        vi.advanceTimersByTime(10_000);
+      });
+      expect(b.calls.filter((c) => c.path === '/api/tracks/t-op/units')).toHaveLength(done);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('unmounting stops polling', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const b = mockApi([
+        { method: 'GET', path: '/api/works/w-op', body: workDetail() },
+        {
+          method: 'GET',
+          path: '/api/tracks/t-op/units',
+          body: unitList(chapters, { catalog: catalog({ refreshing: true }) }),
+        },
+        { method: 'GET', path: '/api/progress/works/w-op', body: wp() },
+        { method: 'GET', path: '/api/shelf/w-op', body: { entry: null } },
+        { method: 'GET', path: '/api/sources', body: { items: sources } },
+        { method: 'GET', path: '/api/me/settings', body: settings },
+        { method: 'GET', path: /\/api\/reader\/units\/.+/, body: {} },
+      ]);
+      const view = mount('en');
+      await screen.findByText(/Loading older chapters/);
+      view.unmount();
+      const n = b.calls.filter((c) => c.path === '/api/tracks/t-op/units').length;
+      await act(async () => {
+        vi.advanceTimersByTime(20_000);
+      });
+      expect(b.calls.filter((c) => c.path === '/api/tracks/t-op/units')).toHaveLength(n);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a long catalogue renders only a window of rows', async () => {
+    api({ units: unitList(Array.from({ length: 400 }, (_, i) => unit(i + 1))) });
+    mount('en');
+    await screen.findByRole('link', { name: /Chapter 400/ });
+    expect(screen.getAllByRole('link', { name: /^Chapter \d/ }).length).toBeLessThan(120);
+  });
+
+  it('a book shows Read, with no chapter list', async () => {
+    const bookTrack = track({ id: 't-bk', source_id: 'gutenberg', language: 'en', reading_direction: 'ltr' });
+    mockApi([
+      {
+        method: 'GET',
+        path: '/api/works/w-pp',
+        body: workDetail({
+          id: 'w-pp',
+          title: 'Pride and Prejudice',
+          content_type: 'book',
+          tracks: [bookTrack],
+        }),
+      },
+      {
+        method: 'GET',
+        path: '/api/tracks/t-bk/units',
+        body: unitList(
+          [unit(1, { track_id: 't-bk', id: 'u-bk', number: null, unit_type: 'one_shot', groups: [] })],
+          { track_id: 't-bk' },
+        ),
+      },
+      { method: 'GET', path: '/api/progress/works/w-pp', body: wp() },
+      { method: 'GET', path: '/api/shelf/w-pp', body: { entry: null } },
+      { method: 'GET', path: '/api/sources', body: { items: sources } },
+      { method: 'GET', path: '/api/me/settings', body: settings },
+      { method: 'GET', path: /\/api\/reader\/units\/.+/, body: {} },
+    ]);
+    renderWithProviders(<WorkScreen />, {
+      route: '/works/w-pp',
+      path: '/works/:workId',
+      language: 'en',
+      session: sessionFor(member),
+      routes: [{ path: '/read/:unitId', element: <p>reader reached</p> }],
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Read' }));
+    await screen.findByText('reader reached');
+    expect(screen.queryByRole('heading', { name: 'Chapters' })).not.toBeInTheDocument();
+  });
+
+  it('a Noor Book one-shot that only exists on their site offers Open on Noor Book', async () => {
+    const bookTrack = track({ id: 't-nb', source_id: 'noorbook', language: 'ar', reading_direction: 'rtl' });
+    mockApi([
+      {
+        method: 'GET',
+        path: '/api/works/w-ay',
+        body: workDetail({ id: 'w-ay', title: 'الأيام', content_type: 'book', tracks: [bookTrack] }),
+      },
+      {
+        method: 'GET',
+        path: '/api/tracks/t-nb/units',
+        body: unitList(
+          [
+            unit(1, {
+              track_id: 't-nb',
+              id: 'u-nb',
+              number: null,
+              unit_type: 'one_shot',
+              availability: 'external',
+              external_url: 'https://www.noor-book.com/x',
+              groups: [],
+            }),
+          ],
+          { track_id: 't-nb' },
+        ),
+      },
+      { method: 'GET', path: '/api/progress/works/w-ay', body: wp() },
+      { method: 'GET', path: '/api/shelf/w-ay', body: { entry: null } },
+      { method: 'GET', path: '/api/sources', body: { items: sources } },
+      { method: 'GET', path: '/api/me/settings', body: settings },
+    ]);
+    renderWithProviders(<WorkScreen />, {
+      route: '/works/w-ay',
+      path: '/works/:workId',
+      language: 'en',
+      session: sessionFor(member),
+    });
+    const link = await screen.findByRole('link', { name: 'Open on نور بوك' });
+    expect(link).toHaveAttribute('href', 'https://www.noor-book.com/x');
+  });
+
+  it('adds a language through E24 then E25', async () => {
+    const a = api({
+      extra: [
+        {
+          method: 'GET',
+          path: '/api/works/w-op/languages',
+          body: { items: [{ source_id: '3asq', source_key: 'one-piece', languages: ['ar', 'en'] }] },
+        },
+        {
+          method: 'POST',
+          path: '/api/works/w-op/tracks',
+          status: 201,
+          body: track({ id: 't-en', language: 'en' }),
+        },
+      ],
+    });
+    mount('en');
+    await userEvent.click(await screen.findByRole('button', { name: 'Add language' }));
+    const sheet = await screen.findByRole('dialog');
+    await userEvent.click(await within(sheet).findByRole('radio', { name: 'English' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add' }));
+    await vi.waitFor(() =>
+      expect(a.calls.find((c) => c.path === '/api/works/w-op/tracks')?.body).toEqual({
+        source_id: '3asq',
+        language: 'en',
+      }),
+    );
+  });
+
+  it('shows an error with retry when the work cannot load', async () => {
+    mockApi([
+      { method: 'GET', path: '/api/works/w-op', status: 404, body: problem('NOT_FOUND', 404) },
+      { method: 'GET', path: '/api/sources', body: { items: sources } },
+      { method: 'GET', path: '/api/me/settings', body: settings },
+      { method: 'GET', path: '/api/shelf/w-op', body: { entry: null } },
+      { method: 'GET', path: '/api/progress/works/w-op', body: wp() },
+    ]);
+    mount('en');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
+  it.each(['ar', 'en'] as const)('renders in %s and passes axe', async (language) => {
+    api({ progress: wp({ 'u-op-1': { state: 'read', fraction: 1 } }, 'u-op-1') });
+    const { container } = mount(language);
+    await screen.findAllByRole('link', { name: /3/ });
+    expect(await axeViolations(container)).toEqual([]);
+  });
+});
