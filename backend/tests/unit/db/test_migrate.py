@@ -154,6 +154,8 @@ def test_0002_turns_legacy_reader_defaults_into_auto_and_keeps_explicit_choices(
         ("p1", '{"mode":"vertical","direction":"rtl","fit":"width"}'),  # the old defaults, stored whole
         ("p2", '{"mode":"paged","direction":"auto","fit":"height"}'),  # explicit choices
         ("p3", '{"mode":"auto","direction":"auto","fit":"auto"}'),  # already new
+        ("p4", '{"direction":"rtl"}'),  # no mode/fit key: must stay without one (never "mode": null)
+        ("p5", '{"fit":"width"}'),  # only the key that exists is rewritten
     ):
         insert_profile(conn, pid, pid, owner=0, pin=None)
         conn.execute(
@@ -174,6 +176,8 @@ def test_0002_turns_legacy_reader_defaults_into_auto_and_keeps_explicit_choices(
     assert json.loads(rows["p1"]) == {"mode": "auto", "direction": "rtl", "fit": "auto"}
     assert json.loads(rows["p2"]) == {"mode": "paged", "direction": "auto", "fit": "height"}
     assert json.loads(rows["p3"]) == {"mode": "auto", "direction": "auto", "fit": "auto"}
+    assert json.loads(rows["p4"]) == {"direction": "rtl"}
+    assert json.loads(rows["p5"]) == {"fit": "auto"}
     assert conn.execute("SELECT value_json FROM profile_settings WHERE key='reader_book'").fetchone()[0] == (
         '{"theme":"dark"}'
     )
