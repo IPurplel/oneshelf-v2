@@ -72,6 +72,11 @@ export function useRunBackup() {
         if (!(error instanceof ApiError && error.code === 'BACKUP_RUNNING')) throw error;
       }
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.backups }),
+    // a first backup adopts the backup root, so the storage list changes too
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.backups }),
+        queryClient.invalidateQueries({ queryKey: keys.storage }),
+      ]),
   });
 }

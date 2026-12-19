@@ -87,6 +87,52 @@ describe('StorageSection', () => {
     expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
   });
 
+  it('an unadopted root is shown as ready, with no adopt button and no "needs confirming"', async () => {
+    mockApi(
+      routes(
+        storageStatus({
+          roots: [
+            { kind: 'data', state: 'ok', free_bytes: 100, total_bytes: 200 },
+            { kind: 'cache', state: 'ok', free_bytes: 100, total_bytes: 200 },
+            { kind: 'content', state: 'unadopted', free_bytes: 100, total_bytes: 200 },
+            { kind: 'backup', state: 'unadopted', free_bytes: 100, total_bytes: 200 },
+          ],
+        }),
+      ),
+    );
+    mount();
+    const row = (await screen.findByText('Saved files')).closest('li') as HTMLElement;
+    expect(within(row).getByText('Ready, not used yet')).toBeInTheDocument();
+    expect(within(row).queryByRole('button', { name: 'Use this disk' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/confirmed by the owner/)).not.toBeInTheDocument();
+  });
+
+  it('files_on_missing_disk tells the owner to connect the disk with their files instead', async () => {
+    mockApi([
+      ...routes(unavailable),
+      {
+        method: 'POST',
+        path: '/api/storage/content/adopt',
+        status: 409,
+        body: problem('VALIDATION_FAILED', 409, { reason: 'files_on_missing_disk' }),
+      },
+    ]);
+    mount();
+    const row = (await screen.findByText('Saved files')).closest('li') as HTMLElement;
+    await userEvent.click(within(row).getByRole('button', { name: 'Use this disk' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Use this disk?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this disk' }));
+    expect(
+      await within(dialog).findByText(/The disk with your saved files is not connected/),
+    ).toBeInTheDocument();
+  });
+
+  it('the Arabic name of the saved-files root is not the word for Profiles', async () => {
+    mockApi(routes());
+    mount('ar');
+    expect(await screen.findByText('الملفات المحفوظة')).toBeInTheDocument();
+  });
+
   it('the pause switch PUTs the whole E55 object', async () => {
     const api = mockApi([
       ...routes(),

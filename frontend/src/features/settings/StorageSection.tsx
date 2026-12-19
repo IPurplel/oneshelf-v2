@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { ApiError } from '../../api/client';
 import type { RootKind, StorageRoot } from '../../api/types';
 import { useToast } from '../../app/toast';
 import { Button } from '../../components/Button';
@@ -6,6 +7,7 @@ import { Dialog } from '../../components/Dialog';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
+import type { StringKey } from '../../i18n/strings';
 import { normalizeDigits } from '../../lib/digits';
 import { useAdoptRoot, useFilesSettings, useSaveFilesSettings, useStorage } from './filesHooks';
 import { Switch } from './Switch';
@@ -54,7 +56,7 @@ export function StorageSection() {
               <p className="text-small">{t('storage.unavailable.note')}</p>
             ) : null}
             {root.state === 'unadopted' ? <p className="text-small">{t('storage.unadopted.note')}</p> : null}
-            {root.state !== 'ok' ? (
+            {root.state === 'unavailable' ? (
               <Button
                 variant="secondary"
                 size="sm"
@@ -87,7 +89,7 @@ export function StorageSection() {
         description={t('storage.adopt.body')}
       >
         <div className="flex flex-col gap-3 p-1">
-          {adopt.isError ? <ErrorState error={adopt.error} /> : null}
+          {adopt.isError ? <AdoptError error={adopt.error} /> : null}
           <div className="flex flex-wrap justify-end gap-2">
             <Button
               variant="quiet"
@@ -112,6 +114,21 @@ export function StorageSection() {
       </Dialog>
     </div>
   );
+}
+
+const ADOPT_REFUSALS = ['files_on_missing_disk', 'not_empty', 'already_ok', 'content_unavailable'];
+
+/** E51 409 reasons are sentences; any other failure is the usual error text. */
+function AdoptError({ error }: { error: unknown }) {
+  const { t } = useT();
+  const reason = error instanceof ApiError ? error.body?.reason : undefined;
+  if (reason && ADOPT_REFUSALS.includes(reason))
+    return (
+      <p role="alert" className="text-body">
+        {t(`storage.adopt.refused.${reason}` as StringKey)}
+      </p>
+    );
+  return <ErrorState error={error} />;
 }
 
 function DownloadControls() {

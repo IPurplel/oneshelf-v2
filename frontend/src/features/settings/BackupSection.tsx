@@ -1,21 +1,41 @@
 import { useId, useState } from 'react';
-import type { FilesSettings } from '../../api/types';
+import type { FilesSettings, UiLanguage } from '../../api/types';
 import { useToast } from '../../app/toast';
 import { Button } from '../../components/Button';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
+import { LOCALE } from '../../i18n/format';
 import { normalizeDigits } from '../../lib/digits';
 import { useBackups, useFilesSettings, useRunBackup, useSaveFilesSettings } from './filesHooks';
 import { Switch } from './Switch';
 
-const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const TIME = /^(\d{1,2})[:.٫\s]?(\d{2})$/;
+/** "٤:٣٠", "4:30", "4.30" and "0430" are all 04:30; null when it is not a time of day. */
+export const normalizeTime = (input: string): string | null => {
+  const m = TIME.exec(normalizeDigits(input.trim()));
+  if (!m) return null;
+  const hh = Number(m[1]);
+  const mm = Number(m[2]);
+  if (hh > 23 || mm > 59) return null;
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+};
 const DAILY = [1, 60] as const;
 const WEEKLY = [0, 52] as const;
 const inRange = (value: string, [lo, hi]: readonly [number, number]) => {
   const n = Number(normalizeDigits(value.trim()));
   return value.trim() !== '' && Number.isInteger(n) && n >= lo && n <= hi ? n : null;
 };
+
+const dateTime = (lang: UiLanguage) =>
+  new Intl.DateTimeFormat(LOCALE[lang], {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
 
 /** Owner: nightly backup switch, time and retention, the list of backups and "Back up now" (E55, E56). */
 export function BackupSection() {
@@ -46,13 +66,13 @@ function BackupSettings({ current }: { current: FilesSettings }) {
   const [keepInvalid, setKeepInvalid] = useState(false);
 
   const submit = () => {
-    const nextTime = (time ?? current.backup_time).trim();
+    const nextTime = normalizeTime(time ?? current.backup_time);
     const d = inRange(daily ?? String(current.keep_daily), DAILY);
     const w = inRange(weekly ?? String(current.keep_weekly), WEEKLY);
-    const badTime = !TIME.test(nextTime);
+    const badTime = nextTime === null;
     setTimeInvalid(badTime);
     setKeepInvalid(d === null || w === null);
-    if (badTime || d === null || w === null) return;
+    if (nextTime === null || d === null || w === null) return;
     save.mutate(
       { ...current, backup_time: nextTime, keep_daily: d, keep_weekly: w },
       {
@@ -66,7 +86,15 @@ function BackupSettings({ current }: { current: FilesSettings }) {
     );
   };
 
-  const field = (name: string, label: string, value: string, set: (v: string) => void, invalid: boolean) => (
+  const field = (
+    name: string,
+    label: string,
+    value: string,
+    set: (v: string) => void,
+    invalid: boolean,
+    errorId: string,
+    inputMode: 'numeric' | 'text' = 'numeric',
+  ) => (
     <div className="flex flex-col gap-1">
       <label htmlFor={`${id}-${name}`} className="text-small font-medium">
         {label}
@@ -74,10 +102,11 @@ function BackupSettings({ current }: { current: FilesSettings }) {
       <input
         id={`${id}-${name}`}
         type="text"
-        inputMode="numeric"
+        inputMode={inputMode}
         dir="ltr"
         value={value}
         aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? errorId : undefined}
         onChange={(event) => set(event.target.value)}
         className="min-h-11 w-28 rounded-control border border-border-strong bg-surface-sunk px-3"
       />
@@ -93,13 +122,22 @@ function BackupSettings({ current }: { current: FilesSettings }) {
         onChange={(backup_enabled) => save.mutate({ ...current, backup_enabled })}
       />
       <div className="flex flex-wrap gap-4">
-        {field('time', t('storage.backup.time'), time ?? current.backup_time, setTime, timeInvalid)}
+        {field(
+          'time',
+          t('storage.backup.time'),
+          time ?? current.backup_time,
+          setTime,
+          timeInvalid,
+          `${id}-time-error`,
+          'text',
+        )}
         {field(
           'daily',
           t('storage.backup.keepDaily'),
           daily ?? String(current.keep_daily),
           setDaily,
           keepInvalid,
+          `${id}-keep-error`,
         )}
         {field(
           'weekly',
@@ -107,10 +145,19 @@ function BackupSettings({ current }: { current: FilesSettings }) {
           weekly ?? String(current.keep_weekly),
           setWeekly,
           keepInvalid,
+          `${id}-keep-error`,
         )}
       </div>
-      {timeInvalid ? <p className="text-small text-danger">{t('storage.backup.time.invalid')}</p> : null}
-      {keepInvalid ? <p className="text-small text-danger">{t('storage.backup.keep.invalid')}</p> : null}
+      {timeInvalid ? (
+        <p id={`${id}-time-error`} className="text-small text-danger">
+          {t('storage.backup.time.invalid')}
+        </p>
+      ) : null}
+      {keepInvalid ? (
+        <p id={`${id}-keep-error`} className="text-small text-danger">
+          {t('storage.backup.keep.invalid')}
+        </p>
+      ) : null}
       <Button variant="secondary" loading={save.isPending} className="w-fit" onClick={submit}>
         {t('storage.save')}
       </Button>
@@ -120,7 +167,8 @@ function BackupSettings({ current }: { current: FilesSettings }) {
 }
 
 function BackupList() {
-  const { t, formatDate, formatBytes } = useT();
+  const { t, lang, formatBytes } = useT();
+  const formatWhen = (iso: string) => dateTime(lang).format(new Date(iso));
   const backups = useBackups();
   const run = useRunBackup();
   const list = backups.data;
@@ -128,7 +176,9 @@ function BackupList() {
   const running = list.running || run.isPending;
   return (
     <div className="flex flex-col gap-3">
-      {list.location_state !== 'ok' ? <p className="text-small">{t('storage.unavailable.note')}</p> : null}
+      {list.location_state === 'unavailable' ? (
+        <p className="text-small">{t('storage.unavailable.note')}</p>
+      ) : null}
       {list.last_error_code ? <p className="text-small text-danger">{t('storage.backup.failed')}</p> : null}
       {list.items.length === 0 ? (
         <p className="text-body text-text-muted">{t('storage.backup.empty')}</p>
@@ -142,7 +192,7 @@ function BackupList() {
               <span>
                 <bdi>
                   {t('storage.backup.item', {
-                    date: formatDate(item.created_at),
+                    date: formatWhen(item.created_at),
                     size: formatBytes(item.size_bytes),
                   })}
                 </bdi>
@@ -156,7 +206,7 @@ function BackupList() {
       )}
       {list.next_run_at ? (
         <p className="text-small text-text-muted">
-          {t('storage.backup.next', { time: formatDate(list.next_run_at) })}
+          {t('storage.backup.next', { time: formatWhen(list.next_run_at) })}
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-3">

@@ -9,7 +9,7 @@ import { ProgressLine } from '../../components/ProgressLine';
 import { useT } from '../../i18n';
 import { errorText } from '../../i18n/errors';
 import type { StringKey } from '../../i18n/strings';
-import { importReasonKey, useImportJobs, useLocalWorks } from './importJobs';
+import { importReasonKey, jobReasonKey, useImportJobs, useLocalWorks } from './importJobs';
 
 type FileType = 'cbz' | 'epub' | 'pdf';
 const TYPES: FileType[] = ['cbz', 'epub', 'pdf'];
@@ -31,6 +31,11 @@ interface Entry {
   job: FileJob | null;
   error: unknown;
 }
+
+const stemOf = (name: string): string => {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(0, dot) : name;
+};
 
 const typeOf = (name: string): FileType | null => {
   const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
@@ -173,7 +178,7 @@ export function ImportSection() {
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-col">
                   <span className="break-words font-medium">
-                    <bdi dir="ltr">{entry.file.name}</bdi>
+                    <bdi dir="auto">{stemOf(entry.file.name)}</bdi>
                   </span>
                   <span className="text-small text-text-muted">
                     {t(`import.type.${entry.type}` as StringKey)}
@@ -189,20 +194,22 @@ export function ImportSection() {
               </div>
               {entry.status === 'idle' ? (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <label className="flex flex-col gap-1 text-small font-medium">
-                    {t('import.file.direction')}
-                    <select
-                      className={selectClass}
-                      value={entry.direction}
-                      onChange={(e) => patch(entry.id, { direction: e.target.value as Direction })}
-                    >
-                      {DIRECTIONS.map((d) => (
-                        <option key={d} value={d}>
-                          {t(`import.direction.${d}` as StringKey)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  {entry.type !== 'epub' ? (
+                    <label className="flex flex-col gap-1 text-small font-medium">
+                      {t('import.file.direction')}
+                      <select
+                        className={selectClass}
+                        value={entry.direction}
+                        onChange={(e) => patch(entry.id, { direction: e.target.value as Direction })}
+                      >
+                        {DIRECTIONS.map((d) => (
+                          <option key={d} value={d}>
+                            {t(`import.direction.${d}` as StringKey)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
                   <label className="flex flex-col gap-1 text-small font-medium">
                     {t('import.file.language')}
                     <select
@@ -240,13 +247,12 @@ export function ImportSection() {
                 <div className="flex flex-col gap-2">
                   <p role="status" className="text-small">
                     {t('import.progress', {
-                      name: entry.file.name,
                       percent: formatPercent(entry.total ? entry.loaded / entry.total : 0),
                     })}
                   </p>
                   <ProgressLine
                     value={entry.total ? entry.loaded / entry.total : 0}
-                    label={entry.file.name}
+                    label={stemOf(entry.file.name)}
                   />
                   <Button
                     variant="quiet"
@@ -259,7 +265,16 @@ export function ImportSection() {
                 </div>
               ) : null}
               {entry.status === 'cancelled' ? (
-                <p className="text-small">{t('import.state.uploadCancelled')}</p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <p className="text-small text-text-muted">{t('import.state.uploadCancelled')}</p>
+                  <Button
+                    variant="quiet"
+                    size="sm"
+                    onClick={() => patch(entry.id, { status: 'idle', loaded: 0, error: null })}
+                  >
+                    {t('import.upload.again')}
+                  </Button>
+                </div>
               ) : null}
               {entry.status === 'failed' ? <Failure error={entry.error} /> : null}
               {entry.status === 'sent' && entry.job ? (
@@ -292,7 +307,7 @@ function JobLine({ job }: { job: FileJob }) {
     return (
       <p role="alert" className="text-small">
         <span className="font-medium">{t('import.state.failed')}</span>{' '}
-        {t(`import.reason.${importReasonKey(job.error_code)}` as StringKey)}
+        {t(`import.reason.${jobReasonKey(job)}` as StringKey)}
       </p>
     );
   const key =

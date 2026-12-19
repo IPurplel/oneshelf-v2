@@ -124,7 +124,7 @@ describe('ImportSection', () => {
     expect(within(items[0] as HTMLElement).getByLabelText('Language')).toHaveValue('en');
     expect(within(items[1] as HTMLElement).getByText('Book (EPUB)')).toBeInTheDocument();
     expect(within(items[1] as HTMLElement).getByLabelText('Language')).toHaveValue('ar');
-    expect(within(items[1] as HTMLElement).getByLabelText('Reading direction')).toHaveValue('rtl');
+    expect(within(items[1] as HTMLElement).queryByLabelText('Reading direction')).not.toBeInTheDocument();
   });
 
   it('ignores files that are not CBZ, EPUB or PDF', async () => {
@@ -150,9 +150,9 @@ describe('ImportSection', () => {
     expect(url.searchParams.get('language')).toBe('en');
     expect(url.searchParams.has('work_id')).toBe(false);
     xhr.upload.onprogress?.({ lengthComputable: true, loaded: 50, total: 100 });
-    const bar = await screen.findByRole('progressbar', { name: /Vagabond 01\.cbz/ });
+    const bar = await screen.findByRole('progressbar', { name: 'Vagabond 01' });
     expect(bar).toHaveAttribute('aria-valuenow', '50');
-    expect(screen.getByText(/Uploading .*Vagabond 01\.cbz.*: 50%/)).toBeInTheDocument();
+    expect(screen.getByText('Uploading: 50%')).toBeInTheDocument();
     activeJobs = [job({ state: 'running' })];
     xhr.finish(202, job());
     expect(await screen.findByText('Checking the file…')).toBeInTheDocument();
@@ -205,6 +205,103 @@ describe('ImportSection', () => {
     finishedJobs = [job({ state: 'failed', error_code: 'IMPORT_INVALID:no_images' })];
     (FakeXhr.all[0] as FakeXhr).finish(202, job());
     expect(await screen.findByText('The archive has no pages.', {}, { timeout: 4000 })).toBeInTheDocument();
+  });
+
+  it('a job failed with error_reason no_images shows its sentence', async () => {
+    mockApi(routes());
+    mount();
+    await pick(cbz());
+    await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    finishedJobs = [job({ state: 'failed', error_code: 'IMPORT_INVALID', error_reason: 'no_images' })];
+    (FakeXhr.all[0] as FakeXhr).finish(202, job());
+    expect(await screen.findByText('The archive has no pages.', {}, { timeout: 4000 })).toBeInTheDocument();
+  });
+
+  it('a job failed with an unknown reason token shows the generic sentence', async () => {
+    mockApi(routes());
+    mount();
+    await pick(cbz());
+    await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    finishedJobs = [job({ state: 'failed', error_code: 'IMPORT_INVALID', error_reason: 'brand_new_token' })];
+    (FakeXhr.all[0] as FakeXhr).finish(202, job());
+    expect(
+      await screen.findByText(
+        'The file is damaged, or is not a supported comic or book.',
+        {},
+        { timeout: 4000 },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/brand_new_token/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['type_mismatch', 'The file’s contents do not match its type.'],
+    ['incomplete_upload', 'The upload did not arrive in full. Try again.'],
+    ['drm', 'The file is protected by DRM and can’t be opened.'],
+    ['invalid_epub', 'This EPUB is damaged or not valid.'],
+    ['invalid_pdf', 'This PDF is damaged or not valid.'],
+    ['missing_pages', 'Some pages of the file are missing.'],
+    ['unreadable', 'The file couldn’t be read.'],
+    ['not_a_local_work', 'The work you chose is not in “My files”.'],
+    ['crashed', 'The check stopped unexpectedly. Try again.'],
+  ])('E54 %s shows its sentence', async (reason, sentence) => {
+    mockApi(routes());
+    mount();
+    await pick(cbz());
+    await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    (FakeXhr.all[0] as FakeXhr).finish(422, problem('IMPORT_INVALID', 422, { reason }));
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+  });
+
+  it('an Arabic file name is shown as its stem with dir=auto, and the progress line omits it', async () => {
+    mockApi(routes());
+    mount('ar');
+    await userEvent.upload(await screen.findByLabelText(/CBZ/), new File(['x'], 'هجوم العمالقة 3.cbz'));
+    const name = screen.getByText('هجوم العمالقة 3');
+    expect(name.closest('bdi')).toHaveAttribute('dir', 'auto');
+    await userEvent.click(screen.getByRole('button', { name: 'رفع' }));
+    const xhr = FakeXhr.all[0] as FakeXhr;
+    xhr.upload.onprogress?.({ lengthComputable: true, loaded: 30, total: 100 });
+    const status = await screen.findByRole('status');
+    expect(status.textContent).not.toContain('هجوم');
+    expect(status.textContent).toContain('30');
+  });
+
+  it('a cancelled entry can be uploaded again, quietly', async () => {
+    mockApi(routes());
+    mount();
+    await pick(cbz());
+    await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel upload' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Upload again' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    await vi.waitFor(() => expect(FakeXhr.all).toHaveLength(2));
+  });
+
+  it('hides the direction choice for an EPUB (the book decides) but not for a CBZ', async () => {
+    mockApi(routes());
+    mount();
+    await pick(new File(['x'], 'book.epub'), cbz());
+    const items = screen.getAllByRole('listitem');
+    expect(within(items[0] as HTMLElement).queryByLabelText('Reading direction')).not.toBeInTheDocument();
+    expect(within(items[1] as HTMLElement).getByLabelText('Reading direction')).toBeInTheDocument();
+  });
+
+  it('hides the add-to-a-work choice when the works list fails', async () => {
+    mockApi([
+      {
+        method: 'GET',
+        path: '/api/sources/local/search',
+        status: 422,
+        body: problem('VALIDATION_FAILED', 422),
+      },
+      { method: 'GET', path: '/api/files/jobs', body: { jobs: [], paused: false } },
+    ]);
+    mount();
+    await pick(cbz());
+    await vi.waitFor(() => expect(screen.getByLabelText('Language')).toBeInTheDocument());
+    expect(screen.queryByLabelText('Add to a work')).not.toBeInTheDocument();
   });
 
   it('IMPORT_TOO_LARGE is a sentence', async () => {

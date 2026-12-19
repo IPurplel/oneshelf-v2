@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { SourceInfo } from '../../api/types';
 import { member, mockApi, owner, renderWithProviders, sessionFor } from '../../test';
 import { axeViolations } from '../../test/axe';
 import { sources } from '../shelf/testdata';
@@ -156,5 +157,27 @@ describe('Sources: download policy (O-16)', () => {
     await screen.findByText('WEBTOON');
     expect(screen.queryByText(/Allow downloads/)).not.toBeInTheDocument();
     expect(api.calls.some((c) => c.path === '/api/settings/files')).toBe(false);
+  });
+});
+
+describe('Sources: the local source', () => {
+  const local: SourceInfo = {
+    ...webtoon,
+    id: 'local',
+    name: 'ملفاتي · My files',
+    attribution: 'Imported files',
+    access_levels: [],
+    downloads: 'off',
+  };
+  it('reads ملفاتي only in Arabic, and My files only in English', async () => {
+    mockApi(base([local]));
+    const ar = mount(owner, 'ar');
+    expect(await screen.findByRole('heading', { name: 'ملفاتي' })).toBeInTheDocument();
+    expect(screen.queryByText(/My files|Imported files/)).not.toBeInTheDocument();
+    ar.unmount();
+    mockApi(base([local]));
+    mount(owner, 'en');
+    expect(await screen.findByRole('heading', { name: 'My files' })).toBeInTheDocument();
+    expect(screen.queryByText(/ملفاتي/)).not.toBeInTheDocument();
   });
 });
