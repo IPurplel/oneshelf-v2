@@ -59,14 +59,14 @@ export function pagedDirection(pref: 'auto' | 'ltr' | 'rtl', work: Direction): P
   return work === 'rtl' ? 'rtl' : 'ltr';
 }
 
-/** The stored default `vertical` would turn every manga into a strip, so it only applies to vertical works. */
-export function resolveMode(pref: 'vertical' | 'paged', work: Direction): ViewMode {
-  if (pref === 'paged') return 'paged';
-  return work === 'vertical' ? 'strip' : 'paged';
+/** `auto` (the stored default) opens vertical works as a strip and everything else as pages; explicit wins. */
+export function resolveMode(pref: 'auto' | 'vertical' | 'paged', work: Direction): ViewMode {
+  if (pref === 'auto') return work === 'vertical' ? 'strip' : 'paged';
+  return pref === 'vertical' ? 'strip' : 'paged';
 }
 
-/** `width` is the stored default; PDFs and wide screens read better as whole pages (DESIGN §11). */
-export function resolveFit(pref: FitMode, ctx: { pdf: boolean; wide: boolean }): FitMode {
-  if (pref === 'width' && (ctx.pdf || ctx.wide)) return 'height';
+/** `auto` is the stored default: PDFs and wide screens read better as whole pages (DESIGN §11). */
+export function resolveFit(pref: FitMode | 'auto', ctx: { pdf: boolean; wide: boolean }): FitMode {
+  if (pref === 'auto') return ctx.pdf || ctx.wide ? 'height' : 'width';
   return pref;
 }

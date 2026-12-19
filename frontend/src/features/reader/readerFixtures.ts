@@ -74,7 +74,7 @@ export function progress(over: Partial<Progress> = {}): Progress {
 
 export const settings = (over: Record<string, unknown> = {}) => ({
   content_languages: ['ar', 'en'],
-  reader_pages: { mode: 'paged', direction: 'auto', fit: 'width' },
+  reader_pages: { mode: 'paged', direction: 'auto', fit: 'auto' },
   reader_book: { theme: 'light', font: 'serif', font_scale: 1, line_height: 1.6 },
   content_filter: { mangadex: ['safe', 'suggestive'] },
   ...over,

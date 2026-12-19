@@ -79,15 +79,24 @@ describe('pagedDirection', () => {
 });
 
 describe('resolveMode and resolveFit', () => {
-  it('a vertical work opens as a strip, a manga work as pages even with the default preference', () => {
-    expect(resolveMode('vertical', 'vertical')).toBe('strip');
-    expect(resolveMode('vertical', 'rtl')).toBe('paged');
+  it("'auto' opens a vertical work as a strip and anything else as pages", () => {
+    expect(resolveMode('auto', 'vertical')).toBe('strip');
+    expect(resolveMode('auto', 'rtl')).toBe('paged');
+    expect(resolveMode('auto', 'ltr')).toBe('paged');
+  });
+  it('an explicit mode is respected whatever the work is', () => {
+    expect(resolveMode('vertical', 'rtl')).toBe('strip');
+    expect(resolveMode('vertical', 'ltr')).toBe('strip');
     expect(resolveMode('paged', 'vertical')).toBe('paged');
   });
-  it('whole page by default for PDF and wide screens, width on phones', () => {
-    expect(resolveFit('width', { pdf: true, wide: false })).toBe('height');
-    expect(resolveFit('width', { pdf: false, wide: true })).toBe('height');
-    expect(resolveFit('width', { pdf: false, wide: false })).toBe('width');
+  it("'auto' fit is the whole page for PDF and wide screens, width on phones", () => {
+    expect(resolveFit('auto', { pdf: true, wide: false })).toBe('height');
+    expect(resolveFit('auto', { pdf: false, wide: true })).toBe('height');
+    expect(resolveFit('auto', { pdf: false, wide: false })).toBe('width');
+  });
+  it('an explicit fit is respected, including width on a PDF or a wide screen', () => {
+    expect(resolveFit('width', { pdf: true, wide: true })).toBe('width');
+    expect(resolveFit('height', { pdf: false, wide: false })).toBe('height');
     expect(resolveFit('original', { pdf: true, wide: true })).toBe('original');
   });
 });

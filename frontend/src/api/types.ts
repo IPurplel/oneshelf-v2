@@ -112,9 +112,9 @@ export interface ContentFilter {
 export interface ProfileSettings {
   content_languages: string[];
   reader_pages: {
-    mode: 'vertical' | 'paged';
+    mode: 'auto' | 'vertical' | 'paged';
     direction: 'auto' | 'ltr' | 'rtl';
-    fit: 'width' | 'height' | 'original';
+    fit: 'auto' | 'width' | 'height' | 'original';
   };
   reader_book: {
     theme: 'light' | 'sepia' | 'dark';

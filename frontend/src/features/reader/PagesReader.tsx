@@ -29,7 +29,7 @@ import { useProgressSync } from './useProgressSync';
 import { useReaderSettings } from './useReaderSettings';
 
 type Pages = ProfileSettings['reader_pages'];
-const DEFAULT_PAGES: Pages = { mode: 'vertical', direction: 'auto', fit: 'width' };
+const DEFAULT_PAGES: Pages = { mode: 'auto', direction: 'auto', fit: 'auto' };
 const FALLBACK_ASPECT = 2 / 3;
 
 function restoredIndex(progress: Progress | null | undefined, count: number): number {
@@ -91,7 +91,7 @@ function PagesViewer({ ctx, list, stored, patch, sync }: ViewerProps) {
       : 'paged'
     : resolveMode(base.mode, ctx.reading_direction);
   const pagedDir = pagedDirection(local.direction ?? base.direction, ctx.reading_direction);
-  const fit: FitMode = local.fit ?? resolveFit(base.fit, { pdf, wide });
+  const fit: FitMode = resolveFit(local.fit ?? base.fit, { pdf, wide });
   const layoutDir = mode === 'strip' ? uiDir : pagedDir;
 
   const [index, setIndex] = useState(() => restoredIndex(sync.initial, count));
