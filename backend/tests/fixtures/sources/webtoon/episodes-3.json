@@ -1,0 +1,17 @@
+{
+ "result": {
+  "episodeList": [
+   {
+    "episodeNo": 648,
+    "thumbnail": "/x.jpg",
+    "episodeTitle": "[Season 3] Ep. 230",
+    "viewerLink": "/en/fantasy/tower-of-god/ep-648/viewer?title_no=95&episode_no=648",
+    "exposureDateMillis": 1404176400648,
+    "displayUp": false,
+    "hasBgm": false
+   }
+  ],
+  "nextCursor": 90
+ },
+ "success": true
+}

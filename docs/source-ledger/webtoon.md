@@ -1,9 +1,9 @@
 # WEBTOON ledger
 
-Status: **draft (phase-2 lead, 2026-12-19). Not implemented.** Robots and terms were read from the cloud with
+Status: **P2-1 built 2026-12-19 for access `link` and `catalog` (offline, fixtures); `read` NOT built (O-11 = link-out). Home-server step 0 (V-1) not yet run.** Robots and terms were read from the cloud with
 WebFetch (summaries and short quotes, not the exact files; the shell proxy refuses every WEBTOON host). P2-1
 step 0 (V-1) re-fetches everything on the home server with the OneShelf UA and replaces this section's
-"cloud" facts with the exact files. Owner decision **O-11** (access level) is open.
+"cloud" facts with the exact files. Owner decision **O-11**: decided link-out by default (provisional).
 
 ## 1. Identity and hosts
 - Source id `webtoon`, module `backend/oneshelf/sources/webtoon.py`, homepage `https://www.webtoons.com/`.
@@ -80,10 +80,31 @@ Nothing in v2 yet. v1 (2026-09-20, live): work (title, cover), catalogue (>300 e
 reading order, season/episode numbering, v1 issues I-21/I-22), reader (images from `img._images@data-url`, no
 browser needed). v1 had no runtime robots check.
 
-## 6a. Fixture provenance (planned)
+## 6a. Fixture provenance
 `backend/tests/fixtures/sources/webtoon/`: `list.html`, `viewer.html`, `episodes.json` copied unchanged from
 `OneShelf-Adapters/adapters/official/oneshelf.webtoon/tests/fixtures/` (captures of Tower of God, 2026-09);
-step-0 captures (one locked episode entry, robots files) added by P2-1 with dates.
+`list.html`, `viewer.html` (kept for a future `read`; unused now), `episodes.json` are v1 captures (2026-09). Synthetic,
+hand-written files (not live captures): `episodes-2.json` (second page; episode 647 carries `isFree: false`, a
+**guessed** locked marker), `episodes-3.json`, `episodes-empty.json`, and the three `robots-*.txt` (trimmed from
+the cloud reading in section 2). Step 0 replaces the guesses with real captures.
+
+## 6b. As built (P2-1)
+- Work key `{lang}:{titleNo}`. `resolve_url` accepts `www.`/`m.webtoons.com` list and viewer URLs and remembers the
+  pasted series path (in memory, bounded). Without a pasted URL `get_work` uses `/{lang}/episodeList?titleNo={n}`
+  (v1's form; its redirect is **unverified**, V-1). `&page=` is never sent.
+- `link`: one external `one_shot` unit "series", no request. `catalog`/`read`: episode API, cursor from
+  `result.nextCursor` (first cursor `0`), all units `external`; robots-disallowed `/api/` falls back to the link unit.
+- `read` behaves as `catalog` (`_READ_BUILT = False`); `page_descriptor`/`fetch_page` raise `capability`.
+- Locked marker is provisional: `isFree == false` or a true `isLocked`/`locked`/`fastPass`/`dailyPass`/`paid`.
+
+## 6c. Home-server checklist (V-1, step 0; run `ONESHELF_LIVE=1 uv run pytest -m live tests/live/test_live_webtoon.py -s`)
+0. Fetch exact robots.txt of `www.`, `m.webtoons.com` and the image hosts; replace section 2's cloud facts.
+1. Verdicts for the five URLs the live test checks (series list, `&page=1`, search, episode API, viewer).
+2. Series page via the pasted path and via `/{lang}/episodeList?titleNo=`: which works, what og/h1 it carries.
+3. First two episode-API pages: confirm `result.nextCursor` is numeric and the first cursor `0` is accepted; record
+   the field that marks Fast Pass / Daily Pass / locked episodes and fix `_locked` and `episodes-2.json`.
+4. An age-gated series, signed out: record the response and fix the age-gate marker in `get_work`.
+5. Cover host seen on a series page is in `WEBTOON_HOSTS`; the Referer need on covers.
 
 ## 7. Live bench numbers
 P2-8: S-1b (only at access `read`), episode-list timings.

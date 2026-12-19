@@ -1,0 +1,3 @@
+User-agent: *
+Disallow: /favorite
+Disallow: /member/login
