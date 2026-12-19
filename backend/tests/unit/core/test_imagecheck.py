@@ -99,3 +99,18 @@ def test_full_decode_ok_off_hot_path(tmp_path: Path) -> None:
     assert full_decode_ok(FX / "valid.png")
     assert not full_decode_ok(FX / "truncated.jpg")
     assert not full_decode_ok(tmp_path / "missing")
+
+
+def test_check_image_does_not_touch_global_warning_state(monkeypatch: pytest.MonkeyPatch) -> None:
+    """warnings.catch_warnings is not thread-safe; the hot path must not use it."""
+    import types
+
+    from oneshelf.core import imagecheck
+
+    # the module sees a `warnings` with no catch_warnings: any use raises AttributeError
+    monkeypatch.setattr(imagecheck, "warnings", types.SimpleNamespace())
+    assert check_image(rd("valid.png"), max_bytes=MAX).media_type == "image/png"
+    with pytest.raises(SourceError) as e:
+        check_image(rd("bomb.png"), max_bytes=MAX)
+    assert e.value.code == "too_large"
+

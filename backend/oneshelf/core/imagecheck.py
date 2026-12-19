@@ -14,6 +14,9 @@ from oneshelf.settings import defaults
 from oneshelf.sources.base import SourceError
 
 Image.MAX_IMAGE_PIXELS = defaults.IMAGE_MAX_PIXELS
+# warnings.catch_warnings() is not thread-safe (checks run in the threadpool): silence once, globally. The
+# explicit width/height/pixel cap below is what enforces the limit.
+warnings.filterwarnings("ignore", category=Image.DecompressionBombWarning)
 
 _FORMAT_FOR = {"JPEG": "image/jpeg", "PNG": "image/png", "GIF": "image/gif", "WEBP": "image/webp"}
 
@@ -56,12 +59,10 @@ def check_image(data: bytes, *, max_bytes: int) -> ImageInfo:
     if fmt is None:
         raise SourceError("parse_error", "not a JPEG, PNG, GIF or WebP image")
     try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", Image.DecompressionBombWarning)
-            img = Image.open(BytesIO(data))
-            width, height = img.size
-            actual = img.format
-    except (Image.DecompressionBombError, Image.DecompressionBombWarning) as e:
+        img = Image.open(BytesIO(data))
+        width, height = img.size
+        actual = img.format
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning) as e:  # warning only if a filter raises it
         raise SourceError("too_large", "image dimensions over the pixel cap") from e
     except Exception as e:  # noqa: BLE001  (Pillow raises many types on malformed headers)
         raise SourceError("parse_error", "unreadable image header") from e

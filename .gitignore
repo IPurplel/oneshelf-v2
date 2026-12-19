@@ -4,7 +4,8 @@
 *.db
 *.db-wal
 *.db-shm
-data/
+/data/
+/backend/data/
 # python
 __pycache__/
 *.pyc
