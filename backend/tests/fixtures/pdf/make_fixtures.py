@@ -176,9 +176,9 @@ def js_and_form(with_js: bool) -> bytes:
 
 
 def expensive() -> bytes:
-    """One page of ~40k wide stroked Bezier curves with a dash pattern: slow to rasterise (timeout test)."""
+    """One page of ~6k wide stroked Bezier curves with a dash pattern: slow to rasterise (timeout test)."""
     parts = ["0.3 w [1 1] 0 d 1 J"]
-    for i in range(40000):
+    for i in range(6000):
         x = (i * 37) % 600
         y = (i * 91) % 780
         parts.append(f"{x} {y} m {x + 300} {y + 400} {x - 250} {y + 500} {(x * 7) % 612} {(y * 3) % 792} c S")
