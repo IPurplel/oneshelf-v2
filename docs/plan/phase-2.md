@@ -121,16 +121,22 @@ that path is part of phase-1 O-9, still unverified).
 
 ## 2. Owner decisions and verification items
 
-Owner decisions (plain terms; the lead asks, the answer is recorded in ARCHITECTURE §15 and the ledger):
+Owner decisions (plain terms; recorded in ARCHITECTURE §15.1 and the ledger). **Decided 2026-12-19, provisional,
+owner may change** (the owner delegated these to the lead): **O-11** WEBTOON = link-out only · **O-12** Tapas =
+link-out only · **O-13** Safahat EPUB read in OneShelf only if a plain GET with no cookie or account returns it,
+else link-out · **O-14** Standard Ebooks = public website, no stored credentials · **O-15** arXiv: if
+`export.arxiv.org` robots disallows `/api`, paste a link or id only · **O-8** owner-set hidden sources per profile:
+yes. The table below keeps the original question and recommendation; the "Default until answered" column is now
+the **decided** value.
 
 | # | Question for the owner | Recommendation | Default until answered |
 |---|---|---|---|
-| **O-11** | WEBTOON's terms forbid "unauthorized crawling, scraping or harvesting". Robots allows the pages we would need. How far should OneShelf go? **link**: paste a series URL → OneShelf shows the title/cover and an "open on WEBTOON" button. **catalog**: also lists the episodes (from WEBTOON's own episode API), each opening on webtoons.com. **read**: also shows the free episodes' images inside OneShelf (proxied and cached). | **link** — reading in-app means copying their images, which the terms forbid; WEBTOON has a free official site and app | `link` |
-| **O-12** | Same question for Tapas. Its terms ban automated tools "including … offline readers" and allow copying only to search engines, "not caches or archives". | **link** (same reasons) | `link` |
-| **O-13** | Safahat's book pages now say "sign in to start the download", while the EPUB link itself is a plain public URL and the FAQ says every book may be downloaded free for personal reading. If a plain GET (no cookie, no account) returns the EPUB, may OneShelf download it to read it? | **yes, if** the home-server check (V-3) shows the file answers without any cookie; if it needs an account, no (book stays "open on Safahat") | "open on Safahat" |
-| **O-14** | Standard Ebooks' catalogue feed (used by v1) is now for paying Patrons Circle members. Use the public website instead (search page, book page, the book's EPUB link — what a visitor's browser loads), or give OneShelf your patron email for the feed? | **public website**, user-initiated only, no credentials stored; robots allows it for ordinary agents | website |
-| **O-15** | Only if `export.arxiv.org/robots.txt` forbids `/api` for us (V-4): arXiv search would be impossible without breaking our robots rule (arXiv's docs designate that host for programs, but robots wins). Accept "paste an arXiv link or id" only? | **yes** — never call the API against robots; ask arXiv only if search is important to you | reduced (no search) |
-| **O-8** (phase 1, still open) | Five more unrated sources join (WEBTOON/Tapas comics included). Add an owner-set list of hidden sources per profile? | **yes** (one setting, owner-only, like the content filter) | every profile sees every source |
+| **O-11** | WEBTOON's terms forbid "unauthorized crawling, scraping or harvesting". Robots allows the pages we would need. How far should OneShelf go? **link**: paste a series URL → OneShelf shows the title/cover and an "open on WEBTOON" button. **catalog**: also lists the episodes (from WEBTOON's own episode API), each opening on webtoons.com. **read**: also shows the free episodes' images inside OneShelf (proxied and cached). | **link** — reading in-app means copying their images, which the terms forbid; WEBTOON has a free official site and app | `link` (decided) |
+| **O-12** | Same question for Tapas. Its terms ban automated tools "including … offline readers" and allow copying only to search engines, "not caches or archives". | **link** (same reasons) | `link` (decided) |
+| **O-13** | Safahat's book pages now say "sign in to start the download", while the EPUB link itself is a plain public URL and the FAQ says every book may be downloaded free for personal reading. If a plain GET (no cookie, no account) returns the EPUB, may OneShelf download it to read it? | **yes, if** the home-server check (V-3) shows the file answers without any cookie; if it needs an account, no (book stays "open on Safahat") | "open on Safahat" (decided; EPUB only if V-3 shows a plain GET works) |
+| **O-14** | Standard Ebooks' catalogue feed (used by v1) is now for paying Patrons Circle members. Use the public website instead (search page, book page, the book's EPUB link — what a visitor's browser loads), or give OneShelf your patron email for the feed? | **public website**, user-initiated only, no credentials stored; robots allows it for ordinary agents | website (decided) |
+| **O-15** | Only if `export.arxiv.org/robots.txt` forbids `/api` for us (V-4): arXiv search would be impossible without breaking our robots rule (arXiv's docs designate that host for programs, but robots wins). Accept "paste an arXiv link or id" only? | **yes** — never call the API against robots; ask arXiv only if search is important to you | reduced (no search) (decided, only if V-4 finds `/api` disallowed) |
+| **O-8** (phase 1) | Five more unrated sources join (WEBTOON/Tapas comics included). Add an owner-set list of hidden sources per profile? | **yes** (one setting, owner-only, like the content filter) | **decided: yes** (E45, §4.3); contract in P2-0, backend P2-6, UI P2-7 |
 
 The access level of WEBTOON and Tapas is an owner-only **source setting** (`access`, E19), so the owner can
 change it later without a code change; `defaults.SOURCE_DEFAULT_SETTINGS` carries the recorded answer. Code for
@@ -153,13 +159,13 @@ Verification items (home server, step 0 of the named package; results in the led
 
 | Package | Owns |
 |---|---|
-| P2-0 (lead) | `backend/oneshelf/settings/defaults.py`; `oneshelf/sources/{base,access,fake,registry}.py`; `oneshelf/sources/{webtoon,tapas,safahat,arxiv,standardebooks}.py` **stubs** (replaced by their owners); `oneshelf/api/schemas.py`; `oneshelf/db/migrations/0003_track_preferences.sql`; `oneshelf/library/catalog.py` (URL-paste change only, then handed to P2-6); `oneshelf/core/errors.py` (if a code is added); `tests/unit/sources/test_access.py`; `tests/unit/test_profile_scoping.py` (adds the new table); `tests/unit/db/test_migration_0003.py`; `tests/integration/test_url_paste.py`; `frontend/src/api/{types,keys}.ts`; `docs/ARCHITECTURE.md` (§6 rows, new §7.4, §15); `docs/source-ledger.md` |
+| P2-0 (lead) | `backend/oneshelf/settings/defaults.py`; `oneshelf/sources/{governor,html,registry_core}.py` (caps for the five sources; `build_host_classes` accepts a per-class `hosts`; shared `StubAdapter`); `oneshelf/profiles/settings_repo.py` (`get_hidden_sources`); `oneshelf/sources/{mangadex,noorbook,threeasq}.py` and `gutenberg/adapter.py` (a `latest` that raises `capability` — 3asq's real one is P2-6) ; `oneshelf/sources/{base,access,fake,registry}.py`; `oneshelf/sources/{webtoon,tapas,safahat,arxiv,standardebooks}.py` **stubs** (replaced by their owners); `oneshelf/api/schemas.py`; `oneshelf/db/migrations/0003_track_preferences.sql`; `oneshelf/library/catalog.py` (URL-paste change only, then handed to P2-6); `oneshelf/core/errors.py` (if a code is added); `tests/unit/sources/{test_access,test_phase2_contracts}.py`; `tests/unit/profiles/test_hidden_sources.py`; `frontend/src/api/keys.test.ts`; `tests/unit/test_profile_scoping.py` (adds the new table); `tests/unit/db/test_migration_0003.py`; `tests/integration/test_url_paste.py`; `frontend/src/api/{types,keys}.ts`; `docs/ARCHITECTURE.md` (§6 rows, new §7.4, §15); `docs/source-ledger.md` |
 | P2-1 | `oneshelf/sources/webtoon.py`; `tests/unit/sources/test_webtoon.py`; `tests/integration/test_webtoon_api.py`; `tests/fixtures/sources/webtoon/**`; `tests/live/test_live_webtoon.py`; `docs/source-ledger/webtoon.md` |
 | P2-2 | `oneshelf/sources/tapas.py`; `tests/unit/sources/test_tapas.py`; `tests/integration/test_tapas_api.py`; `tests/fixtures/sources/tapas/**`; `tests/live/test_live_tapas.py`; `docs/source-ledger/tapas.md` |
 | P2-3 | `oneshelf/sources/safahat.py`; `tests/unit/sources/test_safahat.py`; `tests/integration/test_safahat_api.py`; `tests/fixtures/sources/safahat/**`; `tests/live/test_live_safahat.py`; `docs/source-ledger/safahat.md` |
 | P2-4 | `oneshelf/sources/arxiv.py`; `tests/unit/sources/test_arxiv.py`; `tests/integration/test_arxiv_api.py`; `tests/fixtures/sources/arxiv/**`; `tests/live/test_live_arxiv.py`; `docs/source-ledger/arxiv.md` |
 | P2-5 | `oneshelf/sources/standardebooks.py`; `tests/unit/sources/test_standardebooks.py`; `tests/integration/test_standardebooks_api.py`; `tests/fixtures/sources/standardebooks/**`; `tests/live/test_live_standardebooks.py`; `docs/source-ledger/standardebooks.md` |
-| P2-6 | `oneshelf/library/{catalog,catalog_write,track_prefs_repo,track_prefs,latest}.py`; `oneshelf/api/{sources,works}.py`; `oneshelf/reader/{navigation,service}.py`; `oneshelf/sources/{threeasq,robots}.py`; `oneshelf/app.py` (lifespan shutdown line only); `tests/unit/library/test_{track_prefs,latest}.py`; `tests/unit/reader/test_navigation_prefs.py`; `tests/unit/sources/{test_threeasq_latest,test_robots_redirects}.py`; `tests/integration/test_{track_prefs_api,latest_api,access_change}.py`; `tests/integration/reader/test_open_semantics.py`; `docs/source-ledger/3asq.md` (latest section) |
+| P2-6 | `oneshelf/library/{catalog,catalog_write,track_prefs_repo,track_prefs,latest,shelf_repo}.py`; `oneshelf/api/{profiles,shelf,progress}.py` and `oneshelf/profiles/service.py` (E45 and hidden-source filtering only); `oneshelf/progress/**` (hidden-source filter on "Continue reading" only); `tests/integration/test_hidden_sources_api.py`; `oneshelf/api/{sources,works}.py`; `oneshelf/reader/{navigation,service}.py`; `oneshelf/sources/{threeasq,robots}.py`; `oneshelf/app.py` (lifespan shutdown line only); `tests/unit/library/test_{track_prefs,latest}.py`; `tests/unit/reader/test_navigation_prefs.py`; `tests/unit/sources/{test_threeasq_latest,test_robots_redirects}.py`; `tests/integration/test_{track_prefs_api,latest_api,access_change}.py`; `tests/integration/reader/test_open_semantics.py`; `docs/source-ledger/3asq.md` (latest section) |
 | P2-7 | `src/features/{home,work,search,settings}/**`; `src/features/shelf/WorkTile.tsx`; `src/features/reader/settings/**` (text-size display only, LATER 12); `src/i18n/strings/{home,work,search,settings,reader}.ts`; `docs/design-review/phase-2/**` |
 | P2-8 | `backend/scripts/bench_open.py` (new `--source` values); `README.md` (sources section); `docs/ROADMAP.md` (phase-2 exit tick); `tests/integration/test_phase2_speed.py`; integration fixes anywhere, each named in the PR |
 
@@ -221,6 +227,12 @@ TARGET_BOOK_FILE_OVERHEAD_S = 1.0                         # S-8: first EPUB spin
 TARGET_SEARCH_FIRST_ANSWER_S = 3.0; TARGET_SEARCH_FIRST_ANSWER_ARXIV_S = 4.0   # S-9 medians, live
 ```
 
+**As built in P2-0** (differences from the listing above; the code in `defaults.py` is authoritative): the class
+tables are plain dicts with a per-class `"hosts"` key (`html.build_host_classes` honours it; WEBTOON, Tapas,
+Safahat and arXiv put classes on different hosts); `governor._CAPS` gained the five sources so a declared budget
+above the defaults is a startup error; added `LATEST_MAX_PAGE = 10` (E43 `page` bound) and `HIDDEN_SOURCES_MAX = 32`;
+`SOURCE_ACCESS_LEVELS` is mirrored by the `AccessLevel` literal (a test keeps them equal).
+
 ### 4.2 `sources/base.py` and `sources/access.py`
 
 - `Capability` gains `"latest"`; `SourceAdapter` gains
@@ -261,6 +273,14 @@ TARGET_SEARCH_FIRST_ANSWER_S = 3.0; TARGET_SEARCH_FIRST_ANSWER_ARXIV_S = 4.0   #
 - **E20 change** (P2-0, in `library/catalog.py`): an `https` URL query is resolved for every source with the
   `work` capability, with or without `search`; a non-URL query on a source without `search` stays
   `CAPABILITY_UNAVAILABLE`.
+- **E45** `GET/PUT /api/profiles/{id}/hidden-sources` — owner (`require_owner`), O-8. `HiddenSources
+  {source_ids: string[]}` (≤ `HIDDEN_SOURCES_MAX`, each 1–40 chars, deduplicated, order kept); unknown ids → 422;
+  the profile must exist (404). Stored as profile setting `hidden_sources` (`profile_settings`, **no migration**);
+  read side `settings_repo.get_hidden_sources(conn, profile_id) -> frozenset[str]` is already in P2-0. A profile
+  with a source hidden: E18 omits it; E20/E22/E25/E26/E43 and the reader entry points of its works answer 404
+  (like the content filter, §4.5); shelf and "Continue reading" hide its works (never deleted). **P2-6** implements
+  the endpoint, the service and the filtering in `catalog`/`works`/`shelf`/`progress` queries; **P2-7** the owner UI
+  (a per-profile "hidden sources" list in Settings → Profiles) and the key `keys.hiddenSources(profileId)`.
 - **E19**: changing `settings.access` validates via `configure()`, clears that source's search/latest cache and
   marks its tracks stale (P2-6), so E26 refreshes units to the new availability.
 - No new error code.
@@ -281,7 +301,9 @@ Per-profile table: added to the per-profile list checked by `tests/unit/test_pro
 ### 4.5 Frontend contract (`types.ts`, `keys.ts`)
 
 `AccessLevel`, `TrackPreferences`, `TrackPreferencesWrite`; `SourceInfo.access_levels`; `Capability` + `"latest"`.
-Keys: `keys.sources.latest(sourceId, page)`, `keys.tracks.preferences(trackId)`. Invalidation: PUT E44 →
+Keys: `keys.sources.latest(sourceId, page)` (`['sources', id, 'latest', page]`; `keys.sources` stays the phase-1
+array and `keys.sources.all` its alias), `keys.tracks.preferences(trackId)`, `keys.tracks.units`, `keys.hiddenSources(profileId)`;
+types `HiddenSources`. Invalidation: PUT E44 →
 `preferences(trackId)` and `units(trackId)`; E19 → `sources.all` and every `sources.latest`/`search` key of that id.
 
 ### 4.6 P2-0 acceptance tests
@@ -323,9 +345,11 @@ and prefetch). Selectable text stays deferred; revisit only if the owner asks fo
 **Skills & references:** TDD, verification, code review. API-PROVIDER-001 (adapter interface), API-PROVIDER-003
 (capability registry and fallback), API-EVOL-001 (additive changes), DB-MIGRATION-001.
 
-- [ ] Write the §4.6 tests (fail), then §4.1–§4.5, then the URL-paste change in `catalog.search`; run the full
+- [x] Write the §4.6 tests (fail), then §4.1–§4.5, then the URL-paste change in `catalog.search`; run the full
   backend and frontend command sets; commit `feat(contracts): phase-2 sources, latest, track preferences`.
-- [ ] ARCHITECTURE and `docs/source-ledger.md` updates; commit `docs: phase-2 contracts`.
+- [x] ARCHITECTURE and `docs/source-ledger.md` updates; commit `docs: phase-2 contracts`.
+- Done 2026-12-19 on `phase-2`. The E43/E44/E45 **routes** are not in P2-0 (schemas, types, keys only); P2-6 adds
+  them. Skipped from the listing: nothing; added: O-8 contract (E45), `latest` stubs on the phase-1 adapters.
 
 ### P2-1 — WEBTOON (`sources/webtoon.py`)
 
@@ -557,7 +581,10 @@ DISC-MANGA-005 (MangaDex browse lists). No reference ID exists for scanlation-gr
    policy; a cross-origin hop applies the *target* file to the target origin only, the original origin is
    treated as 404 (allow-all per RFC 9309 §2.3.1.2 only when the redirect stays on the same origin; otherwise
    disallow-all, the stricter reading) — test both.
-7. **LATER 10:** `CatalogService.close()` stops its threads; called in the lifespan shutdown (`app.py`, one line).
+7. **Hidden sources (O-8, E45).** `GET/PUT /profiles/{id}/hidden-sources` (owner) and the filtering described in
+   §4.3; `test_hidden_sources_api.py`: a hidden source is absent from E18, E20/E43 → 404, its works vanish from the
+   shelf and come back when unhidden; another profile is unaffected; a member cannot PUT (403); unknown id → 422.
+8. **LATER 10:** `CatalogService.close()` stops its threads; called in the lifespan shutdown (`app.py`, one line).
 
 **Acceptance tests:** `test_track_prefs.py` (validation, ordering, dedupe); `test_track_prefs_api.py` (GET
 default `[]` with groups from fake-manga — "Group A", "Group B"; PUT round-trip; another profile sees `[]`; a
@@ -592,7 +619,9 @@ horizontal row: never the only way to reach content), UX-ERROR-002, LIB-UX-001 (
    read in OneShelf) with one sentence each, saved via E19; members see the level read-only.
 5. **LATER 4:** clear the work-page warm-up set wherever `queryClient.clear()` runs (profile switch).
    **LATER 12:** shelf tile titles in body size with a 2-line clamp; EPUB text size shown as a percentage.
-6. Strings in `home/work/search/settings/reader.ts` (en + ar). Screenshots per DESIGN.md §14 (390×844 and
+6. **Hidden sources (O-8):** owner-only control per profile in Settings → Profiles (multi-select of sources,
+   saved via E45, key `keys.hiddenSources`); test "owner hides a source for a profile and E45 is called".
+7. Strings in `home/work/search/settings/reader.ts` (en + ar). Screenshots per DESIGN.md §14 (390×844 and
    1440×900, Arabic/light and English/dark) of Home with the row, the work screen with duplicates, the sources
    settings, under `docs/design-review/phase-2/`.
 

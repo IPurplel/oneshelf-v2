@@ -314,6 +314,23 @@ Tailscale (device-level identity) first; passkey sessions only if the owner late
   profile is open owner decision **O-8** (§15). The UI says so next to the filter instead of implying
   protection it does not give. Raw media URLs (E30–E34, E28 covers) are not re-checked: their
   ids are only learned through the entry points above (§4.3).
+- **`hidden_by_filter` is not a keyword-search count** (review LATER 5, phase 2). For MangaDex keyword search the
+  rating filter is sent upstream (`contentRating[]`), so the response normally has nothing left to drop and
+  `hidden_by_filter` is about 0; the UI shows the "N results hidden by your filter" note only where the server
+  re-checks locally: a pasted work URL (E20) and any source whose results are filtered after the fact. Do not
+  read a 0 as "the filter did nothing".
+- **Changing a filter and units already in memory** (review LATER 11, phase 2). The filter is checked at the entry
+  points listed above; a reader context or page list a profile already holds (`unit_memo`, the browser's open
+  reader) is not re-evaluated until it is requested again through an entry point. This is allowed: raw media URLs
+  are not re-checked (§4.3), and the next E22/E23/E26/E29 call applies the new filter (404).
+- **Hidden sources (owner decision O-8, phase 2).** The owner can hide whole sources from one profile (the way to
+  keep unrated sources such as 3asq, Noor Book, WEBTOON or Tapas away from a child profile). Stored as the
+  per-profile setting `hidden_sources` = `{"source_ids": [...]}` (`profile_settings`, no migration), read with
+  `settings_repo.get_hidden_sources` (an unreadable row hides nothing: there is no safe default), written only by
+  the owner through E45. For a profile that has a source hidden: E18 omits it, E20/E43 and every entry point of
+  that source answer `404 NOT_FOUND` (like a work outside the content filter), the shelf and "Continue reading"
+  hide its works (hidden, never deleted; unhiding brings them back). Implemented in P2-6 (backend) and P2-7
+  (settings UI); contract added by P2-0.
 - The shared catalogue stays complete: the MangaDex chapter feed is fetched with all four ratings, because
   the filter decides which *works* a profile sees, not which chapters exist.
 
@@ -573,8 +590,11 @@ SQL or hostnames in responses `[API-ERROR-007]`.
 | `GET/PUT/DELETE /api/session` | any | current profile (or the profile awaiting its PIN); choose profile (`pin` required for the owner); back to picker |
 | `GET/PATCH /api/me` · `GET/PATCH /api/me/settings` | profile | own name/avatar/colour/language; own preferences (content filter visible, not writable) |
 | `PUT /api/me/pin` | owner | change the owner PIN (needs the current PIN) |
-| `GET /api/sources` · `PATCH /api/sources/{id}` | profile · owner | list sources; enable/configure |
+| `GET /api/sources` · `PATCH /api/sources/{id}` | profile · owner | list sources (with `access_levels`, §7.4); enable/configure (E19; `settings.access` for WEBTOON/Tapas, §7.4) |
 | `GET /api/sources/{id}/search?q=&page=` | profile | one source's search page, filtered by the caller's content filter; a pasted work URL of that source resolves to that one work; repeated queries are served from a 10-minute in-memory cache |
+| `GET /api/sources/{id}/latest?page=` | profile | **E43 (phase 2)** a source's own "latest" list (3asq: "new on 3asq"), page 1–10, same `SearchPage` shape (`query = ""`), content filter applied; cached 10 minutes in memory under `latest:{id}:{page}`; `409 CAPABILITY_UNAVAILABLE` for a source without `latest` |
+| `GET/PUT /api/tracks/{id}/preferences` | profile | **E44 (phase 2)** the profile's preferred scanlation groups for one track (`preferred_groups`, ≤ 5) and the groups its units carry (`groups`); another profile never sees them; a track outside the filter → 404 |
+| `GET/PUT /api/profiles/{id}/hidden-sources` | owner | **E45 (phase 2, O-8)** source ids hidden from that profile (§4.5) |
 | `POST /api/sources/gutenberg/catalog/rebuild` | owner | rebuild the local Gutenberg index now |
 | `POST /api/works/resolve` | profile | listing → work + track (idempotent) |
 | `GET /api/works/{id}` · `GET /api/works/{id}/languages` · `POST /api/works/{id}/tracks` | profile | work with tracks; languages the source offers; add a language track |
@@ -848,6 +868,40 @@ did, from `plugins/native/noorbook.py`, `net/ech.py` and their tests, and what v
 | `site` | `www.noor-book.com` except `/publice/` | 0.5 req/s, burst 2, concurrency 2 | HTML search/book pages; v1 used 30/min, concurrency 2 |
 | `covers` | `www.noor-book.com` path `/publice/` | 2 req/s, burst 4, concurrency 2 | small cover images |
 | `files` | the PDF file host (O-10) | 1 request / 5 s, concurrency 1 | one large file per book, user-initiated, then cached |
+
+### 7.4 Phase-2 sources (contracts by P2-0, 2026-12-19; adapters by P2-1…P2-5)
+
+Five more v1 sources, each a first-party adapter behind the same contract, on `SourceHttp` only. Plan:
+`docs/plan/phase-2.md`; evidence per source in `docs/source-ledger/<id>.md` (robots per path, terms, budgets,
+fixture provenance). Budgets live only in `settings/defaults.py` and are caps (`governor._CAPS`); a class may
+name its own hosts. Every one is **unrated** (§4.5, O-8). Until its package lands, each is a **stub**: correct
+`info` and host classes, every call refuses with `disabled`, status `unavailable / not implemented`.
+
+**Access levels (WEBTOON, Tapas).** `SourceInfo.access_levels = (link, catalog, read)` and the owner-only source
+setting `access` (E19, validated by the adapter's `configure()`; E19 with a changed level clears that source's
+caches and marks its tracks stale so E26 refreshes the units). `sources/access.py` is the single place that maps
+a level to capabilities and unit availability: `link` = paste a work URL, title/cover, "open on the source";
+`catalog` = also the episode list, each opening on the source; `read` = also the free episodes' images inside
+OneShelf (`pages`). A paid or locked episode is **never** `available`, at any level. Defaults (owner decisions
+O-11, O-12, decided 2026-12-19, provisional): `link` for both. The code for `read` is written only after the
+owner chooses it.
+
+**URL paste.** A pasted `https` work URL is resolved by every source with `work`, with or without `search`
+(E20); a text query on a source without `search` is `409 CAPABILITY_UNAVAILABLE` and the UI says "paste a link".
+
+| source | host classes (`defaults`) | notes |
+|---|---|---|
+| WEBTOON (`webtoon`, comics, `www.`/`m.webtoons.com` + two image hosts) | `site` 1/3 req/s burst 2 conc 2 · `api` (`m.`, `/api/`) 0.5 req/s burst 2 conc 1 · `images` 2 req/s burst 4 conc 2 | search absent (robots); access levels; terms restrict scraping (O-11); ledger `webtoon.md` |
+| Tapas (`tapas`, comics, `tapas.io`, `us-a.tapas.io`) | `site` 1/3 req/s burst 2 conc 2 · `images` 2 req/s burst 4 conc 2 | search and `/mature` absent (robots); access levels; terms restrict automated readers (O-12); ledger `tapas.md` |
+| Safahat / Hindawi (`safahat`, Arabic books, `www.safahat.org`, `downloads.hindawi.org`) | `site` 0.5 req/s burst 2 conc 2 · `covers` 2 req/s burst 4 conc 2 · `files` 0.2 req/s burst 1 conc 1 | EPUB read in OneShelf only if a cookie-less GET returns it (O-13, V-3; `SAFAHAT_BOOK_FILES_ENABLED`), else "open on Safahat"; ledger `safahat.md` |
+| arXiv (`arxiv`, papers as PDF, `export.arxiv.org`, `arxiv.org`) | `api` 1 request / 3 s, one connection · `site` 1 request / 15 s (Crawl-delay) | search only if `export.arxiv.org` robots allows `/api` (O-15, V-4; `ARXIV_REDUCED`: paste link or id only); PDFs through the server-side renderer (§8.3a), pdf.js not adopted; ledger `arxiv.md` |
+| Standard Ebooks (`standardebooks`, English EPUB, `standardebooks.org`) | `site` 0.5 req/s burst 2 conc 2 · `images` 2 req/s burst 4 conc 2 | public website only, no stored credentials, one request per user action (O-14, V-5); OPDS is Patrons Circle; ledger `standardebooks.md` |
+
+**Latest (E43).** `SourceAdapter.latest(page, *, ticket=None) -> SearchResult`, capability `latest`; INTERACTIVE
+by default; absent → `SourceError("capability")`. First user: 3asq (P2-6).
+
+**Per-track group preference (E44).** Table `track_preferences` (migration `0003`), per profile, ON DELETE
+CASCADE with the profile; navigation prefers the profile's groups among duplicate uploads of one chapter.
 
 **Fake** (`ONESHELF_FAKE_SOURCES=1`, tests and offline dev): deterministic works, chapters with generated
 PNG pages, a tiny EPUB fixture and a tiny generated PDF fixture; no network.
@@ -1384,6 +1438,26 @@ Owner decisions still needed (rev 4):
 | # | Question | Recommendation | Blocks |
 |---|---|---|---|
 | O-7 | If Noor Book is unreachable with plain TLS from the home server, enable an **ECH-only** transport for that one host? It changes nothing about identity (honest UA, no impersonation, same robots and budgets) but it is a way past a network-level block, which may matter where the owner lives. | Decide only after P2b's home-server check; if plain TLS works the question disappears. Never impersonation either way. | Noor Book only; everything else ships |
-| O-8 | 3asq and Noor Book publish no content ratings, so the per-profile content filter (§4.5) cannot act on them and every profile sees them. Add an owner-set `hidden_sources` list per profile? | Yes: a per-profile list of sources the owner hides (owner-only, like the filter). If approved: a lead contract PR adds it to `profile_settings`; P1 stores/edits it, P2a/P3 honour it like the filter | children's profiles seeing unrated sources |
+| O-8 | 3asq and Noor Book publish no content ratings, so the per-profile content filter (§4.5) cannot act on them and every profile sees them. Add an owner-set `hidden_sources` list per profile? | **Decided 2026-12-19 (delegated to the lead, provisional, owner may change): yes.** Per-profile list, owner-only (E45), stored in `profile_settings`; contract added in phase-2 P2-0, backend P2-6, UI P2-7 (§4.5) | children's profiles seeing unrated sources |
 | — | Arabic product name / wordmark | Keep "OneShelf" until the owner names it (DESIGN §15) | nothing |
 | — | PDF worker hardening beyond RLIMITs (seccomp / user namespaces) | Later hardening item, scheduled when the lead next revises the roadmap | nothing in phase 1 |
+
+### 15.1 Phase-2 owner decisions and verification items
+
+Decided **2026-12-19**, delegated by the owner to the lead, **provisional: the owner may change any of them**
+(each is a source setting or a single constant, so a change needs no redesign). Details: `docs/plan/phase-2.md` §2.
+
+| # | Decision | Where it lands |
+|---|---|---|
+| O-11 | WEBTOON = link-out only: `access` default `link` (paste a URL, title/cover, open on webtoons.com). `catalog`/`read` exist behind the owner's `access` setting but the `read` code is not written until the owner chooses it | §7.4; `SOURCE_DEFAULT_SETTINGS["webtoon"]`; ledger `webtoon.md` |
+| O-12 | Tapas = link-out only (same shape) | §7.4; `SOURCE_DEFAULT_SETTINGS["tapas"]`; ledger `tapas.md` |
+| O-13 | Safahat: read the EPUB in OneShelf only if a plain GET with no cookie or account returns it (V-3); otherwise link-out | `SAFAHAT_BOOK_FILES_ENABLED` (False until V-3); ledger `safahat.md` |
+| O-14 | Standard Ebooks = the public website, no stored credentials, user-initiated requests only | ledger `standardebooks.md` |
+| O-15 | arXiv: if `export.arxiv.org/robots.txt` disallows `/api` for us, paste a link or id only (never call the API against robots) | `ARXIV_REDUCED` (False until V-4); ledger `arxiv.md` |
+| O-8 | Owner-set hidden sources per profile: yes | §4.5, E45 |
+
+Verification items (home server, step 0 of the named package; results go into the ledger with date and exact file):
+V-1 WEBTOON robots, image hosts, episode-API lock flags, age gate (P2-1) · V-2 Tapas robots, image CDN, lock flags
+(P2-2) · V-3 Safahat `downloads.hindawi.org` robots and a cookie-less EPUB GET (P2-3) · V-4 arXiv
+`export.arxiv.org` and `arxiv.org` robots, one API query, one PDF (P2-4) · V-5 Standard Ebooks search paging and
+the EPUB link form (P2-5) · V-6 3asq `/manga/page/{p}/?m_orderby=latest` allowed by robots (P2-6).
