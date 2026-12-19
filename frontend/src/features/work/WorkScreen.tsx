@@ -12,11 +12,13 @@ import { Sheet } from '../../components/Sheet';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
+import { useRequestDownload } from '../downloads/hooks';
 import { useMeSettings, useSources } from '../search/hooks';
 import { Switch } from '../settings/Switch';
 import { useShelfActions, useShelfEntry } from '../shelf/hooks';
 import { Pending } from '../shelf/Pending';
 import { ChapterList } from './ChapterList';
+import { DeleteUnitDialog, DownloadBar, useWorkDownloads } from './downloads';
 import {
   pickTarget,
   useAddTrack,
@@ -64,6 +66,14 @@ export default function WorkScreen() {
   const refresh = useRefreshTrack(track?.id ?? '', workId);
   const list = awaitingAccess ? [] : (units.data?.units ?? []);
 
+  const downloads = useWorkDownloads(
+    track,
+    track ? sources.data?.items.find((x) => x.id === track.source_id) : undefined,
+    list,
+  );
+  const requestUnit = useRequestDownload(track?.id ?? '');
+  const [requesting, setRequesting] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<Unit | null>(null);
   const [newestFirst, setNewestFirst] = useState(true);
   const [removing, setRemoving] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -316,6 +326,22 @@ export default function WorkScreen() {
                 </div>
               </div>
 
+              {track ? (
+                <DownloadBar
+                  track={track}
+                  workId={workId}
+                  downloads={downloads}
+                  fileCount={tracks.reduce((n, x) => n + x.local_units, 0)}
+                  isImported={tracks.some((x) => x.source_id === 'local')}
+                />
+              ) : null}
+              {track && track.local_units > 0 ? (
+                <p className="py-2 text-small text-text-muted">
+                  {tn('work.local.summary', track.local_units, { total: list.length })}
+                </p>
+              ) : null}
+              {requestUnit.isError ? <ErrorState className="py-3" error={requestUnit.error} /> : null}
+
               {hasGroups && !prefsPending ? (
                 <div className="flex flex-col gap-3 border-b border-border py-3">
                   <div className="flex flex-col gap-1">
@@ -378,6 +404,15 @@ export default function WorkScreen() {
                   rows={sorted}
                   progress={progress.data}
                   onMark={(u, read) => markRead.mutate({ unitId: u.id, read })}
+                  downloads={{
+                    state: downloads,
+                    pending: requesting,
+                    onDelete: setDeleting,
+                    onDownload: (u) => {
+                      setRequesting(u.id);
+                      requestUnit.mutate({ unit_ids: [u.id] }, { onSettled: () => setRequesting(null) });
+                    },
+                  }}
                 />
               )}
 
@@ -418,6 +453,21 @@ export default function WorkScreen() {
           </Button>
         </div>
       </Dialog>
+
+      {track ? (
+        <DeleteUnitDialog
+          unit={deleting}
+          unitLabel={
+            deleting
+              ? (deleting.title ?? (deleting.number ? t('work.chapter', { n: deleting.number }) : data.title))
+              : ''
+          }
+          trackId={track.id}
+          workId={workId}
+          isImported={track.source_id === 'local'}
+          onClose={() => setDeleting(null)}
+        />
+      ) : null}
 
       <AddLanguage
         open={adding}
