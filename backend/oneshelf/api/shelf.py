@@ -126,6 +126,8 @@ def patch_entry(
     me: ProfileRow = Depends(require_profile),
     conn: LazyConnection = Depends(get_conn),
 ) -> ShelfEntry:
+    if not _visible(conn, me.id, work_id):
+        raise _not_found()  # a work of a hidden source does not exist for this profile (O-8)
     with transaction(conn):
         entry = shelf_repo.update_entry(
             conn, me.id, work_id, clock.now_iso(), is_favorite=patch.is_favorite, completed=patch.completed

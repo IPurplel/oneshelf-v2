@@ -183,3 +183,41 @@ def test_include_hidden_is_ignored_for_a_member(
     as_profile(client, member)
     items = client.get("/api/sources", params={"include_hidden": "true"}).json()["items"]
     assert all(s["id"] != "fake" for s in items)
+
+
+def test_progress_routes_and_shelf_patch_are_404_for_a_hidden_source(
+    client: TestClient, conn: Any, owner: ProfileRow, member: ProfileRow, as_profile: AsProfile
+) -> None:
+    work, _, units = factories.seed_fake(conn, "fake-manga", "en")
+    unit = next(u for u in units if u.source_key == "fm-1")
+    as_profile(client, member)
+    client.put(f"/api/shelf/{work.id}")
+    assert client.get(f"/api/progress/units/{unit.id}").status_code == 200
+
+    as_profile(client, owner, pin_verified_at=clock.now_iso())
+    hide(client, member, ["fake"])
+    as_profile(client, member)
+    base = f"/api/progress/units/{unit.id}"
+    probes = [
+        client.get(base),
+        client.put(
+            base,
+            json={
+                "base_revision": 0,
+                "locator": {"type": "pages", "page_index": 0, "page_count": 3},
+                "fraction": 0.1,
+                "client_id": "c1",
+            },
+        ),
+        client.post(f"{base}/read", json={"read": True}),
+        client.get(f"/api/progress/works/{work.id}"),
+        client.patch(f"/api/shelf/{work.id}", json={"is_favorite": True}),
+    ]
+    assert [r.status_code for r in probes] == [404] * 5, [r.text for r in probes]
+    assert all(r.json()["code"] == "NOT_FOUND" for r in probes)
+
+    as_profile(client, owner, pin_verified_at=clock.now_iso())
+    hide(client, member, [])
+    as_profile(client, member)
+    assert client.get(base).status_code == 200
+    assert client.patch(f"/api/shelf/{work.id}", json={"is_favorite": True}).status_code == 200

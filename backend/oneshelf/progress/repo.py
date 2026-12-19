@@ -19,6 +19,13 @@ def unit_work(conn: Any, unit_id: str) -> str | None:
     return None if r is None else str(r["work_id"])
 
 
+def unit_source(conn: Any, unit_id: str) -> str | None:
+    r = conn.execute(
+        "SELECT t.source_id FROM units u JOIN tracks t ON t.id = u.track_id WHERE u.id = ?", (unit_id,)
+    ).fetchone()
+    return None if r is None else str(r["source_id"])
+
+
 def work_exists(conn: Any, work_id: str) -> bool:
     return conn.execute("SELECT 1 FROM works WHERE id = ?", (work_id,)).fetchone() is not None
 

@@ -187,4 +187,6 @@ def test_registry_refuses_a_gap_at_startup(tmp_path: Path) -> None:
     from oneshelf.sources.registry import assert_governed
 
     with pytest.raises(ValueError, match="no host class"):
-        assert_governed("x", ("a.test",), (base.HostClass(name="api", hosts=("a.test",), path_prefix="/api/"),))
+        assert_governed(
+            "x", ("a.test",), (base.HostClass(name="api", hosts=("a.test",), path_prefix="/api/"),)
+        )

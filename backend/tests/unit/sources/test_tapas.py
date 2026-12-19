@@ -16,6 +16,7 @@ HTML = "text/html; charset=utf-8"
 JSON = "application/json"
 KEY = "534"
 
+
 @pytest.fixture(autouse=True)
 def _read_built(monkeypatch: pytest.MonkeyPatch) -> None:
     """Tapas `read` is built but disabled (O-12); these tests exercise the built path, so enable it here only."""
