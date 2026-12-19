@@ -106,9 +106,11 @@ def test_content_filter_normalises_and_validates() -> None:
 
 
 def test_pin_fields_are_secret_normalised_and_never_echoed() -> None:
-    req = schemas.SetupRequest(name="Me", avatar="M", color="forest", pin="١٢٣٤٥٦")  # type: ignore[arg-type]
-    assert req.pin.get_secret_value() == "123456"
-    assert "123456" not in repr(req) and "123456" not in req.model_dump_json()
+    pin = factories.random_pin(6)
+    arabic = pin.translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩"))
+    req = schemas.SetupRequest(name="Me", avatar="M", color="forest", pin=arabic)  # type: ignore[arg-type]
+    assert req.pin.get_secret_value() == pin
+    assert pin not in repr(req) and pin not in req.model_dump_json()
     with pytest.raises(ValidationError) as e:
         schemas.PinChange(current_pin="12", new_pin="987654")  # type: ignore[arg-type]
     assert "12" not in str(e.value.errors()[0]["msg"])

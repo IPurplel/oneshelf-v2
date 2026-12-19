@@ -44,21 +44,31 @@ def test_reset_sets_new_hash_and_locks_owner_sessions(
     assert "locked" in out.out.lower()
 
 
+def two_pins() -> tuple[str, str]:
+    a = factories.random_pin(6)
+    while (b := factories.random_pin(6)) == a:
+        pass
+    return a, b
+
+
 def test_arabic_indic_digits_are_normalised(config: Config, conn: Any, owner: ProfileRow) -> None:
-    cli.reset_owner_pin(config, read_pin=reader("١٢٣٤٥٦", "١٢٣٤٥٦"), is_tty=lambda: True)
-    assert pin_mod.verify_pin("123456", owner_hash(conn))
+    pin = factories.random_pin(6)
+    arabic = pin.translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩"))
+    cli.reset_owner_pin(config, read_pin=reader(arabic, arabic), is_tty=lambda: True)
+    assert pin_mod.verify_pin(pin, owner_hash(conn))
 
 
 def test_mismatched_confirmation_changes_nothing(
     config: Config, conn: Any, owner: ProfileRow, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    pin_a, pin_b = two_pins()
     before = owner_hash(conn)
     with pytest.raises(cli.CliError):
-        cli.reset_owner_pin(config, read_pin=reader("123456", "654321"), is_tty=lambda: True)
+        cli.reset_owner_pin(config, read_pin=reader(pin_a, pin_b), is_tty=lambda: True)
     assert owner_hash(conn) == before
     monkeypatch.setenv("ONESHELF_DATA_DIR", str(config.data_dir))
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
-    answers = iter(["123456", "654321"])
+    answers = iter([pin_a, pin_b])
     monkeypatch.setattr(getpass, "getpass", lambda prompt="": next(answers))
     assert cli.main(["reset-owner-pin"]) == 1
     assert owner_hash(conn) == before
@@ -75,27 +85,30 @@ def test_malformed_pin_is_refused_without_echo(
 
 
 def test_non_tty_is_refused(config: Config, conn: Any, owner: ProfileRow) -> None:
+    pin_a, pin_b = two_pins()
     before = owner_hash(conn)
     with pytest.raises(cli.CliError):
-        cli.reset_owner_pin(config, read_pin=reader("123456", "123456"), is_tty=lambda: False)
+        cli.reset_owner_pin(config, read_pin=reader(pin_a, pin_a), is_tty=lambda: False)
     assert owner_hash(conn) == before
 
 
 def test_no_owner_is_refused(config: Config, client: TestClient) -> None:
+    pin_a, pin_b = two_pins()
     with pytest.raises(cli.CliError):
-        cli.reset_owner_pin(config, read_pin=reader("123456", "123456"), is_tty=lambda: True)
+        cli.reset_owner_pin(config, read_pin=reader(pin_a, pin_a), is_tty=lambda: True)
 
 
 def test_missing_database_is_refused(tmp_path: Path) -> None:
+    pin_a, pin_b = two_pins()
     cfg = Config(data_dir=tmp_path / "nothing")
     with pytest.raises(cli.CliError):
-        cli.reset_owner_pin(cfg, read_pin=reader("123456", "123456"), is_tty=lambda: True)
+        cli.reset_owner_pin(cfg, read_pin=reader(pin_a, pin_a), is_tty=lambda: True)
     assert not cfg.db_path.exists()
 
 
 def test_main_has_no_pin_option_and_help_lists_the_command(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as e:
-        cli.main(["reset-owner-pin", "--pin", "1234"])
+        cli.main(["reset-owner-pin", "--pin", factories.random_pin(4)])
     assert e.value.code == 2
     with pytest.raises(SystemExit) as e2:
         cli.main(["--help"])
@@ -124,7 +137,7 @@ def test_end_to_end_old_pin_fails_new_works_and_guard_lockout_clears(
     for ip in ("192.168.1.10", "192.168.1.11"):
         c = peer(ip)
         for _ in range(5):
-            c.put("/api/session", json={"profile_id": owner.id, "pin": "00000000"})
+            c.put("/api/session", json={"profile_id": owner.id, "pin": factories.random_pin(8)})
     assert (
         peer("192.168.1.12").put("/api/session", json={"profile_id": owner.id, "pin": owner_pin}).status_code
         == 429

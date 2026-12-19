@@ -95,14 +95,17 @@ def test_setup_requires_pin(client: TestClient) -> None:
 def test_arabic_indic_pin_is_normalised_and_hash_is_scrypt(
     client: TestClient, conn: sqlite3.Connection, app: FastAPI
 ) -> None:
-    r = client.post("/api/setup", json={"name": "O", "avatar": "O", "color": "forest", "pin": "١٢٣٤٥٦"})
+    pin = factories.random_pin(6)
+    arabic = pin.translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩"))
+    persian = pin.translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
+    r = client.post("/api/setup", json={"name": "O", "avatar": "O", "color": "forest", "pin": arabic})
     assert r.status_code == 201
     owner_id = r.json()["profile"]["id"]
     stored = conn.execute("SELECT pin_hash FROM profiles WHERE id = ?", (owner_id,)).fetchone()[0]
-    assert stored.startswith("scrypt$") and "123456" not in stored
+    assert stored.startswith("scrypt$") and pin not in stored
     other = peer(app, "127.0.0.1")
-    assert select(other, owner_id, "123456").status_code == 200
-    assert select(peer(app, "127.0.0.1"), owner_id, "۱۲۳۴۵۶").status_code == 200  # Persian digits too
+    assert select(other, owner_id, pin).status_code == 200
+    assert select(peer(app, "127.0.0.1"), owner_id, persian).status_code == 200  # Persian digits too
 
 
 # ---- selecting the owner ------------------------------------------------------------------------
@@ -183,7 +186,7 @@ def test_reselecting_owner_on_unlocked_session_needs_no_pin(world: Any) -> None:
 def test_selecting_a_member_clears_the_unlock_and_ignores_pin(world: Any, conn: sqlite3.Connection) -> None:
     c, owner, pin = world
     kid = c.post("/api/profiles", json={"name": "Kid", "avatar": "K", "color": "sky"}).json()
-    r = select(c, kid["id"], "0000")  # a pin field for a member is ignored
+    r = select(c, kid["id"], factories.random_pin(4))  # a pin field for a member is ignored
     assert r.status_code == 200
     assert conn.execute("SELECT count(*) FROM sessions WHERE pin_verified_at IS NOT NULL").fetchone()[0] == 0
     assert select(c, owner["id"]).json()["code"] == "PIN_REQUIRED"
@@ -208,7 +211,7 @@ OWNER_ROUTES = [
     ("delete", "/api/profiles/{m}", None),
     ("patch", "/api/sources/mangadex", {"enabled": True}),
     ("post", "/api/sources/gutenberg/catalog/rebuild", None),
-    ("put", "/api/me/pin", {"current_pin": "1234", "new_pin": "5678"}),
+    ("put", "/api/me/pin", {"current_pin": factories.random_pin(8), "new_pin": factories.random_pin(8)}),
     ("get", "/api/profiles/{m}/content-filter", None),
     ("put", "/api/profiles/{m}/content-filter", {"mangadex": ["safe"]}),
 ]
@@ -319,27 +322,30 @@ def test_change_pin_flow(world: Any, app: FastAPI, now: FakeNow) -> None:
 
 def test_change_pin_wrong_current_counts_toward_lockout(world: Any) -> None:
     c, _, pin = world
+    new = factories.random_pin(6)
     for _ in range(4):
-        assert (
-            c.put("/api/me/pin", json={"current_pin": wrong_pin(pin), "new_pin": "123456"}).status_code == 401
-        )
-    r = c.put("/api/me/pin", json={"current_pin": wrong_pin(pin), "new_pin": "123456"})
+        assert c.put("/api/me/pin", json={"current_pin": wrong_pin(pin), "new_pin": new}).status_code == 401
+    r = c.put("/api/me/pin", json={"current_pin": wrong_pin(pin), "new_pin": new})
     assert r.status_code == 429 and r.json()["code"] == "PIN_LOCKED"
-    assert c.put("/api/me/pin", json={"current_pin": pin, "new_pin": "123456"}).status_code == 429
+    assert c.put("/api/me/pin", json={"current_pin": pin, "new_pin": new}).status_code == 429
 
 
 def test_change_pin_validation_is_not_an_attempt(world: Any, app: FastAPI) -> None:
     c, _, pin = world
     for _ in range(6):
         assert c.put("/api/me/pin", json={"current_pin": pin, "new_pin": "12"}).status_code == 422
-    assert c.put("/api/me/pin", json={"current_pin": pin, "new_pin": "654321"}).status_code == 204
+    assert (
+        c.put("/api/me/pin", json={"current_pin": pin, "new_pin": factories.random_pin(6)}).status_code == 204
+    )
 
 
 def test_member_cannot_change_pin(
     client: TestClient, member: ProfileRow, as_profile: Callable[..., str]
 ) -> None:
     as_profile(client, member)
-    r = client.put("/api/me/pin", json={"current_pin": "1234", "new_pin": "5678"})
+    r = client.put(
+        "/api/me/pin", json={"current_pin": factories.random_pin(8), "new_pin": factories.random_pin(8)}
+    )
     assert r.status_code == 403
 
 

@@ -6,6 +6,7 @@ import pytest
 
 from oneshelf.db.connection import connect, transaction
 from oneshelf.db.migrate import migrate, schema_version
+from tests import factories
 
 LATEST = 2
 PIN_HASH = "scrypt$15$8$1$salt$hash"
@@ -110,7 +111,7 @@ def test_pin_hash_must_start_with_scrypt(paths: tuple[Path, Path]) -> None:
     migrate(db, snaps)
     conn = connect(db)
     with pytest.raises(sqlite3.IntegrityError):
-        insert_profile(conn, "1", "Owner", owner=1, pin="1234")
+        insert_profile(conn, "1", "Owner", owner=1, pin=factories.random_pin(4))
 
 
 def test_member_without_pin_accepted(paths: tuple[Path, Path]) -> None:
