@@ -14,6 +14,7 @@ from typing import Any
 from oneshelf.core import clock
 from oneshelf.core.ids import new_id
 from oneshelf.core.text import normalize_key
+from oneshelf.db.connection import transaction
 from oneshelf.library import catalog_read, catalog_write
 from oneshelf.library.catalog_read import TrackRow
 from oneshelf.sources import sources_repo
@@ -182,6 +183,53 @@ def remove_created(conn: Any, unit_id: str) -> None:
             is None
         ):
             conn.execute("DELETE FROM works WHERE id = ?", (row["work_id"],))
+
+
+def prune_after_file_delete(conn: Any, unit_id: str) -> str | None:
+    """E52/E53 for an imported file: nothing else can open that unit (the ``local`` source has no network), so the
+    catalogue rows made by the import go with it - but only when no profile references them. A unit with progress, or
+    a work on any shelf, stays (INV-10: shelf and progress rows are never touched; it is merely unreadable now).
+    Returns the local track's ``source_key`` (the caller reloads that work in ``LocalTitles``), or None when the
+    unit is not a local one."""
+    row = conn.execute(
+        "SELECT t.id AS track_id, t.source_key, t.work_id FROM units u JOIN tracks t ON t.id = u.track_id"
+        " WHERE u.id = ? AND t.source_id = ?",
+        (unit_id, LOCAL_SOURCE_ID),
+    ).fetchone()
+    if row is None:
+        return None
+    key = str(row["source_key"])
+    # the three checks below ask "does ANY profile reference it" (read-only, no profile's data is returned)
+    if conn.execute("SELECT 1 FROM local_files WHERE unit_id = ?", (unit_id,)).fetchone() is not None:
+        return key  # a newer file of the unit exists
+    if (
+        conn.execute(
+            "SELECT 1 FROM reading_state WHERE profile_id IS NOT NULL AND unit_id = ? LIMIT 1", (unit_id,)
+        ).fetchone()
+        is not None
+    ):
+        return key
+    if (
+        conn.execute(
+            "SELECT 1 FROM shelf_entries WHERE profile_id IS NOT NULL AND work_id = ? LIMIT 1",
+            (row["work_id"],),
+        ).fetchone()
+        is not None
+    ):
+        return key
+    with transaction(conn):
+        conn.execute("UPDATE file_jobs SET unit_id = NULL WHERE unit_id = ?", (unit_id,))
+        if (
+            conn.execute(
+                "SELECT 1 FROM track_preferences WHERE profile_id IS NOT NULL AND track_id = ? LIMIT 1",
+                (row["track_id"],),
+            ).fetchone()
+            is not None
+        ):
+            conn.execute("DELETE FROM units WHERE id = ?", (unit_id,))  # keeps the track a profile configured
+        else:
+            remove_created(conn, unit_id)
+    return key
 
 
 _WORKS = (

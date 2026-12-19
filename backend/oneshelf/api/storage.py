@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 
 from oneshelf.api import schemas
 from oneshelf.api.deps import get_conn as _get_conn
@@ -21,6 +21,7 @@ from oneshelf.files import content_repo
 from oneshelf.files.content import ContentStoreImpl
 from oneshelf.files.storage import KINDS, AdoptRefused, StorageRoots
 from oneshelf.files.types import ContentStore, RootKind, RootStatus, StorageUnavailable
+from oneshelf.library import catalog_local
 from oneshelf.profiles.models import ProfileRow
 
 router = APIRouter(tags=["files"])
@@ -53,25 +54,39 @@ def adopt_root(kind: RootKind, _: Owner, roots: Roots) -> schemas.StorageRoot:
         raise ApiError(409, "VALIDATION_FAILED", "this root cannot be adopted", reason=e.reason) from None
 
 
+def _forget_local(request: Request, conn: Conn, unit_id: str) -> None:
+    """An imported file has no other source: its catalogue rows go with it unless a profile references them
+    (``catalog_local.prune_after_file_delete``); the in-memory title index follows."""
+    key = catalog_local.prune_after_file_delete(conn, unit_id)
+    titles = getattr(request.app.state, "local_titles", None)
+    if key is not None and titles is not None:
+        titles.reload_work(conn, key)
+
+
 @router.delete("/files/units/{unit_id}", status_code=204)
-def delete_unit_file(unit_id: str, conn: Conn, _: Owner, store: Store) -> Response:
+def delete_unit_file(unit_id: str, request: Request, conn: Conn, _: Owner, store: Store) -> Response:
     try:
         deleted = store.delete(conn, unit_id)
     except StorageUnavailable:
         raise errors.storage_unavailable() from None
     if not deleted:
         raise ApiError(404, "NOT_FOUND", "not found")
+    _forget_local(request, conn, unit_id)
     return Response(status_code=204)
 
 
 @router.delete("/files/works/{work_id}", response_model=schemas.DeleteFilesResult)
-def delete_work_files(work_id: str, conn: Conn, _: Owner, store: Store) -> schemas.DeleteFilesResult:
+def delete_work_files(
+    work_id: str, request: Request, conn: Conn, _: Owner, store: Store
+) -> schemas.DeleteFilesResult:
     if not content_repo.work_exists(conn, work_id):
         raise ApiError(404, "NOT_FOUND", "not found")
     deleted = 0
     try:
         for unit_id in content_repo.local_unit_ids_for_work(conn, work_id):
-            deleted += 1 if store.delete(conn, unit_id) else 0  # one journal op per file
+            if store.delete(conn, unit_id):  # one journal op per file
+                deleted += 1
+                _forget_local(request, conn, unit_id)
     except StorageUnavailable:
         raise errors.storage_unavailable() from None
     return schemas.DeleteFilesResult(deleted=deleted)

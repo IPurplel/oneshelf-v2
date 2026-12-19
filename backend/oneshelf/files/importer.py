@@ -115,7 +115,7 @@ def _cover_jpeg(data: bytes) -> bytes | None:
         with Image.open(BytesIO(data)) as img:
             img.load()
             rgb = img.convert("RGB")
-            side = defaults.PDF_RENDER_WIDTH
+            side = defaults.IMPORT_COVER_SIDE_PX
             rgb.thumbnail((side, side))
             out = BytesIO()
             rgb.save(out, "JPEG", quality=defaults.PDF_JPEG_QUALITY)
@@ -327,6 +327,10 @@ def run_import(
     renderer: PdfRenderer,
 ) -> JobRow:
     """Validate and commit one queued import job. Never raises for a bad file: the job ends ``failed``."""
+    fresh = jobs_repo.get(conn, job.id)
+    if fresh is None or fresh.state == "cancelled":  # cancelled (E48) between the queue read and now
+        store.discard_staging(job.id)
+        return fresh or job
     if (
         job.unit_id and local_index.get(job.unit_id) is not None
     ):  # committed before a crash: nothing left to do
@@ -413,6 +417,26 @@ def _undo(conn: Any, job_id: str) -> None:
         catalog_local.remove_created(conn, job.unit_id)
 
 
+def recover_interrupted(conn: Any, store: ContentStore) -> None:
+    """Startup: an import job still ``running`` was cut off by a restart. A complete upload goes back to ``queued``
+    (``run_import`` is idempotent after a commit); a half-received one can never finish (the client is gone), so it
+    ends ``failed`` with ``IMPORT_INVALID`` and its staging folder goes. A job whose staging is unreachable (unmounted
+    disk) waits for the disk."""
+    for job in jobs_repo.list_running(conn, "import"):
+        size = job.import_meta.get("size")
+        try:
+            upload = store.staging_dir(job.id) / UPLOAD_NAME
+        except StorageUnavailable:
+            jobs_repo.transition(conn, job.id, "waiting", wait_reason="storage", unit_id=job.unit_id)
+            continue
+        complete = upload.is_file() and upload.stat().st_size == size
+        if complete or job.unit_id:
+            jobs_repo.transition(conn, job.id, "queued")
+        else:
+            log.info("import %s was interrupted mid-upload", job.id)
+            _finish(conn, store, job, "IMPORT_INVALID", "incomplete_upload")
+
+
 # ---- the worker thread -----------------------------------------------------------------------------------
 class ImportWorker:
     """One daemon thread that runs queued import jobs one at a time (BACKGROUND: it never shares a thread with the
@@ -441,6 +465,11 @@ class ImportWorker:
     def start(self) -> None:
         if self._thread is not None:
             return
+        conn = connect(self._config.db_path)
+        try:
+            recover_interrupted(conn, self._store)
+        finally:
+            conn.close()
         self._stop.clear()
         self._thread = threading.Thread(target=self._loop, name="import-worker", daemon=True)
         self._thread.start()

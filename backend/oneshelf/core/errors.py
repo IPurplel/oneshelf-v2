@@ -72,6 +72,11 @@ def not_downloadable() -> ApiError:
     return ApiError(409, "NOT_DOWNLOADABLE", "these units cannot be downloaded")
 
 
+def backup_running() -> ApiError:
+    """E56 POST while a backup is already running."""
+    return ApiError(409, "BACKUP_RUNNING", "a backup is already running")
+
+
 def import_invalid(reason: str) -> ApiError:
     return ApiError(422, "IMPORT_INVALID", "the file cannot be imported", reason=reason)
 

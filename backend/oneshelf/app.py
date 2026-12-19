@@ -69,6 +69,23 @@ def _sweeper(caches: Caches, stop: threading.Event) -> None:
                 log.warning("cache sweep failed", exc_info=True)
 
 
+def _bind_cache_root(roots: StorageRoots, caches: Caches) -> None:
+    """INV-18 for the cache disk: while its marker does not match, the disk tier is off (RAM + source only)."""
+
+    def apply(_content_state: object = None) -> None:
+        on = roots.status("cache").state != "unavailable"
+        changed = [c for c in caches.disk_caches() if c.disk_enabled != on]
+        if changed:
+            log.warning(
+                "cache root is %s: disk cache tier %s", "back" if on else "unavailable", "on" if on else "off"
+            )
+        for cache in changed:
+            cache.set_disk_enabled(on)
+
+    apply()
+    roots.add_listener(apply)
+
+
 class _Files:
     """The phase-3 services, started in lifespan order and stopped in reverse. Every stage is skipped while its
     package is still a stub (``NotImplementedError``), exactly like ``warm_on_start``; the app keeps booting."""
@@ -94,6 +111,7 @@ class _Files:
     ) -> None:
         try:
             self.roots = StorageRoots.open(config, conn)
+            _bind_cache_root(self.roots, caches)
             index.set_root_state(self.roots.status("content").state)
             self.store = ContentStoreImpl(config, self.roots, index)
             self.store.recover(conn)
@@ -105,8 +123,14 @@ class _Files:
         titles.reload(conn)
         app.state.storage_roots = self.roots
         app.state.content_store = self.store
+        if self.roots is not None and self.roots.blocked_reason is not None:
+            # data-root guard: a fresh library next to another install's content disk is never served; the owner
+            # fixes the mount or runs `adopt-root data`. Nothing below may write to the roots meanwhile.
+            log.error("not ready: %s", self.roots.blocked_reason)
+            app.state.ready_blocked = True
         if self.store is None:
             return
+        fetcher.attach_local(index, self.store)
         try:
             self.engine = DownloadEngine(config.db_path, reg, caches, fetcher, self.store, index)
             self.engine.start()
@@ -185,10 +209,10 @@ def create_app(
         try:
             from oneshelf.reader.warm import warm_on_start
 
-            warm_on_start(config.db_path, caches)
+            warm_on_start(config.db_path, caches, local_index=local_index, local_pages=fetcher.local_pages)
         except NotImplementedError:  # P3 not merged yet
             log.debug("reader warm-up not implemented yet")
-        app.state.ready = True
+        app.state.ready = not getattr(app.state, "ready_blocked", False)
         try:
             yield
         finally:

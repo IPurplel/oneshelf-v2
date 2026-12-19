@@ -168,6 +168,8 @@ def test_finished_scope_lists_done_failed_and_cancelled(me: TestClient, conn: An
 def test_e48_cancel_own_job_and_404_for_another_members(
     client: TestClient, conn: Any, manga: list[str], as_profile: Callable[..., str]
 ) -> None:
+    # the real engine runs inside the app now: pause the household so the job stays queued for the assertion
+    household_repo.put_files_settings(conn, FilesSettings(downloads_paused=True))
     a, b = factories.make_profile(conn, name="A"), factories.make_profile(conn, name="B")
     as_profile(client, a)
     job = _post(client, unit_ids=[manga[0]]).json()["created"][0]

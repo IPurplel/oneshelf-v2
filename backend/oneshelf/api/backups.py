@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 
 from oneshelf.api import schemas
 from oneshelf.api.deps import get_backup_scheduler, get_conn, require_owner
-from oneshelf.core.errors import ApiError
+from oneshelf.core import errors
 from oneshelf.db.connection import LazyConnection, transaction
 from oneshelf.files import household_repo
 from oneshelf.files.scheduler import BackupScheduler
@@ -67,7 +67,7 @@ def list_backups(_: Owner, scheduler: Scheduler) -> schemas.BackupList:
 @router.post("/backups", response_model=schemas.BackupList, status_code=202)
 def start_backup(_: Owner, scheduler: Scheduler) -> JSONResponse:
     if not scheduler.run_now():
-        raise ApiError(409, "VALIDATION_FAILED", "a backup is already running")
+        raise errors.backup_running()
     return JSONResponse(status_code=202, content=_listing(scheduler).model_dump(mode="json"))
 
 

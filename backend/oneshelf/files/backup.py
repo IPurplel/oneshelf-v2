@@ -175,6 +175,9 @@ def prune(directory: Path, settings: FilesSettings) -> list[str]:
 # ---- the backup ---------------------------------------------------------------------------------------------
 def run_backup(config: Config, roots: StorageRoots, *, settings: FilesSettings | None = None) -> BackupItem:
     status = roots.status("backup")
+    if status.state == "unadopted":
+        roots.ensure_marker("backup")  # first use: the root is adopted, so a later wrong disk is recognised
+        status = roots.status("backup")
     if status.state == "unavailable":
         raise StorageUnavailable("backup root is not available")
     directory = status.path
@@ -238,11 +241,6 @@ class _Restarted(Exception):
     """The live database changed under a stepped backup (SQLite restarts the copy from page 1)."""
 
 
-_MAX_STEPPED_RESTARTS = (
-    2  # then one snapshot pass: a busy database could otherwise restart a stepped copy forever
-)
-
-
 def _step_copy(src: sqlite3.Connection, dest: Path) -> sqlite3.Connection:
     dst = sqlite3.connect(dest, isolation_level=None)
     restarts = 0
@@ -252,7 +250,7 @@ def _step_copy(src: sqlite3.Connection, dest: Path) -> sqlite3.Connection:
         nonlocal restarts, last_remaining
         if last_remaining >= 0 and remaining > last_remaining:
             restarts += 1
-            if restarts > _MAX_STEPPED_RESTARTS:
+            if restarts > defaults.BACKUP_MAX_STEPPED_RESTARTS:
                 raise _Restarted
         last_remaining = remaining
 

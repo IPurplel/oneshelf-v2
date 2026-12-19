@@ -26,6 +26,7 @@ from oneshelf.files.downloads import DownloadEngine, JobProgress
 from oneshelf.files.household_repo import get_files_settings
 from oneshelf.files.jobs_repo import JobRow
 from oneshelf.files.local_index import LocalIndex
+from oneshelf.files.types import ContentStore
 from oneshelf.library import catalog_read
 from oneshelf.profiles import settings_repo
 from oneshelf.profiles.models import ProfileRow
@@ -38,6 +39,11 @@ router = APIRouter(tags=["files"])
 def _engine(request: Request) -> DownloadEngine | None:
     engine: DownloadEngine | None = getattr(request.app.state, "download_engine", None)
     return engine
+
+
+def _store(request: Request) -> ContentStore | None:
+    store: ContentStore | None = getattr(request.app.state, "content_store", None)
+    return store
 
 
 def _not_found() -> ApiError:
@@ -73,6 +79,7 @@ def _schema(
     info: downloads_repo.UnitInfo | None,
     progress: JobProgress | None,
     me: ProfileRow,
+    requester: str | None = None,
 ) -> FileJob:
     title = info.work_title if info is not None else row.import_meta.get("name")
     return FileJob(
@@ -95,6 +102,7 @@ def _schema(
         created_at=row.created_at,
         updated_at=row.updated_at,
         mine=row.requested_by == me.id,
+        requested_by_name=requester,
     )
 
 
@@ -111,12 +119,17 @@ def _jobs(
     engine = _engine(request)
     progress = engine.progress() if engine is not None else {}
     viewer = _Viewer(conn, registry, me) if check_visibility else None
+    names = (  # only the owner sees who asked; a member's list holds their own jobs, no names
+        downloads_repo.profile_names(conn, [r.requested_by for r in rows if r.requested_by])
+        if me.is_owner
+        else {}
+    )
     out: list[FileJob] = []
     for row in rows:
         info = infos.get(row.unit_id or "")
         if viewer is not None and info is not None and not viewer.sees(info):
             continue
-        out.append(_schema(row, info, progress.get(row.id), me))
+        out.append(_schema(row, info, progress.get(row.id), me, names.get(row.requested_by or "")))
     return out
 
 
@@ -196,10 +209,12 @@ def _track_units(
     return [u.id for u in catalog_read.list_units(conn, track.id) if u.id not in read]
 
 
-def _own_job(conn: LazyConnection, me: ProfileRow, job_id: str) -> JobRow:
+def _own_job(conn: LazyConnection, me: ProfileRow, job_id: str, *, imports: bool = False) -> JobRow:
     row = jobs_repo.get(conn, job_id)
-    if row is None or row.kind != "download" or not (me.is_owner or row.requested_by == me.id):
+    if row is None or not (me.is_owner or row.requested_by == me.id):
         raise _not_found()  # another member's job does not exist for this profile
+    if row.kind == "import" and not (imports and me.is_owner):
+        raise _not_found()  # imports are the owner's (O-18); only cancel reaches them
     return row
 
 
@@ -217,7 +232,18 @@ def cancel_job(
     conn: LazyConnection = Depends(get_conn),
     registry: SourceRegistry = Depends(get_registry),
 ) -> FileJob:
-    row = _own_job(conn, me, job_id)
+    row = _own_job(conn, me, job_id, imports=True)
+    if row.kind == "import":
+        # Queued or waiting: no byte of it is being handled, so the job and its staging simply go. A running one is
+        # either still receiving the upload (the client aborts the request, which cancels it) or being validated.
+        if row.state == "running":
+            raise ApiError(409, "VALIDATION_FAILED", "the file is being processed")
+        if row.state in ("queued", "waiting"):
+            store = _store(request)
+            if store is not None:
+                store.discard_staging(row.id)
+            row = jobs_repo.transition(conn, row.id, "cancelled")
+        return _one(conn, request, registry, me, row)
     engine = _engine(request)
     if engine is not None:
         row = engine.cancel(conn, row.id)

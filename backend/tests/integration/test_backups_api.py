@@ -77,7 +77,7 @@ def test_post_while_running_is_409(
     assert client.post("/api/backups").status_code == 202
     assert client.get("/api/backups").json()["running"] is True
     r = client.post("/api/backups")
-    assert r.status_code == 409 and r.json()["code"] == "VALIDATION_FAILED"
+    assert r.status_code == 409 and r.json()["code"] == "BACKUP_RUNNING"
     gate.set()
     sched.join(5)
     assert client.get("/api/backups").json()["last_error_code"] == "INTERNAL"

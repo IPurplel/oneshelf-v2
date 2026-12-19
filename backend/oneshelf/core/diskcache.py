@@ -107,7 +107,18 @@ class DiskCache:
         self._bytes = 0
         self._touched: set[str] = set()
         self._scanned = False
+        self._disk_on = True
         root.mkdir(parents=True, exist_ok=True)
+
+    # ---- the disk tier switch --------------------------------------------------------------
+    @property
+    def disk_enabled(self) -> bool:
+        return self._disk_on
+
+    def set_disk_enabled(self, on: bool) -> None:
+        """Off while the cache root is unavailable (INV-18 for the cache disk): reads see only the RAM tier, puts
+        keep the RAM copy and write nothing, sweeps do nothing. Turning it on again brings the disk copies back."""
+        self._disk_on = on
 
     # ---- paths -----------------------------------------------------------------------------
     @staticmethod
@@ -183,6 +194,8 @@ class DiskCache:
                             self._index.move_to_end(h)
                             self._touched.add(h)
                 return CachedFile(path, hit.media_type, len(hit.data), "ram", hit.data)
+        if not self._disk_on:
+            return None
         t0 = time.perf_counter()
         data: bytes | None = None
         try:
@@ -213,6 +226,8 @@ class DiskCache:
     def contains(self, key: str) -> bool:
         if self._mem is not None and self._mem.contains(self._ns, key):
             return True
+        if not self._disk_on:
+            return False
         h = self._hash(key)
         with self._lock:
             if self._scanned:  # the index is authoritative once the scan has finished: no stat
@@ -224,6 +239,8 @@ class DiskCache:
         the startup scan is still walking the disk and the key is not known yet. Request threads use this."""
         if self._mem is not None and self._mem.contains(self._ns, key):
             return True
+        if not self._disk_on:
+            return False
         h = self._hash(key)
         with self._lock:
             if h in self._index:
@@ -251,6 +268,10 @@ class DiskCache:
 
     def put_bytes(self, key: str, data: bytes, media_type: str) -> CachedFile:
         _check_media_type(data[:16], media_type)
+        if not self._disk_on:
+            if self._mem is not None:
+                self._mem.put(self._ns, key, data, media_type)
+            return CachedFile(self._path(self._hash(key)), media_type, len(data), "ram", data)
         h, dest = self._write(key, data)
         with self._lock:
             self._record(h, len(data))
@@ -264,6 +285,13 @@ class DiskCache:
     def put_file(self, key: str, src: Path, media_type: str) -> CachedFile:
         with src.open("rb") as f:
             _check_media_type(f.read(16), media_type)
+        if not self._disk_on:  # the caller's file stays where it is; only a small body is kept in RAM
+            size = src.stat().st_size
+            data_off: bytes | None = None
+            if self._mem is not None and size <= defaults.RAM_CACHE_MAX_ITEM_BYTES:
+                data_off = src.read_bytes()
+                self._mem.put(self._ns, key, data_off, media_type)
+            return CachedFile(src, media_type, size, "ram" if data_off is not None else "disk", data_off)
         h = self._hash(key)
         dest = self._path(h)
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -296,6 +324,8 @@ class DiskCache:
     # ---- maintenance -----------------------------------------------------------------------
     def sweep(self) -> int:
         """Flush touched access times to mtimes (path order), then evict LRU down to max_bytes."""
+        if not self._disk_on:
+            return 0
         with self._lock:
             touched = sorted(self._touched, key=lambda h: str(self._path(h)))
             stamps = {h: self._index[h][1] for h in touched if h in self._index}

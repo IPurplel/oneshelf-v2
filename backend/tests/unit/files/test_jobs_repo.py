@@ -115,3 +115,13 @@ def test_prune_finished_removes_only_old_done_and_cancelled(
     assert jobs_repo.prune_finished(db, clock.to_iso(clock.now().replace(year=2100))) == 2
     assert jobs_repo.get(db, failed.id) is not None
     assert jobs_repo.get(db, done.id) is None
+
+
+def test_requeue_running_leaves_import_jobs_to_the_importer(db: sqlite3.Connection) -> None:
+    owner = _profile(db, is_owner=True)
+    job = jobs_repo.insert_import(db, owner, {"name": "a.cbz", "type": "cbz", "size": 4})
+    jobs_repo.transition(db, job.id, "running")  # a half-received upload
+    assert jobs_repo.requeue_running(db) == 0
+    after = jobs_repo.get(db, job.id)
+    assert after is not None and after.state == "running"
+    assert [j.id for j in jobs_repo.list_running(db, "import")] == [job.id]

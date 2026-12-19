@@ -33,7 +33,7 @@ _DIRECTIONS = frozenset({"auto", "ltr", "rtl", "vertical"})
 _WRITE_BLOCK = 1 << 20
 
 
-def job_view(job: JobRow, *, mine: bool) -> schemas.FileJob:
+def job_view(job: JobRow, *, mine: bool, requester: str | None = None) -> schemas.FileJob:
     """An import job as the API shows it (no work/unit labels: the file name stands for the title until done)."""
     meta = job.import_meta
     size = meta.get("size")
@@ -52,6 +52,7 @@ def job_view(job: JobRow, *, mine: bool) -> schemas.FileJob:
         created_at=job.created_at,
         updated_at=job.updated_at,
         mine=mine,
+        requested_by_name=requester,
     )
 
 
@@ -152,7 +153,7 @@ async def import_file(
         raise
     queued = await run_in_threadpool(jobs_repo.transition, conn, job.id, "queued")
     worker.kick()
-    return job_view(queued, mine=True)
+    return job_view(queued, mine=True, requester=owner.name)
 
 
 def _abort(conn: Any, store: ContentStore, job_id: str, code: str | None) -> None:

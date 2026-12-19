@@ -66,6 +66,7 @@ ErrorCode = Literal[
     "NOT_DOWNLOADABLE",
     "IMPORT_INVALID",
     "IMPORT_TOO_LARGE",
+    "BACKUP_RUNNING",
     "NETWORK_NOT_TRUSTED",
     "HOST_NOT_ALLOWED",
     "ORIGIN_REJECTED",
@@ -203,6 +204,16 @@ class AutoDownloadSettings(_Strict):
     """O-20 / INV-8: download the next N units while reading; 0 = off (the default)."""
 
     next_units: int = Field(ge=0, le=defaults.AUTO_DOWNLOAD_MAX_NEXT, strict=True)
+
+
+class ProfileSettingsPatch(_Strict):
+    """PATCH /me/settings body: every key optional; nested objects are merged key by key (documented shape; the
+    route validates the merged result)."""
+
+    content_languages: list[str] | None = Field(default=None, min_length=1, max_length=10)
+    reader_pages: dict[str, Any] | None = None
+    reader_book: dict[str, Any] | None = None
+    auto_download: AutoDownloadSettings | None = None
 
 
 class ProfileSettings(_Model):
@@ -667,6 +678,7 @@ class FileJob(_Model):
     created_at: Iso
     updated_at: Iso
     mine: bool
+    requested_by_name: str | None = None  # the owner's view only; a member sees only their own jobs, no names
 
 
 class FileJobList(_Model):

@@ -85,3 +85,15 @@ def has_active_download_other_than(conn: Any, unit_id: str, job_id: str) -> bool
         ).fetchone()
         is not None
     )
+
+
+def profile_names(conn: Any, profile_ids: Iterable[str]) -> dict[str, str]:
+    """Display names of the requesting profiles (the owner's job list shows who asked)."""
+    ids = list(dict.fromkeys(i for i in profile_ids if i))
+    out: dict[str, str] = {}
+    for i in range(0, len(ids), 400):
+        chunk = ids[i : i + 400]
+        marks = ",".join("?" * len(chunk))
+        rows = conn.execute(f"SELECT id, name FROM profiles WHERE id IN ({marks})", chunk).fetchall()  # noqa: S608
+        out.update({r["id"]: r["name"] for r in rows})
+    return out

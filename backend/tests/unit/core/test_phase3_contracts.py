@@ -117,6 +117,7 @@ def _client(raiser: object) -> TestClient:
         (errors.not_downloadable(), 409, "NOT_DOWNLOADABLE"),
         (errors.import_invalid("no_images"), 422, "IMPORT_INVALID"),
         (errors.import_too_large(), 413, "IMPORT_TOO_LARGE"),
+        (errors.backup_running(), 409, "BACKUP_RUNNING"),
     ],
 )
 def test_new_error_codes_are_problem_json(exc: Exception, status: int, code: str) -> None:

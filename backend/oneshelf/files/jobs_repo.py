@@ -146,12 +146,23 @@ def list_for(conn: Any, profile_id: str | None, scope: Scope) -> list[JobRow]:
 
 
 def requeue_running(conn: Any) -> int:
-    """Startup: a job that was running when the process died is queued again (its staging folder resumes it)."""
+    """Startup: a *download* job that was running when the process died is queued again (its staging folder resumes
+    it). Import jobs are not touched here: a running import may be a half-received upload, which the importer
+    settles itself (``importer.recover_interrupted``)."""
     cur = conn.execute(
-        "UPDATE file_jobs SET state = 'queued', wait_reason = NULL, updated_at = ? WHERE state = 'running'",
+        "UPDATE file_jobs SET state = 'queued', wait_reason = NULL, updated_at = ?"
+        " WHERE state = 'running' AND kind = 'download'",
         (clock.now_iso(),),
     )
     return int(cur.rowcount)
+
+
+def list_running(conn: Any, kind: JobKind) -> list[JobRow]:
+    rows = conn.execute(
+        f"SELECT {_COLUMNS} FROM file_jobs WHERE kind = ? AND state = 'running' ORDER BY created_at, rowid",  # noqa: S608
+        (kind,),
+    ).fetchall()
+    return [_row(r) for r in rows]
 
 
 def prune_finished(conn: Any, older_than: str) -> int:

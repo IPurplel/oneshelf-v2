@@ -75,6 +75,7 @@ CACHE_MIN_AGE_BEFORE_EVICT_S = 600
 CACHE_SWEEP_INTERVAL_S = 900
 PAGE_MAX_BYTES = 25 * MiB
 COVER_MAX_BYTES = 5 * MiB
+IMPORT_COVER_SIDE_PX = 1600  # longest side of a re-encoded cover thumbnail made from an imported file
 IMAGE_MAX_PIXELS = 60_000_000
 IMAGE_MAX_SIDE = 20_000
 
@@ -382,6 +383,9 @@ BACKUP_KEEP_DAILY_DEFAULT = 7
 BACKUP_KEEP_WEEKLY_DEFAULT = 4
 BACKUP_STEP_PAGES = 1024  # sqlite3 backup(pages=, sleep=) on the HDD
 BACKUP_STEP_SLEEP_S = 0.02
+BACKUP_MAX_STEPPED_RESTARTS = (
+    2  # then one snapshot pass: a busy database could restart a stepped copy forever
+)
 BACKUP_CATCH_UP_DELAY_S = 600  # a missed nightly run starts this long after startup
 # speed targets (plan 5)
 TARGET_LOCAL_RAM_OPEN_MS = 150
