@@ -21,7 +21,14 @@ from urllib.parse import urlsplit
 from oneshelf.core import clock
 from oneshelf.settings import defaults
 from oneshelf.sources import html as h
-from oneshelf.sources.access import AccessLevel, capabilities_for, parse_access, unit_availability
+from oneshelf.sources.access import (
+    AccessLevel,
+    advertised_levels,
+    capabilities_for,
+    effective_level,
+    parse_access,
+    unit_availability,
+)
 from oneshelf.sources.base import (
     CatalogResult,
     FetchedImage,
@@ -42,6 +49,7 @@ from oneshelf.sources.http import HttpStack
 ORIGIN = "https://tapas.io"
 _HOST = "tapas.io"
 _DEFAULT: AccessLevel = "link"
+_READ_BUILT = False  # O-12: built but disabled until the owner chooses ``read`` (ARCHITECTURE 7.4)
 _HTML = "text/html"
 _JSON = "application/json"
 _KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._~-]*$")
@@ -67,7 +75,7 @@ def _info(level: AccessLevel) -> SourceInfo:
         default_settings=defaults.SOURCE_DEFAULT_SETTINGS["tapas"],
         rating_scheme=None,
         progressive_catalog=level != "link",
-        access_levels=("link", "catalog", "read"),
+        access_levels=advertised_levels(_READ_BUILT),
     )
 
 
@@ -108,7 +116,7 @@ class TapasAdapter:
         extra = sorted(set(settings) - {"access"})
         if extra:
             raise ValueError(f"unknown settings: {extra}")
-        self.info = _info(parse_access(settings, _DEFAULT))
+        self.info = _info(effective_level(parse_access(settings, _DEFAULT), _READ_BUILT))
 
     @property
     def _level(self) -> AccessLevel:

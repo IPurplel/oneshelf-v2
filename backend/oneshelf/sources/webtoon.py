@@ -18,7 +18,14 @@ from urllib.parse import parse_qs, urlsplit
 
 from oneshelf.settings import defaults
 from oneshelf.sources import html as h
-from oneshelf.sources.access import AccessLevel, capabilities_for, parse_access, unit_availability
+from oneshelf.sources.access import (
+    AccessLevel,
+    advertised_levels,
+    capabilities_for,
+    effective_level,
+    parse_access,
+    unit_availability,
+)
 from oneshelf.sources.base import (
     CatalogResult,
     FetchedImage,
@@ -66,7 +73,7 @@ def _info(level: AccessLevel) -> SourceInfo:
         default_settings=defaults.SOURCE_DEFAULT_SETTINGS["webtoon"],
         rating_scheme=None,
         progressive_catalog=level != "link",
-        access_levels=("link", "catalog", "read"),
+        access_levels=advertised_levels(_READ_BUILT),
     )
 
 
@@ -107,7 +114,7 @@ class WebtoonAdapter:
         extra = sorted(set(settings) - {"access"})
         if extra:
             raise ValueError(f"unknown settings: {extra}")
-        self._level = parse_access(settings, _DEFAULT)
+        self._level = effective_level(parse_access(settings, _DEFAULT), _READ_BUILT)
         self.info = _info(self._level)
 
     def bind_http(self, http: HttpClientLike) -> None:
@@ -218,7 +225,7 @@ class WebtoonAdapter:
         http = self._client()
         head = ticket or Ticket(Priority.INTERACTIVE)
         background = Ticket(Priority.BACKGROUND)
-        level: AccessLevel = self._level if _READ_BUILT else "catalog"
+        level: AccessLevel = self._level
         units: list[UnitMeta] = []
         seen: set[str] = set()
         cursor: Any = 0

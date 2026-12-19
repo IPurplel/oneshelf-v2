@@ -79,7 +79,10 @@ def until_ok(c: TestClient, url: str, timeout: float = 10.0) -> Any:
 
 # ---- Tapas at `read`: S-2 (RAM) and S-6 (disk), adapter offline after warming ---------------------------------
 class TapasWorld:
+    """Tapas `read` is built but disabled (O-12); these speed tests enable it here, in the test only."""
+
     def __init__(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr("oneshelf.sources.tapas._READ_BUILT", True)
         self.offline = False
         self.upstream: list[str] = []
         self.adapter = TapasAdapter()

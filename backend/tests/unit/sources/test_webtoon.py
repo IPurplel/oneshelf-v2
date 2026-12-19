@@ -70,7 +70,7 @@ def test_resolve_url_rejects(url: str) -> None:
 def test_info_and_host_classes() -> None:
     a = WebtoonAdapter()
     assert a.info.id == "webtoon"
-    assert a.info.access_levels == ("link", "catalog", "read")
+    assert a.info.access_levels == ("link", "catalog")
     assert host_classes_from_defaults() == a.host_classes
     assert {c.name for c in a.host_classes} == {"site", "api", "images"}
 
@@ -80,8 +80,8 @@ def test_capabilities_follow_access_level() -> None:
     for level in ("link", "catalog", "read"):
         a.configure({"access": level})
         assert "search" not in a.info.capabilities
-    a.configure({"access": "read"})
-    assert "pages" in a.info.capabilities
+    a.configure({"access": "read"})  # not built (O-11): behaves like catalog, no pages advertised
+    assert "pages" not in a.info.capabilities
     a.configure({"access": "link"})
     assert a.info.progressive_catalog is False
     a.configure({"access": "catalog"})

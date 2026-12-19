@@ -38,3 +38,13 @@ def capabilities_for(level: AccessLevel, *, has_search: bool) -> frozenset[Capab
 def unit_availability(level: AccessLevel, *, locked: bool) -> Literal["available", "external"]:
     """``available`` only at ``read`` and only for a unit a signed-out visitor can open (never paid/locked)."""
     return "available" if level == "read" and not locked else "external"
+
+
+def effective_level(level: AccessLevel, read_built: bool) -> AccessLevel:
+    """A stored ``read`` behaves as ``catalog`` while the adapter's ``read`` path is not built (O-11/O-12)."""
+    return level if read_built or level != "read" else "catalog"
+
+
+def advertised_levels(read_built: bool) -> tuple[AccessLevel, ...]:
+    """Only the levels that are built are offered to the owner (E18 ``access_levels``)."""
+    return ("link", "catalog", "read") if read_built else ("link", "catalog")

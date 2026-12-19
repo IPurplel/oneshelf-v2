@@ -41,8 +41,8 @@ def test_registry_registers_the_five_phase2_sources_as_real_adapters(tmp_path: P
 
 def test_stub_infos(tmp_path: Path) -> None:
     reg = build_registry(Config(data_dir=tmp_path))
-    assert reg.info("webtoon").access_levels == ("link", "catalog", "read")
-    assert reg.info("tapas").access_levels == ("link", "catalog", "read")
+    assert reg.info("webtoon").access_levels == ("link", "catalog")  # `read` is not built (O-11/O-12)
+    assert reg.info("tapas").access_levels == ("link", "catalog")
     for sid in ("safahat", "arxiv", "standardebooks", "mangadex", "3asq"):
         assert reg.info(sid).access_levels == ()
     assert reg.info("safahat").book_format == "epub" and reg.info("arxiv").book_format == "pdf"
@@ -142,8 +142,9 @@ def test_replace_info_keeps_access_levels_default() -> None:
 def test_stub_access_setting_is_validated_and_changes_capabilities(tmp_path: Path) -> None:
     reg = build_registry(Config(data_dir=tmp_path))
     a = reg.get("webtoon")
-    a.configure({"access": "read"})
-    assert "pages" in reg.info("webtoon").capabilities
+    a.configure({"access": "read"})  # accepted, but behaves as catalog while `read` is not built
+    assert "pages" not in reg.info("webtoon").capabilities
+    assert reg.info("webtoon").progressive_catalog is True
     a.configure({"access": "link"})
     assert "pages" not in reg.info("webtoon").capabilities
     with pytest.raises(ValueError):

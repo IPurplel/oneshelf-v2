@@ -36,6 +36,11 @@ ROUTES = {
     f"{BASE}/episode/3477": ("episode.html", "text/html; charset=utf-8"),
 }
 
+@pytest.fixture(autouse=True)
+def _read_built(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tapas `read` is built but disabled (O-12); these tests exercise the built path, so enable it here only."""
+    monkeypatch.setattr("oneshelf.sources.tapas._READ_BUILT", True)
+
 
 class World:
     def __init__(self, tmp_path: Path, robots: str) -> None:
