@@ -382,3 +382,40 @@ class _Retryable(Exception):
     def __init__(self, error: SourceError) -> None:
         super().__init__(str(error))
         self.error = error
+
+
+@dataclass
+class HttpStack:
+    """What an adapter owns for the real network: SourceHttp plus the pieces ``close()`` must release."""
+
+    http: SourceHttp
+    pool: ClientPool
+    governor: Governor
+    robots: RobotsGate
+    policy: EgressPolicy
+
+    def close(self) -> None:
+        self.pool.close()
+
+
+def build_http(
+    source_id: str,
+    config: Config,
+    allowed_hosts: tuple[str, ...],
+    host_classes: tuple[Any, ...],
+    *,
+    transport: httpx.BaseTransport | None = None,
+) -> HttpStack:
+    """The standard stack for one adapter (policy -> robots -> governor -> pooled client), built from its
+    ``host_classes``. Adapters call this once; ``HttpStack.close()`` releases the connections."""
+    pool = ClientPool(config, transport=transport)
+    policy = EgressPolicy(allowed_hosts)
+    governor = Governor(host_classes)
+    robots = RobotsGate(
+        pool, ua_token=defaults.ROBOTS_UA_TOKEN, ttl_s=defaults.ROBOTS_TTL_S, governor=governor, policy=policy
+    )
+    most = max((c.concurrency for c in host_classes), default=2)
+    http = SourceHttp(
+        source_id=source_id, pool=pool, policy=policy, robots=robots, governor=governor, max_connections=most
+    )
+    return HttpStack(http, pool, governor, robots, policy)

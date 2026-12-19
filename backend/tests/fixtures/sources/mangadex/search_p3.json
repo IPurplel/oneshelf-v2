@@ -1,0 +1,53 @@
+{
+ "result": "ok",
+ "response": "collection",
+ "data": [
+  {
+   "id": "0b531d71-f321-462d-b7ca-d056564bf8b3",
+   "type": "manga",
+   "attributes": {
+    "title": {
+     "en": "Dungeon"
+    },
+    "altTitles": [
+     {
+      "ja": "ダンジョン"
+     },
+     {
+      "ar": "زنزانة"
+     }
+    ],
+    "description": {
+     "en": "5 friends play a tabletop RPG."
+    },
+    "originalLanguage": "ja",
+    "contentRating": "safe",
+    "availableTranslatedLanguages": [
+     "en",
+     "ar"
+    ],
+    "year": 2023,
+    "status": "ongoing"
+   },
+   "relationships": [
+    {
+     "id": "c-0b53",
+     "type": "cover_art",
+     "attributes": {
+      "fileName": "26dcf98a.png"
+     }
+    },
+    {
+     "id": "a-Blu",
+     "type": "author",
+     "attributes": {
+      "name": "Blu Manga"
+     }
+    }
+   ]
+  }
+ ],
+ "limit": 20,
+ "offset": 40,
+ "total": 45
+}
