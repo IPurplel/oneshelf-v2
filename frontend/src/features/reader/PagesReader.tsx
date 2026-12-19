@@ -85,11 +85,7 @@ function PagesViewer({ ctx, list, stored, patch, sync }: ViewerProps) {
   const wide = useMediaQuery('(min-width: 1024px), (orientation: landscape)');
 
   const [local, setLocal] = useState<Partial<Pages>>({});
-  const mode = local.mode
-    ? local.mode === 'vertical'
-      ? 'strip'
-      : 'paged'
-    : resolveMode(base.mode, ctx.reading_direction);
+  const mode = resolveMode(local.mode ?? base.mode, ctx.reading_direction);
   const pagedDir = pagedDirection(local.direction ?? base.direction, ctx.reading_direction);
   const fit: FitMode = resolveFit(local.fit ?? base.fit, { pdf, wide });
   const layoutDir = mode === 'strip' ? uiDir : pagedDir;
@@ -265,9 +261,12 @@ function PagesViewer({ ctx, list, stored, patch, sync }: ViewerProps) {
     setIndex(i);
   }, []);
 
+  // Mode and fit are profile preferences (stored, shown as stored, with Auto). Direction is a per-session override
+  // only (DESIGN §11): it is never stored, so one mis-tagged comic cannot flip every other work.
   const changeSettings = (patch_: Partial<Pages>) => {
     setLocal((l) => ({ ...l, ...patch_ }));
-    patch({ reader_pages: patch_ });
+    const { direction: _session, ...stored_ } = patch_;
+    if (Object.keys(stored_).length > 0) patch({ reader_pages: stored_ });
   };
 
   const current = Math.min(index, count - 1);
@@ -410,9 +409,9 @@ function PagesViewer({ ctx, list, stored, patch, sync }: ViewerProps) {
       <PagesSettingsSheet
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
-        mode={mode === 'strip' ? 'vertical' : 'paged'}
+        mode={local.mode ?? base.mode}
         direction={local.direction ?? base.direction}
-        fit={fit}
+        fit={local.fit ?? base.fit}
         onChange={changeSettings}
       />
       <ConflictDialog

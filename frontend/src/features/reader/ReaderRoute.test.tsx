@@ -299,7 +299,51 @@ describe('PagesReader', () => {
     expect(api.calls.find((c) => c.path.endsWith('/read'))?.body).toEqual({ read: true });
   });
 
-  it('changing a reading preference patches E12', async () => {
+  it('choosing Auto for the mode patches E12 with auto, and the sheet shows the stored value', async () => {
+    const api = mockApi([
+      ...readerRoutes({
+        pages: pageList(18),
+        settings: settings({ reader_pages: { mode: 'vertical', direction: 'auto', fit: 'width' } }),
+      }),
+      { method: 'PATCH', path: '/api/me/settings', body: settings() },
+    ]);
+    open('en');
+    await waitFor(() => expect(document.querySelector('[data-strip-index]')).not.toBeNull());
+    press('m');
+    await userEvent.click(screen.getByRole('button', { name: 'Reading settings' }));
+    const mode = within(await screen.findByRole('radiogroup', { name: 'Mode' }));
+    expect(mode.getByRole('radio', { name: 'Long strip' })).toBeChecked();
+    await userEvent.click(mode.getByRole('radio', { name: 'Auto' }));
+    await waitFor(() =>
+      expect(api.calls.find((c) => c.method === 'PATCH')?.body).toEqual({ reader_pages: { mode: 'auto' } }),
+    );
+    const fit = within(screen.getByRole('radiogroup', { name: 'Fit' }));
+    await userEvent.click(fit.getByRole('radio', { name: 'Auto' }));
+    await waitFor(() =>
+      expect(api.calls.filter((c) => c.method === 'PATCH').map((c) => c.body)).toContainEqual({
+        reader_pages: { fit: 'auto' },
+      }),
+    );
+  });
+
+  it('a profile with mode and fit on auto shows Auto selected in both', async () => {
+    mockApi(
+      readerRoutes({
+        pages: pageList(18),
+        settings: settings({ reader_pages: { mode: 'auto', direction: 'auto', fit: 'auto' } }),
+      }),
+    );
+    open('en');
+    await pageImg();
+    press('m');
+    await userEvent.click(screen.getByRole('button', { name: 'Reading settings' }));
+    for (const group of ['Mode', 'Fit']) {
+      const radios = within(await screen.findByRole('radiogroup', { name: group }));
+      expect(radios.getByRole('radio', { name: 'Auto' })).toBeChecked();
+    }
+  });
+
+  it('a direction choice applies to this session only: nothing is patched and the reader flips', async () => {
     const api = mockApi([
       ...readerRoutes({ pages: pageList(18) }),
       { method: 'PATCH', path: '/api/me/settings', body: settings() },
@@ -309,13 +353,10 @@ describe('PagesReader', () => {
     press('m');
     await userEvent.click(screen.getByRole('button', { name: 'Reading settings' }));
     await userEvent.click(await screen.findByRole('radio', { name: 'Left to right' }));
-    await waitFor(() =>
-      expect(api.calls.find((c) => c.method === 'PATCH')?.body).toEqual({
-        reader_pages: { direction: 'ltr' },
-      }),
-    );
-    // the new direction applies at once
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     press('ArrowRight', {});
+    await waitFor(async () => expect(await alt()).toBe('Page 2 of 18'));
+    expect(api.calls.some((c) => c.method === 'PATCH')).toBe(false);
   });
 
   it('a page that fails shows an inline retry that requests it again', async () => {

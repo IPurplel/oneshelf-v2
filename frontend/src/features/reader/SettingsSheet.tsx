@@ -21,7 +21,7 @@ export function PagesSettingsSheet({
   fit,
   onChange,
 }: Common & {
-  mode: 'vertical' | 'paged';
+  mode: Pages['mode'];
   direction: Pages['direction'];
   fit: Pages['fit'];
   onChange: (patch: Partial<Pages>) => void;
@@ -33,10 +33,10 @@ export function PagesSettingsSheet({
         label={t('reader.settings.mode')}
         value={mode}
         onChange={(value) => onChange({ mode: value })}
-        options={[
-          { value: 'paged', label: t('reader.settings.mode.paged') },
-          { value: 'vertical', label: t('reader.settings.mode.strip') },
-        ]}
+        options={(['auto', 'paged', 'vertical'] as const).map((value) => ({
+          value,
+          label: t(tk(`reader.settings.mode.${value === 'vertical' ? 'strip' : value}`)),
+        }))}
       />
       <Segmented
         label={t('reader.settings.direction')}
@@ -51,11 +51,12 @@ export function PagesSettingsSheet({
         label={t('reader.settings.fit')}
         value={fit}
         onChange={(value) => onChange({ fit: value })}
-        options={(['width', 'height', 'original'] as const).map((value) => ({
+        options={(['auto', 'width', 'height', 'original'] as const).map((value) => ({
           value,
           label: t(tk(`reader.settings.fit.${value}`)),
         }))}
       />
+      <p className="text-caption text-text-muted">{t('reader.settings.scope')}</p>
       <Button variant="quiet" onClick={onClose}>
         {t('common.close')}
       </Button>
