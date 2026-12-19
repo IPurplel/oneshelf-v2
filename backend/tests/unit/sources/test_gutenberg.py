@@ -47,7 +47,7 @@ def test_info() -> None:
     assert (c.name, c.rate_per_s, c.concurrency, c.hosts) == (
         "gutenberg",
         spec["rate_per_s"],
-        1,
+        2,
         ("www.gutenberg.org",),
     )
 

@@ -326,3 +326,15 @@ def test_check_caps_rejects_budget_above_defaults() -> None:
     check_caps("mangadex", [HostClass("api", ("api.mangadex.org",), rate_per_s=1.0, burst=1, concurrency=1)])
     with pytest.raises(ValueError, match="unknown"):
         check_caps("mangadex", [HostClass("nope", ("x",))])
+
+
+def test_gutenberg_background_download_leaves_a_slot_for_a_book_open() -> None:
+    """Review S4: the weekly catalogue download (BACKGROUND) must not hold the only slot of the class."""
+    spec = defaults.GUTENBERG_CLASSES["gutenberg"]
+    g, ft = gov(HostClass("gutenberg", ("www.gutenberg.org",), **spec))  # type: ignore[arg-type]
+    url = U("https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz")
+    with g.slot(url, Ticket(Priority.BACKGROUND)):  # the download holds its slot for the whole transfer
+        before = ft.t
+        with g.slot(U("https://www.gutenberg.org/ebooks/84.opds"), Ticket(Priority.INTERACTIVE)):
+            pass
+    assert ft.t - before < 5  # no wait for the download to finish (the fake clock only moves on sleeps)

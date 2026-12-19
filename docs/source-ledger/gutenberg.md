@@ -5,7 +5,7 @@ implemented against fixtures.
 
 ## 1. Identity and hosts
 - Adapter id `gutenberg`; homepage `https://www.gutenberg.org`; operator Project Gutenberg.
-- One host class `gutenberg` on `www.gutenberg.org`: 0.5 req/s, burst 1, concurrency 1.
+- One host class `gutenberg` on `www.gutenberg.org`: 0.5 req/s, burst 1, concurrency 2 (same rate; the second slot is reserved for VIEW/INTERACTIVE, so the weekly catalogue download cannot block a book open).
 - `gutendex.com` is never used: its robots.txt disallows `/books/` (`http/robots_gutendex.txt`).
 
 ## 2. robots.txt per path
