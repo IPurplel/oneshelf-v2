@@ -21,6 +21,7 @@ class Job:
     priority: Priority
     index: int | None = None  # page / spine index; for kind "book": spine item to warm once the file is in
     origin: str | None = None  # the unit whose plan this job belongs to (what ``forget`` drops)
+    then_pages: tuple[int, ...] = ()  # kind "descriptor": pages to schedule (same priority) once it is stored
 
 
 def on_context(unit: UnitRef, kind: str) -> list[Job]:
@@ -28,8 +29,7 @@ def on_context(unit: UnitRef, kind: str) -> list[Job]:
     p = Priority.PREFETCH
     if kind == "pages" and unit.page_source == "images":
         return [
-            Job("descriptor", unit, p, None, unit.unit_id),
-            *(Job("page", unit, p, i, unit.unit_id) for i in range(defaults.CONTEXT_WARM_PAGES)),
+            Job("descriptor", unit, p, None, unit.unit_id, tuple(range(defaults.CONTEXT_WARM_PAGES))),
         ]
     if kind == "epub":
         return [Job("book", unit, p, 0, unit.unit_id)]
@@ -47,8 +47,8 @@ def on_page_list(
     jobs = [Job("page", unit, Priority.AHEAD, i, unit.unit_id) for i in range(n) if i not in cached]
     if next_unit is not None and unit.page_source == "images":
         p = Priority.PREFETCH
-        jobs.append(Job("descriptor", next_unit, p, None, unit.unit_id))
-        jobs.extend(Job("page", next_unit, p, i, unit.unit_id) for i in range(defaults.NEXT_UNIT_WARM_PAGES))
+        warm = tuple(range(defaults.NEXT_UNIT_WARM_PAGES))
+        jobs.append(Job("descriptor", next_unit, p, None, unit.unit_id, warm))
     return jobs
 
 

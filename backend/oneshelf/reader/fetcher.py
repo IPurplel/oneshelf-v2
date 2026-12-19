@@ -129,6 +129,9 @@ class _Task:
         self.low = False
         self.dest: Path | None = None
         self.total: int | None = None
+        # descriptor tasks: pages to schedule once the descriptor is stored, as {index: planned priority}
+        self.then: dict[int, Priority] = {}
+        self.then_closed = False
 
 
 class ReaderFetcher:
@@ -201,7 +204,21 @@ class ReaderFetcher:
         adapter = self.registry.get(t.unit.source_id)
         desc = adapter.page_descriptor(t.unit.unit_key, ticket=t.ticket)
         self.caches.descriptors.put_json(desc_key(t.unit), desc.to_json())
+        with self._cv:
+            follow = dict(t.then)
+            t.then_closed = True
+        self._schedule_pages(t.unit, follow, t.origin)
         return desc
+
+    def _schedule_pages(self, unit: UnitRef, pages: dict[int, Priority], origin: str | None) -> None:
+        """Page jobs that waited for a descriptor; each keeps the priority it was planned with (never above)."""
+        from oneshelf.reader.prefetch import Job  # local: prefetch imports UnitRef from this module
+
+        for index, prio in sorted(pages.items()):
+            try:
+                self._schedule_one(Job("page", unit, prio, index, origin))
+            except Exception:  # noqa: BLE001
+                log.debug("could not schedule page %s of %s", index, unit.unit_id, exc_info=True)
 
     def pdf_info(self, unit: UnitRef, priority: Priority) -> PdfInfo:
         raw = self.caches.descriptors.get_json(desc_key(unit))
@@ -390,16 +407,7 @@ class ReaderFetcher:
         if job.kind == "descriptor":
             if u.page_source == "pdf" or self.caches.descriptors.contains(desc_key(u)):
                 return
-            self._submit(
-                desc_key(u),
-                "descriptor",
-                u,
-                None,
-                job.priority,
-                self._run_descriptor,
-                origin=job.origin,
-                refresh=True,
-            )
+            self._submit_descriptor(u, job.priority, job.origin, {i: job.priority for i in job.then_pages})
         elif job.kind == "page":
             if job.index is None:
                 return
@@ -407,7 +415,8 @@ class ReaderFetcher:
             if desc is None:
                 if u.page_source == "pdf":
                     return
-                self._submit_alias_page(job)
+                # no descriptor yet: join (or queue) the one descriptor task, which schedules this page after it
+                self._submit_descriptor(u, job.priority, job.origin, {job.index: job.priority})
                 return
             if job.index >= desc.count or self.caches.pages.contains(page_key(u, desc, job.index)):
                 return
@@ -448,41 +457,18 @@ class ReaderFetcher:
                     self._run_spine, origin=job.origin, refresh=True,
                 )  # fmt: skip
 
-    def _submit_alias_page(self, job: Job) -> None:
-        """A page job whose descriptor is not cached yet (next unit): resolve it inside the task, then
-        register under the real page key so a later request joins this task instead of fetching again."""
-        u, index = job.unit, job.index
-        if index is None:
-            return
-
-        def run(t: _Task) -> CachedFile | None:
-            desc = self._cached_desc(u)
-            if desc is None:
-                adapter = self.registry.get(u.source_id)
-                desc = adapter.page_descriptor(u.unit_key, ticket=t.ticket)
-                self.caches.descriptors.put_json(desc_key(u), desc.to_json())
-            if index >= desc.count:
-                return None
-            key = page_key(u, desc, index)
-            with self._cv:
-                other = self._tasks.get(key)
-                if other is None:
-                    self._tasks[key] = t
-                    t.keys.append(key)
-            if other is not None:
-                return None  # somebody else is on it
-            return self._fetch_page_now(t, u, desc, index)
-
-        self._submit(
-            f"jobpage:{u.unit_id}:{index}",
-            "page",
-            u,
-            index,
-            job.priority,
-            run,
-            origin=job.origin,
-            refresh=True,
-        )
+    def _submit_descriptor(
+        self, unit: UnitRef, priority: Priority, origin: str | None, then: dict[int, Priority]
+    ) -> None:
+        """Queue (or join) the unit's single descriptor task and attach the pages that follow it."""
+        task = self._submit(
+            desc_key(unit), "descriptor", unit, None, priority, self._run_descriptor, origin=origin,
+            refresh=True, then=then,
+        )  # fmt: skip
+        with self._cv:
+            late = task.then_closed  # the task stored its descriptor before our pages were attached
+        if late:
+            self._schedule_pages(unit, then, origin)
 
     def _run_warm(self, t: _Task) -> None:
         if t.index is not None:
@@ -573,10 +559,14 @@ class ReaderFetcher:
         waiter: bool = False,
         origin: str | None = None,
         refresh: bool = False,
+        then: dict[int, Priority] | None = None,
     ) -> _Task:
         with self._cv:
             task = self._tasks.get(key)
             if task is not None:
+                if then and not task.then_closed:
+                    for i, p in then.items():
+                        task.then[i] = min(p, task.then.get(i, p))
                 before = task.ticket.priority
                 task.ticket.raise_to(priority)
                 if task.ticket.priority < before and task.state == "queued":
@@ -592,6 +582,7 @@ class ReaderFetcher:
             self._seq += 1
             task = _Task(key, kind, unit, index, priority, self._seq, self._clock(), origin)
             task.run = run
+            task.then = dict(then or {})
             task.waiters = 1 if waiter else 0
             self._tasks[key] = task
             self._queued[key] = task

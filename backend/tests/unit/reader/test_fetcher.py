@@ -7,13 +7,20 @@ from collections.abc import Callable
 import pytest
 
 from oneshelf.reader import prefetch
-from oneshelf.reader.fetcher import UnitRef
+from oneshelf.reader.fetcher import UnitRef, desc_key
 from oneshelf.reader.prefetch import Job
 from oneshelf.settings import defaults
 from oneshelf.sources.base import PageDescriptor, Priority, SourceError
 from tests.unit.reader.conftest import Rig
 
 MakeUnit = Callable[..., UnitRef]
+
+
+def seed_desc(rig: Rig, unit: UnitRef, n: int) -> PageDescriptor:
+    """Cache a descriptor without an upstream call (workers=0 rigs queue page jobs only when it is cached)."""
+    desc = PageDescriptor(unit.unit_key, "v1", unit.quality, tuple(f"p{i}" for i in range(n)), "now")
+    rig.caches.descriptors.put_json(desc_key(unit), desc.to_json())
+    return desc
 
 
 def test_descriptor_cached_after_first_call(rig: Rig, make_unit: MakeUnit) -> None:
@@ -105,6 +112,7 @@ def test_queue_is_bounded_oldest_lowest_priority_dropped(rig: Rig, make_unit: Ma
     _, fetcher = rig.make(workers=0)
     u = make_unit()
     n = defaults.PREFETCH_QUEUE_MAX + 20
+    seed_desc(rig, u, n + 1010)
     fetcher.schedule(u, [Job("page", u, Priority.AHEAD, i, u.unit_id) for i in range(n)])
     assert fetcher.stats().queued == defaults.PREFETCH_QUEUE_MAX
     fetcher.schedule(u, [Job("page", u, Priority.NEAR, 1000 + i, u.unit_id) for i in range(5)])
@@ -118,6 +126,7 @@ def test_expired_jobs_are_dropped(rig: Rig, make_unit: MakeUnit) -> None:
     now = [100.0]
     _, fetcher = rig.make(workers=0, clock=lambda: now[0])
     u = make_unit()
+    seed_desc(rig, u, 5)
     fetcher.schedule(u, [Job("page", u, Priority.AHEAD, i, u.unit_id) for i in range(5)])
     assert fetcher.stats().queued == 5
     now[0] += defaults.PREFETCH_TASK_TTL_S + 1
@@ -127,6 +136,8 @@ def test_expired_jobs_are_dropped(rig: Rig, make_unit: MakeUnit) -> None:
 def test_forget_drops_only_queued_jobs_of_that_unit(rig: Rig, make_unit: MakeUnit) -> None:
     _, fetcher = rig.make(workers=0)
     a, b = make_unit("fm-1"), make_unit("fm-4")
+    seed_desc(rig, a, 4)
+    seed_desc(rig, b, 3)
     fetcher.schedule(a, [Job("page", a, Priority.AHEAD, i, a.unit_id) for i in range(4)])
     fetcher.schedule(b, [Job("page", b, Priority.AHEAD, i, b.unit_id) for i in range(3)])
     assert fetcher.forget(a.unit_id) == 4
@@ -137,7 +148,7 @@ def test_forget_drops_only_queued_jobs_of_that_unit(rig: Rig, make_unit: MakeUni
 def test_replan_moves_queued_ahead_jobs_to_the_back(rig: Rig, make_unit: MakeUnit) -> None:
     _, fetcher = rig.make(workers=0)
     u = make_unit()
-    desc = PageDescriptor("fm-1", "v1", "orig", tuple(f"p{i}" for i in range(10)), "now")
+    desc = seed_desc(rig, u, 10)
     fetcher.schedule(u, prefetch.on_page_list(u, desc, set(), None))
     assert fetcher.queue_order(u)[:3] == [0, 1, 2]
     fetcher.schedule(u, prefetch.on_view(u, desc, 6, set()))
@@ -185,3 +196,37 @@ def test_failed_book_reports_once_then_retries(rig: Rig, make_unit: MakeUnit) ->
     fetcher.start_book(u, Priority.VIEW)
     fetcher.wait_idle(10)
     assert fetcher.book_state(u).kind == "cached"
+
+
+def _desc_calls(fake: object, unit: UnitRef) -> int:
+    return len([c for c in fake.calls if c[0] == "page_descriptor" and c[1] == unit.unit_key])  # type: ignore[attr-defined]
+
+
+def test_next_unit_warm_up_costs_one_descriptor_call(rig: Rig, make_unit: MakeUnit) -> None:
+    """Review M2: the next chapter's descriptor + warm pages make ONE page_descriptor (at-home) call."""
+    fake, fetcher = rig.make(latency_s=0.05)
+    a, b = make_unit(), make_unit("fm-4")
+    desc = fetcher.descriptor(a, Priority.VIEW)
+    fetcher.schedule(a, prefetch.on_page_list(a, desc, set(), b))
+    assert fetcher.wait_idle(10)
+    assert _desc_calls(fake, b) == 1
+    fetched = [c for c in fake.calls if c[0] == "fetch_page" and c[1] == b.unit_key]
+    assert len(fetched) == defaults.NEXT_UNIT_WARM_PAGES  # the warm pages are still fetched
+
+
+def test_context_warm_up_of_a_cold_unit_costs_one_descriptor_call(rig: Rig, make_unit: MakeUnit) -> None:
+    fake, fetcher = rig.make(latency_s=0.05)
+    u = make_unit()
+    fetcher.schedule(u, prefetch.on_context(u, "pages"))
+    assert fetcher.wait_idle(10)
+    assert _desc_calls(fake, u) == 1
+    fetched = [c for c in fake.calls if c[0] == "fetch_page" and c[1] == u.unit_key]
+    assert len(fetched) == defaults.CONTEXT_WARM_PAGES
+
+
+def test_warm_pages_never_run_above_their_planned_priority(rig: Rig, make_unit: MakeUnit) -> None:
+    fake, fetcher = rig.make(latency_s=0.02)
+    u = make_unit()
+    fetcher.schedule(u, prefetch.on_context(u, "pages"))
+    assert fetcher.wait_idle(10)
+    assert all(c[3] >= Priority.PREFETCH for c in fake.calls if c[0] == "fetch_page")

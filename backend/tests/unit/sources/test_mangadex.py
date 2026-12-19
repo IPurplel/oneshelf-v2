@@ -407,3 +407,71 @@ def test_book_file_unsupported() -> None:
     with pytest.raises(SourceError) as e:
         ad.book_file("x")
     assert e.value.code == "capability"
+
+
+# ---- review M2 / S3: one at-home answer serves the descriptor and the pages ---------------------
+def athome_calls(http: FakeSourceHttp) -> int:
+    return len([c for c in http.calls if "/at-home/" in c.url])
+
+
+def test_descriptor_then_page_within_ttl_is_one_athome_call() -> None:
+    ad, http, _ = make(page_routes())
+    d = ad.page_descriptor(CH, ticket=Ticket(Priority.PREFETCH))
+    ad.fetch_page(CH, d, 0, ticket=Ticket(Priority.VIEW))
+    assert athome_calls(http) == 1
+
+
+def test_page_then_descriptor_within_ttl_is_one_athome_call() -> None:
+    ad, http, clock = make(page_routes())
+    d = ad.page_descriptor(CH, ticket=Ticket(Priority.PREFETCH))
+    ad2, http2, _ = make(page_routes())  # no memo: the page asks first
+    ad2.fetch_page(CH, d, 0, ticket=Ticket(Priority.VIEW))
+    again = ad2.page_descriptor(CH, ticket=Ticket(Priority.PREFETCH))
+    assert again == d or again.items == d.items
+    assert athome_calls(http2) == 1
+
+
+def test_descriptor_after_ttl_asks_again() -> None:
+    ad, http, clock = make(page_routes())
+    ad.page_descriptor(CH, ticket=Ticket(Priority.PREFETCH))
+    clock.t += defaults.ATHOME_BASEURL_TTL_S + 1
+    ad.page_descriptor(CH, ticket=Ticket(Priority.PREFETCH))
+    assert athome_calls(http) == 2
+
+
+def test_a_waiting_view_raises_the_ticket_of_the_at_home_holder() -> None:
+    """S3: the chapter lock holder runs at AHEAD; a VIEW for the same chapter must not wait behind that priority."""
+    gate = threading.Event()
+    entered = threading.Event()
+
+    class SlowHttp(FakeSourceHttp):
+        def get_json(self, url: str, *, priority: Priority | Ticket) -> Any:
+            if "/at-home/" in url:
+                entered.set()
+                gate.wait(5)
+            return super().get_json(url, priority=priority)
+
+    clock = Clock()
+    probe = MangaDexAdapter(http=FakeSourceHttp(), clock=clock)
+    http = SlowHttp(page_routes(), classes=probe.host_classes)
+    ad = MangaDexAdapter(http=http, clock=clock)
+    d = MangaDexAdapter(
+        http=FakeSourceHttp(page_routes(), classes=probe.host_classes), clock=clock
+    ).page_descriptor(CH, ticket=Ticket(Priority.VIEW))
+    holder = Ticket(Priority.AHEAD)
+    t1 = threading.Thread(target=lambda: ad.fetch_page(CH, d, 0, ticket=holder))
+    t1.start()
+    assert entered.wait(5)
+    view = Ticket(Priority.VIEW)
+    t2 = threading.Thread(target=lambda: ad.fetch_page(CH, d, 1, ticket=view))
+    t2.start()
+    deadline = threading.Event()
+    for _ in range(100):
+        if holder.priority == Priority.VIEW:
+            break
+        deadline.wait(0.02)
+    assert holder.priority == Priority.VIEW
+    gate.set()
+    t1.join(5)
+    t2.join(5)
+    assert athome_calls(http) == 1

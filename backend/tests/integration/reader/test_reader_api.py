@@ -158,6 +158,7 @@ def test_opening_another_unit_forgets_the_previous_units_queue(
     from oneshelf.reader.prefetch import Job
 
     ref = UnitRef(a, "fake", s.units[0].source_key, "orig")
+    fetcher.descriptor(ref, Priority.VIEW)  # page jobs queue as such only once the descriptor is cached
     fake.latency_s = 0.3
     signed_in.get(f"/api/reader/units/{a}")
     fetcher.schedule(ref, [Job("page", ref, Priority.AHEAD, i, a) for i in range(6)])

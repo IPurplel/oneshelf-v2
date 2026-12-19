@@ -21,11 +21,9 @@ def pages(jobs: list[Job], prio: Priority, unit: UnitRef = U) -> list[int]:
 
 def test_on_context_pages_and_epub() -> None:
     jobs = prefetch.on_context(U, "pages")
-    assert [(j.kind, j.index, j.priority) for j in jobs] == [
-        ("descriptor", None, Priority.PREFETCH),
-        ("page", 0, Priority.PREFETCH),
-        ("page", 1, Priority.PREFETCH),
-    ]
+    assert [(j.kind, j.index, j.priority, j.then_pages) for j in jobs] == [
+        ("descriptor", None, Priority.PREFETCH, tuple(range(defaults.CONTEXT_WARM_PAGES))),
+    ]  # one descriptor job carries the warm pages (review M2)
     assert [(j.kind, j.index) for j in prefetch.on_context(U, "epub")] == [("book", 0)]
     assert prefetch.on_context(U, "external") == []
     assert [(j.kind, j.index) for j in prefetch.on_context(PDF, "pdf")] == [("book", None)]
@@ -36,7 +34,8 @@ def test_on_page_list_rest_of_chapter_ahead_then_next_unit() -> None:
     assert pages(jobs, Priority.AHEAD) == [1, 2, 4, 5, 6, 7]  # reading order, cached pages skipped
     nxt = [j for j in jobs if j.unit == V]
     assert nxt[0].kind == "descriptor" and nxt[0].priority == Priority.PREFETCH
-    assert pages(jobs, Priority.PREFETCH, V) == list(range(defaults.NEXT_UNIT_WARM_PAGES))
+    assert pages(jobs, Priority.PREFETCH, V) == []  # the warm pages ride on the descriptor job
+    assert nxt[0].then_pages == tuple(range(defaults.NEXT_UNIT_WARM_PAGES))
     assert all(j.origin == "u1" for j in jobs)
 
 

@@ -109,7 +109,10 @@ class MangaDexAdapter:
         self._http: HttpClientLike = http
         self._clock = clock
         self._data_saver = False
-        self._base: dict[str, tuple[str, float]] = {}
+        self._base: dict[
+            str, tuple[str, str, dict[str, Any], float]
+        ] = {}  # chapter -> (base, hash, files, expiry)
+        self._holders: dict[str, Ticket] = {}  # chapter -> ticket of the call inside the chapter lock
         self._locks: dict[str, threading.Lock] = {}
         self._guard = threading.Lock()
         self._report = report_images
@@ -319,16 +322,37 @@ class MangaDexAdapter:
             hash_ = str(ch["hash"])
         except (KeyError, TypeError, AttributeError) as e:
             raise _parse_error("at-home") from e
-        self._base[chapter] = (base, self._clock() + defaults.ATHOME_BASEURL_TTL_S)
+        self._base[chapter] = (base, hash_, ch, self._clock() + defaults.ATHOME_BASEURL_TTL_S)
         return base, hash_, ch
 
     def _lock(self, chapter: str) -> threading.Lock:
         with self._guard:
             return self._locks.setdefault(chapter, threading.Lock())
 
+    def _athome_memo(
+        self, chapter: str, ticket: Ticket, *, force: bool = False
+    ) -> tuple[str, str, dict[str, Any]]:
+        """The at-home answer for ``chapter``: memoised for ``ATHOME_BASEURL_TTL_S`` (one call serves the descriptor
+        and every page), single-flight per chapter. A caller that has to wait for the lock raises the holder's ticket
+        to its own priority first, so a VIEW never waits behind a PREFETCH/AHEAD holder (P-6)."""
+        with self._guard:
+            holder = self._holders.get(chapter)
+        if holder is not None:
+            holder.raise_to(ticket.priority)
+        with self._lock(chapter):
+            memo = self._base.get(chapter)
+            if memo is not None and memo[3] > self._clock() and not force:
+                return memo[0], memo[1], memo[2]
+            with self._guard:
+                self._holders[chapter] = ticket
+            try:
+                return self._athome(chapter, ticket)
+            finally:
+                with self._guard:
+                    self._holders.pop(chapter, None)
+
     def page_descriptor(self, unit_key: str, *, ticket: Ticket) -> PageDescriptor:
-        with self._lock(unit_key):
-            _, hash_, ch = self._athome(unit_key, ticket)
+        _, hash_, ch = self._athome_memo(unit_key, ticket)
         quality = "data-saver" if self._data_saver else "data"
         try:
             items = tuple(str(f) for f in ch["dataSaver" if self._data_saver else "data"])
@@ -337,11 +361,7 @@ class MangaDexAdapter:
         return PageDescriptor(unit_key, hash_, quality, items, wall.now_iso())
 
     def _base_for(self, chapter: str, desc: PageDescriptor, ticket: Ticket, *, force: bool = False) -> str:
-        with self._lock(chapter):  # single-flight: concurrent first pages share one at-home call
-            memo = self._base.get(chapter)
-            if memo is not None and memo[1] > self._clock() and not force:
-                return memo[0]
-            base, hash_, _ = self._athome(chapter, ticket)
+        base, hash_, _ = self._athome_memo(chapter, ticket, force=force)
         if hash_ != desc.version:
             self._base.pop(chapter, None)
             raise SourceError("not_found", "chapter was re-uploaded")
