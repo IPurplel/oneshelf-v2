@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from oneshelf.profiles.models import ProfileRow
@@ -91,3 +92,30 @@ def test_preferences_steer_next_unit_in_the_reader(
     assert client.get(f"/api/reader/units/{by['fm-1']}").json()["next_unit_id"] == by["fm-2b"]
     client.put(url(track.id), json={"preferred_groups": ["Group Z"]})  # absent everywhere: no skipping
     assert client.get(f"/api/reader/units/{by['fm-1']}").json()["next_unit_id"] == by["fm-2a"]
+
+
+def test_saving_a_preferred_group_redirects_the_next_unit_warm_up(
+    client: TestClient,
+    conn: Any,
+    member: ProfileRow,
+    as_profile: AsProfile,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """S4: E44 PUT drops the reader's per-unit memo, so E30's warm-up targets the newly preferred upload."""
+    _, track, units = factories.seed_fake(conn, "fake-manga", "en")
+    by = {u.source_key: u.id for u in units}
+    as_profile(client, member)
+    fetcher = client.app.state.fetcher  # type: ignore[attr-defined]
+    warmed: list[str] = []
+    real = fetcher.schedule
+
+    def spy(unit: Any, jobs: Any) -> None:
+        warmed.extend(j.unit.unit_id for j in jobs if j.kind == "descriptor")
+        real(unit, jobs)
+
+    monkeypatch.setattr(fetcher, "schedule", spy)
+    assert client.get(f"/api/reader/units/{by['fm-1']}/pages").status_code == 200
+    assert warmed[-1:] == [by["fm-2a"]]
+    client.put(url(track.id), json={"preferred_groups": ["Group B"]})
+    assert client.get(f"/api/reader/units/{by['fm-1']}/pages").status_code == 200
+    assert warmed[-1:] == [by["fm-2b"]]

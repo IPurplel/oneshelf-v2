@@ -6,10 +6,11 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Response
 
 from oneshelf.api import schemas
-from oneshelf.api.deps import get_conn, require_profile
+from oneshelf.api.deps import get_conn, get_fetcher, require_profile
 from oneshelf.db.connection import LazyConnection
 from oneshelf.library.catalog import CatalogService, get_catalog_service
 from oneshelf.profiles.models import ProfileRow
+from oneshelf.reader.fetcher import ReaderFetcher
 
 router = APIRouter()
 
@@ -99,6 +100,9 @@ def put_track_preferences(
     body: schemas.TrackPreferencesWrite,
     profile: ProfileRow = Depends(require_profile),
     catalog: CatalogService = Depends(get_catalog_service),
+    fetcher: ReaderFetcher = Depends(get_fetcher),
     conn: LazyConnection = Depends(get_conn),
 ) -> schemas.TrackPreferences:
-    return catalog.set_track_preferences(conn, profile.id, track_id, body)
+    out = catalog.set_track_preferences(conn, profile.id, track_id, body)
+    fetcher.unit_memo.clear()  # memoised neighbours / next-unit warm-up must follow the new preference (as E45)
+    return out
