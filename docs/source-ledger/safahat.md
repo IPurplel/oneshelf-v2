@@ -17,6 +17,7 @@ Owner decision **O-13** (book file) depends on V-3.
 | `site` | `www.safahat.org` | 0.5 req/s, burst 2, concurrency 2 (v1: 30/min) |
 | `covers` | `downloads.hindawi.org` path `/covers/` | 2 req/s, burst 4, concurrency 2 |
 | `files` | `downloads.hindawi.org` path `/books/` | 1 req / 5 s, burst 1, concurrency 1 |
+| `files-other` | `downloads.hindawi.org` outside `/covers/` and `/books/` (robots.txt, redirects) | 1 req / 5 s, burst 1, concurrency 1 |
 
 ## 2. robots.txt per path
 `https://www.safahat.org/robots.txt` (WebFetch, 2026-12-19): two `User-agent: *` groups — `Allow: /`, and

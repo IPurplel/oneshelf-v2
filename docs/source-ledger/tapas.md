@@ -2,7 +2,9 @@
 
 Status: **implemented offline (P2-2, 2026-12-19); home-server V-2 pending.** Robots and terms read from the cloud with
 WebFetch (short quotes; robots from WebFetch's stored copy of 2026-12-19). P2-2 step 0 (V-2) re-fetches on the
-home server. Owner decision **O-12** (access level) is open.
+home server. Owner decision **O-12** is decided (link-out, provisional, 2026-12-19). The `read` level is **built but disabled**
+(`tapas._READ_BUILT = False`) until the owner chooses it: it is not advertised in `access_levels`, a stored `read` runs as
+`catalog`, and `page_descriptor`/`fetch_page` make no request.
 
 ## 1. Identity and hosts
 - Source id `tapas`, module `backend/oneshelf/sources/tapas.py`, homepage `https://tapas.io/`. Operator: Tapas
@@ -74,7 +76,7 @@ Offline (fixtures, `tests/unit/sources/test_tapas.py`, `tests/integration/test_t
 |---|---|---|
 | `link` (default) | work, catalog | `get_work` from `/series/{key}/info`; `list_units` = one external unit (series page), no request |
 | `catalog` | work, catalog | episode list via `/series/{key}/episodes?page=N&sort=OLDEST&max_limit=20`; every unit `external` |
-| `read` | work, catalog, pages | as `catalog`; free episodes `available`, images fetched; locked ones stay `external` |
+| `read` (built, disabled: O-12) | work, catalog, pages | not offered while `_READ_BUILT` is False. When enabled: as `catalog`; free episodes `available`, images fetched; locked ones stay `external` |
 
 `search` and `latest` are never offered (search robots-disallowed). If robots closes the episode list the first
 page answers the link unit instead of an error (ARCHITECTURE 7.3). Locked episodes (any of `data-is-wait-or-pay`,

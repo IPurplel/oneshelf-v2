@@ -18,6 +18,7 @@ step 0 (V-1) re-fetches everything on the home server with the OneShelf UA and r
 |---|---|---|
 | `site` | `www.webtoons.com` | 1 req / 3 s, burst 2, concurrency 2 (v1: 20/min) |
 | `api` | `m.webtoons.com` path `/api/` | 0.5 req/s, burst 2, concurrency 1 |
+| `m-site` | `m.webtoons.com` outside `/api/` (robots.txt, redirects) | 1/3 req/s, burst 2, concurrency 1 |
 | `images` | the pstatic image hosts | 2 req/s, burst 4, concurrency 2 (one browser tab loads a whole episode at once) |
 
 ## 2. robots.txt per path

@@ -23,7 +23,7 @@ same package. CLAUDE.md "Sources and network" is the rulebook the ledgers record
 Phase-2 owner decisions (2026-12-19, delegated to the lead, provisional, the owner may change them; ARCHITECTURE
 §15.1): WEBTOON and Tapas = link-out only (access `link`; O-11, O-12); Safahat EPUB only if a cookie-less GET returns
 it (O-13); Standard Ebooks = public website, no credentials (O-14); arXiv paste-only if `export.arxiv.org` robots
-disallows `/api` (O-15). The five phase-2 adapters are stubs (`unavailable / not implemented`) until P2-1…P2-5 land.
+disallows `/api` (O-15). The five phase-2 adapters are implemented; WEBTOON and Tapas `read` is not built or not enabled (not advertised) until the owner chooses it.
 
 ## Phase-2 home-server session (V-1 … V-6; run on the LAN server, the cloud cannot reach the hosts)
 

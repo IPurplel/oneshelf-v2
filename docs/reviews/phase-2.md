@@ -362,3 +362,22 @@ Tapas access radios. Re-shoot that one (or crop to the Sources section) when S1 
 
 M1 and S1–S5, S7 each start with the failing test named above. Then rerun both command sets and re-shoot
 `settings-sources` (owner, 1440, both themes) and `home` (en-dark, 3asq unreachable) for S1/S3. S6 goes to P2-8.
+
+---
+
+## 8. Fix round
+
+Skills invoked: `superpowers:test-driven-development`, `superpowers:systematic-debugging`,
+`superpowers:verification-before-completion`. Base: `p2-8` merged first (431f4ef).
+
+| Item | Outcome | Commit | Test |
+|---|---|---|---|
+| M1 Tapas `read` | `tapas._READ_BUILT = False`: `read` not advertised, a stored `read` runs as `catalog`, every unit `external`, `page_descriptor`/`fetch_page` make no request. The read code stays behind the flag. Ledger and ARCHITECTURE 7.4 say "built but disabled until the owner chooses `read`". P2-8's Tapas speed tests and `test_tapas*.py` enable the flag by monkeypatch, in the tests only | `fix(sources): gate Tapas read` | `tests/unit/sources/test_tapas_read_gate.py` (red first: 3 failed) |
+| S1 advertised levels | `access_levels = ("link","catalog")` for WEBTOON and Tapas; `_info` uses the effective level; Settings offers two radios plus a line that the source's terms restrict automated reading (en, ar); a stored `read` shows as the chapter list. Screenshots re-shot | same commit, `fix(frontend): ... only built access levels` | `test_capabilities_follow_access_level` (webtoon, contracts), `SourcesSettings.test.tsx` |
+| S2 host classes | catch-all classes `m-site` (WEBTOON) and `files-other` (Safahat); `ungoverned_probes` in `governor.py` and `assert_governed` at registry startup | `fix(sources): catch-all host classes ...` | `test_phase2_contracts.py::test_every_phase2_host_and_path_maps_to_a_class[*]`, `test_registry_refuses_a_gap_at_startup` (red first) |
+| S3 bidi | `translate.ts` isolates (U+2068 ... U+2069) interpolated values whose script runs against the sentence or mixes scripts; same-script values are left alone (isolating every value broke 62 tests that read relative times and plain names, and gains nothing). Row title is `New on {source}` / `جديد على {source}` | `fix(frontend): bidi-isolate ...` | `i18n.test.tsx` (3asq name contiguous), `HomeScreen.test.tsx`. Note: the isolation code was written before the new unit tests; the 7 existing tests that failed were the red step |
+| S4 memo | E44 PUT calls `fetcher.unit_memo.clear()` | `fix(api): saving a preferred group clears ...` | `test_track_prefs_api.py::test_saving_a_preferred_group_redirects_the_next_unit_warm_up` (red first) |
+| S5 arXiv reduced mode | **Deferred.** `ARXIV_REDUCED` is False; revisit when V-4 may flip it | none | none |
+| S6 ledgers | tapas.md O-12 decided, index stub sentence removed, ARCHITECTURE 7.4 and the webtoon and safahat ledgers list the new classes | docs commit | n/a |
+| S7 pdf pool | `PoolPdfRenderer.pop` is a pool-local dispatch seam; the global `heapq.heappop` patch and the `is_alive` assertion are gone | `test(reader): pool-local dispatch seam ...` | `test_pdf_pool.py` (3 runs green) |
+| LATER 1 | Hidden source gives 404 on `GET/PUT /progress/units/{id}`, `POST .../read`, `GET /progress/works/{id}` and `PATCH /shelf/{id}` | `fix(api): hidden source answers 404 ...` | `test_hidden_sources_api.py::test_progress_routes_and_shelf_patch_are_404_for_a_hidden_source` (red first) |

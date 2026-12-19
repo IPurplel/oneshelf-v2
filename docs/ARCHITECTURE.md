@@ -883,8 +883,9 @@ caches and marks its tracks stale so E26 refreshes the units). `sources/access.p
 a level to capabilities and unit availability: `link` = paste a work URL, title/cover, "open on the source";
 `catalog` = also the episode list, each opening on the source; `read` = also the free episodes' images inside
 OneShelf (`pages`). A paid or locked episode is **never** `available`, at any level. Defaults (owner decisions
-O-11, O-12, decided 2026-12-19, provisional): `link` for both. The code for `read` is written only after the
-owner chooses it.
+O-11, O-12, decided 2026-12-19, provisional): `link` for both. WEBTOON `read` is not written; Tapas `read` is
+built but disabled (`_READ_BUILT = False`) until the owner chooses it. Neither advertises `read` in `access_levels`; a stored
+`read` runs as `catalog`.
 
 **URL paste.** A pasted `https` work URL is resolved by every source with `work`, with or without `search`
 (E20); a text query on a source without `search` is `409 CAPABILITY_UNAVAILABLE` and the UI says "paste a link".
