@@ -13,7 +13,7 @@ import time
 import zipfile
 import zlib
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from io import BytesIO
 from pathlib import Path
@@ -26,7 +26,9 @@ from oneshelf.core import clock
 from oneshelf.core.text import normalize_key
 from oneshelf.reader.pdf_types import FAKE_PDF_PAGE_SIZES
 from oneshelf.settings import defaults
+from oneshelf.sources.access import AccessLevel, capabilities_for, parse_access, unit_availability
 from oneshelf.sources.base import (
+    Capability,
     CatalogResult,
     FetchedImage,
     FileRef,
@@ -236,18 +238,24 @@ class FakeAdapter:
         catalog_latency_s: float = 0.0,
         clock_fn: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
+        access_levels: bool = False,
     ) -> None:
+        """``access_levels=True`` (tests only): the fake takes an ``access`` setting like WEBTOON/Tapas, so access
+        changes can be tested without a real adapter. Default level ``read``."""
+        self._access_levels = access_levels
+        self._access: AccessLevel = "read"
         self.info = SourceInfo(
             id="fake",
             name="Fake Source",
             kinds=("manga", "book"),
             languages=("ar", "en"),
-            capabilities=frozenset({"search", "work", "catalog", "pages", "book_file"}),
+            capabilities=frozenset({"search", "work", "catalog", "pages", "book_file", "latest"}),
             homepage_url="https://fake.test/",
             attribution="Fake Source",
-            default_settings={},
+            default_settings={"access": "read"} if access_levels else {},
             rating_scheme="mangadex",
             progressive_catalog=True,
+            access_levels=("link", "catalog", "read") if access_levels else (),
         )
         self.host_classes: tuple[HostClass, ...] = tuple(host_classes) if host_classes else _default_classes()
         self.latency_s = latency_s
@@ -315,8 +323,17 @@ class FakeAdapter:
         return _Fetch(self, method, unit_key, index, slot)
 
     def configure(self, settings: Mapping[str, Any]) -> None:
-        if settings:
-            raise ValueError(f"unknown settings: {sorted(settings)}")
+        if not self._access_levels:
+            if settings:
+                raise ValueError(f"unknown settings: {sorted(settings)}")
+            return
+        extra = sorted(set(settings) - {"access"})
+        if extra:
+            raise ValueError(f"unknown settings: {extra}")
+        level = parse_access(settings, "read")
+        caps: frozenset[Capability] = capabilities_for(level, has_search=True) | {"book_file", "latest"}
+        self._access = level
+        self.info = replace(self.info, capabilities=caps)
 
     def close(self) -> None:
         return None
@@ -369,6 +386,14 @@ class FakeAdapter:
         items = tuple(self._listing(w) for w in hits[start : start + _PAGE_SIZE])
         return SearchResult(items, page + 1 if len(hits) > start + _PAGE_SIZE else None)
 
+    def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
+        """Newest first (reverse of ``_WORKS``), two per page, like ``search``."""
+        self._enter("latest", "", None, ticket)
+        works = list(reversed(_WORKS))
+        start = (page - 1) * _PAGE_SIZE
+        items = tuple(self._listing(w) for w in works[start : start + _PAGE_SIZE])
+        return SearchResult(items, page + 1 if len(works) > start + _PAGE_SIZE else None)
+
     def get_work(self, source_key: str) -> WorkMeta:
         self._enter("get_work", source_key)
         w = _BY_KEY.get(source_key)
@@ -389,11 +414,21 @@ class FakeAdapter:
         if source_key not in _BY_KEY:
             raise SourceError("not_found", source_key)
         units = _units_for(source_key)
+        if self._access_levels:
+            units = tuple(self._with_access(u) for u in units)
         if source_key != "fake-long" or progress is None:
             if source_key == "fake-long":
                 return self._long(units, None)
             return CatalogResult(units, complete=True)
         return self._long(units, progress)
+
+    def _with_access(self, u: UnitMeta) -> UnitMeta:
+        """Access-level fake: a unit that is not already external follows ``unit_availability``."""
+        if u.availability != "available":
+            return u
+        if unit_availability(self._access, locked=False) == "available":
+            return u
+        return replace(u, availability="external", external_url=f"https://{_HOST}/works/{u.source_key}")
 
     def _long(
         self, units: tuple[UnitMeta, ...], progress: Callable[[Sequence[UnitMeta]], bool] | None

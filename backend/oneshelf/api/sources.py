@@ -51,6 +51,7 @@ def source_info(registry: SourceRegistry, source_id: str) -> schemas.SourceInfo:
         status_detail=detail if status == "unavailable" else None,
         rated=info.rating_scheme is not None,
         settings=dict(registry.settings(source_id)),
+        access_levels=list(info.access_levels),
     )
 
 

@@ -28,7 +28,7 @@ def keys(res: object) -> list[str]:
 
 def test_info_and_rating_scheme(fake: FakeAdapter) -> None:
     assert fake.info.id == "fake" and fake.info.rating_scheme == "mangadex"
-    assert fake.info.capabilities == {"search", "work", "catalog", "pages", "book_file"}
+    assert fake.info.capabilities == {"search", "work", "catalog", "pages", "book_file", "latest"}
     assert fake.status() == ("ok", None)
 
 

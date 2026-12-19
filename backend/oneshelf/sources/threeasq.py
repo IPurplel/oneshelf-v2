@@ -253,6 +253,9 @@ class ThreeAsqAdapter:
         return self._slug_of(parts.geturl())
 
     # ---- work ------------------------------------------------------------------------------
+    def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
+        raise SourceError("capability", "this source has no latest list")
+
     def get_work(self, source_key: str) -> WorkMeta:
         slug = _check_slug(source_key)
         url = _work_url(slug)

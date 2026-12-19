@@ -76,7 +76,7 @@ class HostClass:
     min_priority: Priority = Priority.VIEW  # e.g. 'report' declares BACKGROUND
 
 
-Capability = Literal["search", "work", "catalog", "pages", "book_file"]
+Capability = Literal["search", "work", "catalog", "pages", "book_file", "latest"]
 SourceErrorCode = Literal[
     "disabled",
     "robots_disallowed",
@@ -118,6 +118,9 @@ class SourceInfo:
     book_format: Literal["epub", "pdf"] | None = (
         None  # the one file format of a book-file source; None = ask book_file
     )
+    access_levels: tuple[
+        Literal["link", "catalog", "read"], ...
+    ] = ()  # non-empty: owner-set `access` setting
 
 
 @dataclass(frozen=True)
@@ -236,6 +239,10 @@ class SourceAdapter(Protocol):
         languages: Sequence[str],
         content_ratings: Sequence[str] | None = None,
     ) -> SearchResult: ...
+    def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
+        """The source's own "latest" list (INTERACTIVE by default); ``SourceError("capability")`` where absent."""
+        ...
+
     def get_work(self, source_key: str) -> WorkMeta: ...
     def list_units(
         self,

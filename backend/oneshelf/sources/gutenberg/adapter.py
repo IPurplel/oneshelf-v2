@@ -166,6 +166,9 @@ class GutenbergAdapter:
             raise SourceError("not_found", "no such book")
         return row
 
+    def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
+        raise SourceError("capability", "this source has no latest list")
+
     def get_work(self, source_key: str) -> WorkMeta:
         lst = _listing(self._row(source_key))
         rtl = (lst.original_language or "") in _RTL

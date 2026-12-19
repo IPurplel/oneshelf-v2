@@ -259,6 +259,11 @@ _CAPS: dict[str, dict[str, dict[str, object]]] = {
     "gutenberg": defaults.GUTENBERG_CLASSES,
     "3asq": defaults.THREEASQ_CLASSES,
     "noorbook": defaults.NOORBOOK_CLASSES,
+    "safahat": defaults.SAFAHAT_CLASSES,
+    "standardebooks": defaults.STANDARDEBOOKS_CLASSES,
+    "arxiv": defaults.ARXIV_CLASSES,
+    "webtoon": defaults.WEBTOON_CLASSES,
+    "tapas": defaults.TAPAS_CLASSES,
 }
 
 

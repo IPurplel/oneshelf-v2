@@ -33,7 +33,7 @@ def test_list_sources_e18(client: TestClient, member: ProfileRow, as_profile: As
     items = client.get("/api/sources").json()["items"]
     [fake] = [i for i in items if i["id"] == "fake"]
     assert fake["rated"] is True and fake["enabled"] is True and fake["status"] == "ok"
-    assert set(fake["capabilities"]) == {"search", "work", "catalog", "pages", "book_file"}
+    assert set(fake["capabilities"]) == {"search", "work", "catalog", "pages", "book_file", "latest"}
 
 
 def test_status_unavailable_and_search_503(
@@ -58,6 +58,11 @@ def test_rated_only_for_mangadex_and_fake(tmp_path: Path) -> None:
         "3asq": False,
         "noorbook": False,
         "gutenberg": False,
+        "safahat": False,
+        "standardebooks": False,
+        "arxiv": False,
+        "webtoon": False,
+        "tapas": False,
         "fake": True,
     }
 

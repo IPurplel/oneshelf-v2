@@ -178,11 +178,14 @@ class CatalogService:
         self, conn: Any, profile_id: str, source_id: str, q: str, page: int, langs: Sequence[str]
     ) -> schemas.SearchPage:
         adapter, info = self._adapter(source_id)
-        if "search" not in info.capabilities:
-            raise SourceError("capability", "search is not available for this source")
-        allowed = self._allowed(conn, profile_id, info)
         q = q.strip()
-        if _URL_LIKE.match(q):
+        is_url = bool(_URL_LIKE.match(q))
+        # a pasted work URL needs only `work`; a text query needs `search` (phase-2 plan 4.3, E20)
+        needed = "work" if is_url else "search"
+        if needed not in info.capabilities:
+            raise SourceError("capability", f"{needed} is not available for this source")
+        allowed = self._allowed(conn, profile_id, info)
+        if is_url:
             return self._search_url(conn, adapter, info, q, page, allowed)
         key = search_key(source_id, q, page, langs, allowed)
         cached = self.search_cache.get(key)

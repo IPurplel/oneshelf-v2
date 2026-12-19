@@ -204,6 +204,9 @@ class NoorBookAdapter:
             else None
         )
 
+    def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
+        raise SourceError("capability", "this source has no latest list")
+
     def get_work(self, source_key: str) -> WorkMeta:
         path = _check_path(source_key)
         url = _book_url(path)

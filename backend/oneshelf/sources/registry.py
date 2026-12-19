@@ -9,14 +9,25 @@ from __future__ import annotations
 
 from oneshelf.config import Config
 from oneshelf.settings import defaults
+from oneshelf.sources.arxiv import ArxivAdapter
 from oneshelf.sources.base import SourceAdapter, SourceRegistry
 from oneshelf.sources.fake import FakeAdapter
 from oneshelf.sources.gutenberg import GutenbergAdapter
 from oneshelf.sources.http import build_http
 from oneshelf.sources.mangadex import MangaDexAdapter
 from oneshelf.sources.noorbook import NoorBookAdapter
-from oneshelf.sources.registry_core import SimpleRegistry
+from oneshelf.sources.registry_core import SimpleRegistry, StubAdapter
+from oneshelf.sources.safahat import SafahatAdapter
+from oneshelf.sources.standardebooks import StandardEbooksAdapter
+from oneshelf.sources.tapas import TapasAdapter
 from oneshelf.sources.threeasq import ThreeAsqAdapter
+from oneshelf.sources.webtoon import WebtoonAdapter
+
+
+def _bound[A: StubAdapter](adapter: A, source_id: str, config: Config, hosts: tuple[str, ...]) -> A:
+    """Phase-2 adapters: the governed ``SourceHttp`` is built from the adapter's own ``host_classes``."""
+    adapter.bind_stack(build_http(source_id, config, hosts, adapter.host_classes))
+    return adapter
 
 
 def build_registry(config: Config) -> SourceRegistry:
@@ -29,6 +40,13 @@ def build_registry(config: Config) -> SourceRegistry:
         )
     )
     by_id: dict[str, SourceAdapter] = {
+        "safahat": _bound(SafahatAdapter(), "safahat", config, defaults.SAFAHAT_HOSTS),
+        "standardebooks": _bound(
+            StandardEbooksAdapter(), "standardebooks", config, defaults.STANDARDEBOOKS_HOSTS
+        ),
+        "arxiv": _bound(ArxivAdapter(), "arxiv", config, defaults.ARXIV_HOSTS),
+        "webtoon": _bound(WebtoonAdapter(), "webtoon", config, defaults.WEBTOON_HOSTS),
+        "tapas": _bound(TapasAdapter(), "tapas", config, defaults.TAPAS_HOSTS),
         "mangadex": MangaDexAdapter(config),
         "3asq": threeasq,
         "noorbook": noorbook,
