@@ -5,16 +5,7 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from tests.integration._reader_support import (  # noqa: F401
-    Seeded,
-    app_client,
-    conn,
-    fake,
-    member,
-    pdf_renderer,
-    seed,
-    signed_in,
-)
+from tests.integration.reader.conftest import Seeded
 
 
 def body(base: int, page: int = 0, count: int = 6, fraction: float = 0.2, **kw: Any) -> dict[str, Any]:
@@ -38,7 +29,9 @@ def test_unread_default_then_write_then_conflict(signed_in: TestClient, seed: Ca
     stale = signed_in.put(f"/api/progress/units/{uid}", json=body(1, 5))
     assert stale.status_code == 409 and stale.json()["code"] == "PROGRESS_CONFLICT"
     assert stale.json()["current"]["revision"] == 2 and stale.json()["current"]["client_label"] == "Phone"
-    assert signed_in.get(f"/api/progress/units/{uid}").json()["locator"]["page_index"] == 3  # nothing was written
+    assert (
+        signed_in.get(f"/api/progress/units/{uid}").json()["locator"]["page_index"] == 3
+    )  # nothing was written
 
 
 def test_invalid_locators_are_422(signed_in: TestClient, seed: Callable[..., Seeded]) -> None:
@@ -57,7 +50,9 @@ def test_invalid_locators_are_422(signed_in: TestClient, seed: Callable[..., See
 
 def test_threshold_read_sticky_and_mark_unread(signed_in: TestClient, seed: Callable[..., Seeded]) -> None:
     uid = seed().unit("fm-1").id
-    assert signed_in.put(f"/api/progress/units/{uid}", json=body(0, 5, fraction=0.98)).json()["state"] == "read"
+    assert (
+        signed_in.put(f"/api/progress/units/{uid}", json=body(0, 5, fraction=0.98)).json()["state"] == "read"
+    )
     p = signed_in.put(f"/api/progress/units/{uid}", json=body(1, 1, fraction=0.1)).json()
     assert p["state"] == "read" and p["revision"] == 2
     p = signed_in.post(f"/api/progress/units/{uid}/read", json={"read": False}).json()
@@ -79,11 +74,15 @@ def test_work_progress_and_continue(signed_in: TestClient, seed: Callable[..., S
     signed_in.put(f"/api/progress/units/{a}", json=body(0, 5, fraction=1.0))
     signed_in.put(f"/api/progress/units/{b}", json=body(0, 1, fraction=0.3))
     wp = signed_in.get(f"/api/progress/works/{s.work.id}").json()
-    assert wp["last_unit_id"] == b and wp["units"][a]["state"] == "read" and wp["units"][b]["state"] == "partial"
+    assert (
+        wp["last_unit_id"] == b and wp["units"][a]["state"] == "read" and wp["units"][b]["state"] == "partial"
+    )
     items = signed_in.get("/api/progress/continue").json()["items"]
     assert [i["unit"]["id"] for i in items] == [b] and items[0]["state"] == "partial"
     signed_in.put(f"/api/progress/units/{b}", json=body(1, 5, fraction=1.0))
     items = signed_in.get("/api/progress/continue").json()["items"]
-    assert items[0]["state"] == "read" and items[0]["next_unit_id"] == s.unit("fm-3").id  # external still suggested
+    assert (
+        items[0]["state"] == "read" and items[0]["next_unit_id"] == s.unit("fm-3").id
+    )  # external still suggested
     assert signed_in.get("/api/progress/continue?limit=0").status_code == 422
     assert signed_in.get("/api/progress/continue?limit=51").status_code == 422

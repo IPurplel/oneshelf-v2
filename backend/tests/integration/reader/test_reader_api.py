@@ -7,17 +7,7 @@ from fastapi.testclient import TestClient
 
 from oneshelf.sources.base import FetchedImage, Priority
 from oneshelf.sources.fake import FakeAdapter
-from tests.integration._reader_support import (  # noqa: F401
-    IMAGES,
-    Seeded,
-    app_client,
-    conn,
-    fake,
-    member,
-    pdf_renderer,
-    seed,
-    signed_in,
-)
+from tests.integration.reader.conftest import IMAGES, Seeded
 
 
 def wait(client: TestClient) -> None:
@@ -60,10 +50,14 @@ def test_page_list_and_versioned_urls(signed_in: TestClient, seed: Callable[...,
     assert first["pages"][0]["aspect"] is None
     wait(signed_in)
     again = signed_in.get(f"/api/reader/units/{uid}/pages").json()
-    assert again["from_cache"] is True and all(p["cached"] for p in again["pages"])  # the rest of the chapter was prefetched
+    assert again["from_cache"] is True and all(
+        p["cached"] for p in again["pages"]
+    )  # the rest of the chapter was prefetched
 
 
-def test_page_headers_and_cache_tiers(signed_in: TestClient, seed: Callable[..., Seeded], fake: FakeAdapter) -> None:
+def test_page_headers_and_cache_tiers(
+    signed_in: TestClient, seed: Callable[..., Seeded], fake: FakeAdapter
+) -> None:
     uid = seed().unit("fm-1").id
     r = signed_in.get(f"/api/reader/units/{uid}/pages/0?v=v1.orig")
     assert r.status_code == 200 and r.headers["x-oneshelf-cache"] == "miss"
@@ -71,7 +65,9 @@ def test_page_headers_and_cache_tiers(signed_in: TestClient, seed: Callable[...,
     assert r.headers["cache-control"] == "private, max-age=604800, immutable"
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["content-security-policy"] == "sandbox; default-src 'none'"
-    assert all(k in r.headers["server-timing"] for k in ("wait;dur=", "fetch;dur=", "check;dur=", "disk;dur="))
+    assert all(
+        k in r.headers["server-timing"] for k in ("wait;dur=", "fetch;dur=", "check;dur=", "disk;dur=")
+    )
     r2 = signed_in.get(f"/api/reader/units/{uid}/pages/0?v=old.orig")  # a stale version still serves the page
     assert r2.status_code == 200 and r2.headers["x-oneshelf-cache"] == "ram" and r2.content == r.content
     wait(signed_in)
@@ -84,7 +80,9 @@ def test_page_out_of_range_and_bad_hint(signed_in: TestClient, seed: Callable[..
     assert signed_in.get(f"/api/reader/units/{uid}/pages/0?hint=bogus").status_code == 422
 
 
-def test_hint_sets_the_priority(signed_in: TestClient, seed: Callable[..., Seeded], fake: FakeAdapter) -> None:
+def test_hint_sets_the_priority(
+    signed_in: TestClient, seed: Callable[..., Seeded], fake: FakeAdapter
+) -> None:
     uid = seed().unit("fm-1").id
     signed_in.get(f"/api/reader/units/{uid}/pages/3?hint=near")
     signed_in.get(f"/api/reader/units/{uid}/pages/4?hint=ahead")
@@ -113,9 +111,7 @@ def test_invalid_images_are_rejected_and_not_cached(
         r = signed_in.get(f"/api/reader/units/{uid}/pages/{index}")
         assert (r.status_code, r.json()["code"]) == (status, code), index
     caches = signed_in.app.state.caches  # type: ignore[attr-defined]
-    assert not any(
-        caches.pages.contains(f"page:{uid}:v1:orig:{i}") for i in cases
-    )
+    assert not any(caches.pages.contains(f"page:{uid}:v1:orig:{i}") for i in cases)
 
 
 def test_a_changed_descriptor_version_changes_the_urls(
@@ -147,7 +143,9 @@ def test_a_source_error_on_the_descriptor_is_a_problem(
     uid = seed().unit("fm-1").id
     fake.fail_next("page_descriptor", SourceError("unavailable", "down", retry_after=7))
     r = signed_in.get(f"/api/reader/units/{uid}/pages")
-    assert r.status_code == 503 and r.json()["code"] == "SOURCE_UNAVAILABLE" and r.headers["retry-after"] == "7"
+    assert (
+        r.status_code == 503 and r.json()["code"] == "SOURCE_UNAVAILABLE" and r.headers["retry-after"] == "7"
+    )
 
 
 def test_opening_another_unit_forgets_the_previous_units_queue(

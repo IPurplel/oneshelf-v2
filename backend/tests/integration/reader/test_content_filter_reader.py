@@ -6,19 +6,10 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
+from oneshelf.api.schemas import PagesLocator, ProgressWrite
 from oneshelf.core import clock
 from oneshelf.progress import service as progress
-from oneshelf.api.schemas import PagesLocator, ProgressWrite
-from tests.integration._reader_support import (  # noqa: F401
-    Seeded,
-    app_client,
-    conn,
-    fake,
-    member,
-    pdf_renderer,
-    seed,
-    signed_in,
-)
+from tests.integration.reader.conftest import Seeded
 
 
 def seed_progress(conn: Any, profile_id: str, unit_id: str) -> None:

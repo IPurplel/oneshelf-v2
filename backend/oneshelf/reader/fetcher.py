@@ -577,7 +577,10 @@ class ReaderFetcher:
         with self._cv:
             task = self._tasks.get(key)
             if task is not None:
+                before = task.ticket.priority
                 task.ticket.raise_to(priority)
+                if task.ticket.priority < before and task.state == "queued":
+                    self._cv.notify()  # a promoted job may now be eligible for an idle worker
                 if refresh and task.state == "queued":
                     self._seq += 1
                     task.seq = self._seq

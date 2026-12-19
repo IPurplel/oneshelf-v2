@@ -7,16 +7,7 @@ from fastapi.testclient import TestClient
 
 from oneshelf.api.deps import SESSION_COOKIE
 from tests import factories
-from tests.integration._reader_support import (  # noqa: F401
-    Seeded,
-    app_client,
-    conn,
-    fake,
-    member,
-    pdf_renderer,
-    seed,
-    signed_in,
-)
+from tests.integration.reader.conftest import Seeded
 
 
 def put(c: TestClient, uid: str, base: int, page: int) -> Any:

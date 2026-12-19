@@ -8,16 +8,7 @@ from fastapi.testclient import TestClient
 from oneshelf.reader.pdf_types import FAKE_PDF_ASPECTS, FakePdfRenderer, PdfError
 from oneshelf.settings import defaults
 from oneshelf.sources.fake import FakeAdapter
-from tests.integration._reader_support import (  # noqa: F401
-    Seeded,
-    app_client,
-    conn,
-    fake,
-    member,
-    pdf_renderer,
-    seed,
-    signed_in,
-)
+from tests.integration.reader.conftest import Seeded
 
 
 def until_ready(client: TestClient, url: str, timeout: float = 10.0) -> tuple[int, dict]:  # type: ignore[type-arg]
@@ -62,7 +53,10 @@ def test_epub_spine_resources_and_neighbour_prefetch(
     assert status == 200
     r = signed_in.get(man["spine"][0]["url"])
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
-    assert r.headers["x-frame-options"] == "SAMEORIGIN" and "sandbox allow-same-origin" in r.headers["content-security-policy"]
+    assert (
+        r.headers["x-frame-options"] == "SAMEORIGIN"
+        and "sandbox allow-same-origin" in r.headers["content-security-policy"]
+    )
     assert 'src="/api/reader/units/' in r.text and "<script" not in r.text
     img = signed_in.get(r.text.split('src="')[1].split('"')[0])
     assert img.status_code == 200 and img.headers["content-type"] == "image/png"
@@ -95,7 +89,9 @@ def test_pdf_pages_202_then_page_list_with_aspects(
     assert count(fake, "fetch_book") == 1
     fake.release_download()
     status, body = until_ready(signed_in, url)
-    assert status == 200 and body["count"] == 12 and body["version"].endswith(f".pdf{defaults.PDF_RENDER_WIDTH}")
+    assert (
+        status == 200 and body["count"] == 12 and body["version"].endswith(f".pdf{defaults.PDF_RENDER_WIDTH}")
+    )
     assert [p["aspect"] for p in body["pages"]] == list(FAKE_PDF_ASPECTS)
     assert count(fake, "fetch_book") == 1
 
@@ -110,11 +106,17 @@ def test_pdf_context_direction_and_page_bytes_through_the_normal_cache(
     status, _ = until_ready(signed_in, f"/api/reader/units/{uid}/pages")
     assert status == 200
     r = signed_in.get(f"/api/reader/units/{uid}/pages/0")
-    assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg" and r.content[:3] == b"\xff\xd8\xff"
+    assert (
+        r.status_code == 200
+        and r.headers["content-type"] == "image/jpeg"
+        and r.content[:3] == b"\xff\xd8\xff"
+    )
     assert signed_in.get(f"/api/reader/units/{uid}/pages/0").headers["x-oneshelf-cache"] == "ram"
     assert signed_in.app.state.fetcher.wait_idle(10)  # type: ignore[attr-defined]
     renders = {c[2] for c in pdf_renderer.calls if c[0] == "render"}
-    assert max(renders) < defaults.PDF_AHEAD_PAGES and 0 in renders  # the planner never renders the whole book
+    assert (
+        max(renders) < defaults.PDF_AHEAD_PAGES and 0 in renders
+    )  # the planner never renders the whole book
     assert all(c[3] == defaults.PDF_RENDER_WIDTH for c in pdf_renderer.calls if c[0] == "render")
 
 

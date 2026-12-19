@@ -17,10 +17,9 @@ from oneshelf.profiles.models import ProfileRow
 from oneshelf.reader.pdf_types import FakePdfRenderer
 from oneshelf.sources.base import SourceRegistry
 from oneshelf.sources.fake import FakeAdapter
-from oneshelf.sources.registry_core import SimpleRegistry
 from tests import factories
 
-IMAGES = Path(__file__).resolve().parents[1] / "fixtures" / "images"
+IMAGES = Path(__file__).resolve().parents[2] / "fixtures" / "images"
 
 
 @dataclass
