@@ -215,6 +215,10 @@ def test_s6_local_disk_tier(tmp_path: Any, fake_registry: SourceRegistry) -> Non
 
 # ---- S-4 / S-5: priorities under load -------------------------------------------------------------
 LATENCY = 0.2
+# S-4 is proven by ORDER (the VIEW fetch is among the first executed after it arrives; it was not queued behind the
+# ~28 AHEAD/PREFETCH fetches at concurrency 2, which would take ~2.8 s). The wall-clock bound only guards against
+# gross regressions, so it carries slack for a loaded CI machine instead of a 50 ms margin.
+SLACK_S = 0.5
 
 
 @pytest.fixture
@@ -243,7 +247,7 @@ def test_s4_view_beats_queued_ahead_and_prefetch(
     r = signed_in.get(f"/api/reader/units/{uid}/pages/20?hint=view")
     took = time.perf_counter() - t0
     print(f"\nS-4 ahead queue: page 20 at VIEW took {took * 1000:.0f} ms (latency {LATENCY * 1000:.0f} ms)")
-    assert r.status_code == 200 and took <= LATENCY + 0.05
+    assert r.status_code == 200 and took <= LATENCY + SLACK_S
     started_at = fake.executed.index(("fetch_page", s.units[0].source_key, 20))
     assert started_at <= n0 + 1  # it did not wait behind the AHEAD/PREFETCH work queued before it
 
@@ -264,11 +268,14 @@ def test_s4_view_beats_a_prefetch_only_queue(
     f.descriptor(ref, Priority.VIEW)
     f.schedule(ref, [Job("page", ref, Priority.PREFETCH, i, u.id) for i in range(30)])
     time.sleep(0.05)
+    n0 = len(fake.executed)
     t0 = time.perf_counter()
     r = signed_in.get(f"/api/reader/units/{u.id}/pages/25?hint=view")
     took = time.perf_counter() - t0
     print(f"\nS-4 prefetch queue: page 25 at VIEW took {took * 1000:.0f} ms")
-    assert r.status_code == 200 and took <= LATENCY + 0.05
+    assert r.status_code == 200 and took <= LATENCY + SLACK_S
+    started_at = fake.executed.index(("fetch_page", u.source_key, 25))
+    assert started_at <= n0 + 1  # ahead of the 30 queued PREFETCH fetches
 
 
 def test_s5_promotion_one_upstream_call(
