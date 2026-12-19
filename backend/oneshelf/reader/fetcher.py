@@ -211,9 +211,13 @@ class ReaderFetcher:
         return self.descriptor_ex(unit, priority)[0]
 
     def _run_descriptor(self, t: _Task) -> PageDescriptor:
-        adapter = self.registry.get(t.unit.source_id)
-        desc = adapter.page_descriptor(t.unit.unit_key, ticket=t.ticket)
-        self.caches.descriptors.put_json(desc_key(t.unit), desc.to_json())
+        # the request thread plans with the disk-free ``contains_known``, so a descriptor on disk that the startup
+        # scan has not indexed yet may reach here: look once (worker thread) before asking the source
+        desc = self._cached_desc(t.unit)
+        if desc is None:
+            adapter = self.registry.get(t.unit.source_id)
+            desc = adapter.page_descriptor(t.unit.unit_key, ticket=t.ticket)
+            self.caches.descriptors.put_json(desc_key(t.unit), desc.to_json())
         with self._cv:
             follow = dict(t.then)
             t.then_closed = True
@@ -432,7 +436,7 @@ class ReaderFetcher:
     def _schedule_one(self, job: Job) -> None:
         u = job.unit
         if job.kind == "descriptor":
-            if u.page_source == "pdf" or self.caches.descriptors.contains(desc_key(u)):
+            if u.page_source == "pdf" or self.caches.descriptors.contains_known(desc_key(u)):
                 return
             self._submit_descriptor(u, job.priority, job.origin, {i: job.priority for i in job.then_pages})
         elif job.kind == "page":
@@ -445,7 +449,7 @@ class ReaderFetcher:
                 # no descriptor yet: join (or queue) the one descriptor task, which schedules this page after it
                 self._submit_descriptor(u, job.priority, job.origin, {job.index: job.priority})
                 return
-            if job.index >= desc.count or self.caches.pages.contains(page_key(u, desc, job.index)):
+            if job.index >= desc.count or self.caches.pages.contains_known(page_key(u, desc, job.index)):
                 return
             self._submit(
                 page_key(u, desc, job.index), "page", u, job.index, job.priority,

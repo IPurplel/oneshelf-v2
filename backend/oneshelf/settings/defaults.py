@@ -156,7 +156,11 @@ ATHOME_REPORT_QUEUE_MAX = 200
 BOOK_REF_TTL_S = 600  # a source's FileRef (download link) is reused by classify and the download job
 
 GUTENBERG_CLASSES: dict[str, dict[str, object]] = {
-    "gutenberg": {"rate_per_s": 0.5, "burst": 1, "concurrency": 2},  # 2: one slot stays free for VIEW/INTERACTIVE
+    "gutenberg": {
+        "rate_per_s": 0.5,
+        "burst": 1,
+        "concurrency": 2,
+    },  # 2: one slot stays free for VIEW/INTERACTIVE
 }
 GUTENBERG_CATALOG_MAX_AGE_S = 7 * 86400
 

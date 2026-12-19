@@ -278,7 +278,7 @@ def _page_items(
     cached: set[int] = set()
     items: list[PageItem] = []
     for i in range(desc.count):
-        is_cached = fetcher.caches.pages.contains(page_key(ctx.ref, desc, i))
+        is_cached = fetcher.caches.pages.contains_known(page_key(ctx.ref, desc, i)) is True
         if is_cached:
             cached.add(i)
         items.append(
@@ -365,7 +365,7 @@ def page(
             window = range(max(0, index - 1), min(desc.count, index + defaults.PDF_AHEAD_PAGES))
         else:
             window = range(desc.count)
-        cached = {i for i in window if fetcher.caches.pages.contains(page_key(ref, desc, i))}
+        cached = {i for i in window if fetcher.caches.pages.contains_known(page_key(ref, desc, i)) is True}
         fetcher.schedule(ref, prefetch.on_view(ref, desc, index, cached))
     return cf, timing
 

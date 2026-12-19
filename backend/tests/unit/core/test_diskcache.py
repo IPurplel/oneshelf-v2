@@ -331,3 +331,16 @@ def test_contains_false_after_evict_post_scan(tmp_path: Path) -> None:
     c.start_index_scan().join()
     c.evict("k")
     assert not c.contains("k")
+
+
+def test_contains_known_never_touches_the_disk_and_is_none_before_the_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    c = make(tmp_path)
+    c.put_bytes("a", PNG, "image/png")  # written this run: known to the index
+    other = make(tmp_path)  # same directory, scan not run: "a" is on disk but unknown to this index
+    monkeypatch.setattr(Path, "is_file", lambda self: (_ for _ in ()).throw(AssertionError("stat")))
+    assert c.contains_known("a") is True
+    assert other.contains_known("a") is None and other.contains_known("zzz") is None
+    other.start_index_scan().join(5)
+    assert other.contains_known("a") is True and other.contains_known("zzz") is False

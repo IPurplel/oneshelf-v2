@@ -215,6 +215,17 @@ class DiskCache:
                 return h in self._index
         return self._path(h).is_file()
 
+    def contains_known(self, key: str) -> bool | None:
+        """Like ``contains`` but never touches the disk: True/False when RAM or the index can answer, ``None`` while
+        the startup scan is still walking the disk and the key is not known yet. Request threads use this."""
+        if self._mem is not None and self._mem.contains(self._ns, key):
+            return True
+        h = self._hash(key)
+        with self._lock:
+            if h in self._index:
+                return True
+            return False if self._scanned else None
+
     def get_json(self, key: str) -> Any | None:
         got = self.get(key)
         if got is None:

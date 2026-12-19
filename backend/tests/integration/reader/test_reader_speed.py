@@ -303,3 +303,30 @@ def test_view_page_granted_a_slot_late_does_not_time_out_while_its_fetch_runs(
     fake.latency_s = 0.4
     r = signed_in.get(f"/api/reader/units/{uid}/pages/1?hint=view")
     assert r.status_code == 200
+
+
+def test_view_request_stats_no_disk_before_the_index_scan_has_finished(
+    signed_in: TestClient, seed: Callable[..., Seeded], fake: FakeAdapter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review S2: after a restart (index scan still walking the HDD) E30/E31 must not stat every page of the chapter."""
+    from oneshelf.reader.fetcher import UnitRef
+
+    u = seed("fake-long", "ar").units[0]
+    f = fetcher_of(signed_in)
+    f.descriptor(UnitRef(u.id, "fake", u.source_key, "orig"), Priority.VIEW)
+    for c in (f.caches.pages, f.caches.descriptors):
+        c._scanned = False
+    stats: list[str] = []
+    real = pathlib.Path.is_file
+
+    def spy(self: pathlib.Path, *a: Any, **k: Any) -> bool:
+        stats.append(str(self))
+        return real(self, *a, **k)
+
+    signed_in.get(f"/api/reader/units/{u.id}")  # warm the unit memo (E29) outside the measurement
+    monkeypatch.setattr(pathlib.Path, "is_file", spy)
+    stats.clear()
+    assert signed_in.get(f"/api/reader/units/{u.id}/pages").status_code == 200  # E30
+    assert signed_in.get(f"/api/reader/units/{u.id}/pages/3?hint=view").status_code == 200  # E31
+    page_stats = [s for s in stats if str(f.caches.pages._root) in s]
+    assert page_stats == []
