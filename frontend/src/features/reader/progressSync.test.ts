@@ -71,7 +71,12 @@ describe('ProgressSyncCore', () => {
     expect(writes).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(1);
     expect(writes).toHaveLength(1);
-    expect(writes[0]).toMatchObject({ base_revision: 0, locator: loc(2), client_id: 'me', client_label: 'Desktop' });
+    expect(writes[0]).toMatchObject({
+      base_revision: 0,
+      locator: loc(2),
+      client_id: 'me',
+      client_label: 'Desktop',
+    });
   });
 
   it('keeps the revision returned by a save for the next write', async () => {
@@ -135,7 +140,12 @@ describe('ProgressSyncCore', () => {
     const server = progress(5, 9);
     setPut(async () => {
       throw new ApiError(409, 'PROGRESS_CONFLICT', '', {
-        type: '', title: '', status: 409, code: 'PROGRESS_CONFLICT', detail: '', current: server,
+        type: '',
+        title: '',
+        status: 409,
+        code: 'PROGRESS_CONFLICT',
+        detail: '',
+        current: server,
       });
     });
     core.save(loc(2), 0.1);
@@ -154,7 +164,12 @@ describe('ProgressSyncCore', () => {
     const server = progress(5, 9);
     setPut(async () => {
       throw new ApiError(409, 'PROGRESS_CONFLICT', '', {
-        type: '', title: '', status: 409, code: 'PROGRESS_CONFLICT', detail: '', current: server,
+        type: '',
+        title: '',
+        status: 409,
+        code: 'PROGRESS_CONFLICT',
+        detail: '',
+        current: server,
       });
     });
     core.save(loc(2), 0.1);

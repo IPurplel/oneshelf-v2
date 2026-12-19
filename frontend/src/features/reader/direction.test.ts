@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  type PagedDirection,
   keyAction,
+  type PagedDirection,
   pagedDirection,
   resolveFit,
   resolveMode,

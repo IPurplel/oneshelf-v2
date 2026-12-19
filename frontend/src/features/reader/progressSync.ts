@@ -5,7 +5,9 @@ export function sameLocator(a: Locator | null, b: Locator | null): boolean {
   if (!a || !b || a.type !== b.type) return false;
   if (a.type === 'pages' && b.type === 'pages') return a.page_index === b.page_index;
   if (a.type === 'epub' && b.type === 'epub')
-    return a.spine_index === b.spine_index && Math.round(a.progression * 100) === Math.round(b.progression * 100);
+    return (
+      a.spine_index === b.spine_index && Math.round(a.progression * 100) === Math.round(b.progression * 100)
+    );
   return false;
 }
 
