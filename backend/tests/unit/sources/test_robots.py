@@ -1,0 +1,125 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import httpx
+import pytest
+
+from oneshelf.sources.base import Priority, SourceError, Ticket
+from tests.unit.sources._http_helpers import FIXTURES, Rig, robots_ok, routes
+
+T = Ticket(Priority.INTERACTIVE)
+
+
+def rig(tmp_path: Path, robots: httpx.Response | str, hosts: tuple[str, ...] | None = None) -> Rig:
+    resp = robots_ok(robots) if isinstance(robots, str) else robots
+    kw = {"hosts": hosts} if hosts else {}
+    return Rig(tmp_path, routes({"/robots.txt": resp}), **kw)
+
+
+def allowed(r: Rig, url: str) -> bool:
+    try:
+        r.robots.check(httpx.URL(url), T)
+    except SourceError as e:
+        assert e.code == "robots_disallowed"
+        return False
+    return True
+
+
+def test_allow_and_disallow_incl_wildcard(tmp_path: Path) -> None:
+    r = rig(tmp_path, "User-agent: *\nDisallow: /private/\nDisallow: /*.pdf$\n")
+    assert allowed(r, "https://api.mangadex.org/manga")
+    assert not allowed(r, "https://api.mangadex.org/private/x")
+    assert not allowed(r, "https://api.mangadex.org/a/b.pdf")
+    assert allowed(r, "https://api.mangadex.org/a/b.pdf.txt")
+
+
+def test_ua_token_matching_prefers_ours_over_star(tmp_path: Path) -> None:
+    r = rig(tmp_path, "User-agent: *\nDisallow: /\n\nUser-agent: OneShelf\nAllow: /\n")
+    assert allowed(r, "https://api.mangadex.org/manga")
+
+
+@pytest.mark.parametrize("status", [404, 410])
+def test_missing_robots_allows_all(tmp_path: Path, status: int) -> None:
+    assert allowed(rig(tmp_path, httpx.Response(status)), "https://api.mangadex.org/anything")
+
+
+@pytest.mark.parametrize("status", [401, 403, 429, 418, 500, 503])
+def test_unreadable_robots_disallows_all(tmp_path: Path, status: int) -> None:
+    assert not allowed(rig(tmp_path, httpx.Response(status)), "https://api.mangadex.org/anything")
+
+
+def test_html_challenge_body_disallows(tmp_path: Path) -> None:
+    body = (FIXTURES / "http" / "robots_challenge.html").read_text()
+    r = rig(tmp_path, httpx.Response(200, text=body, headers={"content-type": "text/html"}))
+    assert not allowed(r, "https://api.mangadex.org/manga")
+
+
+def test_5xx_retried_only_after_failure_window(tmp_path: Path) -> None:
+    state = {"status": 500}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/robots.txt":
+            return httpx.Response(
+                state["status"], text="User-agent: *\nDisallow:\n", headers={"content-type": "text/plain"}
+            )
+        return httpx.Response(200)
+
+    r = Rig(tmp_path, handler)
+    assert not allowed(r, "https://api.mangadex.org/x")
+    state["status"] = 200
+    r.clock.t += 60
+    assert not allowed(r, "https://api.mangadex.org/x")  # still inside ROBOTS_FAILURE_RETRY_S
+    assert len(r.requests) == 1
+    r.clock.t += 3600
+    assert allowed(r, "https://api.mangadex.org/x")
+    assert len(r.requests) == 2
+
+
+def test_cache_ttl(tmp_path: Path) -> None:
+    r = rig(tmp_path, "User-agent: *\nDisallow:\n")
+    allowed(r, "https://api.mangadex.org/a")
+    allowed(r, "https://api.mangadex.org/b")
+    assert len(r.requests) == 1  # cached: no I/O
+    r.clock.t += 86401
+    allowed(r, "https://api.mangadex.org/c")
+    assert len(r.requests) == 2
+
+
+def test_crawl_delay_clamps_governor(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    r = rig(tmp_path, "User-agent: *\nCrawl-delay: 10\n")
+    calls: list[tuple[str, float]] = []
+    monkeypatch.setattr(r.governor, "clamp_rate", lambda host, s: calls.append((host, s)))
+    assert allowed(r, "https://api.mangadex.org/x")
+    assert calls == [("api.mangadex.org", 10.0)]
+
+
+def test_gutenberg_fixture(tmp_path: Path) -> None:
+    r = rig(tmp_path, (FIXTURES / "http" / "robots_gutenberg.txt").read_text())
+    for ok in (
+        "https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz",
+        "https://www.gutenberg.org/ebooks/84.opds",
+        "https://www.gutenberg.org/ebooks/84.epub3.images",
+    ):
+        assert allowed(r, ok), ok
+    assert not allowed(r, "https://www.gutenberg.org/ebooks/search/?query=x")
+
+
+def test_gutendex_fixture_blocks_books(tmp_path: Path) -> None:
+    r = rig(tmp_path, (FIXTURES / "http" / "robots_gutendex.txt").read_text(), hosts=("gutendex.com",))
+    assert not allowed(r, "https://gutendex.com/books/84")
+
+
+def test_disallowed_url_never_requested_and_post_refused(tmp_path: Path) -> None:
+    r = Rig(tmp_path, routes({"/robots.txt": robots_ok("User-agent: *\nDisallow: /ajax/\n")}))
+    with pytest.raises(SourceError) as e:
+        r.http.post_form(
+            "https://api.mangadex.org/ajax/chapters",
+            {"a": "b"},
+            priority=Priority.INTERACTIVE,
+            accept="text/html",
+        )
+    assert e.value.code == "robots_disallowed"
+    with pytest.raises(SourceError):
+        r.http.get_json("https://api.mangadex.org/ajax/x", priority=Priority.INTERACTIVE)
+    assert r.paths() == []  # only robots.txt itself was fetched

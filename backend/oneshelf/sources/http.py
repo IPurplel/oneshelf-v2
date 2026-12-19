@@ -1,3 +1,384 @@
-"""Stub (owned by P2a; replaced there). See docs/plan/phase-1.md 4.4."""
+"""ClientPool + SourceHttp: the only network surface of an adapter (ARCHITECTURE 7.2, docs/plan/phase-1.md 4.4).
+
+Every call passes, in order: egress policy -> DNS check (cached) -> robots (cached) -> governor slot -> pooled
+client, with ``follow_redirects=False`` and manual redirects (every hop re-checked). Retries (network errors and
+5xx, idempotent requests only) use full-jitter backoff and re-acquire a governor slot [API-REL-002, PERF-API-002].
+One long-lived client per host [PERF-BACKEND-010, PERF-NET-003], HTTP/2 when the server offers it [API-PERF-006].
+"""
 
 from __future__ import annotations
+
+import json
+import random
+import ssl
+import threading
+import time
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from email.utils import parsedate_to_datetime
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+from oneshelf.config import Config
+from oneshelf.settings import defaults
+from oneshelf.sources.base import FetchResult, Priority, SourceError, Ticket
+from oneshelf.sources.governor import Governor
+from oneshelf.sources.policy import EgressPolicy
+from oneshelf.sources.robots import RobotsGate
+
+_ALLOWED_HEADERS = frozenset({"accept", "accept-language", "referer", "x-requested-with"})
+_REDIRECTS = frozenset({301, 302, 303, 307, 308})
+_BACKOFF_BASE_S = 0.5
+_BACKOFF_CAP_S = 8.0
+_DEFAULT_RETRY_AFTER_S = 30.0
+_MAX_RETRY_AFTER_S = 3600.0
+_CHUNK = 64 * 1024
+
+
+class ClientPool:
+    """One long-lived httpx.Client per host, created lazily; thread-safe."""
+
+    def __init__(self, config: Config, *, transport: httpx.BaseTransport | None = None) -> None:
+        self._trust_env = config.http_trust_env
+        self._transport = transport
+        self._clients: dict[str, httpx.Client] = {}
+        self._lock = threading.Lock()
+
+    def client_for(self, host: str, *, max_connections: int) -> httpx.Client:
+        host = host.lower()
+        with self._lock:
+            c = self._clients.get(host)
+            if c is None:
+                kw: dict[str, Any] = {}
+                if self._transport is not None:
+                    kw["transport"] = self._transport
+                else:
+                    kw["http2"] = defaults.HTTP2_ENABLED
+                    kw["limits"] = httpx.Limits(
+                        max_connections=max_connections,
+                        max_keepalive_connections=max_connections,
+                        keepalive_expiry=defaults.HTTP_KEEPALIVE_EXPIRY_S,
+                    )
+                    kw["trust_env"] = self._trust_env
+                c = httpx.Client(
+                    headers={"User-Agent": defaults.USER_AGENT},
+                    timeout=httpx.Timeout(
+                        connect=defaults.HTTP_CONNECT_TIMEOUT_S,
+                        read=defaults.HTTP_READ_TIMEOUT_S,
+                        write=defaults.HTTP_READ_TIMEOUT_S,
+                        pool=defaults.HTTP_READ_TIMEOUT_S,
+                    ),
+                    follow_redirects=False,
+                    cookies=None,
+                    **kw,
+                )
+                self._clients[host] = c
+            return c
+
+    def close(self) -> None:
+        with self._lock:
+            clients = list(self._clients.values())
+            self._clients.clear()
+        for c in clients:
+            c.close()
+
+
+def _transport_class(exc: BaseException) -> str:
+    """'tls' | 'connect' | 'timeout' for a failed request (the failure class feeds adapter.status())."""
+    seen: set[int] = set()
+    cur: BaseException | None = exc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        if isinstance(cur, ssl.SSLError):
+            return "tls"
+        msg = str(cur).lower()
+        if "ssl" in msg or "tls" in msg or "certificate" in msg or "handshake" in msg:
+            return "tls"
+        cur = cur.__cause__ or cur.__context__
+    if isinstance(exc, httpx.TimeoutException):
+        return "timeout"
+    return "connect"
+
+
+def _retry_after(resp: httpx.Response) -> float:
+    raw = resp.headers.get("Retry-After")
+    if raw:
+        try:
+            return min(max(float(raw), 0.0), _MAX_RETRY_AFTER_S)
+        except ValueError:
+            try:
+                dt = parsedate_to_datetime(raw)
+                return min(max(dt.timestamp() - time.time(), 0.0), _MAX_RETRY_AFTER_S)
+            except (TypeError, ValueError):
+                pass
+    return _DEFAULT_RETRY_AFTER_S
+
+
+@dataclass
+class _Req:
+    method: str
+    url: httpx.URL
+    headers: dict[str, str]
+    content: bytes | None = None
+    json_body: Any = None
+    has_json: bool = False
+
+
+class SourceHttp:
+    def __init__(
+        self,
+        *,
+        source_id: str,
+        pool: ClientPool,
+        policy: EgressPolicy,
+        robots: RobotsGate,
+        governor: Governor,
+        max_connections: int = 4,
+        sleep: Callable[[float], None] = time.sleep,
+        rng: Callable[[], float] = random.random,
+    ) -> None:
+        self.source_id = source_id
+        self._pool = pool
+        self._policy = policy
+        self._robots = robots
+        self._governor = governor
+        self._max_connections = max_connections
+        self._sleep = sleep
+        self._rng = rng
+        self._transport_error: str | None = None
+
+    # ---- helpers ---------------------------------------------------------------------------
+    def _headers(self, accept: str | None, extra: Mapping[str, str]) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for name, value in extra.items():
+            low = name.lower()
+            if low not in _ALLOWED_HEADERS:
+                raise ValueError(f"header {name!r} is not allowed on source requests")
+            if low == "referer":
+                try:
+                    host = httpx.URL(value).host
+                except (httpx.InvalidURL, ValueError) as e:
+                    raise ValueError("invalid Referer") from e
+                if not self._policy.host_allowed(host):
+                    raise ValueError("Referer is not on this source's allowlist")
+            out[name] = value
+        if accept is not None and not any(k.lower() == "accept" for k in out):
+            out["Accept"] = accept
+        return out
+
+    def last_transport_error(self) -> str | None:
+        return self._transport_error
+
+    # ---- core ------------------------------------------------------------------------------
+    def _execute(
+        self,
+        req: _Req,
+        ticket: Ticket,
+        sink: Callable[[httpx.Response], Any],
+        *,
+        retry: bool,
+    ) -> Any:
+        attempts = defaults.HTTP_RETRY_ATTEMPTS if retry else 1
+        last: SourceError | None = None
+        for attempt in range(attempts):
+            if attempt:
+                cap = min(_BACKOFF_CAP_S, _BACKOFF_BASE_S * 2**attempt)
+                self._sleep(max(0.01, self._rng() * cap))
+            try:
+                return self._attempt(req, ticket, sink)
+            except _Retryable as r:
+                last = r.error
+        raise last if last is not None else SourceError("unavailable", "request failed")
+
+    def _attempt(self, req: _Req, ticket: Ticket, sink: Callable[[httpx.Response], Any]) -> Any:
+        method, url, content = req.method, req.url, req.content
+        has_json = req.has_json
+        for _hop in range(defaults.HTTP_MAX_REDIRECTS + 1):
+            checked = self._policy.check_url(str(url))
+            self._policy.check_resolved(checked.host)
+            self._robots.check(checked, ticket)
+            client = self._pool.client_for(checked.host, max_connections=self._max_connections)
+            with self._governor.slot(checked, ticket):
+                try:
+                    kwargs: dict[str, Any] = {"headers": req.headers}
+                    if has_json:
+                        kwargs["json"] = req.json_body
+                    elif content is not None:
+                        kwargs["content"] = content
+                    with client.stream(method, checked, **kwargs) as resp:
+                        self._transport_error = None
+                        status = resp.status_code
+                        if status in _REDIRECTS and resp.headers.get("Location"):
+                            nxt = checked.join(resp.headers["Location"])
+                            if status == 303 and method != "GET":
+                                method, content, has_json = "GET", None, False
+                            url = nxt
+                            continue
+                        if status == 429:
+                            wait = _retry_after(resp)
+                            self._governor.cool_down(checked, wait)
+                            raise SourceError("rate_limited", "upstream 429", retry_after=wait)
+                        if status == 503:
+                            wait = _retry_after(resp)
+                            self._governor.cool_down(checked, wait)
+                            raise SourceError("unavailable", "upstream 503", retry_after=wait)
+                        if status in (404, 410):
+                            raise SourceError("not_found", f"HTTP {status}")
+                        if status >= 500:
+                            raise _Retryable(SourceError("unavailable", f"HTTP {status}"))
+                        if status >= 400:
+                            raise SourceError("unavailable", f"HTTP {status}")
+                        if status >= 300:
+                            raise SourceError("parse_error", f"unexpected HTTP {status}")
+                        return sink(resp)
+                except httpx.TransportError as e:
+                    cls = _transport_class(e)
+                    self._transport_error = cls
+                    err = SourceError("unavailable", f"transport failure: {cls}")
+                    if cls == "tls":
+                        raise err from e
+                    raise _Retryable(err) from e
+        raise SourceError("parse_error", "too many redirects")
+
+    @staticmethod
+    def _read_capped(resp: httpx.Response, max_bytes: int) -> bytes:
+        declared = resp.headers.get("Content-Length")
+        if declared and declared.isdigit() and int(declared) > max_bytes:
+            raise SourceError("too_large", "response exceeds the size cap")
+        buf = bytearray()
+        for chunk in resp.iter_bytes(_CHUNK):
+            buf += chunk
+            if len(buf) > max_bytes:
+                raise SourceError("too_large", "response exceeds the size cap")
+        return bytes(buf)
+
+    # ---- HttpClientLike --------------------------------------------------------------------
+    def get_json(self, url: str, *, priority: Priority | Ticket) -> Any:
+        text = self._text("GET", url, priority, "application/json", {}, None, retry=True)
+        try:
+            return json.loads(text)
+        except ValueError as e:
+            raise SourceError("parse_error", "invalid JSON") from e
+
+    def get_text(
+        self,
+        url: str,
+        *,
+        priority: Priority | Ticket,
+        accept: str,
+        headers: Mapping[str, str] = {},  # noqa: B006
+    ) -> str:
+        return self._text("GET", url, priority, accept, headers, None, retry=True)
+
+    def post_form(
+        self,
+        url: str,
+        data: Mapping[str, str],
+        *,
+        priority: Priority | Ticket,
+        accept: str,
+        headers: Mapping[str, str] = {},  # noqa: B006
+        idempotent: bool = False,
+    ) -> str:
+        body = httpx.QueryParams(dict(data)).__str__().encode()
+        hdrs = dict(headers)
+        text = self._text("POST", url, priority, accept, hdrs, body, retry=idempotent, form=True)
+        return text
+
+    def _text(
+        self,
+        method: str,
+        url: str,
+        priority: Priority | Ticket,
+        accept: str,
+        headers: Mapping[str, str],
+        body: bytes | None,
+        *,
+        retry: bool,
+        form: bool = False,
+    ) -> str:
+        hdrs = self._headers(accept, headers)
+        if form:
+            hdrs["Content-Type"] = "application/x-www-form-urlencoded"
+        req = _Req(method, httpx.URL(url), hdrs, content=body)
+        raw = self._execute(
+            req,
+            Ticket.of(priority),
+            lambda r: (self._read_capped(r, defaults.HTTP_MAX_JSON_BYTES), r.encoding),
+            retry=retry,
+        )
+        data, enc = raw
+        return data.decode(enc or "utf-8", errors="replace")
+
+    def get_bytes(
+        self,
+        url: str,
+        *,
+        priority: Priority | Ticket,
+        max_bytes: int,
+        headers: Mapping[str, str] = {},  # noqa: B006
+    ) -> FetchResult:
+        req = _Req("GET", httpx.URL(url), self._headers(None, headers))
+        started = time.monotonic()
+
+        def sink(r: httpx.Response) -> FetchResult:
+            data = self._read_capped(r, max_bytes)
+            media = r.headers.get("content-type", "application/octet-stream").split(";")[0].strip().lower()
+            return FetchResult(
+                data,
+                media,
+                r.http_version,
+                (time.monotonic() - started) * 1000.0,
+                r.headers.get("X-Cache"),
+            )
+
+        out: FetchResult = self._execute(req, Ticket.of(priority), sink, retry=True)
+        return out
+
+    def post_json(self, url: str, body: Any, *, priority: Priority | Ticket) -> None:
+        req = _Req(
+            "POST", httpx.URL(url), self._headers("application/json", {}), json_body=body, has_json=True
+        )
+        self._execute(req, Ticket.of(priority), lambda r: self._read_capped(r, 64 * 1024), retry=False)
+
+    def download(
+        self,
+        url: str,
+        dest: Path,
+        *,
+        priority: Priority | Ticket,
+        max_bytes: int,
+        on_progress: Callable[[int, int | None], None] | None = None,
+    ) -> int:
+        req = _Req("GET", httpx.URL(url), self._headers(None, {}))
+
+        def sink(r: httpx.Response) -> int:
+            declared = r.headers.get("Content-Length")
+            total = int(declared) if declared and declared.isdigit() else None
+            if total is not None and total > max_bytes:
+                raise SourceError("too_large", "download exceeds the size cap")
+            written = 0
+            with dest.open("wb") as f:
+                for chunk in r.iter_bytes(_CHUNK):
+                    written += len(chunk)
+                    if written > max_bytes:
+                        raise SourceError("too_large", "download exceeds the size cap")
+                    f.write(chunk)
+                    if on_progress is not None:
+                        on_progress(written, total)
+            return written
+
+        try:
+            n: int = self._execute(req, Ticket.of(priority), sink, retry=True)
+        except BaseException:
+            dest.unlink(missing_ok=True)
+            raise
+        return n
+
+
+class _Retryable(Exception):
+    def __init__(self, error: SourceError) -> None:
+        super().__init__(str(error))
+        self.error = error
