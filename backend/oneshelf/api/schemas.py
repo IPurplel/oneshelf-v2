@@ -32,6 +32,8 @@ AccessLevel = Literal["link", "catalog", "read"]
 UnitType = Literal["chapter", "one_shot", "special", "other"]
 Availability = Literal["available", "external", "unavailable", "unknown"]
 ReadState = Literal["unread", "partial", "read"]
+DownloadPolicy = Literal["allowed", "off", "never"]
+LocalState = Literal["none", "ready", "unavailable"]
 ContentRating = Literal["safe", "suggestive", "erotica", "pornographic"]
 
 ErrorCode = Literal[
@@ -59,6 +61,11 @@ ErrorCode = Literal[
     "SOURCE_FAILED",
     "CONTENT_TOO_LARGE",
     "BOOK_INVALID",
+    "STORAGE_UNAVAILABLE",
+    "STORAGE_FULL",
+    "NOT_DOWNLOADABLE",
+    "IMPORT_INVALID",
+    "IMPORT_TOO_LARGE",
     "NETWORK_NOT_TRUSTED",
     "HOST_NOT_ALLOWED",
     "ORIGIN_REJECTED",
@@ -114,6 +121,7 @@ class Problem(_Model):
     current: Progress | None = None
     profile_id: Id | None = None
     attempts_left: int | None = None
+    reason: str | None = None  # IMPORT_INVALID: why the file was refused
 
 
 # ---- profiles / session ---------------------------------------------------------------------
@@ -191,10 +199,17 @@ class ReaderBookSettings(_Strict):
     line_height: float = Field(ge=1.2, le=2.2)
 
 
+class AutoDownloadSettings(_Strict):
+    """O-20 / INV-8: download the next N units while reading; 0 = off (the default)."""
+
+    next_units: int = Field(ge=0, le=defaults.AUTO_DOWNLOAD_MAX_NEXT, strict=True)
+
+
 class ProfileSettings(_Model):
     content_languages: list[str] = Field(min_length=1, max_length=10)
     reader_pages: ReaderPagesSettings
     reader_book: ReaderBookSettings
+    auto_download: AutoDownloadSettings
     content_filter: ContentFilter  # READ-ONLY here (set by the owner via E42)
 
 
@@ -213,6 +228,7 @@ class SourceInfo(_Model):
     rated: bool
     settings: dict[str, Any]
     access_levels: list[AccessLevel] = []  # non-empty only for WEBTOON/Tapas: the owner-set `settings.access`
+    downloads: DownloadPolicy = "off"  # phase 3: may units of this source be downloaded permanently (O-16)
 
 
 class SourceList(_Model):
@@ -328,6 +344,7 @@ class Track(_Model):
     cover_id: str | None = None
     reading_direction: Direction
     catalog: CatalogStatus
+    local_units: int = 0  # phase 3: units of this track with a usable permanent file (memory only)
 
 
 class WorkSummary(_Model):
@@ -373,6 +390,7 @@ class Unit(_Model):
     external_url: str | None = None
     groups: list[str]
     missing: bool
+    local: LocalState = "none"  # phase 3: a permanent file on the content disk (INV-11)
 
 
 class RefreshError(_Model):
@@ -501,6 +519,7 @@ class ReaderContext(_Model):
     next_unit_id: Id | None = None
     reading_direction: Direction
     attribution: str
+    local: bool = False  # phase 3: the unit opens from a permanent local file
 
 
 class PageItem(_Model):
@@ -617,3 +636,113 @@ def unit_schema(row: UnitRow) -> Unit:
         groups=list(row.groups),
         missing=row.missing_since is not None,
     )
+
+
+# ---- phase 3: files (E46-E56; docs/plan/phase-3.md 4.5) ----------------------------------------------------
+JobKind = Literal["download", "import"]
+JobState = Literal["queued", "running", "waiting", "done", "failed", "cancelled"]
+WaitReason = Literal["backoff", "preempted", "storage", "space", "paused", "source_disabled"]
+SkipReason = Literal["already_local", "queued", "not_readable", "source_policy"]
+RootKind = Literal["data", "cache", "content", "backup"]
+RootState = Literal["ok", "unavailable", "unadopted"]
+
+
+class FileJob(_Model):
+    id: Id
+    kind: JobKind
+    state: JobState
+    wait_reason: WaitReason | None = None
+    unit_id: Id | None = None
+    work_id: Id | None = None
+    work_title: str | None = None
+    unit_label: str | None = None
+    source_id: str | None = None
+    pages_done: int | None = None
+    pages_total: int | None = None
+    received_bytes: int | None = None
+    total_bytes: int | None = None
+    attempts: int
+    next_attempt_at: Iso | None = None
+    error_code: str | None = None
+    created_at: Iso
+    updated_at: Iso
+    mine: bool
+
+
+class FileJobList(_Model):
+    jobs: list[FileJob]
+    paused: bool
+
+
+class DownloadRequest(_Strict):
+    """Exactly one of ``unit_ids`` / ``track_id``."""
+
+    unit_ids: list[Id] | None = Field(
+        default=None, min_length=1, max_length=defaults.DOWNLOAD_REQUEST_MAX_UNITS
+    )
+    track_id: Id | None = None
+    scope: Literal["all", "unread"] = "all"
+
+    @model_validator(mode="after")
+    def _exactly_one(self) -> DownloadRequest:
+        if (self.unit_ids is None) == (self.track_id is None):
+            raise ValueError("give exactly one of unit_ids and track_id")
+        return self
+
+
+class DownloadSkip(_Model):
+    unit_id: Id
+    reason: SkipReason
+
+
+class DownloadResult(_Model):
+    created: list[FileJob]
+    skipped: list[DownloadSkip]
+
+
+class StorageRoot(_Model):
+    kind: RootKind
+    state: RootState
+    free_bytes: int | None = None
+    total_bytes: int | None = None
+
+
+class StorageStatus(_Model):
+    roots: list[StorageRoot]
+    content_files: int
+    content_bytes: int
+    strays: int
+
+
+class DeleteFilesResult(_Model):
+    deleted: int
+
+
+class FilesSettings(_Strict):
+    """E55 (owner). Same fields as ``files.household_repo.FilesSettings``."""
+
+    backup_enabled: bool = True
+    backup_time: str = Field(default=defaults.BACKUP_TIME_DEFAULT, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    keep_daily: int = Field(default=defaults.BACKUP_KEEP_DAILY_DEFAULT, ge=1, le=60)
+    keep_weekly: int = Field(default=defaults.BACKUP_KEEP_WEEKLY_DEFAULT, ge=0, le=52)
+    downloads_paused: bool = False
+    content_min_free_gib: int = Field(
+        default=defaults.CONTENT_MIN_FREE_BYTES_DEFAULT // defaults.GiB, ge=1, le=10_000
+    )
+    source_downloads: dict[str, bool] = Field(default_factory=dict)
+
+
+class BackupItem(_Model):
+    name: str
+    created_at: Iso
+    size_bytes: int
+    schema_version: int
+    verified: bool
+
+
+class BackupList(_Model):
+    items: list[BackupItem]
+    running: bool
+    last_error_code: str | None = None
+    next_run_at: Iso | None = None
+    location_state: RootState

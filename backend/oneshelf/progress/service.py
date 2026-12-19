@@ -24,6 +24,7 @@ from oneshelf.api.schemas import (
 from oneshelf.core import clock
 from oneshelf.core.errors import ApiError
 from oneshelf.db.connection import transaction
+from oneshelf.files import auto_download
 from oneshelf.library import catalog_read, track_prefs_repo
 from oneshelf.progress import repo
 from oneshelf.reader.navigation import neighbours
@@ -93,7 +94,9 @@ def write(conn: Any, profile_id: str, unit_id: str, data: ProgressWrite) -> Prog
             ok = repo.update_cas(conn, profile_id, unit_id, data.base_revision, **fields)
         if not ok:  # lost a race inside the lock cannot happen; kept as the CAS contract
             raise ProgressConflict(get(conn, profile_id, unit_id))
-        return get(conn, profile_id, unit_id)
+        written = get(conn, profile_id, unit_id)
+    auto_download.notify_progress(profile_id, unit_id)  # after the commit; never blocks or fails the PUT
+    return written
 
 
 def mark(conn: Any, profile_id: str, unit_id: str, read: bool) -> Progress:

@@ -30,14 +30,23 @@ RESERVED_FOR = Priority.INTERACTIVE  # priorities <= this may use the reserved l
 class Ticket:
     """Thread-safe holder of a request's current priority; may only be raised (lower value), never lowered."""
 
-    def __init__(self, priority: Priority) -> None:
+    def __init__(self, priority: Priority, *, preemptible: bool = False) -> None:
+        if preemptible and priority != Priority.BACKGROUND:
+            raise AssertionError("only BACKGROUND tickets may be preemptible")
         self._priority = Priority(priority)
+        self._preemptible = preemptible
         self._lock = threading.Lock()
         self._listeners: list[Callable[[], None]] = []
 
     @property
     def priority(self) -> Priority:
         return self._priority
+
+    @property
+    def preemptible(self) -> bool:
+        """True while this is a BACKGROUND ticket that agreed to yield its slot to a better waiter between chunks
+        (phase-3 book downloads). A ticket raised above BACKGROUND (a reader now waits on it) stops yielding."""
+        return self._preemptible and self._priority == Priority.BACKGROUND
 
     def raise_to(self, priority: Priority) -> None:
         """No-op if already at least that urgent; otherwise raises and wakes governor waiters to re-sort."""
@@ -88,6 +97,7 @@ SourceErrorCode = Literal[
     "forbidden_host",
     "catalog_building",
     "capability",
+    "preempted",  # a preemptible BACKGROUND download yielded its slot; internal, never an API code
 ]
 
 
@@ -293,7 +303,12 @@ class HttpClientLike(Protocol):
         priority: Priority | Ticket,
         max_bytes: int,
         on_progress: Callable[[int, int | None], None] | None = None,
-    ) -> int: ...
+    ) -> int:
+        """Stream ``url`` into ``dest``. With a *preemptible* Ticket the download yields between chunks to a better
+        waiter (``SourceError("preempted")``, partial file + ``{dest}.validator`` kept) and a later call resumes with
+        ``Range``/``If-Range``; ``on_progress`` then counts bytes of the whole file, not of the resumed part."""
+        ...
+
     def last_transport_error(self) -> str | None: ...
     def warm_robots(self, url: str) -> None:
         """Fetch (and cache) the robots.txt that governs ``url`` in the background at BACKGROUND priority, so

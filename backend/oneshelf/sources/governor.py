@@ -228,6 +228,28 @@ class Governor:
         with self._cond:
             self._cond.notify_all()
 
+    def better_waiting(self, url: httpx.URL, ticket: Ticket) -> bool:
+        """True when a waiter with a lower priority value than ``ticket`` is blocked on a *concurrency slot* of a
+        bucket this URL charges, i.e. giving up the slot we hold would let it start (a waiter that only waits for
+        tokens gains nothing from us yielding). Used by preemptible downloads between chunks."""
+        classes = self._matching(url)
+        if not classes:
+            return False
+        with self._cond:
+            mine = {id(self._bucket(c, url.host)) for c in classes}
+            mine_prio = ticket.priority
+            for w in self._waiters:
+                if w.ticket.priority >= mine_prio:
+                    continue
+                low = w.ticket.priority > RESERVED_FOR
+                for b in w.buckets:
+                    if id(b) not in mine:
+                        continue
+                    need_slots = 2 if low and b.cls.concurrency > 1 else 1
+                    if b.cls.concurrency - b.in_use < need_slots:
+                        return True
+        return False
+
     # ---- external pressure -----------------------------------------------------------------
     def cool_down(self, url: httpx.URL, seconds: float) -> None:
         """429/503 with Retry-After: the class(es) this URL matched accept nothing for ``seconds``."""
@@ -279,6 +301,7 @@ _CAPS: dict[str, dict[str, dict[str, object]]] = {
     "arxiv": defaults.ARXIV_CLASSES,
     "webtoon": defaults.WEBTOON_CLASSES,
     "tapas": defaults.TAPAS_CLASSES,
+    "local": {},  # phase 3: imported files, no network, no host classes
 }
 
 

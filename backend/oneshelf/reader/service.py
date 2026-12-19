@@ -8,7 +8,7 @@ warm, a page request answered from the cache opens no database connection (``con
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -25,8 +25,10 @@ from oneshelf.api.schemas import (
     Unit,
     WorkSummary,
 )
+from oneshelf.core.caches import Caches
 from oneshelf.core.diskcache import CachedFile
 from oneshelf.core.errors import ApiError
+from oneshelf.files.local_index import LocalIndex
 from oneshelf.library import catalog_read, track_prefs_repo
 from oneshelf.library.catalog_read import TrackRow, UnitRow, WorkRow
 from oneshelf.profiles import settings_repo
@@ -74,9 +76,22 @@ def _quality(registry: SourceRegistry, source_id: str) -> str:
     return "data-saver" if registry.settings(source_id).get("data_saver") else "data"
 
 
-def _classify(
-    registry: SourceRegistry, fetcher: ReaderFetcher, unit: UnitRow, track: TrackRow, work: WorkRow
+def classify_unit(
+    registry: SourceRegistry,
+    caches: Caches,
+    local_index: LocalIndex | None,
+    unit: UnitRow,
+    track: TrackRow,
+    work: WorkRow,
+    *,
+    resolve_format: Callable[[], str | None] | None = None,
 ) -> tuple[Kind, Literal["images", "pdf"] | None]:
+    """What the reader can do with ``unit``, without touching the network (download eligibility shares this).
+
+    A book unit whose format is neither cached nor declared by its source (``SourceInfo.book_format``) is an
+    ``epub`` here; the reader passes ``resolve_format`` (one memoised ``book_file`` lookup) to find out whether
+    it is really a PDF. ``local_index`` is for the local-first branch (P3-3); unused until then."""
+    del local_index  # P3-3 adds the local-first branch
     if unit.availability == "external":
         return "external", None
     if unit.availability == "unavailable":
@@ -87,16 +102,15 @@ def _classify(
         return "unavailable", None
     book_first = "book_file" in caps and (work.content_type in _BOOK_TYPES or "pages" not in caps)
     if book_first:
-        got = fetcher.caches.books.get(f"book:{unit.id}")  # stat + 16 bytes
+        got = caches.books.get(f"book:{unit.id}")  # stat + 16 bytes
         fmt: str | None
         if got is not None:
             fmt = "pdf" if got.media_type == "application/pdf" else "epub"
         else:
             fmt = registry.info(track.source_id).book_format  # declared: no network on the request thread
-            if fmt is None:
-                ref = UnitRef(unit.id, track.source_id, unit.source_key, "orig")
+            if fmt is None and resolve_format is not None:
                 try:
-                    fmt = fetcher.book_ref(ref).format  # memoised: the download job reuses it
+                    fmt = resolve_format()
                 except SourceError as e:
                     log.info("book_file for %s failed (%s): classified unavailable", unit.id, e.code)
                     return "unavailable", None
@@ -104,6 +118,21 @@ def _classify(
     if "pages" in caps:
         return "pages", "images"
     return "unavailable", None
+
+
+def _classify(
+    registry: SourceRegistry, fetcher: ReaderFetcher, unit: UnitRow, track: TrackRow, work: WorkRow
+) -> tuple[Kind, Literal["images", "pdf"] | None]:
+    ref = UnitRef(unit.id, track.source_id, unit.source_key, "orig")
+    return classify_unit(
+        registry,
+        fetcher.caches,
+        None,
+        unit,
+        track,
+        work,
+        resolve_format=lambda: fetcher.book_ref(ref).format,  # memoised: the download job reuses it
+    )
 
 
 def _load(

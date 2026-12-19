@@ -32,6 +32,10 @@ SOURCE_ERROR_MAP: dict[str, tuple[int, str]] = {
     "too_large": (502, "CONTENT_TOO_LARGE"),
     "catalog_building": (503, "CATALOG_BUILDING"),
     "capability": (409, "CAPABILITY_UNAVAILABLE"),
+    "preempted": (
+        503,
+        "SOURCE_UNAVAILABLE",
+    ),  # internal to the download engine; never expected to reach a route
 }
 
 
@@ -51,6 +55,29 @@ class ApiError(Exception):
         self.detail = detail
         self.headers = dict(headers or {})
         self.extra = extra
+
+
+# ---- phase 3 (files): stable codes, plan 4.5 ----------------------------------------------------------
+def storage_unavailable() -> ApiError:
+    """INV-18: the content disk is not mounted; nothing was deleted."""
+    return ApiError(503, "STORAGE_UNAVAILABLE", "storage unavailable")
+
+
+def storage_full() -> ApiError:
+    return ApiError(507, "STORAGE_FULL", "not enough free space")
+
+
+def not_downloadable() -> ApiError:
+    """E47 when every requested unit is skipped for source policy."""
+    return ApiError(409, "NOT_DOWNLOADABLE", "these units cannot be downloaded")
+
+
+def import_invalid(reason: str) -> ApiError:
+    return ApiError(422, "IMPORT_INVALID", "the file cannot be imported", reason=reason)
+
+
+def import_too_large() -> ApiError:
+    return ApiError(413, "IMPORT_TOO_LARGE", "the file is too large")
 
 
 def problem_response(

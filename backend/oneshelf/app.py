@@ -17,12 +17,34 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 
 from oneshelf import __version__
-from oneshelf.api import covers, middleware, profiles, progress, reader, shelf, sources, system, works
+from oneshelf.api import (
+    backups,
+    covers,
+    downloads,
+    imports,
+    middleware,
+    profiles,
+    progress,
+    reader,
+    shelf,
+    sources,
+    storage,
+    system,
+    works,
+)
 from oneshelf.config import Config
 from oneshelf.core.caches import Caches, build_caches
 from oneshelf.core.errors import ApiError, install_error_handlers
 from oneshelf.db.connection import connect
 from oneshelf.db.migrate import migrate
+from oneshelf.files import auto_download
+from oneshelf.files.content import ContentStoreImpl
+from oneshelf.files.downloads import DownloadEngine
+from oneshelf.files.importer import ImportWorker
+from oneshelf.files.local_index import LocalIndex
+from oneshelf.files.scheduler import BackupScheduler
+from oneshelf.files.storage import StorageRoots
+from oneshelf.files.types import ContentStore
 from oneshelf.profiles.pin_guard import PinGuard
 from oneshelf.profiles.session_repo import SessionStore
 from oneshelf.reader.fetcher import ReaderFetcher
@@ -30,6 +52,7 @@ from oneshelf.reader.pdf import PoolPdfRenderer
 from oneshelf.reader.pdf_types import PdfRenderer
 from oneshelf.settings import defaults
 from oneshelf.sources.base import SourceRegistry
+from oneshelf.sources.local import LocalTitles
 from oneshelf.sources.registry import build_registry
 
 __all__ = ["Caches", "create_app"]
@@ -46,6 +69,75 @@ def _sweeper(caches: Caches, stop: threading.Event) -> None:
                 log.warning("cache sweep failed", exc_info=True)
 
 
+class _Files:
+    """The phase-3 services, started in lifespan order and stopped in reverse. Every stage is skipped while its
+    package is still a stub (``NotImplementedError``), exactly like ``warm_on_start``; the app keeps booting."""
+
+    def __init__(self) -> None:
+        self.roots: StorageRoots | None = None
+        self.store: ContentStore | None = None
+        self.engine: DownloadEngine | None = None
+        self.importer: ImportWorker | None = None
+        self.scheduler: BackupScheduler | None = None
+
+    def start(
+        self,
+        app: FastAPI,
+        config: Config,
+        conn: Any,
+        index: LocalIndex,
+        titles: LocalTitles,
+        reg: SourceRegistry,
+        caches: Caches,
+        fetcher: ReaderFetcher,
+        renderer: PdfRenderer,
+    ) -> None:
+        try:
+            self.roots = StorageRoots.open(config, conn)
+            index.set_root_state(self.roots.status("content").state)
+            self.store = ContentStoreImpl(config, self.roots, index)
+            self.store.recover(conn)
+            self.roots.start_recheck(index.set_root_state)
+        except NotImplementedError:  # P3-1 not merged yet
+            log.debug("storage roots and content store not implemented yet")
+            self.roots = self.store = None
+        index.reload(conn)  # after journal recovery: the rows are final
+        titles.reload(conn)
+        app.state.storage_roots = self.roots
+        app.state.content_store = self.store
+        if self.store is None:
+            return
+        try:
+            self.engine = DownloadEngine(config.db_path, reg, caches, fetcher, self.store, index)
+            self.engine.start()
+            auto_download.set_hook(self.engine.on_progress)
+        except NotImplementedError:  # P3-2 not merged yet
+            self.engine = None
+        try:
+            self.importer = ImportWorker(config, self.store, index, titles, caches, renderer)
+            self.importer.start()
+        except NotImplementedError:  # P3-4 not merged yet
+            self.importer = None
+        if self.roots is not None:
+            try:
+                self.scheduler = BackupScheduler(config, self.roots)
+                self.scheduler.start()
+            except NotImplementedError:  # P3-5 not merged yet
+                self.scheduler = None
+        app.state.download_engine = self.engine
+        app.state.import_worker = self.importer
+        app.state.backup_scheduler = self.scheduler
+
+    def stop(self) -> None:
+        """Before the fetcher closes: nothing may start a source request after this returns."""
+        auto_download.set_hook(None)
+        for service in (self.scheduler, self.importer, self.engine):
+            if service is not None:
+                service.stop()
+        if self.roots is not None:
+            self.roots.close()
+
+
 def create_app(
     config: Config, *, registry: SourceRegistry | None = None, pdf_renderer: PdfRenderer | None = None
 ) -> FastAPI:
@@ -54,7 +146,13 @@ def create_app(
         for d in (config.data_dir, config.cache_dir, config.snapshots_dir, config.sources_dir):
             d.mkdir(parents=True, exist_ok=True)
         migrate(config.db_path, config.snapshots_dir)
-        reg = registry if registry is not None else build_registry(config)
+        local_index = LocalIndex()
+        local_titles = LocalTitles()
+        reg = (
+            registry
+            if registry is not None
+            else build_registry(config, local_index=local_index, local_titles=local_titles)
+        )
         conn = connect(config.db_path)
         try:
             reg.sync_from_db(conn)
@@ -74,6 +172,14 @@ def create_app(
         app.state.sessions = sessions
         app.state.fetcher = fetcher
         app.state.pin_guard = PinGuard()
+        app.state.local_index = local_index
+        app.state.local_titles = local_titles
+        files = _Files()
+        conn = connect(config.db_path)
+        try:
+            files.start(app, config, conn, local_index, local_titles, reg, caches, fetcher, renderer)
+        finally:
+            conn.close()
         stop = threading.Event()
         threading.Thread(target=_sweeper, args=(caches, stop), name="cache-sweeper", daemon=True).start()
         try:
@@ -88,6 +194,7 @@ def create_app(
         finally:
             app.state.ready = False
             stop.set()
+            files.stop()  # engine, import worker and scheduler stop before the fetcher
             sessions.stop()  # flushes session activity
             if (catalog := getattr(app.state, "catalog_service", None)) is not None:
                 catalog.close()  # stops the catalogue refresh threads (phase-1 LATER 10)
@@ -112,7 +219,20 @@ def create_app(
     app.add_middleware(middleware.HostGuard, allowed_hosts=config.allowed_hosts)
     app.add_middleware(middleware.TrustedNetwork, networks=config.trusted_networks)
 
-    for module in (system, profiles, shelf, sources, works, covers, reader, progress):
+    for module in (
+        system,
+        profiles,
+        shelf,
+        sources,
+        works,
+        covers,
+        reader,
+        progress,
+        downloads,
+        storage,
+        imports,
+        backups,
+    ):
         app.include_router(module.router, prefix="/api")
 
     if config.web_dir is not None:

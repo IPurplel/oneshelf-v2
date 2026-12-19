@@ -168,17 +168,20 @@ class DiskCache:
             return self._bytes
 
     # ---- reads -----------------------------------------------------------------------------
-    def get(self, key: str) -> CachedFile | None:
+    def get(self, key: str, *, promote: bool = True) -> CachedFile | None:
+        """``promote=False`` (the download engine): a disk hit is neither copied into the RAM tier nor counted as a
+        recent use, so a downloaded series does not flush what the reader is using."""
         h = self._hash(key)
         path = self._path(h)
         if self._mem is not None:
             hit = self._mem.get(self._ns, key)
             if hit is not None:
-                with self._lock:
-                    if h in self._index:
-                        self._index[h][1] = self._clock()
-                        self._index.move_to_end(h)
-                        self._touched.add(h)
+                if promote:
+                    with self._lock:
+                        if h in self._index:
+                            self._index[h][1] = self._clock()
+                            self._index.move_to_end(h)
+                            self._touched.add(h)
                 return CachedFile(path, hit.media_type, len(hit.data), "ram", hit.data)
         t0 = time.perf_counter()
         data: bytes | None = None
@@ -197,12 +200,13 @@ class DiskCache:
         disk_ms = (time.perf_counter() - t0) * 1000
         with self._lock:
             if h in self._index:
-                self._index[h][1] = self._clock()
-                self._index.move_to_end(h)
-                self._touched.add(h)
+                if promote:
+                    self._index[h][1] = self._clock()
+                    self._index.move_to_end(h)
+                    self._touched.add(h)
             else:  # found by path before/without the scan
                 self._record(h, size)
-        if self._mem is not None and data is not None:
+        if promote and self._mem is not None and data is not None:
             self._mem.put(self._ns, key, data, media)
         return CachedFile(path, media, size, "disk", data, disk_ms)
 

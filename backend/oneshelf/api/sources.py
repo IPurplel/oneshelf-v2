@@ -13,6 +13,8 @@ from oneshelf.api import schemas
 from oneshelf.api.deps import get_conn, get_registry, require_owner, require_profile
 from oneshelf.core.errors import ApiError
 from oneshelf.db.connection import LazyConnection, transaction
+from oneshelf.files import household_repo
+from oneshelf.files.household_repo import FilesSettings
 from oneshelf.library import catalog_write
 from oneshelf.library.catalog import CatalogService, get_catalog_service, not_found, validation
 from oneshelf.library.latest import LatestService, get_latest_service
@@ -27,7 +29,9 @@ _MAX_Q = 200
 _MAX_URL = 2000
 
 
-def source_info(registry: SourceRegistry, source_id: str) -> schemas.SourceInfo:
+def source_info(
+    registry: SourceRegistry, source_id: str, files_settings: FilesSettings | None = None
+) -> schemas.SourceInfo:
     info = registry.info(source_id)
     status: str = "ok"
     detail: str | None = None
@@ -57,6 +61,7 @@ def source_info(registry: SourceRegistry, source_id: str) -> schemas.SourceInfo:
         rated=info.rating_scheme is not None,
         settings=dict(registry.settings(source_id)),
         access_levels=list(info.access_levels),
+        downloads=household_repo.download_policy(files_settings or FilesSettings(), source_id),
     )
 
 
@@ -72,7 +77,10 @@ def list_sources(
     hidden = settings_repo.get_hidden_sources(conn, profile.id)
     if include_hidden and profile.is_owner:
         hidden = frozenset()
-    return schemas.SourceList(items=[source_info(registry, i) for i in registry.ids() if i not in hidden])
+    files_settings = household_repo.get_files_settings(conn)
+    return schemas.SourceList(
+        items=[source_info(registry, i, files_settings) for i in registry.ids() if i not in hidden]
+    )
 
 
 @router.patch("/sources/{source_id}", response_model=schemas.SourceInfo)
@@ -99,7 +107,7 @@ def patch_source(
         with transaction(conn):
             catalog_write.mark_source_stale(conn, source_id)
     catalog.invalidate_source(source_id)
-    return source_info(registry, source_id)
+    return source_info(registry, source_id, household_repo.get_files_settings(conn))
 
 
 @router.get("/sources/{source_id}/search", response_model=schemas.SearchPage)

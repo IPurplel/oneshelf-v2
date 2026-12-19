@@ -69,11 +69,13 @@ def test_applies_on_a_phase_1_database(tmp_path: Path) -> None:
     db, snaps = tmp_path / "db" / "oneshelf.db", tmp_path / "snaps"
     migrate(db, snaps)
     c = connect(db)
+    for table in ("household_settings", "file_jobs", "file_ops", "local_files", "storage_roots"):
+        c.execute(f"DROP TABLE {table}")  # the 0004 tables
     c.execute("DROP TABLE track_preferences")  # a phase-1 (version 2) database
-    c.execute("DELETE FROM schema_migrations WHERE version = 3")
+    c.execute("DELETE FROM schema_migrations WHERE version >= 3")
     c.commit()
     c.close()
-    assert migrate(db, snaps) == 3
+    assert migrate(db, snaps) == 4
     c = connect(db)
     assert c.execute("SELECT count(*) FROM track_preferences").fetchone()[0] == 0
     c.close()

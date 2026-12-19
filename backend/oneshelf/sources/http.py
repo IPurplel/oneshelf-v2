@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import ssl
 import threading
 import time
@@ -35,6 +36,7 @@ _BACKOFF_CAP_S = 8.0
 _DEFAULT_RETRY_AFTER_S = 30.0
 _MAX_RETRY_AFTER_S = 3600.0
 _CHUNK = 64 * 1024
+_CONTENT_RANGE = re.compile(r"bytes (\d+)-\d+/(\d+|\*)")
 
 
 class ClientPool:
@@ -124,6 +126,7 @@ class _Req:
     content: bytes | None = None
     json_body: Any = None
     has_json: bool = False
+    headers_fn: Callable[[], dict[str, str]] | None = None  # recomputed per attempt (resumable downloads)
 
 
 class SourceHttp:
@@ -222,7 +225,7 @@ class SourceHttp:
             client = self._pool.client_for(checked.host, max_connections=self._max_connections)
             with self._governor.slot(checked, ticket):
                 try:
-                    kwargs: dict[str, Any] = {"headers": req.headers}
+                    kwargs: dict[str, Any] = {"headers": req.headers_fn() if req.headers_fn else req.headers}
                     if has_json:
                         kwargs["json"] = req.json_body
                     elif content is not None:
@@ -372,6 +375,19 @@ class SourceHttp:
         max_bytes: int,
         on_progress: Callable[[int, int | None], None] | None = None,
     ) -> int:
+        ticket = Ticket.of(priority)
+        if not ticket.preemptible:
+            return self._download_plain(url, dest, ticket, max_bytes, on_progress)
+        return self._download_resumable(url, dest, ticket, max_bytes, on_progress)
+
+    def _download_plain(
+        self,
+        url: str,
+        dest: Path,
+        ticket: Ticket,
+        max_bytes: int,
+        on_progress: Callable[[int, int | None], None] | None,
+    ) -> int:
         req = _Req("GET", httpx.URL(url), self._headers(None, {}))
 
         def sink(r: httpx.Response) -> int:
@@ -391,10 +407,98 @@ class SourceHttp:
             return written
 
         try:
-            n: int = self._execute(req, Ticket.of(priority), sink, retry=True)
+            n: int = self._execute(req, ticket, sink, retry=True)
         except BaseException:
             dest.unlink(missing_ok=True)
             raise
+        return n
+
+    def _download_resumable(
+        self,
+        url: str,
+        dest: Path,
+        ticket: Ticket,
+        max_bytes: int,
+        on_progress: Callable[[int, int | None], None] | None,
+    ) -> int:
+        """Preemptible BACKGROUND download (plan 4.4). A partial ``dest`` plus its ``.validator`` sidecar (a strong
+        ETag or Last-Modified) resumes with ``Range`` + ``If-Range``; ``206`` appends, ``200`` restarts, no
+        validator means no ``Range`` at all. Between chunks it yields to a better waiter on its host class."""
+        sidecar = dest.with_name(dest.name + ".validator")
+        chunk = defaults.DOWNLOAD_CHUNK_BYTES
+
+        def resume_point() -> tuple[int, str | None]:
+            if not (dest.exists() and sidecar.exists()):
+                return 0, None
+            validator = sidecar.read_text().strip()
+            size = dest.stat().st_size
+            return (size, validator) if size > 0 and validator else (0, None)
+
+        def headers() -> dict[str, str]:
+            out = self._headers(None, {})
+            offset, validator = resume_point()
+            if offset and validator:  # Range/If-Range are protocol headers, not adapter-settable ones
+                out["Range"] = f"bytes={offset}-"
+                out["If-Range"] = validator
+            return out
+
+        req = _Req("GET", httpx.URL(url), self._headers(None, {}), headers_fn=headers)
+
+        def strong_validator(r: httpx.Response) -> str | None:
+            etag = r.headers.get("ETag")
+            if etag and not etag.startswith("W/"):
+                return etag
+            return r.headers.get("Last-Modified") or None
+
+        def sink(r: httpx.Response) -> int:
+            offset, _ = resume_point()
+            validator = strong_validator(r)
+            declared = r.headers.get("Content-Length")
+            body_len = int(declared) if declared and declared.isdigit() else None
+            if r.status_code == 206 and offset:
+                m = _CONTENT_RANGE.fullmatch(r.headers.get("Content-Range", ""))
+                if m is None or int(m.group(1)) != offset:
+                    dest.unlink(missing_ok=True)
+                    sidecar.unlink(missing_ok=True)
+                    raise SourceError("unavailable", "server answered a different range")
+                mode, base = "ab", offset
+                total = int(m.group(2)) if m.group(2) != "*" else (offset + body_len if body_len else None)
+            else:  # 200 (or a first download): the whole file from byte 0
+                mode, base = "wb", 0
+                total = body_len
+            if total is not None and total > max_bytes:
+                raise SourceError("too_large", "download exceeds the size cap")
+            if validator:
+                sidecar.write_text(validator)
+            else:
+                sidecar.unlink(missing_ok=True)  # nothing to resume against
+            written = base
+            url_checked = r.request.url
+            with dest.open(mode) as f:
+                for part in r.iter_bytes(chunk):
+                    written += len(part)
+                    if written > max_bytes:
+                        raise SourceError("too_large", "download exceeds the size cap")
+                    f.write(part)
+                    if on_progress is not None:
+                        on_progress(written, total)
+                    if ticket.preemptible and self._governor.better_waiting(url_checked, ticket):
+                        raise SourceError("preempted", "yielded to a better waiter")
+            return written
+
+        try:
+            n: int = self._execute(req, ticket, sink, retry=True)
+        except SourceError as e:
+            keep = e.code in ("preempted", "unavailable", "rate_limited") and sidecar.exists()
+            if not keep:
+                dest.unlink(missing_ok=True)
+                sidecar.unlink(missing_ok=True)
+            raise
+        except BaseException:
+            dest.unlink(missing_ok=True)
+            sidecar.unlink(missing_ok=True)
+            raise
+        sidecar.unlink(missing_ok=True)
         return n
 
 

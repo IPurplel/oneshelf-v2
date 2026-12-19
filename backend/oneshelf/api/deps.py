@@ -10,6 +10,12 @@ from oneshelf.config import Config
 from oneshelf.core.caches import Caches
 from oneshelf.core.errors import ApiError
 from oneshelf.db.connection import LazyConnection
+from oneshelf.files.downloads import DownloadEngine
+from oneshelf.files.importer import ImportWorker
+from oneshelf.files.local_index import LocalIndex
+from oneshelf.files.scheduler import BackupScheduler
+from oneshelf.files.storage import StorageRoots
+from oneshelf.files.types import ContentStore
 from oneshelf.profiles.models import ProfileRow, SessionView
 from oneshelf.profiles.pin_guard import PinGuard
 from oneshelf.profiles.session_repo import SessionStore, count_profiles
@@ -53,6 +59,45 @@ def get_fetcher(request: Request) -> ReaderFetcher:
 def get_pdf_renderer(request: Request) -> PdfRenderer:
     renderer: PdfRenderer = request.app.state.pdf_renderer
     return renderer
+
+
+# ---- phase 3 (files). The engine, store, roots, import worker and scheduler exist only once their package is
+# implemented (until then the lifespan leaves them unset): a route that needs one answers 503, never a 500.
+def _files_service(request: Request, name: str) -> object:
+    service = getattr(request.app.state, name, None)
+    if service is None:
+        raise ApiError(503, "INTERNAL", "service not available")
+    return service
+
+
+def get_local_index(request: Request) -> LocalIndex:
+    index: LocalIndex = request.app.state.local_index
+    return index
+
+
+def get_content_store(request: Request) -> ContentStore:
+    store: ContentStore = _files_service(request, "content_store")  # type: ignore[assignment]
+    return store
+
+
+def get_storage_roots(request: Request) -> StorageRoots:
+    roots: StorageRoots = _files_service(request, "storage_roots")  # type: ignore[assignment]
+    return roots
+
+
+def get_download_engine(request: Request) -> DownloadEngine:
+    engine: DownloadEngine = _files_service(request, "download_engine")  # type: ignore[assignment]
+    return engine
+
+
+def get_import_worker(request: Request) -> ImportWorker:
+    worker: ImportWorker = _files_service(request, "import_worker")  # type: ignore[assignment]
+    return worker
+
+
+def get_backup_scheduler(request: Request) -> BackupScheduler:
+    scheduler: BackupScheduler = _files_service(request, "backup_scheduler")  # type: ignore[assignment]
+    return scheduler
 
 
 def get_sessions(request: Request) -> SessionStore:
