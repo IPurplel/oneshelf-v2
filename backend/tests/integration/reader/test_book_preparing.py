@@ -1,0 +1,181 @@
+from __future__ import annotations
+
+import time
+from collections.abc import Callable
+
+from fastapi.testclient import TestClient
+
+from oneshelf.reader.pdf_types import FAKE_PDF_ASPECTS, FakePdfRenderer, PdfError
+from oneshelf.settings import defaults
+from oneshelf.sources.fake import FakeAdapter
+from tests.integration.reader.conftest import Seeded
+
+
+def until_ready(client: TestClient, url: str, timeout: float = 10.0) -> tuple[int, dict]:  # type: ignore[type-arg]
+    end = time.monotonic() + timeout
+    while True:
+        r = client.get(url)
+        if r.status_code != 202 or time.monotonic() > end:
+            return r.status_code, r.json()
+        time.sleep(0.02)
+
+
+def count(fake: FakeAdapter, method: str) -> int:
+    return [c[0] for c in fake.calls].count(method)
+
+
+def test_epub_answers_202_while_downloading_then_the_manifest(
+    signed_in: TestClient, seed: Callable[..., Seeded], fake: FakeAdapter
+) -> None:
+    uid = seed("fake-book").units[0].id
+    fake.hold_download()
+    url = f"/api/reader/units/{uid}/book"
+    first = signed_in.get(url)
+    assert first.status_code == 202 and first.json()["status"] == "preparing"
+    assert fake.download_held.wait(5)
+    mid = signed_in.get(url)
+    assert mid.status_code == 202 and mid.json()["received_bytes"] > 0
+    for _ in range(4):
+        assert signed_in.get(url).status_code == 202
+    assert count(fake, "fetch_book") == 1  # one download for all those calls
+    fake.release_download()
+    status, body = until_ready(signed_in, url)
+    assert status == 200 and body["unit_id"] == uid and len(body["spine"]) == 3
+    assert body["direction"] == "ltr" and body["toc"][0]["label"] == "Part 1"
+    assert count(fake, "fetch_book") == 1
+
+
+def test_epub_spine_resources_and_neighbour_prefetch(
+    signed_in: TestClient, seed: Callable[..., Seeded], fake: FakeAdapter
+) -> None:
+    uid = seed("fake-book").units[0].id
+    status, man = until_ready(signed_in, f"/api/reader/units/{uid}/book")
+    assert status == 200
+    r = signed_in.get(man["spine"][0]["url"])
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
+    assert (
+        r.headers["x-frame-options"] == "SAMEORIGIN"
+        and "sandbox allow-same-origin" in r.headers["content-security-policy"]
+    )
+    assert 'src="/api/reader/units/' in r.text and "<script" not in r.text
+    img = signed_in.get(r.text.split('src="')[1].split('"')[0])
+    assert img.status_code == 200 and img.headers["content-type"] == "image/png"
+    assert signed_in.get(f"/api/reader/units/{uid}/book/res/OEBPS/chapter1.xhtml").status_code == 404
+    assert signed_in.get(f"/api/reader/units/{uid}/book/spine/9").status_code == 404
+    assert signed_in.app.state.fetcher.wait_idle(10)  # type: ignore[attr-defined]
+    assert signed_in.get(man["spine"][1]["url"]).headers["x-oneshelf-cache"] == "ram"  # sanitised at PREFETCH
+
+
+def test_rtl_epub_context_and_manifest(signed_in: TestClient, seed: Callable[..., Seeded]) -> None:
+    s = seed("fake-kitab", "ar")
+    ctx = signed_in.get(f"/api/reader/units/{s.units[0].id}").json()
+    assert ctx["kind"] == "epub" and ctx["page_source"] is None
+    status, man = until_ready(signed_in, f"/api/reader/units/{s.units[0].id}/book")
+    assert status == 200 and man["direction"] == "rtl" and man["language"] == "ar"
+    assert 'dir="rtl"' in signed_in.get(man["spine"][0]["url"]).text
+
+
+def test_pdf_pages_202_then_page_list_with_aspects(
+    signed_in: TestClient, seed: Callable[..., Seeded], fake: FakeAdapter, pdf_renderer: FakePdfRenderer
+) -> None:
+    uid = seed("fake-pdf", "ar").units[0].id
+    fake.hold_download()
+    url = f"/api/reader/units/{uid}/pages"
+    first = signed_in.get(url)
+    assert first.status_code == 202 and first.json()["status"] == "preparing"
+    assert fake.download_held.wait(5)
+    mid = signed_in.get(url).json()
+    assert mid["received_bytes"] > 0 and mid["total_bytes"] and mid["received_bytes"] < mid["total_bytes"]
+    assert count(fake, "fetch_book") == 1
+    fake.release_download()
+    status, body = until_ready(signed_in, url)
+    assert (
+        status == 200 and body["count"] == 12 and body["version"].endswith(f".pdf{defaults.PDF_RENDER_WIDTH}")
+    )
+    assert [p["aspect"] for p in body["pages"]] == list(FAKE_PDF_ASPECTS)
+    assert count(fake, "fetch_book") == 1
+
+
+def test_pdf_context_direction_and_page_bytes_through_the_normal_cache(
+    signed_in: TestClient, seed: Callable[..., Seeded], pdf_renderer: FakePdfRenderer
+) -> None:
+    s = seed("fake-pdf", "ar")
+    ctx = signed_in.get(f"/api/reader/units/{s.units[0].id}").json()
+    assert ctx["kind"] == "pages" and ctx["page_source"] == "pdf" and ctx["reading_direction"] == "rtl"
+    uid = s.units[0].id
+    status, _ = until_ready(signed_in, f"/api/reader/units/{uid}/pages")
+    assert status == 200
+    r = signed_in.get(f"/api/reader/units/{uid}/pages/0")
+    assert (
+        r.status_code == 200
+        and r.headers["content-type"] == "image/jpeg"
+        and r.content[:3] == b"\xff\xd8\xff"
+    )
+    assert signed_in.get(f"/api/reader/units/{uid}/pages/0").headers["x-oneshelf-cache"] == "ram"
+    assert signed_in.app.state.fetcher.wait_idle(10)  # type: ignore[attr-defined]
+    renders = {c[2] for c in pdf_renderer.calls if c[0] == "render"}
+    assert (
+        max(renders) < defaults.PDF_AHEAD_PAGES and 0 in renders
+    )  # the planner never renders the whole book
+    assert all(c[3] == defaults.PDF_RENDER_WIDTH for c in pdf_renderer.calls if c[0] == "render")
+
+
+def test_english_pdf_reads_ltr(signed_in: TestClient, seed: Callable[..., Seeded]) -> None:
+    s = seed("fake-pdf", "en")
+    assert signed_in.get(f"/api/reader/units/{s.units[0].id}").json()["reading_direction"] == "ltr"
+
+
+def test_encrypted_pdf_is_book_invalid(
+    signed_in: TestClient, seed: Callable[..., Seeded], pdf_renderer: FakePdfRenderer
+) -> None:
+    uid = seed("fake-pdf", "ar").units[0].id
+    url = f"/api/reader/units/{uid}/pages"
+    assert until_ready(signed_in, url)[0] in (200, 202)  # downloads, then renders info below
+    assert signed_in.app.state.fetcher.wait_idle(10)  # type: ignore[attr-defined]  # no render may take the failure
+    signed_in.app.state.caches.descriptors.evict(f"desc:{uid}:pdf")  # type: ignore[attr-defined]
+    pdf_renderer.fail_next(PdfError("encrypted"))
+    r = signed_in.get(url)
+    assert r.status_code == 502 and r.json()["code"] == "BOOK_INVALID"
+
+
+def test_a_failed_download_reports_once_then_retries(
+    signed_in: TestClient, seed: Callable[..., Seeded], fake: FakeAdapter
+) -> None:
+    from oneshelf.sources.base import SourceError
+
+    uid = seed("fake-book").units[0].id
+    url = f"/api/reader/units/{uid}/book"
+    fake.fail_next("fetch_book", SourceError("unavailable", "down"))
+    assert signed_in.get(url).status_code == 202
+    assert signed_in.app.state.fetcher.wait_idle(10)  # type: ignore[attr-defined]
+    failed = signed_in.get(url)
+    assert failed.status_code == 503 and failed.json()["code"] == "SOURCE_UNAVAILABLE"
+    status, _ = until_ready(signed_in, url)  # the next call retries and succeeds
+    assert status == 200
+
+
+def test_a_non_epub_download_is_book_invalid(
+    signed_in: TestClient, seed: Callable[..., Seeded], fake: FakeAdapter, monkeypatch: object
+) -> None:
+    import pytest
+
+    mp = pytest.MonkeyPatch()
+    try:
+        mp.setattr(fake, "_book_bytes", lambda ref: b"PK\x03\x04 not really a zip")
+        uid = seed("fake-book").units[0].id
+        url = f"/api/reader/units/{uid}/book"
+        signed_in.get(url)
+        assert signed_in.app.state.fetcher.wait_idle(10)  # type: ignore[attr-defined]
+        r = signed_in.get(url)
+        assert r.status_code == 502 and r.json()["code"] == "BOOK_INVALID"
+    finally:
+        mp.undo()
+
+
+def test_pages_of_a_book_unit_and_book_of_a_manga_unit_are_not_readable(
+    signed_in: TestClient, seed: Callable[..., Seeded]
+) -> None:
+    b = seed("fake-book").units[0].id
+    m = seed("fake-manga").unit("fm-1").id
+    assert signed_in.get(f"/api/reader/units/{b}/pages").json()["code"] == "UNIT_NOT_READABLE"
+    assert signed_in.get(f"/api/reader/units/{m}/book").json()["code"] == "UNIT_NOT_READABLE"
