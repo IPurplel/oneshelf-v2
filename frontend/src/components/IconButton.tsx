@@ -47,8 +47,8 @@ export function IconButton({
         aria-hidden="true"
         className={cx(
           'pointer-events-none absolute inset-x-0 top-full z-(--layer-toast) mx-auto mt-1 w-max max-w-48 rounded-control',
-          'bg-text px-2 py-1 text-caption text-bg opacity-0',
-          'transition-opacity duration-(--feedback-dur) group-hover:opacity-100 group-focus-visible:opacity-100',
+          // display:none while idle: an invisible (opacity/visibility) absolute box still widens the scroll area
+          'hidden bg-text px-2 py-1 text-caption text-bg group-hover:block group-focus-visible:block',
         )}
       >
         {label}

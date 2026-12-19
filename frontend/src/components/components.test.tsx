@@ -98,6 +98,16 @@ describe.each(languages)('IconButton (%s)', (language) => {
     expect(onClick).toHaveBeenCalledOnce();
     expect(await axeViolations(container)).toEqual([]);
   });
+  it('keeps its hidden tooltip out of layout (display:none until hover or focus)', () => {
+    renderWithProviders(<IconButton icon={Search} label="Search" />, { language });
+    const tip = screen.getByRole('button', { name: 'Search' }).querySelector('span[aria-hidden="true"]');
+    expect(tip).not.toBeNull();
+    const classes = (tip as HTMLElement).className.split(/\s+/);
+    expect(classes).toContain('hidden');
+    expect(classes).toContain('group-hover:block');
+    expect(classes).toContain('group-focus-visible:block');
+    expect(classes).not.toContain('opacity-0'); // opacity alone still counts toward scrollable overflow
+  });
   it('is disabled and focusable states work', async () => {
     renderWithProviders(<IconButton icon={Search} label="Search" disabled />, { language });
     expect(screen.getByRole('button', { name: 'Search' })).toBeDisabled();
