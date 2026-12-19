@@ -110,7 +110,7 @@ class CatalogService:
         self.registry = registry
         self.caches = caches
         self._db_path = db_path
-        self.search_cache = search_cache or SearchCache()
+        self.search_cache = search_cache if search_cache is not None else SearchCache()
         self._mono = mono
         self._lock = threading.Lock()
         self._refreshes: dict[str, _Refresh] = {}
