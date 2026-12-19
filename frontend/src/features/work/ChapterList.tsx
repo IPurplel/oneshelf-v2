@@ -72,11 +72,23 @@ interface Props {
 export function ChapterList({ rows, progress, onMark, downloads }: Props) {
   const { t, tn, formatDate } = useT();
   const listRef = useRef<HTMLUListElement>(null);
+  // The Download button unmounts when its job appears: focus moves to the row's state text (review S5).
+  const focusUnit = useRef<string | null>(null);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   // Rows with other uploads are taller than ROW, so windowing is for lists without them (the long 3asq ones).
   const duplicates = rows.some((r) => r.others.length > 0);
   const windowed = rows.length > WINDOW_AFTER && !duplicates;
   const { start, end } = useWindow(windowed ? rows.length : 0, listRef);
+
+  useEffect(() => {
+    const id = focusUnit.current;
+    if (!id) return;
+    const el = listRef.current?.querySelector<HTMLElement>(`[data-unit-state="${CSS.escape(id)}"]`);
+    if (el) {
+      focusUnit.current = null;
+      el.focus();
+    }
+  });
 
   const label = (u: Unit): string => {
     if (u.title) return u.title;
@@ -129,7 +141,11 @@ export function ChapterList({ rows, progress, onMark, downloads }: Props) {
               ) : null}
             </span>
             {job || u.local !== 'none' ? (
-              <span className="inline-flex shrink-0 items-center gap-1">
+              <span
+                tabIndex={-1}
+                data-unit-state={u.id}
+                className="inline-flex shrink-0 items-center gap-1 outline-none"
+              >
                 {job ? (
                   job.state === 'queued' ? (
                     <Clock aria-hidden="true" size={14} strokeWidth={1.75} />
@@ -203,7 +219,10 @@ export function ChapterList({ rows, progress, onMark, downloads }: Props) {
             }
             icon={Download}
             disabled={downloads.pending === u.id}
-            onClick={() => downloads.onDownload(u)}
+            onClick={() => {
+              focusUnit.current = u.id;
+              downloads.onDownload(u);
+            }}
           />
         ) : null}
         {readable || canDelete ? (
