@@ -46,6 +46,15 @@ export function useLocalWorks() {
 
 const REASONS = new Set([
   'bad_magic',
+  'type_mismatch',
+  'incomplete_upload',
+  'drm',
+  'invalid_epub',
+  'invalid_pdf',
+  'missing_pages',
+  'unreadable',
+  'not_a_local_work',
+  'crashed',
   'bad_zip',
   'bad_page',
   'duplicate_name',
@@ -62,10 +71,13 @@ const REASONS = new Set([
   'unsafe_name',
 ]);
 
-/** A reason token from `Problem.reason`, or from a failed job's `error_code` ("IMPORT_INVALID:no_images" or the bare
- * token). Anything else is the generic sentence. */
+/** A reason token from `Problem.reason` or a failed job's `error_reason` (older servers: "IMPORT_INVALID:no_images" in
+ * `error_code`). Anything else is the generic sentence. */
 export function importReasonKey(source: string | null | undefined): string {
   if (!source) return 'other';
   const token = source.includes(':') ? source.slice(source.lastIndexOf(':') + 1) : source;
   return REASONS.has(token) ? token : 'other';
 }
+
+/** The reason key of a failed import job: `error_reason` first, then a suffix of `error_code`. */
+export const jobReasonKey = (job: FileJob): string => importReasonKey(job.error_reason ?? job.error_code);

@@ -82,13 +82,15 @@ export const en = {
   'settings.sources.downloads.never':
     'Downloads are never available for this source: its terms do not allow keeping copies.',
   'settings.sources.downloads.error': "Couldn't save the download setting.",
+  'settings.sources.local.name': 'My files',
+  'settings.sources.local.attribution': 'Imported files',
   'settings.reading.autoDownload': 'Download the next chapters automatically',
   'settings.reading.autoDownload.hint':
     'While you read, the next chapters are saved on the server. Sources that do not allow downloads are skipped.',
   'settings.reading.autoDownload.0': 'Off',
-  'settings.reading.autoDownload.1': 'Next 1',
-  'settings.reading.autoDownload.2': 'Next 2',
-  'settings.reading.autoDownload.3': 'Next 3',
+  'settings.reading.autoDownload.1': '1 chapter',
+  'settings.reading.autoDownload.2': '2 chapters',
+  'settings.reading.autoDownload.3': '3 chapters',
 } as const;
 
 export const ar: { [K in keyof typeof en]: string } = {
@@ -172,11 +174,13 @@ export const ar: { [K in keyof typeof en]: string } = {
   'settings.sources.downloads': 'السماح بالتنزيل',
   'settings.sources.downloads.never': 'التنزيل غير متاح لهذا المصدر: شروطه لا تسمح بحفظ نسخ.',
   'settings.sources.downloads.error': 'تعذّر حفظ إعداد التنزيل.',
+  'settings.sources.local.name': 'ملفاتي',
+  'settings.sources.local.attribution': 'ملفات مستوردة',
   'settings.reading.autoDownload': 'تنزيل الفصول التالية تلقائيًا',
   'settings.reading.autoDownload.hint':
     'أثناء القراءة تُحفظ الفصول التالية على الخادم. تُتخطى المصادر التي لا تسمح بالتنزيل.',
   'settings.reading.autoDownload.0': 'متوقف',
-  'settings.reading.autoDownload.1': 'التالي 1',
-  'settings.reading.autoDownload.2': 'التالي 2',
-  'settings.reading.autoDownload.3': 'التالي 3',
+  'settings.reading.autoDownload.1': 'فصل واحد',
+  'settings.reading.autoDownload.2': 'فصلان',
+  'settings.reading.autoDownload.3': '3 فصول',
 };

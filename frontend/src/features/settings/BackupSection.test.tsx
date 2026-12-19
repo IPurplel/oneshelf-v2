@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { mockApi, owner, problem, renderWithProviders, sessionFor } from '../../test';
 import { axeViolations } from '../../test/axe';
 import { BackupSection } from './BackupSection';
-import { backupList, filesSettings } from './files.fixtures';
+import { backupList, filesSettings, storageStatus } from './files.fixtures';
+import { StorageSection } from './StorageSection';
 
 const routes = (list = backupList()) => [
   { method: 'GET' as const, path: '/api/backups', body: list },
@@ -37,7 +38,7 @@ describe('BackupSection', () => {
   it('saving the time PUTs E55 with the whole object', async () => {
     const api = mockApi(routes());
     mount();
-    const time = await screen.findByLabelText('Backup time');
+    const time = await screen.findByLabelText('Backup time (server time)');
     await userEvent.clear(time);
     await userEvent.type(time, '03:15');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -62,6 +63,78 @@ describe('BackupSection', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByText('Daily: 1 to 60. Weekly: 0 to 52.')).toBeInTheDocument();
     expect(api.calls.some((c) => c.method === 'PUT')).toBe(false);
+  });
+
+  it.each([
+    ['٤:٣٠', '04:30'],
+    ['4:30', '04:30'],
+    ['430', '04:30'],
+    ['٠٣١٥', '03:15'],
+  ])('%s is saved as %s', async (typed, saved) => {
+    const api = mockApi(routes());
+    mount();
+    const time = await screen.findByLabelText('Backup time (server time)');
+    await userEvent.clear(time);
+    await userEvent.type(time, typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await vi.waitFor(() => expect(api.calls.some((c) => c.method === 'PUT')).toBe(true));
+    expect(api.calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ backup_time: saved });
+  });
+
+  it('the time field is a text field with a full keyboard, and its error is tied to it', async () => {
+    mockApi(routes());
+    mount();
+    const time = await screen.findByLabelText('Backup time (server time)');
+    expect(time).toHaveAttribute('inputmode', 'text');
+    await userEvent.clear(time);
+    await userEvent.type(time, '25:99');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const error = screen.getByText('Enter a time such as 04:30.');
+    expect(time.getAttribute('aria-describedby')).toContain(error.id);
+  });
+
+  it('shows the time of day on the next backup and on each backup', async () => {
+    mockApi(routes());
+    mount();
+    const next = await screen.findByText(/Next backup:/);
+    expect(next.textContent).toMatch(/\d{1,2}:\d{2}/);
+    const items = screen.getAllByRole('listitem');
+    expect(items[0]?.textContent).toMatch(/\d{1,2}:\d{2}/);
+  });
+
+  it('does not claim the disk is missing when the backup root is unadopted', async () => {
+    mockApi(routes(backupList({ location_state: 'unadopted', items: [] })));
+    mount();
+    await screen.findByText('No backups yet.');
+    expect(screen.queryByText('Disk not connected; nothing was deleted.')).not.toBeInTheDocument();
+  });
+
+  it('after Back up now the storage list is read again', async () => {
+    let storageReads = 0;
+    mockApi([
+      { method: 'GET', path: '/api/backups', body: backupList() },
+      { method: 'GET', path: '/api/settings/files', body: filesSettings() },
+      {
+        method: 'GET',
+        path: '/api/storage',
+        handler: () => {
+          storageReads += 1;
+          return { body: storageStatus() };
+        },
+      },
+      { method: 'POST', path: '/api/backups', status: 202, body: backupList() },
+    ]);
+    renderWithProviders(
+      <>
+        <StorageSection />
+        <BackupSection />
+      </>,
+      { language: 'en', session: sessionFor(owner) },
+    );
+    await screen.findByText('Saved files: 42 (12 GB)');
+    const before = storageReads;
+    await userEvent.click(await screen.findByRole('button', { name: 'Back up now' }));
+    await vi.waitFor(() => expect(storageReads).toBeGreaterThan(before));
   });
 
   it('Back up now posts E56 and shows running', async () => {

@@ -31,7 +31,7 @@ describe('ReadingSettings: auto-download', () => {
       within(group)
         .getAllByRole('radio')
         .map((r) => r.textContent),
-    ).toEqual(['Off', 'Next 1', 'Next 2', 'Next 3']);
+    ).toEqual(['Off', '1 chapter', '2 chapters', '3 chapters']);
   });
 
   it('auto-download segmented PATCHes me/settings', async () => {
@@ -46,16 +46,16 @@ describe('ReadingSettings: auto-download', () => {
       },
     ]);
     mount();
-    await userEvent.click(await screen.findByRole('radio', { name: 'Next 2' }));
+    await userEvent.click(await screen.findByRole('radio', { name: '2 chapters' }));
     await vi.waitFor(() => expect(api.calls.some((c) => c.method === 'PATCH')).toBe(true));
     expect(api.calls.find((c) => c.method === 'PATCH')?.body).toEqual({ auto_download: { next_units: 2 } });
-    await vi.waitFor(() => expect(screen.getByRole('radio', { name: 'Next 2' })).toBeChecked());
+    await vi.waitFor(() => expect(screen.getByRole('radio', { name: '2 chapters' })).toBeChecked());
   });
 
   it('is there for the owner too', async () => {
     mockApi(routes(3));
     mount(owner);
-    expect(await screen.findByRole('radio', { name: 'Next 3' })).toBeChecked();
+    expect(await screen.findByRole('radio', { name: '3 chapters' })).toBeChecked();
   });
 
   it.each(['ar', 'en'] as const)('passes axe (%s)', async (language) => {
