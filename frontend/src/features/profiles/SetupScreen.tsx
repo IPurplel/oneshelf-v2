@@ -4,25 +4,15 @@ import { useNavigate } from 'react-router';
 import { ApiError, api } from '../../api/client';
 import { keys } from '../../api/keys';
 import type { ProfileColor, SessionState, SetupRequest, UiLanguage } from '../../api/types';
-import { Avatar } from '../../components/Avatar';
 import { Button } from '../../components/Button';
 import { ErrorState } from '../../components/ErrorState';
 import { Segmented } from '../../components/Segmented';
 import { I18nProvider, useT } from '../../i18n';
-import { cx } from '../../lib/cx';
 import { isValidPin, normalizeDigits } from '../../lib/digits';
 import { AVATARS } from './avatars';
 import { Keypad, PinField } from './PinPad';
+import { AvatarField, ColorField } from './pickers';
 
-const COLORS: ProfileColor[] = ['forest', 'olive', 'clay', 'sky', 'plum', 'sand'];
-const SWATCH: Record<ProfileColor, string> = {
-  forest: 'bg-profile-forest',
-  olive: 'bg-profile-olive',
-  clay: 'bg-profile-clay',
-  sky: 'bg-profile-sky',
-  plum: 'bg-profile-plum',
-  sand: 'bg-profile-sand',
-};
 const RESET_COMMAND = 'python -m oneshelf.cli reset-owner-pin';
 
 /** First run, the one stepped flow (DESIGN §7): who you are, then the owner PIN. No default PIN, no skip. */
@@ -42,11 +32,9 @@ function SetupForm({ language, onLanguage }: { language: UiLanguage; onLanguage:
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const nameId = useId();
-  const lettersId = useId();
   const [step, setStep] = useState<1 | 2>(1);
   const [name, setName] = useState('');
   const [avatar, setAvatar] = useState(AVATARS[0] ?? '');
-  const [letters, setLetters] = useState('');
   const [color, setColor] = useState<ProfileColor>('forest');
   const [nameError, setNameError] = useState(false);
   const [pin, setPin] = useState('');
@@ -73,8 +61,6 @@ function SetupForm({ language, onLanguage }: { language: UiLanguage; onLanguage:
     },
   });
 
-  const profileLook = { avatar: letters.trim() || avatar, color };
-
   const toStepTwo = () => {
     if (!name.trim()) {
       setNameError(true);
@@ -97,7 +83,7 @@ function SetupForm({ language, onLanguage }: { language: UiLanguage; onLanguage:
     setPinError(null);
     const body: SetupRequest = {
       name: name.trim(),
-      avatar: profileLook.avatar,
+      avatar,
       color,
       ui_language: language,
       pin: normalizeDigits(pin),
@@ -155,68 +141,8 @@ function SetupForm({ language, onLanguage }: { language: UiLanguage; onLanguage:
             ) : null}
           </div>
 
-          <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-            <legend className="mb-1 flex items-center gap-3 text-small font-medium">
-              {t('profiles.setup.avatar')}
-              <Avatar profile={profileLook} size="sm" />
-            </legend>
-            <div className="grid grid-cols-8 gap-1">
-              {AVATARS.map((emoji) => (
-                <button
-                  key={emoji}
-                  type="button"
-                  aria-label={t('profiles.setup.avatar.pick', { avatar: emoji })}
-                  aria-pressed={!letters.trim() && avatar === emoji}
-                  onClick={() => {
-                    setAvatar(emoji);
-                    setLetters('');
-                  }}
-                  className={cx(
-                    'grid min-h-11 place-items-center rounded-control border text-title-3',
-                    !letters.trim() && avatar === emoji
-                      ? 'border-text bg-surface-sunk'
-                      : 'border-transparent hover:bg-surface-sunk',
-                  )}
-                >
-                  <span aria-hidden="true">{emoji}</span>
-                </button>
-              ))}
-            </div>
-            <label htmlFor={lettersId} className="mt-2 text-small text-text-muted">
-              {t('profiles.setup.avatar.letters')}
-            </label>
-            <input
-              id={lettersId}
-              value={letters}
-              maxLength={2}
-              autoComplete="off"
-              onChange={(event) => setLetters(event.target.value)}
-              className="min-h-11 w-24 rounded-control border border-border-strong bg-surface-sunk px-3 text-center"
-            />
-          </fieldset>
-
-          <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-            <legend className="mb-1 text-small font-medium">{t('profiles.setup.color')}</legend>
-            <div role="radiogroup" aria-label={t('profiles.setup.color')} className="flex gap-3">
-              {COLORS.map((c) => (
-                // biome-ignore lint/a11y/useSemanticElements: colour swatch radio buttons
-                <button
-                  key={c}
-                  type="button"
-                  role="radio"
-                  aria-checked={color === c}
-                  aria-label={t(`profiles.setup.color.${c}`)}
-                  onClick={() => setColor(c)}
-                  className={cx(
-                    'grid size-11 place-items-center rounded-round border-2',
-                    color === c ? 'border-text' : 'border-transparent',
-                  )}
-                >
-                  <span className={cx('size-8 rounded-round', SWATCH[c])} />
-                </button>
-              ))}
-            </div>
-          </fieldset>
+          <AvatarField value={avatar} color={color} onChange={setAvatar} />
+          <ColorField value={color} onChange={setColor} />
 
           <Segmented<UiLanguage>
             label={t('profiles.setup.language')}
