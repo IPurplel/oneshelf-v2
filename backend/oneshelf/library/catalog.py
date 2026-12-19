@@ -15,6 +15,7 @@ import re
 import sqlite3
 import threading
 import time
+from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from concurrent.futures import Future
 from dataclasses import dataclass, field
@@ -30,7 +31,7 @@ from oneshelf.core.diskcache import CachedFile
 from oneshelf.core.errors import ApiError
 from oneshelf.core.imagecheck import check_image
 from oneshelf.db.connection import connect, transaction
-from oneshelf.library import catalog_read, catalog_write
+from oneshelf.library import catalog_read, catalog_write, track_prefs, track_prefs_repo
 from oneshelf.library.catalog_read import TrackRow, WorkRow, rating_allowed
 from oneshelf.profiles import settings_repo
 from oneshelf.settings import defaults
@@ -56,6 +57,10 @@ _CONTENT_TYPES = frozenset(
     {"manga", "manhwa", "manhua", "comic", "book", "novel", "paper", "other", "unknown"}
 )
 _RATING_ORDER = {r: i for i, r in enumerate(defaults.CONTENT_RATINGS)}
+# phase-1 LATER 9: of one results page only the first covers are fetched at INTERACTIVE (they are on screen);
+# the rest are PREFETCH so a screen full of covers cannot drain a source's image bucket. (Belongs in defaults.py.)
+_COVERS_INTERACTIVE_FIRST = 6
+_COVER_RANK_MAX = 4096
 
 
 def not_found(what: str = "not found") -> ApiError:
@@ -118,8 +123,37 @@ class CatalogService:
         self._last_full: dict[str, float] = {}
         self._languages: dict[tuple[str, str], tuple[float, tuple[str, ...]]] = {}
         self._cover_flight = _SingleFlight()
+        self._cover_rank: OrderedDict[str, int] = OrderedDict()
+        # E43 answers live in their own cache (same class as the search cache, longer TTL); keys start with the
+        # source id so ``invalidate_source`` clears both.
+        self.latest_cache = SearchCache(ttl_s=defaults.LATEST_CACHE_TTL_S)
+        self._closed = False
+        self._workers: list[threading.Thread] = []
+        # called when a refresh changed any unit's availability (access change, a chapter turned external); the
+        # reader's per-unit memo would otherwise keep serving the old decision for PAGE_UNIT_MEMO_TTL_S
+        self.on_availability_changed: Callable[[], None] | None = None
+
+    def invalidate_source(self, source_id: str) -> None:
+        """E19: a changed setting (e.g. ``access``) drops the source's cached search and latest answers."""
+        self.search_cache.clear_source(source_id)
+        self.latest_cache.clear_source(source_id)
+
+    def close(self) -> None:
+        """Stop the catalogue refresh threads (phase-1 LATER 10): they are daemons that check ``_closed`` between
+        batches; ``close`` waits briefly for them. Called from the app lifespan shutdown."""
+        with self._lock:
+            self._closed = True
+            workers = list(self._workers)
+        for t in workers:
+            t.join(timeout=2.0)
 
     # ---- helpers ---------------------------------------------------------------------------
+    @staticmethod
+    def _require_visible(conn: Any, profile_id: str, source_id: str) -> None:
+        """O-8: a source the owner hid from the profile behaves as not found (like the content filter)."""
+        if source_id in settings_repo.get_hidden_sources(conn, profile_id):
+            raise not_found("unknown source")
+
     def _adapter(self, source_id: str) -> tuple[SourceAdapter, SourceInfo]:
         try:
             adapter = self.registry.get(source_id)  # SourceError("disabled") propagates
@@ -134,7 +168,11 @@ class CatalogService:
         work = catalog_read.get_work(conn, work_id)
         if work is None:
             raise not_found()
-        for t in catalog_read.list_tracks(conn, work_id)[:1]:
+        tracks = catalog_read.list_tracks(conn, work_id)
+        hidden = settings_repo.get_hidden_sources(conn, profile_id)
+        if tracks and all(t.source_id in hidden for t in tracks):
+            raise not_found()  # every source of the work is hidden from this profile (O-8)
+        for t in tracks[:1]:
             allowed = self._allowed(conn, profile_id, self._info_or_none(t.source_id))
             if not rating_allowed(work.content_rating, allowed):
                 raise not_found()
@@ -150,6 +188,7 @@ class CatalogService:
         track = catalog_read.get_track(conn, track_id)
         if track is None:
             raise not_found()
+        self._require_visible(conn, profile_id, track.source_id)
         return track, self._work_for_profile(conn, profile_id, track.work_id)
 
     @staticmethod
@@ -177,6 +216,7 @@ class CatalogService:
     def search(
         self, conn: Any, profile_id: str, source_id: str, q: str, page: int, langs: Sequence[str]
     ) -> schemas.SearchPage:
+        self._require_visible(conn, profile_id, source_id)
         adapter, info = self._adapter(source_id)
         q = q.strip()
         is_url = bool(_URL_LIKE.match(q))
@@ -234,12 +274,34 @@ class CatalogService:
             with transaction(conn):
                 for u in urls:
                     ids[u] = catalog_write.register_cover(conn, source_id, u)
-        return [self._to_listing(source_id, i, ids.get(i.cover_url) if i.cover_url else None) for i in items]
+        listings = [
+            self._to_listing(source_id, i, ids.get(i.cover_url) if i.cover_url else None) for i in items
+        ]
+        with self._lock:
+            for rank, listing in enumerate(listings):
+                if listing.cover_id is not None:
+                    self._cover_rank[listing.cover_id] = rank
+                    self._cover_rank.move_to_end(listing.cover_id)
+            while len(self._cover_rank) > _COVER_RANK_MAX:
+                self._cover_rank.popitem(last=False)
+        return listings
+
+    def cover_priority(self, cover_id: str) -> Priority:
+        """INTERACTIVE for the first covers of a results page, PREFETCH for the rest (LATER 9). A cover the
+        service has not listed (shelf, work page) is on screen when asked for: INTERACTIVE."""
+        with self._lock:
+            rank = self._cover_rank.get(cover_id)
+        return (
+            Priority.PREFETCH
+            if rank is not None and rank >= _COVERS_INTERACTIVE_FIRST
+            else Priority.INTERACTIVE
+        )
 
     # ---- resolve / add track (E22, E25) ----------------------------------------------------
     def resolve(
         self, conn: Any, profile_id: str, req: schemas.ResolveRequest
     ) -> tuple[schemas.ResolveResponse, bool]:
+        self._require_visible(conn, profile_id, req.source_id)
         adapter, info = self._adapter(req.source_id)
         allowed = self._allowed(conn, profile_id, info)
         language = req.language.lower() if req.language else None
@@ -286,6 +348,7 @@ class CatalogService:
     def add_track(
         self, conn: Any, profile_id: str, work_id: str, req: schemas.TrackCreate
     ) -> tuple[schemas.Track, bool]:
+        self._require_visible(conn, profile_id, req.source_id)
         work = self._work_for_profile(conn, profile_id, work_id)
         tracks = catalog_read.list_tracks(conn, work_id)
         same_source = [t for t in tracks if t.source_id == req.source_id]
@@ -316,7 +379,8 @@ class CatalogService:
 
     def work_detail(self, conn: Any, profile_id: str, work_id: str) -> schemas.WorkDetail:
         work = self._work_for_profile(conn, profile_id, work_id)
-        tracks = catalog_read.list_tracks(conn, work_id)
+        hidden = settings_repo.get_hidden_sources(conn, profile_id)
+        tracks = [t for t in catalog_read.list_tracks(conn, work_id) if t.source_id not in hidden]
         cover = next(
             (catalog_read.cover_id_for(t.source_id, t.cover_url) for t in tracks if t.cover_url), None
         )
@@ -335,9 +399,12 @@ class CatalogService:
 
     def work_languages(self, conn: Any, profile_id: str, work_id: str) -> schemas.WorkLanguages:
         self._work_for_profile(conn, profile_id, work_id)
+        hidden = settings_repo.get_hidden_sources(conn, profile_id)
         seen: set[tuple[str, str]] = set()
         items: list[schemas.WorkLanguageItem] = []
         for t in catalog_read.list_tracks(conn, work_id):
+            if t.source_id in hidden:
+                continue
             k = (t.source_id, t.source_key)
             if k in seen:
                 continue
@@ -435,12 +502,16 @@ class CatalogService:
                 and self._mono() - last_full < defaults.CATALOG_FULL_REFRESH_S
             )
             rf = self._refreshes[track.id] = _Refresh()
-        threading.Thread(
+        worker = threading.Thread(
             target=self._run_refresh,
             args=(rf, track, adapter, info, incremental),
             name=f"catalog-{track.id[:8]}",
             daemon=True,
-        ).start()
+        )
+        with self._lock:
+            self._workers = [t for t in self._workers if t.is_alive()]
+            self._workers.append(worker)
+        worker.start()
         return rf, None
 
     def _run_refresh(
@@ -465,10 +536,13 @@ class CatalogService:
                     )
                 position += len(batch)
                 rf.first.set()
+                if self._closed:
+                    return False  # shutting down: stop after this batch (LATER 10)
                 return not (
                     incremental and new == 0
                 )  # False: a known chapter page ends an incremental update
 
+            before = {u.id: u.availability for u in catalog_read.list_units(conn, track.id)}
             result: CatalogResult = adapter.list_units(
                 track.source_key,
                 track.language,
@@ -477,6 +551,9 @@ class CatalogService:
             )
             with transaction(conn):
                 catalog_write.apply_catalog(conn, track.id, result, fetched_at=clock.now_iso())
+            after = {u.id: u.availability for u in catalog_read.list_units(conn, track.id)}
+            if any(before.get(uid, a) != a for uid, a in after.items()) and self.on_availability_changed:
+                self.on_availability_changed()
             with self._lock:
                 self._failed.pop(track.id, None)
                 if result.complete and not result.stopped_early:
@@ -496,6 +573,24 @@ class CatalogService:
             rf.first.set()
             rf.done.set()
 
+    # ---- track preferences (E44) -----------------------------------------------------------
+    def track_preferences(self, conn: Any, profile_id: str, track_id: str) -> schemas.TrackPreferences:
+        track, _ = self._track_for_profile(conn, profile_id, track_id)
+        units = catalog_read.list_units(conn, track.id)
+        return schemas.TrackPreferences(
+            track_id=track.id,
+            preferred_groups=track_prefs_repo.get(conn, profile_id, track.id),
+            groups=track_prefs.groups_for_track(units),
+        )
+
+    def set_track_preferences(
+        self, conn: Any, profile_id: str, track_id: str, body: schemas.TrackPreferencesWrite
+    ) -> schemas.TrackPreferences:
+        track, _ = self._track_for_profile(conn, profile_id, track_id)
+        with transaction(conn):
+            track_prefs_repo.put(conn, profile_id, track.id, body.preferred_groups)
+        return self.track_preferences(conn, profile_id, track_id)
+
     # ---- covers (E28) ----------------------------------------------------------------------
     def cover(self, conn: Any, cover_id: str) -> CachedFile:
         hit = self.caches.covers.get(cover_id)
@@ -510,7 +605,7 @@ class CatalogService:
             if again is not None:
                 return again
             adapter, _ = self._adapter(row.source_id)
-            img = adapter.fetch_cover(row.url, ticket=Ticket(Priority.INTERACTIVE))
+            img = adapter.fetch_cover(row.url, ticket=Ticket(self.cover_priority(cover_id)))
             info = check_image(img.data, max_bytes=defaults.COVER_MAX_BYTES)
             stored = self.caches.covers.put_bytes(cover_id, img.data, info.media_type)
             with transaction(conn):
@@ -536,6 +631,9 @@ def get_catalog_service(request: Request) -> CatalogService:
             svc = getattr(state, "catalog_service", None)
             if svc is None:
                 svc = CatalogService(state.registry, state.caches, state.config.db_path)
+                fetcher = getattr(state, "fetcher", None)
+                if fetcher is not None:
+                    svc.on_availability_changed = fetcher.unit_memo.clear
                 state.catalog_service = svc
     return svc
 

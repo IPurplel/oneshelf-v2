@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from oneshelf.library.catalog_read import rating_sql
+from oneshelf.library.shelf_repo import hidden_sources_sql
 
 _COLS = "unit_id, work_id, state, locator_json, fraction, revision, client_id, client_label, updated_at"
 
@@ -92,9 +93,13 @@ def work_rows(conn: Any, profile_id: str, work_id: str) -> list[Any]:
     )
 
 
-def continue_rows(conn: Any, profile_id: str, allowed: frozenset[str] | None) -> list[Any]:
-    """The latest non-unread row per work, newest first, minus completed shelf entries and filtered works."""
+def continue_rows(
+    conn: Any, profile_id: str, allowed: frozenset[str] | None, hidden: frozenset[str] = frozenset()
+) -> list[Any]:
+    """The latest non-unread row per work, newest first, minus completed shelf entries, filtered works and works
+    of sources hidden from the profile (O-8)."""
     cond, params = rating_sql(allowed, "w")
+    visible, visible_args = hidden_sources_sql(hidden, "w")
     return list(
         conn.execute(
             "SELECT rs.unit_id, rs.work_id, rs.state, rs.fraction, rs.updated_at,"  # noqa: S608
@@ -106,9 +111,9 @@ def continue_rows(conn: Any, profile_id: str, allowed: frozenset[str] | None) ->
             " JOIN units u ON u.id = rs.unit_id"
             " JOIN tracks t ON t.id = u.track_id"
             " LEFT JOIN shelf_entries se ON se.profile_id = ? AND se.work_id = rs.work_id"
-            f" WHERE rs.rn = 1 AND se.completed_at IS NULL AND {cond}"
+            f" WHERE rs.rn = 1 AND se.completed_at IS NULL AND {cond} AND {visible}"
             " ORDER BY rs.updated_at DESC, rs.unit_id",
-            [profile_id, profile_id, *params],
+            [profile_id, profile_id, *params, *visible_args],
         ).fetchall()
     )
 

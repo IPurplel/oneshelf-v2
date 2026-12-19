@@ -89,6 +89,8 @@ def create_app(
             app.state.ready = False
             stop.set()
             sessions.stop()  # flushes session activity
+            if (catalog := getattr(app.state, "catalog_service", None)) is not None:
+                catalog.close()  # stops the catalogue refresh threads (phase-1 LATER 10)
             fetcher.close()
             renderer.close()
             reg.close()

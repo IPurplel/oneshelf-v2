@@ -25,6 +25,7 @@ environment cannot reach `3asq.online`.
 |---|---|---|
 | `/?s={q}&post_type=wp-manga`, `/page/{p}/?s=…` | search | not verified |
 | `/manga/{slug}/` | work | not verified |
+| `/manga/?m_orderby=latest`, `/manga/page/{p}/?m_orderby=latest` | latest (E43, phase 2) | not verified (V-6: expected allowed; home-server check pending) |
 | `POST /manga/{slug}/ajax/chapters/?t={n}` | catalog | not verified |
 | `/manga/{slug}/{chapter}/` | pages (descriptor) | not verified |
 | `/wp-content/uploads/…` | pages (images), covers | not verified |
@@ -54,6 +55,14 @@ Verified **only against fixtures** (offline, `tests/unit/sources/test_threeasq.p
   `div.tab-thumb img` (`data-src` preferred, the theme placeholder `dflazy` is ignored), alt names/author from
   `.mg_alternative` / `.mg_author`, next page from `a.nextpostslink` / `a.next.page-numbers` / `link[rel=next]`
   (the next-link selector is a Madara convention, not seen in any fixture: verify live).
+- latest (E43, phase 2, P2-6): page 1 `GET /manga/?m_orderby=latest`, page p `GET /manga/page/{p}/?m_orderby=latest`
+  (class `site`, INTERACTIVE unless the caller passes a ticket). Cards `div.page-item-detail`; title/link
+  `div.post-title a[href*='/manga/']` (the badge link to another site in the same `h3` is not matched), cover
+  `div.item-thumb img` (`data-src` preferred; a card with an empty `item-thumb` keeps its listing with no cover),
+  next page from the same next-link selectors as search, capped at `LATEST_MAX_PAGE` (10). Listings carry no
+  author/alt names/type (the card has none): `content_type = manga`, filled in by the work page (E22/E23).
+  Fixture `latest.html` (trimmed capture, see section 6). **Live check needed** (section 8): robots verdict for
+  `/manga/?m_orderby=latest` (V-6), that page 2 uses `/manga/page/2/?m_orderby=latest`, and the next-link selector.
 - work: `og:title`, `og:image`, `.description-summary .summary__content` else `og:description`, summary blocks
   for alternative names, type, author. The ported `series.html` is trimmed (og tags only); the summary-block
   mapping is tested against synthetic markup and **must be confirmed on a real page**.

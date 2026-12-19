@@ -45,7 +45,7 @@ def test_info_and_host_classes_follow_the_contract():
     a = ThreeAsqAdapter()
     assert a.info.id == "3asq"
     assert a.info.languages == ("ar",)
-    assert a.info.capabilities == {"search", "work", "catalog", "pages"}
+    assert a.info.capabilities == {"search", "work", "catalog", "pages", "latest"}
     assert a.info.rating_scheme is None
     assert a.info.progressive_catalog is True
     names = {c.name: c for c in a.host_classes}

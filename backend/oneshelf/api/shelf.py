@@ -23,7 +23,7 @@ from oneshelf.library import shelf_repo
 from oneshelf.library.catalog_read import rating_allowed
 from oneshelf.library.shelf_repo import EntryRow
 from oneshelf.profiles.models import ProfileRow
-from oneshelf.profiles.settings_repo import allowed_ratings
+from oneshelf.profiles.settings_repo import allowed_ratings, get_hidden_sources
 
 router = APIRouter()
 
@@ -42,6 +42,10 @@ def _not_found() -> ApiError:
     return ApiError(404, "NOT_FOUND", "not found")
 
 
+def _visible(conn: LazyConnection, profile_id: str, work_id: str) -> bool:
+    return shelf_repo.work_visible(conn, work_id, get_hidden_sources(conn, profile_id))
+
+
 @router.get("/shelf", response_model=ShelfList)
 def list_shelf(
     view: Literal["all", "reading", "completed", "favorites"] = "all",
@@ -51,7 +55,13 @@ def list_shelf(
     conn: LazyConnection = Depends(get_conn),
 ) -> ShelfList:
     rows = shelf_repo.list_shelf(
-        conn, me.id, view=view, q=q, sort=sort, allowed=allowed_ratings(conn, me.id, "mangadex")
+        conn,
+        me.id,
+        view=view,
+        q=q,
+        sort=sort,
+        allowed=allowed_ratings(conn, me.id, "mangadex"),
+        hidden=get_hidden_sources(conn, me.id),
     )
     return ShelfList(
         items=[
@@ -80,7 +90,7 @@ def list_shelf(
 def get_entry(
     work_id: str, me: ProfileRow = Depends(require_profile), conn: LazyConnection = Depends(get_conn)
 ) -> ShelfEntryState:
-    if not shelf_repo.work_exists(conn, work_id):
+    if not shelf_repo.work_exists(conn, work_id) or not _visible(conn, me.id, work_id):
         raise _not_found()
     entry = shelf_repo.get_entry(conn, me.id, work_id)
     return ShelfEntryState(entry=_entry(entry) if entry else None)
@@ -94,8 +104,12 @@ def put_entry(
     conn: LazyConnection = Depends(get_conn),
 ) -> ShelfEntry:
     exists, rating = shelf_repo.work_rating(conn, work_id)
-    if not exists or not rating_allowed(rating, allowed_ratings(conn, me.id, "mangadex")):
-        raise _not_found()  # a work outside the filter cannot be added (ARCHITECTURE 4.5)
+    if (
+        not exists
+        or not rating_allowed(rating, allowed_ratings(conn, me.id, "mangadex"))
+        or not _visible(conn, me.id, work_id)
+    ):
+        raise _not_found()  # a work outside the filter, or of a hidden source, cannot be added (4.5, O-8)
     with transaction(conn):
         created = shelf_repo.add_entry(conn, me.id, work_id, clock.now_iso())
     entry = shelf_repo.get_entry(conn, me.id, work_id)

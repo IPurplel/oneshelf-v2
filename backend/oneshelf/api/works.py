@@ -1,4 +1,5 @@
-"""E22 POST /works/resolve, E23 GET /works/{id}, E24 languages, E25 POST /works/{id}/tracks, E26 units, E27 refresh."""
+"""E22 POST /works/resolve, E23 GET /works/{id}, E24 languages, E25 POST /works/{id}/tracks, E26 units, E27 refresh,
+E44 GET/PUT /tracks/{id}/preferences."""
 
 from __future__ import annotations
 
@@ -80,3 +81,24 @@ def refresh(
     conn: LazyConnection = Depends(get_conn),
 ) -> schemas.UnitList:
     return catalog.units(conn, profile.id, track_id, force=True)
+
+
+@router.get("/tracks/{track_id}/preferences", response_model=schemas.TrackPreferences)
+def get_track_preferences(
+    track_id: str,
+    profile: ProfileRow = Depends(require_profile),
+    catalog: CatalogService = Depends(get_catalog_service),
+    conn: LazyConnection = Depends(get_conn),
+) -> schemas.TrackPreferences:
+    return catalog.track_preferences(conn, profile.id, track_id)
+
+
+@router.put("/tracks/{track_id}/preferences", response_model=schemas.TrackPreferences)
+def put_track_preferences(
+    track_id: str,
+    body: schemas.TrackPreferencesWrite,
+    profile: ProfileRow = Depends(require_profile),
+    catalog: CatalogService = Depends(get_catalog_service),
+    conn: LazyConnection = Depends(get_conn),
+) -> schemas.TrackPreferences:
+    return catalog.set_track_preferences(conn, profile.id, track_id, body)

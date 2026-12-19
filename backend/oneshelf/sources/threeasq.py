@@ -137,7 +137,7 @@ class ThreeAsqAdapter:
         name="العاشق · 3asq",
         kinds=("manga", "manhwa", "manhua"),
         languages=("ar",),
-        capabilities=frozenset({"search", "work", "catalog", "pages"}),
+        capabilities=frozenset({"search", "work", "catalog", "pages", "latest"}),
         homepage_url=f"{ORIGIN}/",
         attribution="3asq",
         default_settings=defaults.SOURCE_DEFAULT_SETTINGS["3asq"],
@@ -223,6 +223,39 @@ class ThreeAsqAdapter:
         has_next = doc.css_first("a.nextpostslink, a.next.page-numbers, link[rel='next']") is not None
         return SearchResult(tuple(items), page + 1 if has_next and page < _MAX_SEARCH_PAGE else None)
 
+    # ---- latest (E43; robots V-6) ----------------------------------------------------------
+    def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
+        """The site's own newest-updates list: ``/manga/?m_orderby=latest`` (page 1), ``/manga/page/{p}/...``."""
+        page = max(1, page)
+        qs = "m_orderby=latest"
+        url = f"{ORIGIN}/manga/?{qs}" if page == 1 else f"{ORIGIN}/manga/page/{page}/?{qs}"
+        doc = self._page(url, ticket if ticket is not None else Priority.INTERACTIVE)
+        items: list[Listing] = []
+        seen: set[str] = set()
+        for card in doc.css("div.page-item-detail"):
+            link = card.css_first("div.post-title a[href*='/manga/']")
+            href = h.attr_url(link, "href", url, defaults.THREEASQ_HOSTS)
+            slug = self._slug_of(href) if href else None
+            title = h.text(link)
+            if not slug or not title or slug in seen:
+                continue
+            seen.add(slug)
+            items.append(
+                Listing(
+                    source_key=slug,
+                    title=title,
+                    alt_titles=(),
+                    creator=None,
+                    content_type="manga",
+                    original_language=None,
+                    languages=("ar",),
+                    cover_url=self._cover(card.css_first("div.item-thumb img"), url),
+                    source_url=_work_url(slug),
+                )
+            )
+        has_next = doc.css_first("a.nextpostslink, a.next.page-numbers, link[rel='next']") is not None
+        return SearchResult(tuple(items), page + 1 if has_next and page < defaults.LATEST_MAX_PAGE else None)
+
     @staticmethod
     def _cover(img: Any, base: str) -> str | None:
         if img is None:
@@ -253,9 +286,6 @@ class ThreeAsqAdapter:
         return self._slug_of(parts.geturl())
 
     # ---- work ------------------------------------------------------------------------------
-    def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
-        raise SourceError("capability", "this source has no latest list")
-
     def get_work(self, source_key: str) -> WorkMeta:
         slug = _check_slug(source_key)
         url = _work_url(slug)

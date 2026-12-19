@@ -62,4 +62,7 @@ def continue_list(
 ) -> schemas.ContinueList:
     # 'mangadex' is the only rating scheme in phase 1: every non-NULL works.content_rating belongs to it
     allowed = settings_repo.allowed_ratings(conn, profile.id, "mangadex")
-    return schemas.ContinueList(items=service.continue_items(conn, profile.id, limit, allowed=allowed))
+    hidden = settings_repo.get_hidden_sources(conn, profile.id)  # O-8
+    return schemas.ContinueList(
+        items=service.continue_items(conn, profile.id, limit, allowed=allowed, hidden=hidden)
+    )

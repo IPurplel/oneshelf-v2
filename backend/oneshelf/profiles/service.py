@@ -10,6 +10,7 @@ import logging
 import re
 import secrets
 import sqlite3
+from collections.abc import Collection
 from copy import deepcopy
 from typing import Any
 
@@ -17,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, f
 
 from oneshelf.api.schemas import (
     ContentFilter,
+    HiddenSources,
     PinChange,
     ProfileCreate,
     ProfileSettings,
@@ -325,4 +327,28 @@ def set_content_filter(conn: Any, profile_id: str, value: ContentFilter) -> Cont
         if repo.get_profile(conn, profile_id) is None:
             raise ApiError(404, "NOT_FOUND", "profile not found")
         repo.put_settings(conn, profile_id, {"content_filter": value.model_dump()})
+    return value
+
+
+# ---- hidden sources (O-8, E45) ----------------------------------------------------------------
+def get_hidden_sources(conn: Any, profile_id: str) -> HiddenSources:
+    if repo.get_profile(conn, profile_id) is None:
+        raise ApiError(404, "NOT_FOUND", "profile not found")
+    return HiddenSources(source_ids=sorted(settings_repo.get_hidden_sources(conn, profile_id)))
+
+
+def set_hidden_sources(
+    conn: Any, known_source_ids: Collection[str], profile_id: str, value: HiddenSources
+) -> HiddenSources:
+    """Owner-set; an id that is not a registered source is a 422 (nothing is stored). Order is kept."""
+    unknown = [(i, s) for i, s in enumerate(value.source_ids) if s not in known_source_ids]
+    if unknown:
+        errors: list[tuple[list[str | int], str]] = [
+            (["body", "source_ids", i], "unknown source") for i, _ in unknown
+        ]
+        raise _validation(*errors)
+    with transaction(conn):
+        if repo.get_profile(conn, profile_id) is None:
+            raise ApiError(404, "NOT_FOUND", "profile not found")
+        repo.put_settings(conn, profile_id, {"hidden_sources": value.model_dump()})
     return value

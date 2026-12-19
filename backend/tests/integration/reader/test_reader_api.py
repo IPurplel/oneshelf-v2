@@ -160,10 +160,10 @@ def test_opening_another_unit_forgets_the_previous_units_queue(
     ref = UnitRef(a, "fake", s.units[0].source_key, "orig")
     fetcher.descriptor(ref, Priority.VIEW)  # page jobs queue as such only once the descriptor is cached
     fake.latency_s = 0.3
-    signed_in.get(f"/api/reader/units/{a}")
+    signed_in.get(f"/api/reader/units/{a}/pages")
     fetcher.schedule(ref, [Job("page", ref, Priority.AHEAD, i, a) for i in range(6)])
     assert fetcher.queue_order(ref)  # workers are busy: some jobs of unit A are still queued
-    signed_in.get(f"/api/reader/units/{b}")
+    signed_in.get(f"/api/reader/units/{b}/pages")  # E30 opens B (E29 no longer does: LATER 3)
     assert fetcher.queue_order(ref) == []
     fake.latency_s = 0.0
     wait(signed_in)

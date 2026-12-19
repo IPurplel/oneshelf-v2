@@ -8,6 +8,7 @@ warm, a page request answered from the cache opens no database connection (``con
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -26,7 +27,7 @@ from oneshelf.api.schemas import (
 )
 from oneshelf.core.diskcache import CachedFile
 from oneshelf.core.errors import ApiError
-from oneshelf.library import catalog_read
+from oneshelf.library import catalog_read, track_prefs_repo
 from oneshelf.library.catalog_read import TrackRow, UnitRow, WorkRow
 from oneshelf.profiles import settings_repo
 from oneshelf.profiles.models import ProfileRow
@@ -124,6 +125,8 @@ def _load(
     work = catalog_read.get_work(conn, track.work_id) if track else None
     if unit is None or track is None or work is None:
         raise ApiError(404, "NOT_FOUND", "unit not found")
+    if track.source_id in settings_repo.get_hidden_sources(conn, profile.id):
+        raise ApiError(404, "NOT_FOUND", "unit not found")  # hidden from this profile by the owner (O-8)
     try:
         scheme = registry.info(track.source_id).rating_scheme
     except KeyError:
@@ -148,11 +151,14 @@ def _load(
     return ctx, (unit, track, work)
 
 
-def _neighbours(conn: Any, registry: SourceRegistry, ctx: UnitCtx) -> None:
+def _neighbours(conn: Any, registry: SourceRegistry, ctx: UnitCtx, profile_id: str) -> None:
     if ctx.neighbours_known:
         return
     units = catalog_read.list_units(conn, ctx.track_id)
-    ctx.prev_id, ctx.next_id = _neighbours_of(units, ctx.ref.unit_id)
+    preferred = track_prefs_repo.get(
+        conn, profile_id, ctx.track_id
+    )  # read only (E44); one read per recompute
+    ctx.prev_id, ctx.next_id = _neighbours_of(units, ctx.ref.unit_id, preferred)
     ctx.next_ref = None
     if ctx.next_id is not None and ctx.page_source == "images":
         nxt = next((u for u in units if u.id == ctx.next_id), None)
@@ -161,10 +167,12 @@ def _neighbours(conn: Any, registry: SourceRegistry, ctx: UnitCtx) -> None:
     ctx.neighbours_known = True
 
 
-def _neighbours_of(units: list[UnitRow], unit_id: str) -> tuple[str | None, str | None]:
+def _neighbours_of(
+    units: list[UnitRow], unit_id: str, preferred: Sequence[str] = ()
+) -> tuple[str | None, str | None]:
     from oneshelf.reader.navigation import neighbours
 
-    return neighbours(units, unit_id)
+    return neighbours(units, unit_id, preferred)
 
 
 def _require(ctx: UnitCtx, *kinds: Kind) -> None:
@@ -236,14 +244,12 @@ def context(
     fetcher: ReaderFetcher,
     profile: ProfileRow,
     unit_id: str,
-    *,
-    session_key: str | None = None,
 ) -> ReaderContext:
     ctx, rows = _load(conn, registry, fetcher, profile, unit_id, fresh=True)
     assert rows is not None  # noqa: S101
     unit, track, work = rows
     ctx.neighbours_known = False
-    _neighbours(conn, registry, ctx)
+    _neighbours(conn, registry, ctx, profile.id)
     sources = registry.info(track.source_id)
     attribution = sources.name if not unit.groups else f"{sources.name} · {', '.join(unit.groups)}"
     cover = catalog_read.cover_id_for(track.source_id, track.cover_url) if track.cover_url else None
@@ -264,8 +270,8 @@ def context(
         reading_direction=_direction(track, work, ctx.page_source),
         attribution=attribution,
     )
-    if session_key is not None:
-        fetcher.opened(session_key, unit_id)
+    # E29 is not an "open": only E30/E32 call fetcher.opened(), so peeking at the next chapter's context
+    # never drops the queue of the unit the session is reading (phase-1 LATER 3).
     if ctx.kind in ("pages", "epub"):
         plan_kind = "pdf" if ctx.page_source == "pdf" else ctx.kind
         fetcher.schedule(ctx.ref, prefetch.on_context(ctx.ref, plan_kind))
@@ -328,7 +334,7 @@ def page_list(
         desc, from_cache = fetcher.descriptor_ex(ref, Priority.VIEW)
     result, cached = _page_items(ctx, fetcher, desc, aspects)
     result.from_cache = from_cache
-    _neighbours(conn, registry, ctx)
+    _neighbours(conn, registry, ctx, profile.id)
     fetcher.schedule(ref, prefetch.on_page_list(ref, desc, cached, ctx.next_ref))
     return result
 

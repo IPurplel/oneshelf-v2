@@ -257,6 +257,16 @@ def apply_catalog(conn: Any, track_id: str, result: CatalogResult, *, fetched_at
     return ApplyStats(len(result.units), missing)
 
 
+def mark_source_stale(conn: Any, source_id: str) -> int:
+    """E19 access change: every track of the source must re-list its units on the next E26 (one statement, so one
+    owner action is one commit). Returns the number of tracks marked."""
+    cur = conn.execute(
+        "UPDATE tracks SET catalog_fetched_at = NULL WHERE source_id = ? AND catalog_fetched_at IS NOT NULL",
+        (source_id,),
+    )
+    return int(max(cur.rowcount, 0))
+
+
 def register_cover(conn: Any, source_id: str, url: str) -> str:
     cid = catalog_read.cover_id_for(source_id, url)
     conn.execute(
