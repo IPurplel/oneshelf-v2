@@ -1,0 +1,178 @@
+import { Check, ExternalLink } from 'lucide-react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
+import type { Unit, WorkProgress } from '../../api/types';
+import { ProgressLine } from '../../components/ProgressLine';
+import { useT } from '../../i18n';
+import { cx } from '../../lib/cx';
+import { ItemMenu } from '../shelf/ItemMenu';
+
+const ROW = 56; // px, = h-14: fixed so the list can be windowed
+const WINDOW_AFTER = 200;
+
+/** Rows to mount for a long list (DESIGN §7, PERF-FRONTEND-013): the window around the viewport plus overscan. */
+function useWindow(total: number, listRef: RefObject<HTMLUListElement | null>) {
+  const enabled = total > WINDOW_AFTER;
+  const [range, setRange] = useState({ start: 0, end: total });
+  useEffect(() => {
+    if (!enabled) return;
+    let frame = 0;
+    const calc = () => {
+      frame = 0;
+      const top = listRef.current?.getBoundingClientRect().top ?? 0;
+      const first = Math.max(0, Math.floor(-top / ROW) - 12);
+      const count = Math.ceil(window.innerHeight / ROW) + 24;
+      setRange({ start: first, end: Math.min(total, first + count) });
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(calc);
+    };
+    calc();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    return () => {
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [enabled, total, listRef]);
+  return enabled ? range : { start: 0, end: total };
+}
+
+interface Props {
+  units: Unit[];
+  progress: WorkProgress | undefined;
+  onMark: (unit: Unit, read: boolean) => void;
+}
+
+export function ChapterList({ units, progress, onMark }: Props) {
+  const { t, formatDate } = useT();
+  const listRef = useRef<HTMLUListElement>(null);
+  const { start, end } = useWindow(units.length, listRef);
+  const windowed = units.length > WINDOW_AFTER;
+
+  const label = (u: Unit): string => {
+    if (u.title) return u.title;
+    if (u.number) return t('work.chapter', { n: u.number });
+    return t(
+      u.unit_type === 'one_shot'
+        ? 'work.unit.oneShot'
+        : u.unit_type === 'special'
+          ? 'work.unit.special'
+          : 'work.unit.other',
+    );
+  };
+
+  return (
+    <ul
+      ref={listRef}
+      className="m-0 list-none p-0"
+      style={
+        windowed ? { paddingBlockStart: start * ROW, paddingBlockEnd: (units.length - end) * ROW } : undefined
+      }
+    >
+      {units.slice(start, end).map((u) => {
+        const state = progress?.units[u.id]?.state ?? 'unread';
+        const fraction = progress?.units[u.id]?.fraction ?? null;
+        const text = label(u);
+        const external = u.availability === 'external' && u.external_url;
+        const readable = !u.missing && u.availability !== 'unavailable' && !external;
+        const body = (
+          <>
+            <span
+              aria-hidden="true"
+              className="w-12 shrink-0 text-end text-small text-text-muted tabular-nums"
+            >
+              {u.number ?? ''}
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate text-body">
+                {u.title && u.number ? (
+                  <span className="sr-only">{t('work.chapter', { n: u.number })}: </span>
+                ) : null}
+                <bdi>{text}</bdi>
+                {u.volume ? (
+                  <span className="text-text-muted"> · {t('work.volume', { n: u.volume })}</span>
+                ) : null}
+              </span>
+              <span className="truncate text-caption text-text-muted">
+                {u.missing ? (
+                  t('work.unit.missing')
+                ) : external ? (
+                  t('work.unit.external')
+                ) : u.availability === 'unavailable' ? (
+                  t('work.unit.unavailable')
+                ) : u.groups.length > 0 ? (
+                  <bdi>{u.groups.join(' · ')}</bdi>
+                ) : null}
+              </span>
+            </span>
+            {state === 'read' ? (
+              <>
+                <Check aria-hidden="true" size={20} strokeWidth={1.75} className="shrink-0 text-text-muted" />
+                <span className="sr-only">{t('work.unit.read')}</span>
+              </>
+            ) : null}
+            {state === 'partial' ? <span className="sr-only">{t('work.unit.partial')}</span> : null}
+            {external ? (
+              <ExternalLink
+                aria-hidden="true"
+                size={20}
+                strokeWidth={1.75}
+                className="shrink-0 text-text-muted"
+              />
+            ) : null}
+            {u.published_at ? (
+              <span className="shrink-0 text-caption text-text-muted tabular-nums">
+                {formatDate(u.published_at, 'short')}
+              </span>
+            ) : null}
+          </>
+        );
+        const rowClass = cx(
+          'flex h-full min-w-0 flex-1 items-center gap-3 text-text no-underline',
+          readable || external ? 'hover:bg-surface-sunk' : 'text-text-muted',
+        );
+        return (
+          <li key={u.id} className="relative flex h-14 items-center border-b border-border">
+            {external ? (
+              <a
+                href={u.external_url as string}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={rowClass}
+              >
+                {body}
+              </a>
+            ) : readable ? (
+              <Link to={`/read/${u.id}`} className={rowClass}>
+                {body}
+              </Link>
+            ) : (
+              <div className={rowClass}>{body}</div>
+            )}
+            {readable ? (
+              <ItemMenu
+                label={t('work.unit.menu', { title: text })}
+                actions={[
+                  {
+                    key: 'mark',
+                    label: t(state === 'read' ? 'work.unit.markUnread' : 'work.unit.markRead'),
+                    onSelect: () => onMark(u, state !== 'read'),
+                  },
+                ]}
+              />
+            ) : null}
+            {state === 'partial' && fraction !== null ? (
+              <ProgressLine
+                value={fraction}
+                label={t('work.unit.partial')}
+                className="absolute inset-x-0 bottom-0"
+              />
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
