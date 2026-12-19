@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 
 from oneshelf.api import schemas
-from oneshelf.api.deps import get_conn, get_registry, require_owner, require_profile
+from oneshelf.api.deps import get_conn, get_fetcher, get_registry, require_owner, require_profile
 from oneshelf.core.errors import ApiError
 from oneshelf.db.connection import LazyConnection, transaction
 from oneshelf.files import household_repo
@@ -20,6 +20,7 @@ from oneshelf.library.catalog import CatalogService, get_catalog_service, not_fo
 from oneshelf.library.latest import LatestService, get_latest_service
 from oneshelf.profiles import settings_repo
 from oneshelf.profiles.models import ProfileRow
+from oneshelf.reader.fetcher import ReaderFetcher
 from oneshelf.settings import defaults
 from oneshelf.sources.base import SourceError, SourceRegistry
 
@@ -90,6 +91,7 @@ def patch_source(
     _: ProfileRow = Depends(require_owner),
     registry: SourceRegistry = Depends(get_registry),
     catalog: CatalogService = Depends(get_catalog_service),
+    fetcher: ReaderFetcher = Depends(get_fetcher),
     conn: LazyConnection = Depends(get_conn),
 ) -> schemas.SourceInfo:
     if source_id not in registry.ids():
@@ -106,6 +108,7 @@ def patch_source(
         # the access level decides each unit's availability: re-list every track of the source on the next E26
         with transaction(conn):
             catalog_write.mark_source_stale(conn, source_id)
+        fetcher.unit_memo.clear()  # the reader's per-unit decisions follow the new access level at once
     catalog.invalidate_source(source_id)
     return source_info(registry, source_id, household_repo.get_files_settings(conn))
 

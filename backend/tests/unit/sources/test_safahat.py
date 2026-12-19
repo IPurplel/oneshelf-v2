@@ -356,3 +356,17 @@ def test_tls_failure_marks_source_down_then_recovers():
     http._failures.clear()  # noqa: SLF001
     a.search("x", 1, languages=["ar"])
     assert a.status() == ("ok", None)
+
+
+# ---- bounded memory (phase-2 LATER 3) ----------------------------------------------------------
+def test_remembered_sets_are_bounded():
+    from oneshelf.sources import safahat
+
+    a, _ = make(files=True)
+    for i in range(safahat._MAX_REMEMBERED * 2):
+        a._remember_ref(f"https://downloads.hindawi.org/books/{i}.epub", str(i))
+        a._remember_no_file(str(i))
+    assert len(a._ref_book) <= safahat._MAX_REMEMBERED and len(a._no_file) <= safahat._MAX_REMEMBERED
+    last = safahat._MAX_REMEMBERED * 2 - 1
+    assert str(last) in a._no_file and f"https://downloads.hindawi.org/books/{last}.epub" in a._ref_book
+    assert "0" not in a._no_file

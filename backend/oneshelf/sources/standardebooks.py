@@ -41,6 +41,7 @@ _HTML = "text/html"
 _MAX_SEARCH_PAGE = 100
 _RECHECK_S = 600.0
 _SEG = r"[a-z0-9][a-z0-9-]{0,120}"
+_EPUB_PATH = re.compile(rf"^/ebooks/{_SEG}(?:/{_SEG}){{1,2}}/downloads/[a-z0-9][a-z0-9._-]{{0,200}}\.epub$")
 _KEY = re.compile(rf"^{_SEG}(?:/(?!(?:downloads|text|feeds)$){_SEG}){{1,2}}$")
 _RESERVED_FIRST = frozenset({"downloads", "text", "feeds", "collections", "tags", "subjects", "contribute"})
 _EPUB_MAGIC = b"PK\x03\x04"
@@ -298,6 +299,10 @@ class StandardEbooksAdapter:
         url = h.clean_url(ref.url, ORIGIN + "/", (_HOST,))
         if url is None:
             raise SourceError("forbidden_host", "file is not on standardebooks.org")
+        if not _EPUB_PATH.match(
+            urlsplit(url).path
+        ):  # only /ebooks/{key}/downloads/*.epub (permanent-file path)
+            raise SourceError("forbidden_host", "file is not a Standard Ebooks EPUB download")
         cap = min(max_bytes, defaults.BOOK_MAX_BYTES)
         try:
             size = int(
