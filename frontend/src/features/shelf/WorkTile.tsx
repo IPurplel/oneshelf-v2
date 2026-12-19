@@ -35,13 +35,15 @@ export function WorkTile({
   return (
     <div className={cx('relative flex min-w-0 flex-col gap-2', className)}>
       <Link to={to} className="flex min-w-0 flex-col gap-2 text-text no-underline">
-        <span aria-hidden="true" className="relative block">
-          <Cover coverId={coverId} title={title} size="lg" />
-          {ribbon ? <span className="absolute end-2 top-0 h-4 w-1.5 bg-accent" /> : null}
+        <span className="flex flex-col">
+          <span aria-hidden="true" className="relative block">
+            <Cover coverId={coverId} title={title} size="lg" />
+            {ribbon ? <span className="absolute end-2 top-0 h-4 w-1.5 bg-accent" /> : null}
+          </span>
+          {fraction !== null && fraction !== undefined ? (
+            <ProgressLine value={fraction} label={progressLabel ?? title} className="mt-1" />
+          ) : null}
         </span>
-        {fraction !== null && fraction !== undefined ? (
-          <ProgressLine value={fraction} label={progressLabel ?? title} />
-        ) : null}
         <span className="line-clamp-2 font-read text-lead font-medium">
           <bdi>{title}</bdi>
         </span>

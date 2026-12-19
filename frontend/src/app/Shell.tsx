@@ -55,7 +55,7 @@ export default function Shell() {
         <main
           id="main"
           tabIndex={-1}
-          className="min-w-0 pb-[calc(4rem+env(safe-area-inset-bottom))] outline-none lg:pb-0"
+          className="min-w-0 overflow-x-clip pb-[calc(4rem+env(safe-area-inset-bottom))] outline-none lg:pb-0"
         >
           <Outlet />
         </main>

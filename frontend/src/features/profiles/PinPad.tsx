@@ -120,7 +120,7 @@ export function Keypad({ value, onChange, disabled }: KeypadProps) {
   const { t } = useT();
   const press = (digit: string) => onChange(cleanPin(value + digit));
   const key =
-    'min-h-16 rounded-control bg-surface-sunk text-title-3 font-medium text-text tabular-nums ' +
+    'min-h-16 rounded-control border border-border bg-surface-sunk text-title-3 font-medium text-text tabular-nums ' +
     'transition-colors duration-(--dur-fast) ease-standard hover:bg-border active:bg-border-strong ' +
     'disabled:cursor-not-allowed disabled:opacity-50';
   return (

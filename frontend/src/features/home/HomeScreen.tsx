@@ -88,8 +88,13 @@ export default function HomeScreen() {
                         t('home.continue.next')
                       ) : (
                         <>
-                          {chapter}
-                          {item.fraction !== null ? ` · ${formatPercent(item.fraction)}` : ''}
+                          <bdi>{chapter}</bdi>
+                          {item.fraction !== null ? (
+                            <>
+                              {' · '}
+                              <bdi>{formatPercent(item.fraction)}</bdi>
+                            </>
+                          ) : null}
                         </>
                       )
                     }

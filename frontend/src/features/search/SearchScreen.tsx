@@ -97,14 +97,11 @@ export default function SearchScreen() {
           <label htmlFor={fieldId} className="text-small font-medium">
             {t('search.field')}
           </label>
-          <div className="flex gap-2">
+          <div className="flex items-start gap-2">
             <div className="relative min-w-0 flex-1">
-              <Search
-                aria-hidden="true"
-                size={20}
-                strokeWidth={1.75}
-                className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-text-muted"
-              />
+              <span className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-text-muted">
+                <Search aria-hidden="true" size={20} strokeWidth={1.75} />
+              </span>
               <input
                 id={fieldId}
                 type="text"
@@ -116,15 +113,16 @@ export default function SearchScreen() {
                 className="min-h-11 w-full rounded-control border border-border-strong bg-surface-sunk ps-10 pe-11"
               />
               {draft ? (
-                <IconButton
-                  label={t('search.clear')}
-                  icon={X}
-                  onClick={() => {
-                    setDraft('');
-                    setParams({});
-                  }}
-                  className="absolute end-0 top-0"
-                />
+                <span className="absolute inset-y-0 end-0 flex items-center">
+                  <IconButton
+                    label={t('search.clear')}
+                    icon={X}
+                    onClick={() => {
+                      setDraft('');
+                      setParams({});
+                    }}
+                  />
+                </span>
               ) : null}
             </div>
             <Button type="submit" variant="primary">

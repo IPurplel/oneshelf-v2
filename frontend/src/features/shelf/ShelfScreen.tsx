@@ -93,12 +93,9 @@ export default function ShelfScreen() {
               {t('shelf.filter.label')}
             </label>
             <div className="relative">
-              <Search
-                aria-hidden="true"
-                size={20}
-                strokeWidth={1.75}
-                className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-text-muted"
-              />
+              <span className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-text-muted">
+                <Search aria-hidden="true" size={20} strokeWidth={1.75} />
+              </span>
               <input
                 id={filterId}
                 type="search"
