@@ -408,7 +408,7 @@ describe('SearchScreen', () => {
       expect(searchCalls(api)).toEqual(['webtoon']);
     });
 
-    it('a text query skips sources without search and says so, once, in the list of sources', async () => {
+    it('a text query skips sources without search and names them in one line', async () => {
       const api = mockApi([
         ...base(['en'], withWebtoon),
         search('3asq', page('3asq', [])),
@@ -420,22 +420,46 @@ describe('SearchScreen', () => {
       await vi.waitFor(() => expect(searchCalls(api)).toHaveLength(4));
       expect(searchCalls(api)).not.toContain('webtoon');
       expect(screen.queryByRole('heading', { name: 'WEBTOON' })).not.toBeInTheDocument();
-      const note = screen.getByRole('region', { name: 'Sources without search' });
-      expect(within(note).getByText('WEBTOON')).toBeInTheDocument();
       expect(
-        within(note).getByText('This source has no search — paste a link to a work'),
+        screen.getByText(/\u2068WEBTOON\u2069 has no search\. Paste a link to a work to open it\./),
       ).toBeInTheDocument();
     });
 
-    it('the note is there before any query too, and not at all when every source searches', async () => {
+    it('two sources are named in one sentence, not a list of blocks', async () => {
+      mockApi(
+        base(
+          ['en'],
+          [
+            ...withWebtoon,
+            { ...(withWebtoon[withWebtoon.length - 1] as object), id: 'tapas', name: 'Tapas' } as never,
+          ],
+        ),
+      );
+      mount('/search');
+      expect(await screen.findByText(/\u2068WEBTOON\u2069 and \u2068Tapas\u2069 have no search\./)).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'Sources without search' })).not.toBeInTheDocument();
+    });
+
+    it('the line is there before any query, and not at all when every source searches', async () => {
       mockApi(base(['en'], withWebtoon));
       const first = mount('/search');
-      expect(await screen.findByRole('region', { name: 'Sources without search' })).toBeInTheDocument();
+      expect(await screen.findByText(/ha(s|ve) no search\./)).toBeInTheDocument();
       first.unmount();
       mockApi(base());
       mount('/search');
       await screen.findByText(/Search every source/);
-      expect(screen.queryByRole('region', { name: 'Sources without search' })).not.toBeInTheDocument();
+      expect(screen.queryByText(/ha(s|ve) no search\./)).not.toBeInTheDocument();
+    });
+
+    it('is hidden while the query is a link', async () => {
+      mockApi([
+        ...base(['en'], withWebtoon),
+        search('webtoon', page('webtoon', [], { resolved_from_url: true })),
+      ]);
+      mount(`/search?q=${encodeURIComponent(webtoonUrl)}`);
+      await screen.findByRole('heading', { name: 'WEBTOON' });
+      expect(screen.queryByText(/ha(s|ve) no search\./)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Paste a link' })).not.toBeInTheDocument();
     });
 
     it('Paste a link fills the field from the clipboard and searches it', async () => {
@@ -467,7 +491,7 @@ describe('SearchScreen', () => {
     it.each(['ar', 'en'] as const)('passes axe (%s)', async (language) => {
       mockApi(base(['en'], withWebtoon));
       const { container } = mount('/search', language);
-      await screen.findByRole('region', { name: /Sources without search|مصادر بلا بحث/ });
+      await screen.findByRole('button', { name: /Paste a link|الصق رابطًا/ });
       expect(await axeViolations(container)).toEqual([]);
     });
   });
