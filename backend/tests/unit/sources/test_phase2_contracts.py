@@ -16,6 +16,7 @@ from oneshelf.sources.base import SourceError, Ticket
 from oneshelf.sources.fake import FakeAdapter
 from oneshelf.sources.registry import build_registry
 
+IMPLEMENTED = {"tapas"}
 NEW = ("safahat", "standardebooks", "arxiv", "webtoon", "tapas")
 
 
@@ -29,6 +30,8 @@ def test_registry_registers_the_five_stubs_unavailable(tmp_path: Path) -> None:
     reg = build_registry(Config(data_dir=tmp_path))
     assert reg.ids() == list(defaults.SOURCE_ORDER)
     for sid in NEW:
+        if sid in IMPLEMENTED:  # shipped by its package: covered by that package's own tests
+            continue
         adapter = reg.get(sid)
         assert adapter.status() == ("unavailable", "not implemented")
         assert adapter.info.rating_scheme is None

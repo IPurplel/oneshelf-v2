@@ -1,6 +1,6 @@
 # Tapas ledger
 
-Status: **draft (phase-2 lead, 2026-12-19). Not implemented.** Robots and terms read from the cloud with
+Status: **implemented offline (P2-2, 2026-12-19); home-server V-2 pending.** Robots and terms read from the cloud with
 WebFetch (short quotes; robots from WebFetch's stored copy of 2026-12-19). P2-2 step 0 (V-2) re-fetches on the
 home server. Owner decision **O-12** (access level) is open.
 
@@ -67,16 +67,48 @@ WEBTOON; recommendation `link`. Episodes marked wait-or-pay / wait-until-free / 
 fetched; nothing touches coins, Ink or a login.
 
 ## 6. Capabilities verified
-Nothing in v2 yet. v1 (2026-09-20, live): work from `/info`, catalogue (721 episodes paginated to completion,
-oldest first), reader (images from `img.content__img@data-src`).
+Offline (fixtures, `tests/unit/sources/test_tapas.py`, `tests/integration/test_tapas_api.py`); live: v1 only
+(2026-09-20: work from `/info`, 721 episodes paginated oldest first, images from `img.content__img@data-src`).
 
-## 6a. Fixture provenance (planned)
-`backend/tests/fixtures/sources/tapas/`: `series-info.html`, `episode.html`, `episodes.json` copied unchanged
-from `OneShelf-Adapters/adapters/official/oneshelf.tapas/tests/fixtures/` ("Groovy, Kinda", series 534, 2026-09);
-a locked-episode row and robots files added by P2-2 with dates.
+| access level | capabilities | behaviour |
+|---|---|---|
+| `link` (default) | work, catalog | `get_work` from `/series/{key}/info`; `list_units` = one external unit (series page), no request |
+| `catalog` | work, catalog | episode list via `/series/{key}/episodes?page=N&sort=OLDEST&max_limit=20`; every unit `external` |
+| `read` | work, catalog, pages | as `catalog`; free episodes `available`, images fetched; locked ones stay `external` |
+
+`search` and `latest` are never offered (search robots-disallowed). If robots closes the episode list the first
+page answers the link unit instead of an error (ARCHITECTURE 7.3). Locked episodes (any of `data-is-wait-or-pay`,
+`data-is-wuf`, `data-is-wuf-plus`, `data-is-charging` = `true`) are remembered per process and `page_descriptor`
+refuses them with `capability` without any request. Image URLs carry an expiring `__token__=exp=…`; the
+descriptor stores only the stable path, and `fetch_page` re-reads the episode page (at the caller's priority)
+when the cached signed URL is within 30 s of expiry or absent. Image fetches send `Referer` = the episode page.
+
+## 6a. Fixture provenance
+`backend/tests/fixtures/sources/tapas/`:
+- `series-info.html`, `episode.html`, `episodes.json`: copied unchanged from
+  `OneShelf-Adapters/adapters/official/oneshelf.tapas/tests/fixtures/` ("Groovy, Kinda", series 534, v1 capture
+  2026-09; `episodes.json` holds 4 rows, ids 3477-3480).
+- `episodes-locked.json`: **synthetic**, derived from `episodes.json` (2026-12-19) by setting
+  `data-is-wait-or-pay`, `data-is-wuf`, `data-is-charging` to `true` on rows 3478, 3479, 3480. Replace with a real
+  capture in V-2.
+- `episodes-empty.json`: synthetic empty page (`body: ""`), the end-of-list answer.
+- `robots-tapas.txt`: the cloud reading in section 2 (not the exact file; V-2 replaces it).
+  `robots-disallow-episodes.txt`: synthetic.
 
 ## 7. Live bench numbers
 P2-8: S-1b (only at access `read`), episode-list timings.
+
+## 7a. Home-server checklist (V-2, run by the lead/owner on the LAN)
+1. `curl -A OneShelf https://tapas.io/robots.txt` and `https://us-a.tapas.io/robots.txt`: store both exact files;
+   check `/series/*/info`, `/series/*/episodes`, `/episode/*` and the image paths stay allowed; note any Crawl-delay.
+2. List the image hosts in one episode page (`img.content__img@data-src`); if any host other than `us-a.tapas.io`
+   appears, add it to `TAPAS_HOSTS`/`TAPAS_CLASSES["images"]` through the lead.
+3. One `/series/534/info`, the first two `/series/534/episodes?page=N` pages (Accept/X-Requested-With/Referer as
+   above): confirm title/cover/description selectors and the JSON envelope (`data.body`); record timings.
+4. On a series with wait-until-free episodes confirm the four lock flags; save a real locked row as a fixture.
+5. Signed-out GET of a mature series: expected not reachable (`/mature` is robots-disallowed and never requested).
+6. `ONESHELF_LIVE=1 uv run pytest -m live tests/live/test_live_tapas.py -s` (access `read` test only if the owner
+   chose `read`); paste timings into section 7.
 
 ## 8. Open items
 - **O-12** (owner): access level. **O-8** (owner).
