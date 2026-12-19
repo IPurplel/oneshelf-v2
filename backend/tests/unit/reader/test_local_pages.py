@@ -172,3 +172,23 @@ def test_warm_promotes_local_pages_from_the_content_disk(
     warm_on_start(cfg.db_path, rig.caches, local_index=store.index, local_pages=lp).join(10)
     assert [lp.cached(entry, i) for i in range(12)] == [4 <= i <= 8 for i in range(12)]
     conn.close()
+
+
+def test_a_handle_evicted_between_lookup_and_read_is_retried_once(
+    store: FakeContentStore, mem: MemCache
+) -> None:
+    entry = make_cbz(store, "u-race")
+    lp = LocalPages(store, mem)
+    real = lp._handle  # noqa: SLF001
+    first = [True]
+
+    def racing(e: LocalFile):  # type: ignore[no-untyped-def]
+        h = real(e)
+        if first[0]:  # another thread evicts and closes the handle right after our lookup
+            first[0] = False
+            h.z.close()
+            lp._handles.clear()  # noqa: SLF001
+        return h
+
+    lp._handle = racing  # type: ignore[method-assign]  # noqa: SLF001
+    assert lp.page(entry, 0).data

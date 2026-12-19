@@ -94,8 +94,15 @@ class DiskCache:
         ns: str = "",
         min_age_s: int = defaults.CACHE_MIN_AGE_BEFORE_EVICT_S,
         clock: Callable[[], float] = time.time,
+        offline_dir: Path | None = None,
+        offline_max_bytes: int = defaults.BOOK_OFFLINE_MAX_BYTES,
     ) -> None:
         self._root = root
+        self._offline_dir = offline_dir
+        self._offline_max = offline_max_bytes
+        # key -> (path, size); LRU (oldest first). Files put while the disk tier is off; bounded.
+        self._offline: OrderedDict[str, tuple[Path, int]] = OrderedDict()
+        self._offline_bytes = 0
         self._max = max_bytes
         self._mem = mem
         self._ns = ns
@@ -109,6 +116,7 @@ class DiskCache:
         self._scanned = False
         self._disk_on = True
         root.mkdir(parents=True, exist_ok=True)
+        self._clear_offline_dir()  # leftovers of a previous run
 
     # ---- the disk tier switch --------------------------------------------------------------
     @property
@@ -119,6 +127,49 @@ class DiskCache:
         """Off while the cache root is unavailable (INV-18 for the cache disk): reads see only the RAM tier, puts
         keep the RAM copy and write nothing, sweeps do nothing. Turning it on again brings the disk copies back."""
         self._disk_on = on
+        if on:
+            self._drop_offline()
+
+    def _clear_offline_dir(self) -> None:
+        if self._offline_dir is not None:
+            shutil.rmtree(self._offline_dir, ignore_errors=True)
+
+    def _drop_offline(self) -> None:
+        with self._lock:
+            self._offline.clear()
+            self._offline_bytes = 0
+        self._clear_offline_dir()
+
+    def _offline_get(self, key: str) -> CachedFile | None:
+        with self._lock:
+            got = self._offline.get(key)
+            if got is None:
+                return None
+            self._offline.move_to_end(key)
+        path, size = got
+        try:
+            with path.open("rb") as f:
+                media = sniff_media_type(f.read(16))
+        except OSError:
+            return None
+        return CachedFile(path, media, size, "disk")
+
+    def _offline_keep(self, key: str, path: Path, size: int) -> None:
+        victims: list[Path] = []
+        with self._lock:
+            old = self._offline.pop(key, None)
+            if old is not None:
+                self._offline_bytes -= old[1]
+                if old[0] != path:
+                    victims.append(old[0])
+            self._offline[key] = (path, size)
+            self._offline_bytes += size
+            while self._offline_bytes > self._offline_max and len(self._offline) > 1:
+                _, (vp, vs) = self._offline.popitem(last=False)
+                self._offline_bytes -= vs
+                victims.append(vp)
+        for v in victims:
+            v.unlink(missing_ok=True)
 
     # ---- paths -----------------------------------------------------------------------------
     @staticmethod
@@ -129,6 +180,10 @@ class DiskCache:
         return self._root / h[:2] / h[2:4] / h
 
     def path_for_new(self, key: str) -> Path:
+        if not self._disk_on and self._offline_dir is not None:  # never write under an unavailable root
+            off = self._offline_dir
+            off.mkdir(parents=True, exist_ok=True)
+            return off / f"{self._hash(key)[:16]}-{uuid.uuid4().hex}"
         tmp = self._root / ".tmp"
         tmp.mkdir(parents=True, exist_ok=True)
         return tmp / f"{self._hash(key)[:16]}-{uuid.uuid4().hex}"
@@ -195,7 +250,7 @@ class DiskCache:
                             self._touched.add(h)
                 return CachedFile(path, hit.media_type, len(hit.data), "ram", hit.data)
         if not self._disk_on:
-            return None
+            return self._offline_get(key)
         t0 = time.perf_counter()
         data: bytes | None = None
         try:
@@ -227,7 +282,8 @@ class DiskCache:
         if self._mem is not None and self._mem.contains(self._ns, key):
             return True
         if not self._disk_on:
-            return False
+            with self._lock:
+                return key in self._offline
         h = self._hash(key)
         with self._lock:
             if self._scanned:  # the index is authoritative once the scan has finished: no stat
@@ -240,7 +296,8 @@ class DiskCache:
         if self._mem is not None and self._mem.contains(self._ns, key):
             return True
         if not self._disk_on:
-            return False
+            with self._lock:
+                return key in self._offline
         h = self._hash(key)
         with self._lock:
             if h in self._index:
@@ -291,6 +348,8 @@ class DiskCache:
             if self._mem is not None and size <= defaults.RAM_CACHE_MAX_ITEM_BYTES:
                 data_off = src.read_bytes()
                 self._mem.put(self._ns, key, data_off, media_type)
+            if self._offline_dir is not None and src.parent == self._offline_dir:
+                self._offline_keep(key, src, size)  # a book downloaded while the cache disk is away
             return CachedFile(src, media_type, size, "ram" if data_off is not None else "disk", data_off)
         h = self._hash(key)
         dest = self._path(h)
@@ -311,6 +370,12 @@ class DiskCache:
         return CachedFile(dest, media_type, size, "disk", data)
 
     def evict(self, key: str) -> None:
+        with self._lock:
+            off = self._offline.pop(key, None)
+            if off is not None:
+                self._offline_bytes -= off[1]
+        if off is not None:
+            off[0].unlink(missing_ok=True)
         h = self._hash(key)
         if self._mem is not None:
             self._mem.discard(self._ns, key)

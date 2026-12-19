@@ -9,11 +9,13 @@ more than one. The last error code stays in memory for E56.
 from __future__ import annotations
 
 import logging
+import os
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta
+from datetime import UTC, datetime, time, timedelta, tzinfo
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from oneshelf.api.schemas import BackupItem
 from oneshelf.config import Config
@@ -49,7 +51,27 @@ def _error_code(e: BaseException) -> str:
 
 def _slot_on(day: datetime, at: str) -> datetime:
     hh, mm = at.split(":")
-    return datetime.combine(day.date(), time(int(hh), int(mm)), tzinfo=day.tzinfo)
+    slot = datetime.combine(day.date(), time(int(hh), int(mm)), tzinfo=day.tzinfo)
+    if isinstance(
+        day.tzinfo, ZoneInfo
+    ):  # wall time in the zone: the offset is that day's, and a gap is normalised
+        slot = slot.astimezone(UTC).astimezone(day.tzinfo)
+    return slot
+
+
+def _local_zone() -> tzinfo | None:
+    """The server's IANA zone (``TZ`` or ``/etc/localtime``), so slots follow DST; ``None`` when unknown."""
+    name = os.environ.get("TZ", "").lstrip(":")
+    if not name:
+        try:
+            parts = Path("/etc/localtime").resolve().parts
+            name = "/".join(parts[parts.index("zoneinfo") + 1 :]) if "zoneinfo" in parts else ""
+        except OSError:
+            name = ""
+    try:
+        return ZoneInfo(name) if name else None
+    except (ZoneInfoNotFoundError, ValueError):
+        return None
 
 
 def _previous_slot(now: datetime, at: str) -> datetime:
@@ -75,7 +97,7 @@ class BackupScheduler:
         self._config = config
         self._roots = roots
         self._run = run
-        self._local_now = local_now or (lambda: clock.now().astimezone())
+        self._local_now = local_now or (lambda: clock.now().astimezone(_local_zone()))
         self._tick_s = tick_s
         self._lock = threading.Lock()
         self._running = False

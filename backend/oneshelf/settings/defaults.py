@@ -69,6 +69,8 @@ RAM_WARM_MAX_BYTES = 256 * MiB
 CACHE_PAGES_MAX_BYTES = 20 * GiB
 CACHE_DESCRIPTORS_MAX_BYTES = 64 * MiB
 CACHE_BOOKS_MAX_BYTES = 10 * GiB
+# Books downloaded while the cache disk is away are kept on the data disk up to this size (LRU, then deleted).
+BOOK_OFFLINE_MAX_BYTES = 2 * GiB
 CACHE_BOOK_HTML_MAX_BYTES = 512 * MiB
 CACHE_COVERS_MAX_BYTES = 500 * MiB
 CACHE_MIN_AGE_BEFORE_EVICT_S = 600

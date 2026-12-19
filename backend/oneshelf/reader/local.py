@@ -118,12 +118,17 @@ class LocalPages:
         return CachedFile(Path(), info.media_type, len(data), "ram", data)
 
     def _read(self, entry: LocalFile, name: str) -> bytes:
-        h = self._handle(entry)
-        with h.lock:
-            try:
-                return cbz.read_member(h.z, name, max_bytes=defaults.PAGE_MAX_BYTES)
-            except ValueError as e:  # a closed/replaced archive: surfaced as invalid, never a 500
-                raise cbz.CbzInvalid("unreadable") from e
+        for attempt in (0, 1):
+            h = self._handle(entry)
+            with h.lock:
+                try:
+                    return cbz.read_member(h.z, name, max_bytes=defaults.PAGE_MAX_BYTES)
+                except ValueError as e:
+                    # a handle evicted (and closed) between lookup and read: retry once with a fresh one;
+                    # a second failure is surfaced as invalid, never a 500
+                    if attempt == 1:
+                        raise cbz.CbzInvalid("unreadable") from e
+        raise AssertionError("unreachable")  # pragma: no cover
 
     def _handle(self, entry: LocalFile) -> _Handle:
         path = self._store.path_of(entry)

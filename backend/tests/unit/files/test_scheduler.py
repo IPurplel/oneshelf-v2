@@ -178,3 +178,31 @@ def test_start_and_stop_run_a_real_thread(cfg: Config, roots: FakeRoots) -> None
     sched.start()
     sched.stop()
     assert not sched.is_alive()
+
+
+def test_slot_follows_the_zone_across_a_dst_change() -> None:
+    from zoneinfo import ZoneInfo
+
+    from oneshelf.files.scheduler import _next_slot, _previous_slot
+
+    berlin = ZoneInfo("Europe/Berlin")  # clocks go forward on 2026-03-29 at 02:00
+    before = datetime(2026, 3, 28, 12, 0, tzinfo=berlin)  # +01:00
+    slot = _next_slot(before, "04:00")
+    assert slot.utcoffset() == timedelta(hours=2)  # 04:00 local that day is +02:00, not the stale +01:00
+    assert slot.astimezone(UTC) == datetime(2026, 3, 29, 2, 0, tzinfo=UTC)
+    after = datetime(2026, 3, 29, 12, 0, tzinfo=berlin)
+    assert _previous_slot(after, "04:00").astimezone(UTC) == datetime(2026, 3, 29, 2, 0, tzinfo=UTC)
+    assert _previous_slot(after, "01:30").astimezone(UTC) == datetime(2026, 3, 29, 0, 30, tzinfo=UTC)
+
+
+def test_default_clock_uses_the_server_zone_not_a_fixed_offset(monkeypatch: pytest.MonkeyPatch) -> None:
+    from zoneinfo import ZoneInfo
+
+    from oneshelf.files.scheduler import _local_zone
+
+    monkeypatch.setenv("TZ", "Europe/Berlin")
+    assert _local_zone() == ZoneInfo(
+        "Europe/Berlin"
+    )  # a zone, so a slot on a DST-change day gets that day's offset
+    monkeypatch.setenv("TZ", "Not/AZone")
+    assert _local_zone() is None
