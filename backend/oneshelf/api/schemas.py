@@ -1,0 +1,567 @@
+"""Every request/response model of phase 1 (CONTRACT FILE; docs/plan/phase-1.md 3.1) plus converters.
+
+Same names and fields as frontend/src/api/types.ts; snake_case on the wire. Optional fields are always present
+(as null). PIN fields are SecretStr and are normalised to ASCII digits; they are never echoed or logged.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Any, Literal
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
+
+from oneshelf.library.catalog_read import (
+    TrackRow,
+    UnitRow,
+    WorkRow,
+    cover_id_for,
+    effective_direction,
+)
+from oneshelf.profiles import pin as pin_mod
+from oneshelf.profiles.models import ProfileRow
+from oneshelf.settings import defaults
+
+Id = str
+Iso = str
+UiLanguage = Literal["ar", "en"]
+ProfileColor = Literal["forest", "olive", "clay", "sky", "plum", "sand"]
+ContentType = Literal["manga", "manhwa", "manhua", "comic", "book", "novel", "paper", "other", "unknown"]
+Direction = Literal["ltr", "rtl", "vertical"]
+Capability = Literal["search", "work", "catalog", "pages", "book_file"]
+UnitType = Literal["chapter", "one_shot", "special", "other"]
+Availability = Literal["available", "external", "unavailable", "unknown"]
+ReadState = Literal["unread", "partial", "read"]
+ContentRating = Literal["safe", "suggestive", "erotica", "pornographic"]
+
+ErrorCode = Literal[
+    "VALIDATION_FAILED",
+    "NOT_FOUND",
+    "SETUP_REQUIRED",
+    "SETUP_ALREADY_DONE",
+    "PROFILE_REQUIRED",
+    "PIN_REQUIRED",
+    "PIN_INVALID",
+    "PIN_LOCKED",
+    "OWNER_REQUIRED",
+    "PROFILE_NAME_TAKEN",
+    "PROFILE_LIMIT",
+    "CANNOT_DELETE_OWNER",
+    "LANGUAGE_UNAVAILABLE",
+    "CAPABILITY_UNAVAILABLE",
+    "PROGRESS_CONFLICT",
+    "UNIT_NOT_READABLE",
+    "SOURCE_DISABLED",
+    "ROBOTS_DISALLOWED",
+    "SOURCE_RATE_LIMITED",
+    "SOURCE_UNAVAILABLE",
+    "CATALOG_BUILDING",
+    "SOURCE_FAILED",
+    "CONTENT_TOO_LARGE",
+    "BOOK_INVALID",
+    "NETWORK_NOT_TRUSTED",
+    "HOST_NOT_ALLOWED",
+    "ORIGIN_REJECTED",
+    "INTERNAL",
+]
+
+
+def _normalise_pin(value: SecretStr) -> SecretStr:
+    try:
+        return SecretStr(pin_mod.normalize_pin(value.get_secret_value()))
+    except ValueError as e:
+        raise ValueError(str(e)) from None  # message never contains the value
+
+
+Pin = Annotated[SecretStr, AfterValidator(_normalise_pin)]
+"""4-8 digits; Arabic-Indic / Persian digits are normalised to ASCII; never logged, echoed or returned."""
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+# ---- errors ---------------------------------------------------------------------------------
+class ProblemError(_Model):
+    loc: list[str | int]
+    msg: str
+
+
+class Progress(_Model):
+    unit_id: Id
+    work_id: Id
+    state: ReadState
+    locator: Locator | None = None
+    fraction: float | None = None
+    revision: int
+    client_id: str | None = None
+    client_label: str | None = None
+    updated_at: Iso | None = None
+
+
+class Problem(_Model):
+    type: str
+    title: str
+    status: int
+    code: ErrorCode
+    detail: str
+    retry_after: float | None = None
+    errors: list[ProblemError] | None = None
+    current: Progress | None = None
+    profile_id: Id | None = None
+    attempts_left: int | None = None
+
+
+# ---- profiles / session ---------------------------------------------------------------------
+class Profile(_Model):
+    id: Id
+    name: str
+    avatar: str
+    color: ProfileColor
+    is_owner: bool
+    has_pin: bool
+    ui_language: UiLanguage
+    created_at: Iso
+
+
+class ProfileCreate(_Strict):
+    name: str = Field(min_length=1, max_length=40)
+    avatar: str = Field(min_length=1, max_length=16)
+    color: ProfileColor
+    ui_language: UiLanguage | None = None
+
+
+class SetupRequest(ProfileCreate):
+    pin: Pin
+
+
+class ProfileUpdate(_Strict):
+    name: str | None = Field(default=None, min_length=1, max_length=40)
+    avatar: str | None = Field(default=None, min_length=1, max_length=16)
+    color: ProfileColor | None = None
+    ui_language: UiLanguage | None = None
+
+
+class ProfileList(_Model):
+    items: list[Profile]
+
+
+class SessionState(_Model):
+    profile: Profile | None
+    setup_required: bool
+    locked_profile_id: Id | None = None
+
+
+class SessionSelect(_Strict):
+    profile_id: Id
+    client_label: str | None = Field(default=None, max_length=40)
+    pin: Pin | None = None
+
+
+class PinChange(_Strict):
+    current_pin: Pin
+    new_pin: Pin
+
+
+class ContentFilter(_Strict):
+    mangadex: list[ContentRating]
+
+    @field_validator("mangadex")
+    @classmethod
+    def _normalise(cls, v: list[str]) -> list[str]:
+        if not v:
+            raise ValueError("at least one rating is required")
+        return [r for r in defaults.CONTENT_RATINGS if r in set(v)]
+
+
+class ReaderPagesSettings(_Strict):
+    mode: Literal["vertical", "paged"]
+    direction: Literal["auto", "ltr", "rtl"]
+    fit: Literal["width", "height", "original"]
+
+
+class ReaderBookSettings(_Strict):
+    theme: Literal["light", "sepia", "dark"]
+    font: Literal["serif", "sans"]
+    font_scale: float = Field(ge=0.8, le=2.0)
+    line_height: float = Field(ge=1.2, le=2.2)
+
+
+class ProfileSettings(_Model):
+    content_languages: list[str] = Field(min_length=1, max_length=10)
+    reader_pages: ReaderPagesSettings
+    reader_book: ReaderBookSettings
+    content_filter: ContentFilter  # READ-ONLY here (set by the owner via E42)
+
+
+# ---- sources / catalogue --------------------------------------------------------------------
+class SourceInfo(_Model):
+    id: str
+    name: str
+    kinds: list[ContentType]
+    languages: list[str] | None
+    capabilities: list[Capability]
+    homepage_url: str
+    attribution: str
+    enabled: bool
+    status: Literal["ok", "disabled", "catalog_building", "unavailable"]
+    status_detail: str | None = None
+    rated: bool
+    settings: dict[str, Any]
+
+
+class SourceList(_Model):
+    items: list[SourceInfo]
+
+
+class SourcePatch(_Strict):
+    enabled: bool | None = None
+    settings: dict[str, Any] | None = None
+
+
+class Listing(_Model):
+    source_id: str
+    source_key: str
+    title: str
+    alt_titles: list[str] = []
+    description: str | None = None
+    creator: str | None = None
+    content_type: ContentType = "unknown"
+    original_language: str | None = None
+    languages: list[str] = []
+    content_rating: ContentRating | None = None
+    cover_id: str | None = None
+    source_url: str | None = None
+
+
+class SearchPage(_Model):
+    source_id: str
+    query: str
+    page: int
+    items: list[Listing]
+    next_page: int | None = None
+    resolved_from_url: bool = False
+
+
+class ResolveRequest(_Strict):
+    source_id: str
+    source_key: str
+    language: str | None = None
+
+
+class ResolveResponse(_Model):
+    work_id: Id
+    track_id: Id
+    created: bool
+
+
+class CatalogStatus(_Model):
+    fetched_at: Iso | None
+    complete: bool
+    unit_count: int
+    refreshing: bool = False
+
+
+class Track(_Model):
+    id: Id
+    work_id: Id
+    source_id: str
+    source_key: str
+    language: str
+    title: str
+    source_url: str | None = None
+    cover_id: str | None = None
+    reading_direction: Direction
+    catalog: CatalogStatus
+
+
+class WorkSummary(_Model):
+    id: Id
+    title: str
+    content_type: ContentType
+    creator: str | None = None
+    cover_id: str | None = None
+
+
+class WorkDetail(WorkSummary):
+    original_title: str | None = None
+    description: str | None = None
+    content_rating: ContentRating | None = None
+    tracks: list[Track]
+
+
+class WorkLanguageItem(_Model):
+    source_id: str
+    source_key: str
+    languages: list[str]
+
+
+class WorkLanguages(_Model):
+    items: list[WorkLanguageItem]
+
+
+class TrackCreate(_Strict):
+    source_id: str
+    language: str
+
+
+class Unit(_Model):
+    id: Id
+    track_id: Id
+    title: str | None = None
+    number: str | None = None
+    volume: str | None = None
+    unit_type: UnitType
+    order: float
+    published_at: Iso | None = None
+    availability: Availability
+    external_url: str | None = None
+    groups: list[str]
+    missing: bool
+
+
+class RefreshError(_Model):
+    code: ErrorCode
+    retry_after: float | None = None
+
+
+class UnitList(_Model):
+    track_id: Id
+    units: list[Unit]
+    catalog: CatalogStatus
+    refresh_error: RefreshError | None = None
+
+
+# ---- shelf / progress -----------------------------------------------------------------------
+class ShelfEntry(_Model):
+    work_id: Id
+    added_at: Iso
+    updated_at: Iso
+    is_favorite: bool
+    completed_at: Iso | None = None
+
+
+class ShelfEntryState(_Model):
+    entry: ShelfEntry | None
+
+
+class ShelfPatch(_Strict):
+    is_favorite: bool | None = None
+    completed: bool | None = None
+
+
+class ShelfProgress(_Model):
+    last_unit_id: Id | None = None
+    last_read_at: Iso | None = None
+    read_units: int
+    total_units: int
+
+
+class ShelfItem(_Model):
+    work: WorkSummary
+    entry: ShelfEntry
+    progress: ShelfProgress
+
+
+class ShelfList(_Model):
+    items: list[ShelfItem]
+
+
+class PagesLocator(_Strict):
+    type: Literal["pages"]
+    page_index: int = Field(ge=0)
+    page_count: int = Field(ge=1)
+
+    @model_validator(mode="after")
+    def _bounds(self) -> PagesLocator:
+        if self.page_index >= self.page_count:
+            raise ValueError("page_index must be below page_count")
+        return self
+
+
+class EpubLocator(_Strict):
+    type: Literal["epub"]
+    spine_index: int = Field(ge=0)
+    progression: float = Field(ge=0, le=1)
+    spine_count: int = Field(ge=1)
+
+
+Locator = Annotated[PagesLocator | EpubLocator, Field(discriminator="type")]
+Progress.model_rebuild()
+
+
+class ProgressWrite(_Strict):
+    base_revision: int = Field(ge=0)
+    locator: Locator
+    fraction: float = Field(ge=0, le=1)
+    client_id: str = Field(min_length=1, max_length=64)
+    client_label: str | None = Field(default=None, max_length=40)
+    state: Literal["partial", "read"] | None = None
+
+
+class MarkRead(_Strict):
+    read: bool
+
+
+class UnitProgressState(_Model):
+    state: ReadState
+    fraction: float | None = None
+
+
+class WorkProgress(_Model):
+    work_id: Id
+    last_unit_id: Id | None = None
+    last_read_at: Iso | None = None
+    units: dict[Id, UnitProgressState]
+
+
+class ContinueUnit(_Model):
+    id: Id
+    track_id: Id
+    title: str | None = None
+    number: str | None = None
+
+
+class ContinueItem(_Model):
+    work: WorkSummary
+    unit: ContinueUnit
+    state: ReadState
+    fraction: float | None = None
+    updated_at: Iso
+    next_unit_id: Id | None = None
+
+
+class ContinueList(_Model):
+    items: list[ContinueItem]
+
+
+# ---- reader ---------------------------------------------------------------------------------
+class ReaderContext(_Model):
+    unit: Unit
+    track: Track
+    work: WorkSummary
+    kind: Literal["pages", "epub", "external", "unavailable"]
+    page_source: Literal["images", "pdf"] | None = None
+    prev_unit_id: Id | None = None
+    next_unit_id: Id | None = None
+    reading_direction: Direction
+    attribution: str
+
+
+class PageItem(_Model):
+    index: int
+    url: str
+    cached: bool
+    aspect: float | None = None
+
+
+class PageList(_Model):
+    unit_id: Id
+    count: int
+    version: str
+    from_cache: bool
+    pages: list[PageItem]
+
+
+class BookPreparing(_Model):
+    status: Literal["preparing"] = "preparing"
+    received_bytes: int
+    total_bytes: int | None = None
+
+
+class SpineItem(_Model):
+    index: int
+    url: str
+    linear: bool
+
+
+class TocItem(_Model):
+    label: str
+    spine_index: int
+    fragment: str | None = None
+    depth: int
+
+
+class BookManifest(_Model):
+    unit_id: Id
+    title: str
+    language: str | None = None
+    direction: Literal["ltr", "rtl"]
+    spine: list[SpineItem]
+    toc: list[TocItem]
+
+
+# ---- system ---------------------------------------------------------------------------------
+class Health(_Model):
+    status: Literal["ok"] = "ok"
+    version: str
+    schema_version: int
+
+
+class Ready(_Model):
+    ready: bool
+    reason: str | None = None
+
+
+# ---- converters -----------------------------------------------------------------------------
+def profile_schema(row: ProfileRow) -> Profile:
+    return Profile(
+        id=row.id,
+        name=row.name,
+        avatar=row.avatar,
+        color=row.color,  # type: ignore[arg-type]
+        is_owner=row.is_owner,
+        has_pin=row.has_pin,
+        ui_language=row.ui_language,  # type: ignore[arg-type]
+        created_at=row.created_at,
+    )
+
+
+def work_summary(row: WorkRow, cover_id: str | None) -> WorkSummary:
+    return WorkSummary(
+        id=row.id,
+        title=row.title,
+        content_type=row.content_type,  # type: ignore[arg-type]
+        creator=row.creator,
+        cover_id=cover_id,
+    )
+
+
+def track_schema(row: TrackRow, content_type: str, unit_count: int) -> Track:
+    return Track(
+        id=row.id,
+        work_id=row.work_id,
+        source_id=row.source_id,
+        source_key=row.source_key,
+        language=row.language,
+        title=row.title,
+        source_url=row.source_url,
+        cover_id=cover_id_for(row.source_id, row.cover_url) if row.cover_url else None,
+        reading_direction=effective_direction(row.reading_direction, content_type),
+        catalog=CatalogStatus(
+            fetched_at=row.catalog_fetched_at,
+            complete=row.catalog_complete,
+            unit_count=unit_count,
+            refreshing=False,
+        ),
+    )
+
+
+def unit_schema(row: UnitRow) -> Unit:
+    return Unit(
+        id=row.id,
+        track_id=row.track_id,
+        title=row.title,
+        number=row.number,
+        volume=row.volume,
+        unit_type=row.unit_type,  # type: ignore[arg-type]
+        order=row.source_order,
+        published_at=row.published_at,
+        availability=row.availability,  # type: ignore[arg-type]
+        external_url=row.external_url,
+        groups=list(row.groups),
+        missing=row.missing_since is not None,
+    )
