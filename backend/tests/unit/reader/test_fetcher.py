@@ -230,3 +230,15 @@ def test_warm_pages_never_run_above_their_planned_priority(rig: Rig, make_unit: 
     fetcher.schedule(u, prefetch.on_context(u, "pages"))
     assert fetcher.wait_idle(10)
     assert all(c[3] >= Priority.PREFETCH for c in fake.calls if c[0] == "fetch_page")
+
+
+def test_book_open_with_disk_tier_off_opens_and_leaves_the_root_untouched(rig, make_unit) -> None:  # type: ignore[no-untyped-def]
+    from oneshelf.sources.base import Priority
+
+    _, fetcher = rig.make()
+    for c in rig.caches.disk_caches():
+        c.set_disk_enabled(False)  # what _bind_cache_root does when /cache is unavailable
+    got = fetcher.book(make_unit("fb-1"), Priority.VIEW, timeout_s=10)
+    assert got is not None
+    assert not (rig.caches.books._root / ".tmp").exists()  # noqa: SLF001
+    assert list(rig.caches.books._root.rglob("*")) == []  # noqa: SLF001
