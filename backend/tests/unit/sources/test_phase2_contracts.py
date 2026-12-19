@@ -58,9 +58,9 @@ def test_stub_infos(tmp_path: Path) -> None:
 def test_host_classes_come_from_defaults(tmp_path: Path) -> None:
     reg = build_registry(Config(data_dir=tmp_path))
     names = {sid: {c.name for c in reg.get(sid).host_classes} for sid in NEW}
-    assert names["webtoon"] == {"site", "api", "images"}
+    assert names["webtoon"] == {"site", "api", "m-site", "images"}
     assert names["tapas"] == {"site", "images"}
-    assert names["safahat"] == {"site", "covers", "files"}
+    assert names["safahat"] == {"site", "covers", "files", "files-other"}
     assert names["arxiv"] == {"api", "site"}
     assert names["standardebooks"] == {"site", "images"}
     reg.close()
@@ -154,3 +154,37 @@ def test_stub_access_setting_is_validated_and_changes_capabilities(tmp_path: Pat
     with pytest.raises(ValueError):
         reg.get("arxiv").configure({"access": "read"})
     reg.close()
+
+
+# ---- S2: every allowed host + path is governed by at least one class ---------------------------------
+PHASE2_TABLES = {
+    "safahat": (defaults.SAFAHAT_HOSTS, defaults.SAFAHAT_CLASSES),
+    "standardebooks": (defaults.STANDARDEBOOKS_HOSTS, defaults.STANDARDEBOOKS_CLASSES),
+    "arxiv": (defaults.ARXIV_HOSTS, defaults.ARXIV_CLASSES),
+    "webtoon": (defaults.WEBTOON_HOSTS, defaults.WEBTOON_CLASSES),
+    "tapas": (defaults.TAPAS_HOSTS, defaults.TAPAS_CLASSES),
+}
+
+
+@pytest.mark.parametrize("sid", sorted(PHASE2_TABLES))
+def test_every_phase2_host_and_path_maps_to_a_class(sid: str) -> None:
+    from oneshelf.sources.governor import ungoverned_probes
+    from oneshelf.sources.html import build_host_classes
+
+    hosts, table = PHASE2_TABLES[sid]
+    assert ungoverned_probes(hosts, build_host_classes(hosts, table)) == []
+
+
+def test_ungoverned_probes_reports_a_gap() -> None:
+    from oneshelf.sources.governor import ungoverned_probes
+    from oneshelf.sources.html import build_host_classes
+
+    classes = build_host_classes(("a.test",), {"api": {"path_prefix": "/api/"}})
+    assert ungoverned_probes(("a.test",), classes) == [("a.test", "/robots.txt"), ("a.test", "/")]
+
+
+def test_registry_refuses_a_gap_at_startup(tmp_path: Path) -> None:
+    from oneshelf.sources.registry import assert_governed
+
+    with pytest.raises(ValueError, match="no host class"):
+        assert_governed("x", ("a.test",), (base.HostClass(name="api", hosts=("a.test",), path_prefix="/api/"),))

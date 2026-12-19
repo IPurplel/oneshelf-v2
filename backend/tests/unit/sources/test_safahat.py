@@ -57,7 +57,7 @@ def test_info_default_follows_flag_and_has_no_book_file():
     assert a.info.id == "safahat" and a.info.kinds == ("book",) and a.info.languages == ("ar",)
     assert a.info.book_format == "epub" and a.info.rating_scheme is None
     assert a.info.capabilities == {"search", "work", "catalog"}
-    assert {c.name for c in a.host_classes} == {"site", "covers", "files"}
+    assert {c.name for c in a.host_classes} == {"site", "covers", "files", "files-other"}
     check_caps("safahat", a.host_classes)
 
 

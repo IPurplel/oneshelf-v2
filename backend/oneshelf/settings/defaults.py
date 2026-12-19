@@ -205,6 +205,13 @@ WEBTOON_CLASSES: dict[str, dict[str, object]] = {
         "burst": 2,
         "concurrency": 1,
     },
+    "m-site": {  # catch-all for m.webtoons.com outside /api/ (robots.txt, redirect hops)
+        "hosts": ("m.webtoons.com",),
+        "exclude_prefixes": ("/api/",),
+        "rate_per_s": 1 / 3,
+        "burst": 2,
+        "concurrency": 1,
+    },
     "images": {
         "hosts": ("webtoon-phinf.pstatic.net", "swebtoon-phinf.pstatic.net"),
         "rate_per_s": 2.0,
@@ -243,6 +250,13 @@ SAFAHAT_CLASSES: dict[str, dict[str, object]] = {
     "files": {
         "hosts": ("downloads.hindawi.org",),
         "path_prefix": "/books/",
+        "rate_per_s": 0.2,
+        "burst": 1,
+        "concurrency": 1,
+    },
+    "files-other": {  # catch-all for downloads.hindawi.org outside /covers/ and /books/ (robots.txt, redirects)
+        "hosts": ("downloads.hindawi.org",),
+        "exclude_prefixes": ("/covers/", "/books/"),
         "rate_per_s": 0.2,
         "burst": 1,
         "concurrency": 1,

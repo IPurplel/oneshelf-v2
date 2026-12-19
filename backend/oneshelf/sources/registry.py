@@ -14,6 +14,7 @@ from oneshelf.settings import defaults
 from oneshelf.sources.arxiv import ArxivAdapter
 from oneshelf.sources.base import HostClass, SourceAdapter, SourceRegistry
 from oneshelf.sources.fake import FakeAdapter
+from oneshelf.sources.governor import ungoverned_probes
 from oneshelf.sources.gutenberg import GutenbergAdapter
 from oneshelf.sources.http import HttpStack, build_http
 from oneshelf.sources.mangadex import MangaDexAdapter
@@ -35,8 +36,16 @@ class _Bindable(Protocol):
     def bind_stack(self, stack: HttpStack) -> None: ...
 
 
+def assert_governed(source_id: str, hosts: tuple[str, ...], classes: tuple[HostClass, ...]) -> None:
+    """Startup check (S2): every allowed host answers ``/robots.txt`` and ``/`` through at least one host class."""
+    gaps = ungoverned_probes(hosts, classes)
+    if gaps:
+        raise ValueError(f"{source_id}: no host class governs {gaps}")
+
+
 def _bound[A: _Bindable](adapter: A, source_id: str, config: Config, hosts: tuple[str, ...]) -> A:
     """Phase-2 adapters: the governed ``SourceHttp`` is built from the adapter's own ``host_classes``."""
+    assert_governed(source_id, hosts, adapter.host_classes)
     adapter.bind_stack(build_http(source_id, config, hosts, adapter.host_classes))
     return adapter
 
