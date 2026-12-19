@@ -9,6 +9,7 @@ from typing import Any
 
 from oneshelf.core.caches import Caches
 from oneshelf.core.diskcache import CachedFile
+from oneshelf.reader.pdf_types import PdfRenderer
 from oneshelf.settings import defaults
 from oneshelf.sources.base import PageDescriptor, Priority, SourceRegistry
 
@@ -29,9 +30,11 @@ class ReaderFetcher:
         *,
         workers: int = defaults.READER_FETCH_WORKERS,
         clock: Callable[[], float] = time.monotonic,
+        pdf_renderer: PdfRenderer | None = None,
     ) -> None:
         self.registry = registry
         self.caches = caches
+        self.pdf_renderer = pdf_renderer
 
     def descriptor(self, unit: UnitRef, priority: Priority) -> PageDescriptor:
         raise NotImplementedError("owned by P3")

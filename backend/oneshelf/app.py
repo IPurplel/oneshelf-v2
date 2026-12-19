@@ -26,6 +26,8 @@ from oneshelf.db.migrate import migrate
 from oneshelf.profiles.pin_guard import PinGuard
 from oneshelf.profiles.session_repo import SessionStore
 from oneshelf.reader.fetcher import ReaderFetcher
+from oneshelf.reader.pdf import PoolPdfRenderer
+from oneshelf.reader.pdf_types import PdfRenderer
 from oneshelf.settings import defaults
 from oneshelf.sources.base import SourceRegistry
 from oneshelf.sources.registry import build_registry
@@ -44,7 +46,9 @@ def _sweeper(caches: Caches, stop: threading.Event) -> None:
                 log.warning("cache sweep failed", exc_info=True)
 
 
-def create_app(config: Config, *, registry: SourceRegistry | None = None) -> FastAPI:
+def create_app(
+    config: Config, *, registry: SourceRegistry | None = None, pdf_renderer: PdfRenderer | None = None
+) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         for d in (config.data_dir, config.cache_dir, config.snapshots_dir, config.sources_dir):
@@ -61,7 +65,9 @@ def create_app(config: Config, *, registry: SourceRegistry | None = None) -> Fas
             cache.start_index_scan()  # background; lookups work by path meanwhile
         sessions = SessionStore(config.db_path)
         sessions.start_flusher()
-        fetcher = ReaderFetcher(reg, caches)
+        renderer = pdf_renderer or PoolPdfRenderer(workers=config.pdf_render_workers)
+        fetcher = ReaderFetcher(reg, caches, pdf_renderer=renderer)
+        app.state.pdf_renderer = renderer
         app.state.config = config
         app.state.registry = reg
         app.state.caches = caches
@@ -84,6 +90,7 @@ def create_app(config: Config, *, registry: SourceRegistry | None = None) -> Fas
             stop.set()
             sessions.stop()  # flushes session activity
             fetcher.close()
+            renderer.close()
             reg.close()
 
     app = FastAPI(

@@ -14,6 +14,7 @@ from oneshelf.profiles.models import ProfileRow, SessionView
 from oneshelf.profiles.pin_guard import PinGuard
 from oneshelf.profiles.session_repo import SessionStore, count_profiles
 from oneshelf.reader.fetcher import ReaderFetcher
+from oneshelf.reader.pdf_types import PdfRenderer
 from oneshelf.settings import defaults
 from oneshelf.sources.base import SourceRegistry
 
@@ -47,6 +48,11 @@ def get_caches(request: Request) -> Caches:
 def get_fetcher(request: Request) -> ReaderFetcher:
     fetcher: ReaderFetcher = request.app.state.fetcher
     return fetcher
+
+
+def get_pdf_renderer(request: Request) -> PdfRenderer:
+    renderer: PdfRenderer = request.app.state.pdf_renderer
+    return renderer
 
 
 def get_sessions(request: Request) -> SessionStore:

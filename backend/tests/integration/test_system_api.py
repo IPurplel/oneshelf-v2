@@ -5,6 +5,8 @@ from fastapi.testclient import TestClient
 from oneshelf import __version__
 from oneshelf.app import create_app
 from oneshelf.config import Config
+from oneshelf.reader.pdf import PoolPdfRenderer
+from oneshelf.reader.pdf_types import FakePdfRenderer
 from oneshelf.sources.registry_core import SimpleRegistry
 
 
@@ -69,3 +71,36 @@ def test_spa_does_not_escape_the_web_dir(tmp_path: Path, config: Config) -> None
     with spa_app(tmp_path, config) as c:
         for probe in ("/..%2fsecret.txt", "/%2e%2e/secret.txt", "/assets/../../secret.txt"):
             assert "secret" not in c.get(probe).text
+
+
+def test_pdf_renderer_is_wired_by_default(client: TestClient) -> None:
+    assert isinstance(client.app.state.pdf_renderer, PoolPdfRenderer)  # type: ignore[attr-defined]
+    assert client.app.state.fetcher.pdf_renderer is client.app.state.pdf_renderer  # type: ignore[attr-defined]
+
+
+def test_injected_pdf_renderer_is_used_and_closed(config: Config) -> None:
+    fake = FakePdfRenderer()
+    app = create_app(config, registry=SimpleRegistry([]), pdf_renderer=fake)
+    with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 1)):
+        assert app.state.pdf_renderer is fake
+        assert app.state.fetcher.pdf_renderer is fake
+        assert not fake.closed
+    assert fake.closed
+
+
+def test_get_pdf_renderer_dependency(client: TestClient) -> None:
+    from starlette.requests import Request
+
+    from oneshelf.api.deps import get_pdf_renderer
+
+    req = Request({"type": "http", "app": client.app, "headers": []})
+    assert get_pdf_renderer(req) is client.app.state.pdf_renderer  # type: ignore[attr-defined]
+
+
+def test_pool_pdf_renderer_stub() -> None:
+    import pytest
+
+    r = PoolPdfRenderer(workers=1)
+    with pytest.raises(NotImplementedError, match="P3b"):
+        r.info(Path("x.pdf"))
+    r.close()
