@@ -18,7 +18,9 @@ export function ReaderFrame({ children, backTo }: { children: ReactNode; backTo?
           <ChromeIconLink to={backTo} label={t('reader.back')} icon={ArrowLeft} mirrorInRtl />
         </div>
       ) : null}
-      <main className="reader-safe flex min-h-0 flex-1 flex-col items-start gap-4 p-6">{children}</main>
+      <main className="reader-safe flex min-h-0 flex-1 flex-col">
+        <div className="flex flex-col items-start gap-4 p-6">{children}</div>
+      </main>
     </div>
   );
 }
@@ -50,7 +52,9 @@ export function PreparingView({ preparing, backTo }: { preparing: BookPreparing;
         <p role="status" className="text-body">
           {text}
         </p>
-        <ProgressLine value={fraction} label={t('reader.book.progress')} />
+        <div data-theme="dark">
+          <ProgressLine value={fraction} label={t('reader.book.progress')} />
+        </div>
       </div>
     </ReaderFrame>
   );

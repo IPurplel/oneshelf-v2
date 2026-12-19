@@ -370,7 +370,7 @@ function PagesViewer({ ctx, list, stored, patch, sync }: ViewerProps) {
       </TopBar>
 
       <BottomBar visible={chrome.visible} onActivity={chrome.touch} className="[&>div]:px-1">
-        <div dir={layoutDir} className="flex w-full items-center gap-1">
+        <div dir={layoutDir} className="mx-auto flex w-full max-w-180 items-center gap-1">
           {ctx.prev_unit_id ? (
             <ChromeIconButton
               label={t('reader.chapter.prev')}

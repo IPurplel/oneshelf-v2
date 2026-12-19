@@ -39,9 +39,9 @@ export function EndCard({
   return (
     <section
       aria-labelledby={headingId}
-      className="reader-safe flex min-h-full w-full items-center justify-center bg-reader-canvas p-6 text-reader-chrome-text"
+      className="reader-safe flex min-h-full w-full items-center justify-center bg-reader-canvas text-reader-chrome-text"
     >
-      <div className="flex w-full max-w-sm flex-col items-start gap-4">
+      <div className="flex w-full max-w-sm flex-col items-start gap-4 p-6">
         <h2 id={headingId} className="text-title-2 font-semibold">
           {title}
         </h2>
