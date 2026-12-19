@@ -10,7 +10,6 @@ import { Switch } from './Switch';
 
 /** Owner-only: enable toggle, status in words, per-source options (E19, E21). No content ratings here (per profile). */
 export function SourcesSection() {
-  const { t } = useT();
   const sources = useSources();
   if (sources.isPending) return <Skeleton className="h-40 w-full" />;
   if (sources.isError) return <ErrorState error={sources.error} onRetry={() => sources.refetch()} />;
