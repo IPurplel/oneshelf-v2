@@ -31,8 +31,10 @@ describe('api', () => {
 
   it('encodes query arrays as repeated params and skips undefined', async () => {
     const calls = stubFetch(() => json({}));
-    await api.get('/api/sources/x/search', { query: { q: 'عاشق', page: 2, lang: ['ar', 'en'], skip: undefined } });
-    const params = calls[0]?.url.searchParams as URLSearchParams;
+    await api.get('/api/sources/x/search', {
+      query: { q: 'عاشق', page: 2, lang: ['ar', 'en'], skip: undefined },
+    });
+    const params = (calls[0] as { url: URL }).url.searchParams;
     expect(params.get('q')).toBe('عاشق');
     expect(params.get('page')).toBe('2');
     expect(params.getAll('lang')).toEqual(['ar', 'en']);
@@ -44,11 +46,15 @@ describe('api', () => {
     await api.post('/api/profiles', { name: 'Sara' });
     expect(calls[0]?.init.method).toBe('POST');
     expect(calls[0]?.init.body).toBe(JSON.stringify({ name: 'Sara' }));
-    expect((calls[0]?.init.headers as Record<string, string>)['content-type']).toBe('application/json');
+    expect(((calls[0] as { init: RequestInit }).init.headers as Record<string, string>)['content-type']).toBe(
+      'application/json',
+    );
   });
 
   it('put and patch use their methods; del returns undefined on 204', async () => {
-    const calls = stubFetch((_u, init) => (init.method === 'DELETE' ? new Response(null, { status: 204 }) : json({})));
+    const calls = stubFetch((_u, init) =>
+      init.method === 'DELETE' ? new Response(null, { status: 204 }) : json({}),
+    );
     await api.put('/a', {});
     await api.patch('/a', { x: 1 });
     await expect(api.del('/a')).resolves.toBeUndefined();
@@ -81,7 +87,17 @@ describe('api', () => {
 
   it('keeps retry_after and validation errors on the body', async () => {
     stubFetch(() =>
-      json({ type: 't', title: 't', status: 422, code: 'VALIDATION_FAILED', detail: 'd', errors: [{ loc: ['body', 'pin'], msg: 'bad' }] }, 422),
+      json(
+        {
+          type: 't',
+          title: 't',
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          detail: 'd',
+          errors: [{ loc: ['body', 'pin'], msg: 'bad' }],
+        },
+        422,
+      ),
     );
     const e = (await api.post('/x', {}).catch((err: unknown) => err)) as ApiError;
     expect(e.body?.errors?.[0]?.loc).toEqual(['body', 'pin']);
@@ -97,7 +113,10 @@ describe('api', () => {
   });
 
   it('turns a non-JSON error page into INTERNAL without leaking its text', async () => {
-    stubFetch(() => new Response('<html>Bad gateway</html>', { status: 502, headers: { 'content-type': 'text/html' } }));
+    stubFetch(
+      () =>
+        new Response('<html>Bad gateway</html>', { status: 502, headers: { 'content-type': 'text/html' } }),
+    );
     const e = (await api.get('/x').catch((err: unknown) => err)) as ApiError;
     expect(e.status).toBe(502);
     expect(e.code).toBe('INTERNAL');

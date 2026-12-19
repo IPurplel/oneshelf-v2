@@ -2,14 +2,21 @@ import { ApiError } from '../api/client';
 import type { ErrorCode } from '../api/types';
 import { ERROR_CODES } from '../api/types';
 import { errorText } from './errors';
-import { createTranslator } from './translate';
 import { ar, en } from './strings';
+import { createTranslator } from './translate';
 
 const tEn = createTranslator('en', en).t;
 const tAr = createTranslator('ar', ar).t;
 
 const problem = (code: ErrorCode, extra: object = {}) =>
-  new ApiError(400, code, 'detail text', { type: 'x', title: 'x', status: 400, code, detail: 'detail text', ...extra });
+  new ApiError(400, code, 'detail text', {
+    type: 'x',
+    title: 'x',
+    status: 400,
+    code,
+    detail: 'detail text',
+    ...extra,
+  });
 
 describe('errorText', () => {
   it.each(ERROR_CODES)('has English and Arabic text for %s', (code) => {

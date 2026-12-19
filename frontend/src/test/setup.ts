@@ -1,11 +1,14 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { afterEach, vi } from 'vitest';
+import { assertNoUnmatchedRequests } from './mockApi';
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   localStorage.clear();
   document.documentElement.removeAttribute('data-theme');
+  assertNoUnmatchedRequests();
 });
 
 class FakeObserver {
@@ -46,3 +49,5 @@ if (!window.matchMedia) {
       dispatchEvent: () => false,
     }) as MediaQueryList;
 }
+// axe-core probes canvas for ligature icons; jsdom has none and logs a warning.
+HTMLCanvasElement.prototype.getContext = (() => null) as unknown as HTMLCanvasElement['getContext'];

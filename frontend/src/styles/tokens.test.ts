@@ -4,7 +4,10 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const css = readFileSync(resolve(process.cwd(), 'src/styles/tokens.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const css = readFileSync(resolve(process.cwd(), 'src/styles/tokens.css'), 'utf8').replace(
+  /\/\*[\s\S]*?\*\//g,
+  '',
+);
 
 interface Block {
   selector: string;
@@ -32,7 +35,8 @@ function parse(source: string): Block[] {
       if (body.includes('{')) walk(body, full);
       else {
         const vars: Record<string, string> = {};
-        for (const m of body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) vars[m[1] as string] = (m[2] as string).trim();
+        for (const m of body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g))
+          vars[m[1] as string] = (m[2] as string).trim();
         blocks.push({ selector: full, vars });
       }
       i = j;
@@ -103,11 +107,18 @@ describe('tokens.css presence', () => {
   });
 
   it('defines the reader canvas, chrome and six profile colours', () => {
-    for (const n of ['--color-reader-canvas', '--color-reader-chrome-bg', '--color-reader-chrome-text',
-      '--color-reader-chrome-muted', '--color-reader-chrome-accent', '--color-on-profile']) {
+    for (const n of [
+      '--color-reader-canvas',
+      '--color-reader-chrome-bg',
+      '--color-reader-chrome-text',
+      '--color-reader-chrome-muted',
+      '--color-reader-chrome-accent',
+      '--color-on-profile',
+    ]) {
       expect(LIGHT[n], n).toBeTruthy();
     }
-    for (const c of ['forest', 'olive', 'clay', 'sky', 'plum', 'sand']) expect(LIGHT[`--color-profile-${c}`]).toBeTruthy();
+    for (const c of ['forest', 'olive', 'clay', 'sky', 'plum', 'sand'])
+      expect(LIGHT[`--color-profile-${c}`]).toBeTruthy();
   });
 
   it('defines spacing, radius, elevation, layers and motion tokens', () => {
@@ -116,7 +127,8 @@ describe('tokens.css presence', () => {
     for (const n of ['cover', 'control', 'sheet', 'round']) expect(all[`--radius-${n}`], n).toBeTruthy();
     expect(all['--elev-overlay']).toBeTruthy();
     expect(DARK['--elev-overlay']).toBeTruthy();
-    for (const n of ['sticky', 'nav', 'reader-chrome', 'overlay', 'toast']) expect(all[`--layer-${n}`], n).toBeTruthy();
+    for (const n of ['sticky', 'nav', 'reader-chrome', 'overlay', 'toast'])
+      expect(all[`--layer-${n}`], n).toBeTruthy();
     for (const n of ['fast', 'moderate', 'slow']) expect(all[`--dur-${n}`], n).toBeTruthy();
     for (const n of ['standard', 'enter', 'exit']) expect(all[`--ease-${n}`], n).toBeTruthy();
     expect(all['--font-ui']).toContain('IBM Plex Sans Arabic');
@@ -137,7 +149,8 @@ describe('contrast (WCAG 2.x)', () => {
     });
     it(`${name}: on-accent, status colours and boundaries`, () => {
       expect(contrast(v('on-accent'), v('accent'))).toBeGreaterThanOrEqual(4.5);
-      for (const s of ['success', 'warning', 'danger']) expect(contrast(v(s), v('bg')), s).toBeGreaterThanOrEqual(4.5);
+      for (const s of ['success', 'warning', 'danger'])
+        expect(contrast(v(s), v('bg')), s).toBeGreaterThanOrEqual(4.5);
       expect(contrast(v('border-strong'), v('bg'))).toBeGreaterThanOrEqual(3);
       expect(contrast(v('border-strong'), v('surface'))).toBeGreaterThanOrEqual(3);
       expect(contrast(v('focus'), v('bg'))).toBeGreaterThanOrEqual(3);
@@ -169,7 +182,10 @@ describe('contrast (WCAG 2.x)', () => {
 
   it('profile colours carry the avatar text at >= 4.5', () => {
     for (const c of ['forest', 'olive', 'clay', 'sky', 'plum', 'sand']) {
-      expect(contrast(LIGHT['--color-on-profile'] as string, LIGHT[`--color-profile-${c}`] as string), c).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast(LIGHT['--color-on-profile'] as string, LIGHT[`--color-profile-${c}`] as string),
+        c,
+      ).toBeGreaterThanOrEqual(4.5);
     }
   });
 });
@@ -198,7 +214,9 @@ describe('motion and type', () => {
     }
     for (const k of sizes) {
       expect(ar[`${k}--line-height`], `ar lh ${k}`).toBeDefined();
-      expect(px(ar[`${k}--line-height`] as string)).toBeGreaterThanOrEqual(px(LIGHT[`${k}--line-height`] as string));
+      expect(px(ar[`${k}--line-height`] as string)).toBeGreaterThanOrEqual(
+        px(LIGHT[`${k}--line-height`] as string),
+      );
     }
   });
 });

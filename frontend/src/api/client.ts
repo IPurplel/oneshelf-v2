@@ -36,7 +36,8 @@ async function toApiError(response: Response): Promise<ApiError> {
   if (type.includes('json')) {
     try {
       const body = (await response.json()) as Problem;
-      if (body && typeof body.code === 'string') return new ApiError(response.status, body.code, body.detail ?? '', body);
+      if (body && typeof body.code === 'string')
+        return new ApiError(response.status, body.code, body.detail ?? '', body);
     } catch {
       // fall through: unreadable body
     }

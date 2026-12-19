@@ -5,7 +5,8 @@ export const en = {
   'errors.thisSource': 'The source',
   'errors.NETWORK': "Can't reach the server. Check your connection and try again.",
   'errors.VALIDATION_FAILED': 'Some of what you entered is not valid. Check the fields and try again.',
-  'errors.NOT_FOUND': "We couldn't find that. It may have been removed, or it isn't available to this profile.",
+  'errors.NOT_FOUND':
+    "We couldn't find that. It may have been removed, or it isn't available to this profile.",
   'errors.SETUP_REQUIRED': 'OneShelf has not been set up yet. Create the first profile to begin.',
   'errors.SETUP_ALREADY_DONE': 'OneShelf is already set up. Choose a profile instead.',
   'errors.PROFILE_REQUIRED': 'Choose a profile to continue.',
@@ -21,17 +22,21 @@ export const en = {
   'errors.PROGRESS_CONFLICT': 'Your place was saved from another device in the meantime.',
   'errors.UNIT_NOT_READABLE': "This chapter can't be opened here.",
   'errors.SOURCE_DISABLED': '{source} is turned off. The owner can turn it on in Settings.',
-  'errors.ROBOTS_DISALLOWED': "{source} doesn't allow automated access to this, so it's off. Paste a link to the work instead.",
+  'errors.ROBOTS_DISALLOWED':
+    "{source} doesn't allow automated access to this, so it's off. Paste a link to the work instead.",
   'errors.SOURCE_RATE_LIMITED': '{source} asked us to slow down. Retrying in {seconds}s.',
   'errors.SOURCE_UNAVAILABLE': "Couldn't reach {source} right now. The other sources still work.",
-  'errors.CATALOG_BUILDING': 'Preparing the Gutenberg catalogue for the first time, about a minute. Results will appear on their own.',
-  'errors.SOURCE_FAILED': "{source} sent something we couldn't read. The site may have changed; tell the server's owner.",
+  'errors.CATALOG_BUILDING':
+    'Preparing the Gutenberg catalogue for the first time, about a minute. Results will appear on their own.',
+  'errors.SOURCE_FAILED':
+    "{source} sent something we couldn't read. The site may have changed; tell the server's owner.",
   'errors.CONTENT_TOO_LARGE': 'This file is larger than the allowed size.',
   'errors.BOOK_INVALID': "The book file is damaged or password-protected, so it can't be opened here.",
   'errors.NETWORK_NOT_TRUSTED': "This device isn't on the home network, so the server refused it.",
   'errors.HOST_NOT_ALLOWED': "The server doesn't accept this address. Use the address the owner gave you.",
   'errors.ORIGIN_REJECTED': 'The server refused this request. Reload the page and try again.',
-  'errors.INTERNAL': 'The server hit an error (code {id}). Try again; if it keeps happening, tell the server\'s owner.',
+  'errors.INTERNAL':
+    "The server hit an error (code {id}). Try again; if it keeps happening, tell the server's owner.",
 } as const;
 
 export const ar: { [K in keyof typeof en]: string } = {
@@ -55,7 +60,8 @@ export const ar: { [K in keyof typeof en]: string } = {
   'errors.PROGRESS_CONFLICT': 'حُفظ موضعك من جهاز آخر في الأثناء.',
   'errors.UNIT_NOT_READABLE': 'لا يمكن فتح هذا الفصل هنا.',
   'errors.SOURCE_DISABLED': '{source} متوقف. يمكن لصاحب الخادم تشغيله من الإعدادات.',
-  'errors.ROBOTS_DISALLOWED': '{source} لا يسمح بالوصول الآلي إلى هذا، فأوقفناه. الصق رابط العمل بدلًا من ذلك.',
+  'errors.ROBOTS_DISALLOWED':
+    '{source} لا يسمح بالوصول الآلي إلى هذا، فأوقفناه. الصق رابط العمل بدلًا من ذلك.',
   'errors.SOURCE_RATE_LIMITED': 'طلب {source} منّا التمهّل. نعيد المحاولة بعد {seconds} ث.',
   'errors.SOURCE_UNAVAILABLE': 'تعذّر الوصول إلى {source} الآن. المصادر الأخرى تعمل.',
   'errors.CATALOG_BUILDING': 'نجهّز فهرس غوتنبرغ لأول مرة، قرابة دقيقة. ستظهر النتائج وحدها.',

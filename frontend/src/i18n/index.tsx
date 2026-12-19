@@ -1,9 +1,9 @@
-import { type ReactNode, createContext, useContext, useLayoutEffect, useMemo } from 'react';
+import { createContext, type ReactNode, useContext, useLayoutEffect, useMemo } from 'react';
 import type { UiLanguage } from '../api/types';
-import { createTranslator } from './translate';
-import type { Vars } from './translate';
-import { ar, en } from './strings';
 import type { StringKey } from './strings';
+import { ar, en } from './strings';
+import type { Vars } from './translate';
+import { createTranslator } from './translate';
 
 const LANGUAGE_KEY = 'oneshelf.ui_language';
 

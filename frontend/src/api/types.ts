@@ -5,7 +5,8 @@ export type Id = string;
 export type Iso = string;
 export type UiLanguage = 'ar' | 'en';
 export type ProfileColor = 'forest' | 'olive' | 'clay' | 'sky' | 'plum' | 'sand';
-export type ContentType = 'manga' | 'manhwa' | 'manhua' | 'comic' | 'book' | 'novel' | 'paper' | 'other' | 'unknown';
+export type ContentType =
+  'manga' | 'manhwa' | 'manhua' | 'comic' | 'book' | 'novel' | 'paper' | 'other' | 'unknown';
 export type Direction = 'ltr' | 'rtl' | 'vertical';
 export type Capability = 'search' | 'work' | 'catalog' | 'pages' | 'book_file';
 export type UnitType = 'chapter' | 'one_shot' | 'special' | 'other';
@@ -110,8 +111,17 @@ export interface ContentFilter {
 
 export interface ProfileSettings {
   content_languages: string[];
-  reader_pages: { mode: 'vertical' | 'paged'; direction: 'auto' | 'ltr' | 'rtl'; fit: 'width' | 'height' | 'original' };
-  reader_book: { theme: 'light' | 'sepia' | 'dark'; font: 'serif' | 'sans'; font_scale: number; line_height: number };
+  reader_pages: {
+    mode: 'vertical' | 'paged';
+    direction: 'auto' | 'ltr' | 'rtl';
+    fit: 'width' | 'height' | 'original';
+  };
+  reader_book: {
+    theme: 'light' | 'sepia' | 'dark';
+    font: 'serif' | 'sans';
+    font_scale: number;
+    line_height: number;
+  };
   /** Read-only here (set by the owner via E42); rejected in PATCH. */
   content_filter: ContentFilter;
 }
