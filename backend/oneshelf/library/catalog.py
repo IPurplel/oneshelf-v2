@@ -58,8 +58,7 @@ _CONTENT_TYPES = frozenset(
 )
 _RATING_ORDER = {r: i for i, r in enumerate(defaults.CONTENT_RATINGS)}
 # phase-1 LATER 9: of one results page only the first covers are fetched at INTERACTIVE (they are on screen);
-# the rest are PREFETCH so a screen full of covers cannot drain a source's image bucket. (Belongs in defaults.py.)
-_COVERS_INTERACTIVE_FIRST = 6
+# the rest are PREFETCH so a screen full of covers cannot drain a source's image bucket.
 _COVER_RANK_MAX = 4096
 
 
@@ -293,7 +292,7 @@ class CatalogService:
             rank = self._cover_rank.get(cover_id)
         return (
             Priority.PREFETCH
-            if rank is not None and rank >= _COVERS_INTERACTIVE_FIRST
+            if rank is not None and rank >= defaults.COVERS_INTERACTIVE_FIRST
             else Priority.INTERACTIVE
         )
 

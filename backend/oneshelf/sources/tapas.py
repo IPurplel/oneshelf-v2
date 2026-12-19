@@ -49,7 +49,6 @@ _EPISODE_ID = re.compile(r"^[0-9]{1,12}$")
 _NUMBER = re.compile(r"([0-9]+(?:[.][0-9]+)?)")
 _EXP = re.compile(r"exp=(\d+)")
 _LOCK_FLAGS = ("data-is-wait-or-pay", "data-is-wuf", "data-is-wuf-plus", "data-is-charging")
-_TOKEN_MARGIN_S = 30  # a signed image URL is re-read from the episode page this long before it expires
 
 
 def host_classes_from_defaults() -> tuple[HostClass, ...]:
@@ -324,7 +323,7 @@ class TapasAdapter:
         if not signed:
             return False
         m = _EXP.search(signed)
-        return m is not None and int(m.group(1)) > self._now_epoch() + _TOKEN_MARGIN_S
+        return m is not None and int(m.group(1)) > self._now_epoch() + defaults.TAPAS_TOKEN_MARGIN_S
 
     def fetch_page(self, unit_key: str, desc: PageDescriptor, index: int, *, ticket: Ticket) -> FetchedImage:
         eid = self._guard_read(unit_key)
