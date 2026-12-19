@@ -203,3 +203,32 @@ def test_close_fails_queued_jobs_instead_of_hanging() -> None:
         t.join(10)
         assert not t.is_alive()
     assert len(errors) == 3
+
+
+def test_a_worker_is_recycled_before_its_cpu_limit_and_every_page_succeeds() -> None:
+    """Review S1: RLIMIT_CPU covers the whole process lifetime, so a busy worker is replaced after a job once its
+    CPU time passes half the limit (here a tiny threshold stands in for PDF_WORKER_CPU_S / 2)."""
+    p = PoolPdfRenderer(workers=1, recycle_cpu_s=0.01)
+    try:
+        p.info(TEXT)
+        seen = set()
+        for i in range(6):
+            data = p.render(TEXT, i % 3, width_px=defaults.PDF_RENDER_WIDTH, priority=Priority.VIEW)
+            assert check_image(data, max_bytes=10**7).width == defaults.PDF_RENDER_WIDTH
+            end = time.monotonic() + 5
+            while (
+                not p.worker_pids() and time.monotonic() < end
+            ):  # the replacement is spawned just after the reply
+                time.sleep(0.01)
+            seen.update(p.worker_pids())
+        assert len(seen) >= 2  # at least one replacement happened
+    finally:
+        p.close()
+
+
+def test_the_default_recycle_threshold_is_half_the_cpu_limit() -> None:
+    p = PoolPdfRenderer(workers=1)
+    try:
+        assert p.recycle_cpu_s == defaults.PDF_WORKER_CPU_S / 2
+    finally:
+        p.close()

@@ -139,6 +139,10 @@ class _Slot(threading.Thread):
             self._call(job)
             if job.head and job.head.get("exit"):
                 restart = True
+            elif job.head and float(job.head.get("cpu_s") or 0.0) > self.pool.recycle_cpu_s:
+                restart = (
+                    True  # RLIMIT_CPU is for the process lifetime: replace it before it is killed mid-render
+                )
         except _Timeout:
             job.error = PdfError("timeout", f"over {self.pool.page_timeout_s}s")
             restart = True
@@ -178,10 +182,12 @@ class PoolPdfRenderer:
         *,
         workers: int = defaults.PDF_RENDER_WORKERS,
         page_timeout_s: float = defaults.PDF_PAGE_TIMEOUT_S,
+        recycle_cpu_s: float = defaults.PDF_WORKER_CPU_S / 2,
         worker_env: dict[str, str] | None = None,
     ) -> None:
         self.workers = max(1, workers)
         self.page_timeout_s = page_timeout_s
+        self.recycle_cpu_s = recycle_cpu_s
         self.worker_env = {**_WORKER_ENV, **(worker_env or {})}
         self.workdir = tempfile.mkdtemp(prefix="oneshelf-pdf-")
         self.cond = threading.Condition()

@@ -17,6 +17,7 @@ import json
 import os
 import struct
 import sys
+import time
 from typing import IO, Any
 
 MAX_REQUEST_BYTES = 64 * 1024
@@ -273,6 +274,7 @@ def main() -> int:
             return 1
         except Exception as e:  # noqa: BLE001  PDFium/Pillow failures on hostile input
             head, body = {"ok": False, "code": "invalid", "detail": type(e).__name__}, b""
+        head["cpu_s"] = time.process_time()  # the pool recycles this worker before RLIMIT_CPU can kill it
         _write_response(out, head, body)
 
 

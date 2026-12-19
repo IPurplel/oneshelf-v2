@@ -141,6 +141,9 @@ def test_javascript_action_is_not_executed_and_output_is_identical(worker: Worke
         head, body = render(t, "js_form.pdf", 0, 600)
         assert head["ok"] and body == with_js
         head, _ = t.call(op="probe")
+        assert (
+            head.pop("cpu_s") >= 0
+        )  # every response reports the worker's CPU time (the pool recycles on it)
         assert head == {"ok": True, "socket_blocked": True, "subprocess_blocked": True}
     finally:
         t.close()

@@ -143,6 +143,25 @@ def test_encrypted_pdf_is_book_invalid(
     assert r.status_code == 502 and r.json()["code"] == "BOOK_INVALID"
 
 
+@pytest.mark.parametrize("code", ["timeout", "crashed"])
+def test_a_transient_pdf_worker_failure_is_unavailable_not_a_broken_book(
+    signed_in: TestClient,
+    seed: Callable[..., Seeded],
+    pdf_renderer: FakePdfRenderer,
+    code: str,
+) -> None:
+    """Review S1: timeout/crashed are retryable (503 SOURCE_UNAVAILABLE + Retry-After), not BOOK_INVALID."""
+    uid = seed("fake-pdf", "ar").units[0].id
+    url = f"/api/reader/units/{uid}/pages"
+    assert until_ready(signed_in, url)[0] in (200, 202)
+    assert signed_in.app.state.fetcher.wait_idle(10)  # type: ignore[attr-defined]
+    signed_in.app.state.caches.descriptors.evict(f"desc:{uid}:pdf")  # type: ignore[attr-defined]
+    pdf_renderer.fail_next(PdfError(code))  # type: ignore[arg-type]
+    r = signed_in.get(url)
+    assert r.status_code == 503 and r.json()["code"] == "SOURCE_UNAVAILABLE"
+    assert "retry-after" in r.headers
+
+
 def test_a_failed_download_reports_once_then_retries(
     signed_in: TestClient, seed: Callable[..., Seeded], fake: FakeAdapter
 ) -> None:

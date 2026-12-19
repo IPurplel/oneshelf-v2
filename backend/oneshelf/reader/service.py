@@ -176,6 +176,8 @@ def _book_error(err: BaseException | None) -> Exception:
     if isinstance(err, BookInvalid):
         return ApiError(502, "BOOK_INVALID", err.detail)
     if isinstance(err, PdfError):
+        if err.code in ("timeout", "crashed"):  # transient worker trouble: the book itself is fine
+            return SourceError("unavailable", f"PDF {err.code}", retry_after=2.0)
         return ApiError(502, "BOOK_INVALID", f"PDF {err.code}")
     if isinstance(err, Exception):
         return err
