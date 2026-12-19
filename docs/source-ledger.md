@@ -1,7 +1,8 @@
 # Source ledger
 
 One ledger file per source in `docs/source-ledger/<source>.md`, written by the package that implements the
-source (P2a: mangadex, gutenberg; P2b: 3asq, noorbook) and updated by P6 with the live bench numbers. A source
+source (P2a: mangadex, gutenberg; P2b: 3asq, noorbook; phase 2: P2-1 webtoon, P2-2 tapas, P2-3 safahat, P2-4 arxiv,
+P2-5 standardebooks — drafts by the phase-2 lead) and updated by P6 with the live bench numbers. A source
 is not "done" until its ledger exists with the sections below filled in. This index is kept current by the
 same package. CLAUDE.md "Sources and network" is the rulebook the ledgers record evidence for.
 
@@ -13,6 +14,11 @@ same package. CLAUDE.md "Sources and network" is the rulebook the ledgers record
 | Project Gutenberg | `source-ledger/gutenberg.md` | partial: `/ebooks/search` disallowed, everything we use allowed | 2026-12-19 |
 | 3asq (العاشق) | `source-ledger/3asq.md` | not yet verified (checklist in ledger section 8) | not yet verified |
 | Noor Book (نور بوك) | `source-ledger/noorbook.md` | not yet verified (checklist in ledger section 8) | not yet verified |
+| WEBTOON | `source-ledger/webtoon.md` | partial (cloud reading): search disallowed; work, episode API and viewer allowed for `*`; image CDN not verified; terms restrict scraping (O-11) | 2026-12-19 (cloud, WebFetch; exact file pending V-1) |
+| Tapas | `source-ledger/tapas.md` | partial (cloud reading): `/search` and `/mature` disallowed; series info, episode list and episodes allowed; CDN not verified; terms restrict automated readers (O-12) | 2026-12-19 (cloud, WebFetch; exact file pending V-2) |
+| Safahat (صفحات, Hindawi) | `source-ledger/safahat.md` | allowed for search and book pages (cloud reading); `downloads.hindawi.org` not verified (V-3, O-13) | 2026-12-19 (cloud, WebFetch) |
+| arXiv | `source-ledger/arxiv.md` | partial: `arxiv.org` allows `/abs` and `/pdf` (Crawl-delay 15), disallows `/api` and `/search`; `export.arxiv.org` not verified (V-4, O-15) | 2026-09-25 (WebFetch stored copy of arxiv.org) |
+| Standard Ebooks | `source-ledger/standardebooks.md` | allowed for `*` (only `/honeypot` disallowed); OPDS feeds are members-only by policy, not by robots (O-14) | 2026-12-19 (cloud, WebFetch) |
 
 "Robots verdict" is one of: `allowed` (every path we use), `partial` (some capability absent, listed in the
 ledger), `blocked` (the source cannot be used). "Verified on" is the date the ledger's robots section was

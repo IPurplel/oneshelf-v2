@@ -1,0 +1,73 @@
+# Safahat (صفحات, Hindawi Foundation) ledger
+
+Status: **draft (phase-2 lead, 2026-12-19). Not implemented.** Robots, FAQ and one book page read from the
+cloud with WebFetch (summaries and short quotes). P2-3 step 0 (V-3) re-fetches on the home server.
+Owner decision **O-13** (book file) depends on V-3.
+
+## 1. Identity and hosts
+- Source id `safahat` (v1 id `oneshelf.hindawi`), module `backend/oneshelf/sources/safahat.py`, homepage
+  `https://www.safahat.org/`. Operator: Hindawi Foundation (a UK charity). `www.hindawi.org` redirects to
+  `www.safahat.org` (`/robots.txt` answered `302 Found` → safahat, 2026-12-19; v1 recorded the same move).
+  Unrated source (O-8). Content type `book`, language `ar`.
+- Hosts (`defaults.SAFAHAT_HOSTS`): `www.safahat.org` (search, book pages), `downloads.hindawi.org` (covers
+  under `/covers/`, book files under `/books/`).
+
+| class | matches | budget |
+|---|---|---|
+| `site` | `www.safahat.org` | 0.5 req/s, burst 2, concurrency 2 (v1: 30/min) |
+| `covers` | `downloads.hindawi.org` path `/covers/` | 2 req/s, burst 4, concurrency 2 |
+| `files` | `downloads.hindawi.org` path `/books/` | 1 req / 5 s, burst 1, concurrency 1 |
+
+## 2. robots.txt per path
+`https://www.safahat.org/robots.txt` (WebFetch, 2026-12-19): two `User-agent: *` groups — `Allow: /`, and
+`Allow: /`, `Disallow: /kalimat/`, `/safahat/`, `/akhbar/`, `/blogs/`, `/news/`, `/press/`; a Cloudflare block
+fully disallowing AI-training crawlers (GPTBot, ClaudeBot, CCBot, Google-Extended, Bytespider, …);
+`Content-Signal: search=yes,ai-train=no,use=reference`; `Sitemap:https://www.safahat.org/sitemap.xml`; no
+Crawl-delay. OneShelf is a personal reader, not a training crawler; it matches `*`.
+`https://downloads.hindawi.org/robots.txt`: **not fetched** (client error from the cloud).
+
+| path pattern we request | capability | verdict |
+|---|---|---|
+| `/search/keyword/{q}/` | search | allowed (cloud) |
+| `/books/{id}/` | work, catalog | allowed (cloud) |
+| `downloads.hindawi.org/covers/304x406/{id}.jpg` | covers | not verified |
+| `downloads.hindawi.org/books/{id}.epub` | book_file | not verified |
+
+## 3. Limits and budgets
+No published rate limit. v1 used 30/min, concurrency 1. One book = one page request + one file download.
+
+## 4. Required headers
+`Accept: text/html` for pages; nothing else. Never a browser UA, `Cookie`, `Sec-*`.
+
+## 5. Terms, licence, and the sign-in prompt (O-13)
+- FAQ `https://www.safahat.org/faqs/` (WebFetch 2026-12-19): "مصرحٌ لكم بشكلٍ قانوني تحميلُ جميع كتب المؤسسة
+  مجانًا" (you are legally permitted to download all the foundation's books for free); printing for personal
+  reading only; selling or republishing books whose rights Hindawi holds is prohibited; public-domain
+  translations are CC BY 4.0. Nothing about apps or automated tools.
+- Book page `https://www.safahat.org/books/13808161/` (WebFetch 2026-12-19): plain links
+  `https://downloads.hindawi.org/books/13808161.epub`, `.pdf`, `.kfx`; og:image
+  `https://downloads.hindawi.org/covers/304x406/13808161.jpg` (JPEG; an SVG cover is also listed and is never
+  used — SVG fails `core.imagecheck`). **New since v1:** the page says "قم بتسجيل الدخول ليبدأ التحميل" (sign in
+  to start the download). v1's fixture (2026-09) had no such text.
+- Decision rule (plan §2 O-13): OneShelf never signs in. If a cookie-less GET of the `.epub` link returns the
+  EPUB (`PK` magic), the owner decides whether to read it in OneShelf (recommended yes, on the FAQ's terms);
+  otherwise the unit is `external` ("open on Safahat"). OneShelf uses EPUB only (PDF and KFX ignored).
+- The `https://v2.hindawi.org/en/terms` page describes Hindawi's organisational services (Booktime etc.), not
+  Safahat's public library; not applied here.
+
+## 6. Capabilities verified
+Nothing in v2 yet. v1 (2026-09-20, live): five search results with authors, work (title, author, synopsis,
+cover), both EPUB and PDF links, a 2.3 MB EPUB opened.
+
+## 6a. Fixture provenance (planned)
+`backend/tests/fixtures/sources/safahat/`: `search.html`, `book.html` copied from
+`OneShelf-Adapters/adapters/official/oneshelf.hindawi/tests/fixtures/` (book 24716913, 2026-09); a current book
+page with the sign-in text, a small EPUB fixture and robots files added by P2-3 with dates.
+
+## 7. Live bench numbers
+P2-8: S-8 (download time + first spine item), S-9 search.
+
+## 8. Open items
+- **O-13** (owner, after V-3). **O-8** (owner).
+- **V-3** (P2-3 step 0): `downloads.hindawi.org/robots.txt`; cookie-less GET of one `.epub`; search URL form and
+  pager; the cover URL pattern.
