@@ -100,10 +100,17 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(StarletteHTTPException)
     async def _http(_: Request, exc: StarletteHTTPException) -> JSONResponse:
-        # 404 and 405 (no such operation) both read as "not found" to the SPA; no other codes are produced here
-        return problem_response(
-            exc.status_code, "NOT_FOUND", "not found", headers=getattr(exc, "headers", None)
+        # 404/405 (no such operation) read as "not found"; a malformed request is a validation failure; anything
+        # else is an internal fault. Never the raw text of the exception.
+        code = (
+            "NOT_FOUND"
+            if exc.status_code in (404, 405)
+            else "VALIDATION_FAILED"
+            if exc.status_code == 400
+            else "INTERNAL"
         )
+        detail = {"NOT_FOUND": "not found", "VALIDATION_FAILED": "bad request"}.get(code, "internal error")
+        return problem_response(exc.status_code, code, detail, headers=getattr(exc, "headers", None))
 
     @app.exception_handler(Exception)
     async def _any(request: Request, exc: Exception) -> JSONResponse:

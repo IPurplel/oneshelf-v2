@@ -113,3 +113,25 @@ def test_uncaught_exception_is_internal_without_traceback(caplog: pytest.LogCapt
     assert "traceback" not in r.text.lower() and "secret" not in r.text and "x.py" not in r.text
     correlation = r.json()["detail"]
     assert correlation and correlation in caplog.text  # id returned == id logged
+
+
+def test_405_is_not_found_and_keeps_allow_header() -> None:
+    r = make_client().post("/api/api-error")
+    assert r.status_code == 405 and r.json()["code"] == "NOT_FOUND" and "allow" in r.headers
+
+
+@pytest.mark.parametrize(
+    ("status", "code"), [(400, "VALIDATION_FAILED"), (401, "INTERNAL"), (418, "INTERNAL")]
+)
+def test_other_http_exceptions_map_to_stable_codes(status: int, code: str) -> None:
+    from starlette.exceptions import HTTPException
+
+    app = FastAPI()
+    install_error_handlers(app)
+
+    @app.get("/api/x")
+    def x() -> None:
+        raise HTTPException(status, "raw server text")
+
+    r = TestClient(app).get("/api/x")
+    assert r.status_code == status and r.json()["code"] == code and "raw server text" not in r.text
