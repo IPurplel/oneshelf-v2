@@ -123,3 +123,21 @@ def test_disallowed_url_never_requested_and_post_refused(tmp_path: Path) -> None
     with pytest.raises(SourceError):
         r.http.get_json("https://api.mangadex.org/ajax/x", priority=Priority.INTERACTIVE)
     assert r.paths() == []  # only robots.txt itself was fetched
+
+
+def test_crawl_delay_spaces_real_requests_ten_seconds_apart(tmp_path: Path) -> None:
+    """End to end on the fake clock: robots says Crawl-delay 10, so two GETs through SourceHttp are 10 s apart."""
+    r = Rig(
+        tmp_path,
+        routes(
+            {
+                "/robots.txt": robots_ok("User-agent: *\nCrawl-delay: 10\n"),
+                "/x": httpx.Response(200, text="ok"),
+            }
+        ),
+        hosts=("api.mangadex.org",),
+    )
+    r.http.get_text("https://api.mangadex.org/x", priority=T, accept="text/plain")
+    first = r.clock.t
+    r.http.get_text("https://api.mangadex.org/x", priority=T, accept="text/plain")
+    assert r.clock.t - first >= 10.0 - 1e-6

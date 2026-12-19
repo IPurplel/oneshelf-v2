@@ -9,8 +9,8 @@ same package. CLAUDE.md "Sources and network" is the rulebook the ledgers record
 
 | Source | Ledger file | Robots verdict | Verified on |
 |---|---|---|---|
-| MangaDex | `source-ledger/mangadex.md` | not yet verified | not yet verified |
-| Project Gutenberg | `source-ledger/gutenberg.md` | not yet verified | not yet verified |
+| MangaDex | `source-ledger/mangadex.md` | not yet verified (O-5) | not yet verified |
+| Project Gutenberg | `source-ledger/gutenberg.md` | partial: `/ebooks/search` disallowed, everything we use allowed | 2026-12-19 |
 | 3asq (العاشق) | `source-ledger/3asq.md` | not yet verified | not yet verified |
 | Noor Book (نور بوك) | `source-ledger/noorbook.md` | not yet verified | not yet verified |
 
