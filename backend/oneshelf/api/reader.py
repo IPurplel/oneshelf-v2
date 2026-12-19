@@ -108,7 +108,7 @@ def reader_spine(
         headers={
             "X-Content-Type-Options": "nosniff",
             "Content-Security-Policy": (
-                "sandbox allow-same-origin; default-src 'none'; img-src 'self'; "
+                "sandbox allow-same-origin; default-src 'none'; img-src 'self'; font-src 'self'; "
                 "style-src 'unsafe-inline'; frame-ancestors 'self'"
             ),
             "X-Frame-Options": "SAMEORIGIN",

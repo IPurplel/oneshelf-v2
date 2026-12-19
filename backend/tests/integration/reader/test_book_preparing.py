@@ -57,6 +57,9 @@ def test_epub_spine_resources_and_neighbour_prefetch(
         r.headers["x-frame-options"] == "SAMEORIGIN"
         and "sandbox allow-same-origin" in r.headers["content-security-policy"]
     )
+    csp = r.headers["content-security-policy"]
+    assert "font-src 'self'" in csp and "img-src 'self'" in csp and "default-src 'none'" in csp
+    assert "script-src" not in csp and "connect-src" not in csp  # fonts only: still no script, no network
     assert 'src="/api/reader/units/' in r.text and "<script" not in r.text
     img = signed_in.get(r.text.split('src="')[1].split('"')[0])
     assert img.status_code == 200 and img.headers["content-type"] == "image/png"
