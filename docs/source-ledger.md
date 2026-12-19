@@ -25,6 +25,40 @@ Phase-2 owner decisions (2026-12-19, delegated to the lead, provisional, the own
 it (O-13); Standard Ebooks = public website, no credentials (O-14); arXiv paste-only if `export.arxiv.org` robots
 disallows `/api` (O-15). The five phase-2 adapters are stubs (`unavailable / not implemented`) until P2-1…P2-5 land.
 
+## Phase-2 home-server session (V-1 … V-6; run on the LAN server, the cloud cannot reach the hosts)
+
+One sitting, in this order. Each step names the ledger section that receives the output. Never raise a budget to pass a
+target; a miss is measured (`Server-Timing`, `iostat -x`) and recorded. Owner PIN comes from the terminal or
+`ONESHELF_BENCH_PIN`, never from a file. Full command list with the Arabic explanation: README section 8.
+
+| Step | Check | Command (from `backend/`, `ONESHELF_LIVE=1`) | Receives output | Flag decision |
+|---|---|---|---|---|
+| V-1 | WEBTOON robots (www, m., image hosts), lock field, URL form, age gate | `uv run pytest -m live tests/live/test_live_webtoon.py -s` | webtoon.md 2, 5, 6c | none (level stays the owner's O-11 choice) |
+| V-2 | Tapas robots, CDN hosts, four lock flags, mature | `uv run pytest -m live tests/live/test_live_tapas.py -s` | tapas.md 2, 7a | new image host -> lead adds to `TAPAS_HOSTS` |
+| V-3 | `downloads.hindawi.org` robots; cookie-less EPUB GET | `test_live_safahat.py`, then `ONESHELF_SAFAHAT_EPUB=1` once | safahat.md 2, 6c | body starts `PK` -> `SAFAHAT_BOOK_FILES_ENABLED = True`; else stay `False` |
+| V-4 | `export.arxiv.org` + `arxiv.org` robots; one API query; one PDF | `test_live_arxiv.py` | arxiv.md 8 | `/api` disallowed -> `ARXIV_REDUCED = True`; else stay `False` |
+| V-5 | Standard Ebooks paging, EPUB link, cookie-less GET returns `PK` | `test_live_standardebooks.py` | standardebooks.md 6b | none (absent `book_file` = external units) |
+| V-6 | 3asq latest path allowed by robots (with O-9) | `test_live_arabic_sources.py` | 3asq.md (latest) | row hides itself if disallowed |
+| phase-1 leftovers | O-4/O-5 MangaDex, O-6 Gutenberg, O-7/O-10 Noor Book, O-9 3asq | README section 7 | each ledger | as recorded there |
+
+Then the bench (S-1b only after the owner sets `access=read`; safahat only after V-3):
+
+```sh
+python scripts/bench_open.py --base http://server:8420 --source tapas --url https://tapas.io/series/534/info
+python scripts/bench_open.py --base http://server:8420 --source standardebooks      # then --cached, --cached --cold-ram
+python scripts/bench_open.py --base http://server:8420 --source safahat
+python scripts/bench_open.py --base http://server:8420 --source arxiv
+python scripts/bench_open.py --base http://server:8420 --source arxiv --search-timing --search-query transformer --search-query diffusion
+python scripts/bench_open.py --base http://server:8420 --source standardebooks --search-timing --search-query sherlock
+```
+
+Flags are constants in `backend/oneshelf/settings/defaults.py`; flipping one is a reviewed change plus an image rebuild.
+After the session: fill the "Verified on" column above, section 7 of each ledger, and tick ROADMAP phase 2.
+
+Offline status (2026-12-19, P2-8): every source has fixture tests and a ledger; the offline S-2/S-3/S-6/S-7/S-8/S-9-repeat
+numbers are in each ledger section 7 (`tests/integration/test_phase2_speed.py`); every live number and verdict marked
+"pending" in the index is still owed by this session.
+
 "Robots verdict" is one of: `allowed` (every path we use), `partial` (some capability absent, listed in the
 ledger), `blocked` (the source cannot be used). "Verified on" is the date the ledger's robots section was
 fetched, in ISO form; a ledger older than the robots TTL policy of the owner is re-verified by P6.

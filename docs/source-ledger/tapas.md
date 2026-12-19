@@ -96,7 +96,14 @@ when the cached signed URL is within 30 s of expiry or absent. Image fetches sen
   `robots-disallow-episodes.txt`: synthetic.
 
 ## 7. Live bench numbers
-P2-8: S-1b (only at access `read`), episode-list timings.
+Offline (MockTransport, fake clock, real governed stack; the network is free, so these are OUR overhead), `tests/integration/test_phase2_speed.py`, run with `-s`, 2026-12-19, 20 runs, p95:
+- S-2 (RAM) E29+E30+E31 at `read`, adapter offline after warming: ~15-19 ms (target 150 ms); no upstream request, no disk read.
+- S-6 (disk tier, RAM disabled): ~15-19 ms (target 400 ms); no upstream request.
+- S-1b local half: cold first page ~30 ms of the 2.5 s budget; the episode HTML is fetched exactly once.
+
+Home server (live): **not run yet** (the cloud environment cannot reach the host). Run the commands in `docs/source-ledger.md` "Phase-2 home-server session" and paste median/p95 here.
+Command: `scripts/bench_open.py --source tapas --url https://tapas.io/series/534/info` (S-1b <= 2.5 s median; only at `read`).
+Episode-list timings (P2-2) go here too.
 
 ## 7a. Home-server checklist (V-2, run by the lead/owner on the LAN)
 1. `curl -A OneShelf https://tapas.io/robots.txt` and `https://us-a.tapas.io/robots.txt`: store both exact files;
