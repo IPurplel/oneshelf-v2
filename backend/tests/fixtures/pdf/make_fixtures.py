@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import hashlib
 import sys
-import zlib
 from io import BytesIO
 from pathlib import Path
 
@@ -71,7 +70,7 @@ class Pdf:
 
 
 def text_content(lines: list[str], size: int = 24) -> bytes:
-    body = "BT /F1 %d Tf 40 %d Td 30 TL\n" % (size, 700)
+    body = f"BT /F1 {size} Tf 40 700 Td 30 TL\n"
     body += "".join(f"({s}) Tj T*\n" for s in lines) + "ET\n"
     return body.encode()
 
@@ -117,6 +116,10 @@ def plain(n: int = 3) -> Pdf:
 _PAD = bytes.fromhex("28BF4E5E4E758A4164004E56FFFA01082E2E00B6D0683E802F0CA9FE6453697A")
 
 
+def _md5(data: bytes) -> hashlib._Hash:
+    return hashlib.md5(data, usedforsecurity=False)  # the PDF standard security handler mandates MD5
+
+
 def _rc4(key: bytes, data: bytes) -> bytes:
     s = list(range(256))
     j = 0
@@ -138,16 +141,14 @@ def encrypted() -> bytes:
     p = -4 & 0xFFFFFFFF
     upw = (b"user-password" + _PAD)[:32]
     opw = (b"owner-password" + _PAD)[:32]
-    owner = _rc4(hashlib.md5(opw).digest()[:5], upw)
-    key = hashlib.md5(upw + owner + p.to_bytes(4, "little") + docid).digest()[:5]
+    owner = _rc4(_md5(opw).digest()[:5], upw)
+    key = _md5(upw + owner + p.to_bytes(4, "little") + docid).digest()[:5]
     user = _rc4(key, _PAD)
     pdf = Pdf()
-    content = _rc4(
-        hashlib.md5(key + (4).to_bytes(3, "little") + b"\0\0").digest()[:10], text_content(["secret"])
-    )
+    content = _rc4(_md5(key + (4).to_bytes(3, "little") + b"\0\0").digest()[:10], text_content(["secret"]))
     c = pdf.stream(content)  # object 1
     assert c == 1
-    pdf.add(f"<< /Type /Page /Parent PAGES 0 R /MediaBox [0 0 612 792] /Contents 1 0 R /Resources << >> >>")
+    pdf.add("<< /Type /Page /Parent PAGES 0 R /MediaBox [0 0 612 792] /Contents 1 0 R /Resources << >> >>")
     pdf.pages.append(2)
     enc = pdf.add(
         f"<< /Filter /Standard /V 1 /R 2 /O <{owner.hex()}> /U <{user.hex()}> /P {p - (1 << 32)} >>"
@@ -168,7 +169,7 @@ def js_and_form(with_js: bool) -> bytes:
         text_content(["form page"]),
         extra=f"/Annots [{w} 0 R]" + (f" /AA << /O {js} >>" if with_js else ""),
     )
-    pdf.catalog_extra = "/AcroForm << /Fields [%d 0 R] >>" % w
+    pdf.catalog_extra = f"/AcroForm << /Fields [{w} 0 R] >>"
     if with_js:
         pdf.catalog_extra += f" /OpenAction {js} /Names << /JavaScript << /Names [(a) {js}] >> >>"
     return pdf.build()

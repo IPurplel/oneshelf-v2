@@ -88,7 +88,7 @@ def _block_side_effects() -> None:
         raise PermissionError("blocked in the PDF worker")
 
     socket.socket = deny  # type: ignore[misc,assignment]
-    socket.create_connection = deny  # type: ignore[assignment]
+    socket.create_connection = deny
     subprocess.Popen = deny  # type: ignore[misc,assignment]
     _os.system = deny
     _os.popen = deny
