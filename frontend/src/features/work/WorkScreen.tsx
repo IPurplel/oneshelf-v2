@@ -241,7 +241,9 @@ export default function WorkScreen() {
         <div className="flex min-w-0 flex-col gap-6">
           {description ? (
             <div className="flex max-w-prose flex-col items-start gap-1">
-              <p className={cx('text-body', expanded ? '' : 'line-clamp-4')}>{description}</p>
+              <p dir="auto" className={cx('text-body', expanded ? '' : 'line-clamp-4')}>
+                {description}
+              </p>
               {description.length > 180 ? (
                 <Button
                   variant="quiet"

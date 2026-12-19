@@ -61,6 +61,14 @@ const mount = (language: 'ar' | 'en' = 'en', route = '/works/w-op') =>
   });
 
 describe('WorkScreen', () => {
+  it('lays an Arabic description out right-to-left even in the English UI (dir=auto)', async () => {
+    const text = 'قصة قرصان يبحث عن الكنز العظيم.';
+    api({ work: workDetail({ description: text }) });
+    mount('en');
+    const paragraph = await screen.findByText(text);
+    expect(paragraph).toHaveAttribute('dir', 'auto');
+  });
+
   it('shows the header, the source line and the chapters as a table of contents', async () => {
     api();
     mount('en');
