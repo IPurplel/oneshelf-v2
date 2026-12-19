@@ -1,12 +1,25 @@
-import { Check, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Download,
+  ExternalLink,
+  HardDrive,
+  Pause,
+  Unplug,
+} from 'lucide-react';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import type { Unit, WorkProgress } from '../../api/types';
 import { Button } from '../../components/Button';
+import { IconButton } from '../../components/IconButton';
 import { ProgressLine } from '../../components/ProgressLine';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
+import { jobFraction } from '../downloads/hooks';
 import { ItemMenu } from '../shelf/ItemMenu';
+import { isDownloadable, type WorkDownloads } from './downloads';
 import type { UploadRow } from './uploads';
 
 const ROW = 56; // px, = h-14: fixed so the list can be windowed
@@ -46,9 +59,17 @@ interface Props {
   rows: UploadRow[];
   progress: WorkProgress | undefined;
   onMark: (unit: Unit, read: boolean) => void;
+  /** phase 3: download state and actions per row; absent when the work page has none */
+  downloads?: {
+    state: WorkDownloads;
+    /** the unit whose E47 request is in flight */
+    pending: string | null;
+    onDownload: (unit: Unit) => void;
+    onDelete: (unit: Unit) => void;
+  };
 }
 
-export function ChapterList({ rows, progress, onMark }: Props) {
+export function ChapterList({ rows, progress, onMark, downloads }: Props) {
   const { t, tn, formatDate } = useT();
   const listRef = useRef<HTMLUListElement>(null);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
@@ -75,6 +96,9 @@ export function ChapterList({ rows, progress, onMark }: Props) {
     const text = label(u);
     const external = u.availability === 'external' && u.external_url;
     const readable = !u.missing && u.availability !== 'unavailable' && !external;
+    const job = downloads?.state.jobsByUnit.get(u.id);
+    const canDownload = downloads ? isDownloadable(u, downloads.state, downloads.state.jobsByUnit) : false;
+    const canDelete = Boolean(downloads?.state.isOwner) && u.local !== 'none' && !u.missing;
     const body = (
       <>
         {nested ? null : (
@@ -92,15 +116,39 @@ export function ChapterList({ rows, progress, onMark }: Props) {
               <span className="text-text-muted"> · {t('work.volume', { n: u.volume })}</span>
             ) : null}
           </span>
-          <span className="truncate text-caption text-text-muted">
-            {u.missing ? (
-              t('work.unit.missing')
-            ) : external ? (
-              t('work.unit.external')
-            ) : u.availability === 'unavailable' ? (
-              t('work.unit.unavailable')
-            ) : u.groups.length > 0 ? (
-              <bdi dir="auto">{u.groups.join(' · ')}</bdi>
+          <span className="flex min-w-0 items-center gap-2 text-caption text-text-muted">
+            <span className="min-w-0 truncate">
+              {u.missing ? (
+                t('work.unit.missing')
+              ) : external ? (
+                t('work.unit.external')
+              ) : u.availability === 'unavailable' ? (
+                t('work.unit.unavailable')
+              ) : u.groups.length > 0 ? (
+                <bdi dir="auto">{u.groups.join(' · ')}</bdi>
+              ) : null}
+            </span>
+            {job || u.local !== 'none' ? (
+              <span className="inline-flex shrink-0 items-center gap-1">
+                {job ? (
+                  job.state === 'queued' ? (
+                    <Clock aria-hidden="true" size={14} strokeWidth={1.75} />
+                  ) : job.state === 'waiting' ? (
+                    <Pause aria-hidden="true" size={14} strokeWidth={1.75} />
+                  ) : (
+                    <Download aria-hidden="true" size={14} strokeWidth={1.75} />
+                  )
+                ) : u.local === 'ready' ? (
+                  <HardDrive aria-hidden="true" size={14} strokeWidth={1.75} />
+                ) : (
+                  <Unplug aria-hidden="true" size={14} strokeWidth={1.75} />
+                )}
+                {job
+                  ? t(`downloads.state.${job.state}` as 'downloads.state.queued')
+                  : u.local === 'ready'
+                    ? t('work.local.ready')
+                    : t('work.local.unavailable')}
+              </span>
             ) : null}
           </span>
         </span>
@@ -143,19 +191,54 @@ export function ChapterList({ rows, progress, onMark }: Props) {
         ) : (
           <div className={rowClass}>{body}</div>
         )}
-        {readable ? (
+        {downloads && !canDownload && readable ? (
+          <span aria-hidden="true" className="size-11 shrink-0" />
+        ) : null}
+        {canDownload && downloads ? (
+          <IconButton
+            label={
+              u.number
+                ? t('work.download.unit', { n: u.number })
+                : t('work.download.unitNamed', { title: text })
+            }
+            icon={Download}
+            disabled={downloads.pending === u.id}
+            onClick={() => downloads.onDownload(u)}
+          />
+        ) : null}
+        {readable || canDelete ? (
           <ItemMenu
             label={t('work.unit.menu', { title: text })}
             actions={[
-              {
-                key: 'mark',
-                label: t(state === 'read' ? 'work.unit.markUnread' : 'work.unit.markRead'),
-                onSelect: () => onMark(u, state !== 'read'),
-              },
+              ...(readable
+                ? [
+                    {
+                      key: 'mark',
+                      label: t(state === 'read' ? 'work.unit.markUnread' : 'work.unit.markRead'),
+                      onSelect: () => onMark(u, state !== 'read'),
+                    },
+                  ]
+                : []),
+              ...(canDelete && downloads
+                ? [
+                    {
+                      key: 'delete',
+                      label: t('work.delete.file'),
+                      danger: true,
+                      onSelect: () => downloads.onDelete(u),
+                    },
+                  ]
+                : []),
             ]}
           />
         ) : null}
-        {state === 'partial' && fraction !== null ? (
+        {job?.state === 'running' ? (
+          <ProgressLine
+            value={jobFraction(job)}
+            label={t('downloads.progress.label')}
+            className="absolute inset-x-0 bottom-0"
+          />
+        ) : state === 'partial' && fraction !== null ? (
           <ProgressLine
             value={fraction}
             label={t('work.unit.partial')}

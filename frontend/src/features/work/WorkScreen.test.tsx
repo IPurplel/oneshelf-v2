@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { Unit, UnitList, WorkProgress } from '../../api/types';
 import { member, mockApi, owner, problem, renderWithProviders, sessionFor } from '../../test';
 import { axeViolations } from '../../test/axe';
+import { job } from '../downloads/jobFixtures';
 import { sources, track, unit, workDetail } from '../shelf/testdata';
 import { accessChangedKey } from './hooks';
 import { resetWarmed } from './prefetch';
@@ -632,5 +633,202 @@ describe('WorkScreen', () => {
         vi.useRealTimers();
       }
     });
+  });
+});
+
+describe('WorkScreen downloads (phase 3)', () => {
+  const withPolicy = (downloads: 'allowed' | 'off' | 'never') =>
+    sources.map((x) => (x.id === '3asq' ? { ...x, downloads } : x));
+  const jobs = (list: unknown[] = []) => ({
+    method: 'GET' as const,
+    path: '/api/files/jobs',
+    body: { jobs: list, paused: false },
+  });
+  function setup(
+    opts: {
+      policy?: 'allowed' | 'off' | 'never';
+      units?: Unit[];
+      jobList?: unknown[];
+      extra?: object[];
+      localUnits?: number;
+    } = {},
+  ) {
+    const a = mockApi([
+      {
+        method: 'GET',
+        path: '/api/works/w-op',
+        body: workDetail({ tracks: [track({ local_units: opts.localUnits ?? 0 })] }),
+      },
+      { method: 'GET', path: '/api/tracks/t-op/units', body: unitList(opts.units ?? chapters) },
+      { method: 'GET', path: '/api/progress/works/w-op', body: wp() },
+      { method: 'GET', path: '/api/shelf/w-op', body: { entry: null } },
+      { method: 'GET', path: '/api/sources', body: { items: withPolicy(opts.policy ?? 'allowed') } },
+      { method: 'GET', path: '/api/me/settings', body: settings },
+      { method: 'GET', path: /\/api\/reader\/units\/.+/, body: { unit: {} } },
+      jobs(opts.jobList),
+      ...((opts.extra ?? []) as never[]),
+    ]);
+    return a;
+  }
+  const mountAs = (who: typeof owner, language: 'ar' | 'en' = 'en') =>
+    renderWithProviders(<WorkScreen />, {
+      route: '/works/w-op',
+      path: '/works/:workId',
+      language,
+      session: sessionFor(who),
+      routes: [{ path: '/downloads', element: <p>downloads reached</p> }],
+    });
+
+  it('download button calls E47 with the unit', async () => {
+    const a = setup({
+      extra: [
+        {
+          method: 'POST',
+          path: '/api/files/downloads',
+          body: { created: [job({ unit_id: 'u-op-2' })], skipped: [] },
+        },
+      ],
+    });
+    mountAs(member);
+    await userEvent.click(await screen.findByRole('button', { name: 'Download chapter 2' }));
+    await vi.waitFor(() => {
+      const post = a.calls.find((c) => c.method === 'POST' && c.path === '/api/files/downloads');
+      expect(post?.body).toEqual({ unit_ids: ['u-op-2'] });
+    });
+  });
+
+  it('Download all and Download unread send the track and the scope', async () => {
+    const a = setup({
+      extra: [
+        {
+          method: 'POST',
+          path: '/api/files/downloads',
+          body: { created: [], skipped: [{ unit_id: 'u-op-1', reason: 'already_local' }] },
+        },
+      ],
+    });
+    mountAs(member);
+    await userEvent.click(await screen.findByRole('button', { name: 'Download all' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Download unread' }));
+    await vi.waitFor(() => {
+      const bodies = a.calls
+        .filter((c) => c.method === 'POST' && c.path === '/api/files/downloads')
+        .map((c) => c.body);
+      expect(bodies).toEqual([
+        { track_id: 't-op', scope: 'all' },
+        { track_id: 't-op', scope: 'unread' },
+      ]);
+    });
+  });
+
+  it('a refused request shows the translated reason inline', async () => {
+    setup({
+      extra: [
+        { method: 'POST', path: '/api/files/downloads', status: 409, body: problem('NOT_DOWNLOADABLE', 409) },
+      ],
+    });
+    mountAs(member);
+    await userEvent.click(await screen.findByRole('button', { name: 'Download chapter 1' }));
+    expect(await screen.findByText("This can't be saved to the server.")).toBeInTheDocument();
+  });
+
+  it('a queued job shows Waiting and a running job a determinate progress line', async () => {
+    setup({
+      jobList: [
+        job({ id: 'j1', unit_id: 'u-op-1', state: 'queued' }),
+        job({ id: 'j2', unit_id: 'u-op-2', state: 'running', pages_done: 5, pages_total: 10 }),
+      ],
+    });
+    mountAs(member);
+    const two = (await screen.findByRole('link', { name: /Chapter 2/ })).closest('li') as HTMLElement;
+    await vi.waitFor(() =>
+      expect(within(two).getByRole('progressbar', { name: 'Saving progress' })).toHaveAttribute(
+        'aria-valuenow',
+        '50',
+      ),
+    );
+    const one = screen.getByRole('link', { name: /Chapter 1/ }).closest('li') as HTMLElement;
+    expect(within(one).getByText('Waiting')).toBeInTheDocument();
+    expect(within(one).queryByRole('button', { name: /Download chapter 1/ })).not.toBeInTheDocument();
+  });
+
+  it('local units show On the server and no download button; an away disk says so', async () => {
+    setup({
+      units: [unit(1, { local: 'ready' }), unit(2, { local: 'unavailable' }), unit(3)],
+      localUnits: 2,
+    });
+    mountAs(member);
+    const one = (await screen.findByRole('link', { name: /Chapter 1/ })).closest('li') as HTMLElement;
+    expect(within(one).getByText('On the server')).toBeInTheDocument();
+    expect(within(one).queryByRole('button', { name: /Download/ })).not.toBeInTheDocument();
+    const two = screen.getByRole('link', { name: /Chapter 2/ }).closest('li') as HTMLElement;
+    expect(within(two).getByText('Disk not connected')).toBeInTheDocument();
+    expect(screen.getByText('2 of 3 chapters are on the server')).toBeInTheDocument();
+  });
+
+  it('a never-source shows the line and no download buttons', async () => {
+    setup({ policy: 'never' });
+    mountAs(member);
+    expect(await screen.findByText('This source does not allow permanent copies')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Download/ })).not.toBeInTheDocument();
+  });
+
+  it('an off-source shows nothing about downloads and asks for no job list', async () => {
+    const a = setup({ policy: 'off' });
+    mountAs(member);
+    await screen.findByRole('link', { name: /Chapter 3/ });
+    expect(screen.queryByRole('button', { name: /Download/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/permanent copies/)).not.toBeInTheDocument();
+    expect(a.calls.some((c) => c.path === '/api/files/jobs')).toBe(false);
+  });
+
+  it('owner delete asks for confirmation and calls E52; nothing is sent before', async () => {
+    const a = setup({
+      units: [unit(1, { local: 'ready' }), unit(2), unit(3)],
+      localUnits: 1,
+      extra: [{ method: 'DELETE', path: '/api/files/units/u-op-1', status: 204 }],
+    });
+    mountAs(owner);
+    await userEvent.click(await screen.findByRole('button', { name: /Options for Chapter 1/ }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete file' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/shelf and your reading progress are kept/i)).toBeInTheDocument();
+    expect(a.calls.some((c) => c.method === 'DELETE')).toBe(false);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete file' }));
+    await vi.waitFor(() =>
+      expect(a.calls.some((c) => c.method === 'DELETE' && c.path === '/api/files/units/u-op-1')).toBe(true),
+    );
+  });
+
+  it('owner can delete all of the work files (E53) after confirming', async () => {
+    const a = setup({
+      units: [unit(1, { local: 'ready' }), unit(2, { local: 'ready' }), unit(3)],
+      localUnits: 2,
+      extra: [{ method: 'DELETE', path: '/api/files/works/w-op', body: { deleted: 2 } }],
+    });
+    mountAs(owner);
+    await userEvent.click(await screen.findByRole('button', { name: "Delete this work's files" }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/2 saved files/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete files' }));
+    await vi.waitFor(() =>
+      expect(a.calls.some((c) => c.method === 'DELETE' && c.path === '/api/files/works/w-op')).toBe(true),
+    );
+  });
+
+  it('a member sees no delete', async () => {
+    setup({ units: [unit(1, { local: 'ready' }), unit(2), unit(3)], localUnits: 1 });
+    mountAs(member);
+    await userEvent.click(await screen.findByRole('button', { name: /Options for Chapter 1/ }));
+    expect(screen.queryByRole('menuitem', { name: 'Delete file' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: "Delete this work's files" })).not.toBeInTheDocument();
+  });
+
+  it('links to the downloads screen while this work has jobs, and renders Arabic', async () => {
+    setup({ jobList: [job({ unit_id: 'u-op-1', state: 'queued' })] });
+    mountAs(owner, 'ar');
+    expect(await screen.findByRole('link', { name: 'التنزيلات' })).toHaveAttribute('href', '/downloads');
+    expect(await screen.findByRole('button', { name: 'تنزيل الفصل 2' })).toBeInTheDocument();
+    expect(await screen.findByText('في الانتظار')).toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
-// Skeleton for the Downloads screen (phase 3). P3-7 extends it; keys added here are fixed contract.
+// Downloads screen (phase 3, P3-6). The keys of the P3-0 skeleton are unchanged; the rest is additive.
 export const en = {
   'downloads.title': 'Downloads',
   'downloads.empty': 'Nothing is being saved to the server. Pick chapters on a work page to save them.',
@@ -19,6 +19,22 @@ export const en = {
   'downloads.skip.queued': 'Already in the list',
   'downloads.skip.not_readable': "Can't be opened here",
   'downloads.skip.source_policy': 'This source does not allow saving',
+  'downloads.section.active': 'Active',
+  'downloads.section.finished': 'Finished',
+  'downloads.cancel': 'Cancel',
+  'downloads.cancel.label': 'Cancel saving {title}, {unit}',
+  'downloads.retry': 'Retry',
+  'downloads.retry.label': 'Retry saving {title}, {unit}',
+  'downloads.resume': 'Resume',
+  'downloads.progress.label': 'Saving progress',
+  'downloads.progress.pages': '{done} of {total} pages',
+  'downloads.requestedBy': 'Requested by {name}',
+  'downloads.requestedByOther': 'Requested by another profile',
+  'downloads.requestedByMe': 'Requested by you',
+  'downloads.failed.generic': "Couldn't be saved. Try again.",
+  'downloads.link': 'Downloads',
+  'downloads.import': 'Imported file',
+  'downloads.untitled': 'Untitled',
 } as const;
 
 export const ar: { [K in keyof typeof en]: string } = {
@@ -41,4 +57,20 @@ export const ar: { [K in keyof typeof en]: string } = {
   'downloads.skip.queued': 'موجود في القائمة',
   'downloads.skip.not_readable': 'لا يمكن فتحه هنا',
   'downloads.skip.source_policy': 'هذا المصدر لا يسمح بالحفظ',
+  'downloads.section.active': 'جارٍ',
+  'downloads.section.finished': 'انتهى',
+  'downloads.cancel': 'إلغاء',
+  'downloads.cancel.label': 'إلغاء حفظ {title}، {unit}',
+  'downloads.retry': 'إعادة المحاولة',
+  'downloads.retry.label': 'إعادة محاولة حفظ {title}، {unit}',
+  'downloads.resume': 'استئناف',
+  'downloads.progress.label': 'تقدّم الحفظ',
+  'downloads.progress.pages': '{done} من {total} صفحة',
+  'downloads.requestedBy': 'طلبه {name}',
+  'downloads.requestedByOther': 'طلبه ملف آخر',
+  'downloads.requestedByMe': 'طلبته أنت',
+  'downloads.failed.generic': 'تعذّر الحفظ. أعد المحاولة.',
+  'downloads.link': 'التنزيلات',
+  'downloads.import': 'ملف مستورد',
+  'downloads.untitled': 'بلا عنوان',
 };

@@ -23,6 +23,7 @@ export const webtoon: SourceInfo = {
   attribution: 'WEBTOON · webtoons.com',
   settings: { access: 'catalog' },
   access_levels: ['link', 'catalog'],
+  downloads: 'never',
 };
 export const tapas: SourceInfo = {
   ...webtoon,
