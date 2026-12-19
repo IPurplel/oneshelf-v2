@@ -352,7 +352,11 @@ def page(
         if not 0 <= index < desc.count:
             raise ApiError(404, "NOT_FOUND", "no such page")
         cf, timing = fetcher.page_timed(
-            ref, desc, index, priority, timeout_s=defaults.GOVERNOR_MAX_WAIT_S[priority]
+            ref,
+            desc,
+            index,
+            priority,
+            timeout_s=defaults.GOVERNOR_MAX_WAIT_S[priority] + defaults.HTTP_READ_TIMEOUT_S,
         )
     except (PdfError, BookInvalid) as e:
         raise _book_error(e) from e

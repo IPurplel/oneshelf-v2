@@ -288,3 +288,18 @@ def test_s5_promotion_one_upstream_call(
     assert r.status_code == 200
     fetches = [c for c in fake.calls if c[0] == "fetch_page" and c[1] == s.units[0].source_key and c[2] == 5]
     assert len(fetches) == 1 and fetches[0][3] == Priority.VIEW
+
+
+def test_view_page_granted_a_slot_late_does_not_time_out_while_its_fetch_runs(
+    signed_in: TestClient, seed: Callable[..., Seeded], fake: FakeAdapter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review S5: the request waits GOVERNOR_MAX_WAIT_S (queue) plus the HTTP time, not the queue wait alone."""
+    from oneshelf.reader.fetcher import UnitRef
+
+    u = seed("fake-manga", "ar").units[0]
+    fetcher_of(signed_in).descriptor(UnitRef(u.id, "fake", u.source_key, "orig"), Priority.VIEW)
+    uid = u.id
+    monkeypatch.setitem(defaults.GOVERNOR_MAX_WAIT_S, Priority.VIEW, 0.05)
+    fake.latency_s = 0.4
+    r = signed_in.get(f"/api/reader/units/{uid}/pages/1?hint=view")
+    assert r.status_code == 200
