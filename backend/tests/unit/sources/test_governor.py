@@ -49,7 +49,9 @@ def test_token_bucket_timing_per_class() -> None:
 
 def test_request_charged_to_two_classes_consumes_from_both() -> None:
     api = HostClass("api", ("m.test",), rate_per_s=100.0, burst=100, concurrency=5)
-    athome = HostClass("athome", ("m.test",), path_prefix="/at-home/server/", rate_per_s=1.0, burst=1, concurrency=1)
+    athome = HostClass(
+        "athome", ("m.test",), path_prefix="/at-home/server/", rate_per_s=1.0, burst=1, concurrency=1
+    )
     g, ft = gov(api, athome)
     url = U("https://m.test/at-home/server/abc")
     assert g.classes_for(url) == ["api", "athome"]
@@ -66,8 +68,12 @@ def test_request_charged_to_two_classes_consumes_from_both() -> None:
 
 
 def test_exclude_prefixes_split_one_host_into_two_budgets() -> None:
-    site = HostClass("site", ("3asq.online",), exclude_prefixes=("/wp-content/uploads/",), rate_per_s=1.0, burst=1)
-    uploads = HostClass("uploads", ("3asq.online",), path_prefix="/wp-content/uploads/", rate_per_s=2.0, burst=4)
+    site = HostClass(
+        "site", ("3asq.online",), exclude_prefixes=("/wp-content/uploads/",), rate_per_s=1.0, burst=1
+    )
+    uploads = HostClass(
+        "uploads", ("3asq.online",), path_prefix="/wp-content/uploads/", rate_per_s=2.0, burst=4
+    )
     g, _ = gov(site, uploads)
     assert g.classes_for(U("https://3asq.online/wp-content/uploads/2024/a.jpg")) == ["uploads"]
     assert g.classes_for(U("https://3asq.online/manga/x/")) == ["site"]
@@ -113,11 +119,15 @@ def test_clamp_cleared_restores_declared_budget() -> None:
 
 
 def test_per_host_buckets_are_independent() -> None:
-    g, ft = gov(HostClass("nodes", ("*.mangadex.network",), rate_per_s=1.0, burst=1, concurrency=1, per_host=True))
+    g, ft = gov(
+        HostClass("nodes", ("*.mangadex.network",), rate_per_s=1.0, burst=1, concurrency=1, per_host=True)
+    )
     t0 = ft.t
-    with g.slot(U("https://a.mangadex.network/x"), Ticket(Priority.VIEW)):
-        with g.slot(U("https://b.mangadex.network/x"), Ticket(Priority.VIEW)):  # other node: own slot + token
-            pass
+    with (
+        g.slot(U("https://a.mangadex.network/x"), Ticket(Priority.VIEW)),
+        g.slot(U("https://b.mangadex.network/x"), Ticket(Priority.VIEW)),  # other node: own slot + token
+    ):
+        pass
     assert ft.t == t0
     snap = g.snapshot()
     assert "nodes@a.mangadex.network" in snap and "nodes@b.mangadex.network" in snap
@@ -145,7 +155,9 @@ def test_waiters_served_in_priority_order() -> None:
     order: list[str] = []
     threads = []
     with g.slot(URL, Ticket(Priority.VIEW)):
-        for i, (name, prio) in enumerate([("prefetch", Priority.PREFETCH), ("ahead", Priority.AHEAD), ("view", Priority.VIEW)]):
+        for i, (name, prio) in enumerate(
+            [("prefetch", Priority.PREFETCH), ("ahead", Priority.AHEAD), ("view", Priority.VIEW)]
+        ):
 
             def run(n: str = name, p: Priority = prio) -> None:
                 with g.slot(URL, Ticket(p)):
@@ -212,7 +224,9 @@ def test_low_priority_never_takes_last_slot_view_is_granted_immediately() -> Non
     done: list[int] = []
     threads = []
     for i in range(30):
-        t = threading.Thread(target=lambda i=i: (g.slot(URL, Ticket(Priority.PREFETCH)).__enter__(), done.append(i)))  # type: ignore[misc]
+        t = threading.Thread(
+            target=lambda i=i: (g.slot(URL, Ticket(Priority.PREFETCH)).__enter__(), done.append(i))
+        )  # type: ignore[misc]
         t.daemon = True
         t.start()
         threads.append(t)
@@ -285,15 +299,30 @@ def test_url_matching_no_class_is_unrestricted() -> None:
 
 
 def test_check_caps_rejects_budget_above_defaults() -> None:
-    ok = [HostClass(n, ("api.mangadex.org",), rate_per_s=float(c["rate_per_s"]), burst=int(c["burst"]),  # type: ignore[arg-type]
-                    concurrency=int(c["concurrency"])) for n, c in defaults.MANGADEX_CLASSES.items() if n == "api"]  # type: ignore[arg-type]
+    ok = [
+        HostClass(
+            n,
+            ("api.mangadex.org",),
+            rate_per_s=float(c["rate_per_s"]),
+            burst=int(c["burst"]),  # type: ignore[arg-type]
+            concurrency=int(c["concurrency"]),
+        )
+        for n, c in defaults.MANGADEX_CLASSES.items()
+        if n == "api"
+    ]  # type: ignore[arg-type]
     check_caps("mangadex", ok)
     with pytest.raises(ValueError, match="rate"):
-        check_caps("mangadex", [HostClass("api", ("api.mangadex.org",), rate_per_s=10.0, burst=4, concurrency=3)])
+        check_caps(
+            "mangadex", [HostClass("api", ("api.mangadex.org",), rate_per_s=10.0, burst=4, concurrency=3)]
+        )
     with pytest.raises(ValueError, match="concurrency"):
-        check_caps("mangadex", [HostClass("api", ("api.mangadex.org",), rate_per_s=4.0, burst=4, concurrency=9)])
+        check_caps(
+            "mangadex", [HostClass("api", ("api.mangadex.org",), rate_per_s=4.0, burst=4, concurrency=9)]
+        )
     with pytest.raises(ValueError, match="burst"):
-        check_caps("mangadex", [HostClass("api", ("api.mangadex.org",), rate_per_s=4.0, burst=40, concurrency=3)])
+        check_caps(
+            "mangadex", [HostClass("api", ("api.mangadex.org",), rate_per_s=4.0, burst=40, concurrency=3)]
+        )
     check_caps("mangadex", [HostClass("api", ("api.mangadex.org",), rate_per_s=1.0, burst=1, concurrency=1)])
     with pytest.raises(ValueError, match="unknown"):
         check_caps("mangadex", [HostClass("nope", ("x",))])

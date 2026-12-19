@@ -124,9 +124,7 @@ def test_content_rating_check(paths: tuple[Path, Path]) -> None:
     db, snaps = paths
     migrate(db, snaps)
     conn = connect(db)
-    sql = (
-        "INSERT INTO works(id,title,content_rating,search_key,created_at,updated_at) VALUES (?,?,?,?,?,?)"
-    )
+    sql = "INSERT INTO works(id,title,content_rating,search_key,created_at,updated_at) VALUES (?,?,?,?,?,?)"
     conn.execute(sql, ("w1", "T", "safe", "t", now(), now()))
     conn.execute(sql, ("w2", "T", None, "t", now(), now()))
     with pytest.raises(sqlite3.IntegrityError):

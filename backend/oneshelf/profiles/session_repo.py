@@ -110,13 +110,7 @@ class SessionStore:
             else:
                 view = None
         if view is None:
-            conn = conn_factory()
-            try:
-                view = load_session(conn, th)
-            finally:
-                close = getattr(conn, "close", None)
-                if close is not None:
-                    close()
+            view = load_session(conn_factory(), th)  # the caller owns (and closes) the connection
             if view is None:
                 with self._lock:
                     self._memo.pop(th, None)
@@ -152,7 +146,9 @@ class SessionStore:
 
     def invalidate_profile(self, profile_id: str) -> None:
         with self._lock:
-            for th in [k for k, m in self._memo.items() if m.view.profile and m.view.profile.id == profile_id]:
+            for th in [
+                k for k, m in self._memo.items() if m.view.profile and m.view.profile.id == profile_id
+            ]:
                 del self._memo[th]
 
     # ---- background flush ------------------------------------------------------------------

@@ -25,6 +25,8 @@ def test_record_median_single_row_commit_time(tmp_path: Path) -> None:
                 (f"k{i}", "v"),
             )
         samples.append((time.perf_counter() - t0) * 1000)
-    print(f"\n[commit-timing] median of 50 single-row commits, synchronous=FULL: {statistics.median(samples):.2f} ms")
+    print(
+        f"\n[commit-timing] median of 50 single-row commits, synchronous=FULL: {statistics.median(samples):.2f} ms"
+    )
     conn.close()
     assert len(samples) == 50

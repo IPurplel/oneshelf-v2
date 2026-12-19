@@ -18,7 +18,12 @@ def rd(name: str) -> bytes:
 
 @pytest.mark.parametrize(
     ("name", "media"),
-    [("valid.jpg", "image/jpeg"), ("valid.png", "image/png"), ("valid.gif", "image/gif"), ("valid.webp", "image/webp")],
+    [
+        ("valid.jpg", "image/jpeg"),
+        ("valid.png", "image/png"),
+        ("valid.gif", "image/gif"),
+        ("valid.webp", "image/webp"),
+    ],
 )
 def test_accepts_known_formats_with_size(name: str, media: str) -> None:
     info = check_image(rd(name), max_bytes=MAX)

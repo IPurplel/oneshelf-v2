@@ -512,10 +512,10 @@ def profile_schema(row: ProfileRow) -> Profile:
         id=row.id,
         name=row.name,
         avatar=row.avatar,
-        color=row.color,  # type: ignore[arg-type]
+        color=row.color,
         is_owner=row.is_owner,
         has_pin=row.has_pin,
-        ui_language=row.ui_language,  # type: ignore[arg-type]
+        ui_language=row.ui_language,
         created_at=row.created_at,
     )
 
@@ -524,7 +524,7 @@ def work_summary(row: WorkRow, cover_id: str | None) -> WorkSummary:
     return WorkSummary(
         id=row.id,
         title=row.title,
-        content_type=row.content_type,  # type: ignore[arg-type]
+        content_type=row.content_type,
         creator=row.creator,
         cover_id=cover_id,
     )
@@ -557,10 +557,10 @@ def unit_schema(row: UnitRow) -> Unit:
         title=row.title,
         number=row.number,
         volume=row.volume,
-        unit_type=row.unit_type,  # type: ignore[arg-type]
+        unit_type=row.unit_type,
         order=row.source_order,
         published_at=row.published_at,
-        availability=row.availability,  # type: ignore[arg-type]
+        availability=row.availability,
         external_url=row.external_url,
         groups=list(row.groups),
         missing=row.missing_since is not None,

@@ -2,7 +2,6 @@ import sqlite3
 import threading
 import time
 import zipfile
-from io import BytesIO
 from pathlib import Path
 
 import pypdfium2 as pdfium
@@ -181,7 +180,9 @@ def test_pdf_download_can_be_held_and_reports_progress(fake: FakeAdapter, tmp_pa
 def test_fake_long_progressive_batches_newest_first(fake: FakeAdapter) -> None:
     assert fake.info.progressive_catalog
     batches: list[list[str]] = []
-    cat = fake.list_units("fake-long", "ar", progress=lambda b: batches.append([u.source_key for u in b]) or True)
+    cat = fake.list_units(
+        "fake-long", "ar", progress=lambda b: batches.append([u.source_key for u in b]) or True
+    )
     assert [len(b) for b in batches] == [50, 50, 20]
     assert batches[0][0] == "fl-120" and batches[0][-1] == "fl-71" and batches[2][-1] == "fl-1"
     assert cat.complete and len(cat.units) == 120

@@ -1,0 +1,71 @@
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from oneshelf import __version__
+from oneshelf.app import create_app
+from oneshelf.config import Config
+from oneshelf.sources.registry_core import SimpleRegistry
+
+
+def test_health(client: TestClient) -> None:
+    r = client.get("/api/health")
+    assert r.status_code == 200
+    assert r.json() == {"status": "ok", "version": __version__, "schema_version": 1}
+
+
+def test_ready_true_after_startup(client: TestClient) -> None:
+    r = client.get("/api/ready")
+    assert r.status_code == 200 and r.json() == {"ready": True}
+
+
+def test_ready_false_before_startup(config: Config) -> None:
+    app = create_app(config, registry=SimpleRegistry([]))
+    r = TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 1)).get("/api/ready")  # no lifespan
+    assert r.status_code == 503 and r.json() == {"ready": False, "reason": "starting"}
+
+
+def test_unknown_api_route_is_problem_json(client: TestClient) -> None:
+    r = client.get("/api/nope")
+    assert r.status_code == 404 and r.json()["code"] == "NOT_FOUND"
+    assert r.headers["content-type"].startswith("application/problem+json")
+    assert client.post("/api/nope").json()["code"] == "NOT_FOUND"
+
+
+def test_startup_creates_directories_and_sources_rows(client: TestClient, config: Config, conn) -> None:  # type: ignore[no-untyped-def]
+    assert config.db_path.is_file() and config.snapshots_dir.is_dir() and config.sources_dir.is_dir()
+    assert [r["id"] for r in conn.execute("SELECT id FROM sources")] == ["fake"]
+
+
+def spa_app(tmp_path: Path, config: Config) -> TestClient:
+    web = tmp_path / "web"
+    (web / "assets").mkdir(parents=True)
+    (web / "index.html").write_text("<!doctype html><title>OneShelf</title>")
+    (web / "assets" / "app.js").write_text("console.log(1)")
+    (tmp_path / "secret.txt").write_text("secret")
+    cfg = Config(data_dir=config.data_dir, web_dir=web, ram_cache_bytes=2**20)
+    return TestClient(
+        create_app(cfg, registry=SimpleRegistry([])), base_url="http://127.0.0.1", client=("127.0.0.1", 1)
+    )
+
+
+def test_spa_fallback_serves_index_for_client_routes_but_not_for_api(tmp_path: Path, config: Config) -> None:
+    with spa_app(tmp_path, config) as c:
+        r = c.get("/shelf")
+        assert (
+            r.status_code == 200
+            and "<title>OneShelf</title>" in r.text
+            and r.headers["content-type"].startswith("text/html")
+        )
+        assert c.get("/works/abc").text == r.text
+        api = c.get("/api/nope")
+        assert api.status_code == 404 and api.json()["code"] == "NOT_FOUND"
+        assert c.get("/api/health").json()["status"] == "ok"
+        asset = c.get("/assets/app.js")
+        assert asset.status_code == 200 and "immutable" in asset.headers["cache-control"]
+
+
+def test_spa_does_not_escape_the_web_dir(tmp_path: Path, config: Config) -> None:
+    with spa_app(tmp_path, config) as c:
+        for probe in ("/..%2fsecret.txt", "/%2e%2e/secret.txt", "/assets/../../secret.txt"):
+            assert "secret" not in c.get(probe).text

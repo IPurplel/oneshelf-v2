@@ -93,13 +93,17 @@ def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(SourceError)
     async def _source(_: Request, exc: SourceError) -> JSONResponse:
         status, code = SOURCE_ERROR_MAP.get(exc.code, (502, "SOURCE_FAILED"))
-        detail = {"not_found": "not found", "disabled": "source disabled"}.get(exc.code, exc.code.replace("_", " "))
+        detail = {"not_found": "not found", "disabled": "source disabled"}.get(
+            exc.code, exc.code.replace("_", " ")
+        )
         return problem_response(status, code, detail, retry_after=exc.retry_after)
 
     @app.exception_handler(StarletteHTTPException)
     async def _http(_: Request, exc: StarletteHTTPException) -> JSONResponse:
         # 404 and 405 (no such operation) both read as "not found" to the SPA; no other codes are produced here
-        return problem_response(exc.status_code, "NOT_FOUND", "not found", headers=getattr(exc, "headers", None))
+        return problem_response(
+            exc.status_code, "NOT_FOUND", "not found", headers=getattr(exc, "headers", None)
+        )
 
     @app.exception_handler(Exception)
     async def _any(request: Request, exc: Exception) -> JSONResponse:

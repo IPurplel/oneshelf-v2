@@ -10,6 +10,7 @@ from typing import Any, Literal
 from oneshelf.db.connection import transaction
 from oneshelf.sources import sources_repo
 from oneshelf.sources.base import (
+    CatalogResult,
     FetchedImage,
     FileRef,
     HostClass,
@@ -21,7 +22,6 @@ from oneshelf.sources.base import (
     Ticket,
     UnitMeta,
     WorkMeta,
-    CatalogResult,
 )
 from oneshelf.sources.governor import check_caps
 
@@ -35,7 +35,9 @@ class SimpleRegistry:
             check_caps(a.info.id, a.host_classes)  # a declared budget above the cap is a startup error
             self._adapters[a.info.id] = a
         self._enabled: dict[str, bool] = dict.fromkeys(self._adapters, True)
-        self._settings: dict[str, dict[str, Any]] = {i: dict(a.info.default_settings) for i, a in self._adapters.items()}
+        self._settings: dict[str, dict[str, Any]] = {
+            i: dict(a.info.default_settings) for i, a in self._adapters.items()
+        }
 
     def ids(self) -> list[str]:
         return list(self._adapters)
@@ -114,7 +116,9 @@ class StubAdapter:
         if settings:
             raise ValueError("this source has no settings")
 
-    def search(self, query: str, page: int, *, languages: Sequence[str], content_ratings: Sequence[str] | None = None) -> SearchResult:
+    def search(
+        self, query: str, page: int, *, languages: Sequence[str], content_ratings: Sequence[str] | None = None
+    ) -> SearchResult:
         raise self._off()
 
     def get_work(self, source_key: str) -> WorkMeta:

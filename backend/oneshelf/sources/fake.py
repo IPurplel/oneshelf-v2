@@ -91,7 +91,9 @@ def _units_for(key: str) -> tuple[UnitMeta, ...]:
             _chapter("fm-1", "1", ("Group A",)),
             _chapter("fm-2a", "2", ("Group A",)),
             _chapter("fm-2b", "2", ("Group B",)),
-            _chapter("fm-3", "3", availability="external", external_url="https://publisher.test/fake-manga/3"),
+            _chapter(
+                "fm-3", "3", availability="external", external_url="https://publisher.test/fake-manga/3"
+            ),
             _chapter("fm-4", "4", ("Group A",)),
         )
     if key == "fake-ecchi":
@@ -99,7 +101,9 @@ def _units_for(key: str) -> tuple[UnitMeta, ...]:
     if key == "fake-long":
         return tuple(_chapter(f"fl-{n}", str(n)) for n in range(1, _LONG_COUNT + 1))
     one = {"fake-book": "fb-1", "fake-kitab": "fk-1", "fake-pdf": "fp-1"}[key]
-    return (UnitMeta(source_key=one, title=_BY_KEY[key].title, unit_type="one_shot", availability="available"),)
+    return (
+        UnitMeta(source_key=one, title=_BY_KEY[key].title, unit_type="one_shot", availability="available"),
+    )
 
 
 def _page_count(unit_key: str) -> int | None:
@@ -142,7 +146,9 @@ def _epub(title: str, language: str, rtl: bool, spine_count: int) -> bytes:
     pic = BytesIO()
     Image.new("RGB", (40, 40), (90, 120, 110)).save(pic, "PNG")
     chapters = [f"chapter{i}.xhtml" for i in range(1, spine_count + 1)]
-    manifest = "".join(f'<item id="c{i}" href="{c}" media-type="application/xhtml+xml"/>' for i, c in enumerate(chapters, 1))
+    manifest = "".join(
+        f'<item id="c{i}" href="{c}" media-type="application/xhtml+xml"/>' for i, c in enumerate(chapters, 1)
+    )
     spine = "".join(f'<itemref idref="c{i}"/>' for i in range(1, spine_count + 1))
     direction = ' page-progression-direction="rtl"' if rtl else ""
     opf = (
@@ -289,7 +295,9 @@ class FakeAdapter:
         self.download_held.clear()
 
     # ---- plumbing --------------------------------------------------------------------------
-    def _enter(self, method: str, unit_key: str = "", index: int | None = None, ticket: Ticket | None = None) -> None:
+    def _enter(
+        self, method: str, unit_key: str = "", index: int | None = None, ticket: Ticket | None = None
+    ) -> None:
         prio = ticket.priority if ticket is not None else Priority.INTERACTIVE
         with self._lock:
             self.calls.append((method, unit_key, index, prio))
@@ -387,7 +395,9 @@ class FakeAdapter:
             return CatalogResult(units, complete=True)
         return self._long(units, progress)
 
-    def _long(self, units: tuple[UnitMeta, ...], progress: Callable[[Sequence[UnitMeta]], bool] | None) -> CatalogResult:
+    def _long(
+        self, units: tuple[UnitMeta, ...], progress: Callable[[Sequence[UnitMeta]], bool] | None
+    ) -> CatalogResult:
         """Batches of 50, 50, 20, newest first (like 3asq); the result is in reading order."""
         newest_first = list(reversed(units))
         seen: list[UnitMeta] = []

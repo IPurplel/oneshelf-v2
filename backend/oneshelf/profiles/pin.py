@@ -11,7 +11,7 @@ import secrets
 from oneshelf.settings import defaults
 
 _DIGIT_MAP = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
-_PIN_RE = re.compile(r"^[0-9]{%d,%d}$" % (defaults.PIN_MIN_DIGITS, defaults.PIN_MAX_DIGITS))
+_PIN_RE = re.compile(rf"[0-9]{{{defaults.PIN_MIN_DIGITS},{defaults.PIN_MAX_DIGITS}}}")
 
 
 def normalize_pin(raw: str) -> str:

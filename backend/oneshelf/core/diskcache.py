@@ -10,6 +10,7 @@ epub, leading ``{``/``[`` -> json, else HTML). RAM-tier entries keep the exact t
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -241,10 +242,8 @@ class DiskCache:
             self._touched.clear()
         for h in touched:
             if h in stamps:
-                try:
+                with contextlib.suppress(OSError):
                     os.utime(self._path(h), (stamps[h], stamps[h]))
-                except OSError:
-                    pass
         freed = 0
         now = self._clock()
         with self._lock:

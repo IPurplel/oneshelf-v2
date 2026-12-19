@@ -141,7 +141,9 @@ def test_invalidate_and_invalidate_profile_force_reload(db: Path, counted: tuple
     assert len(statements) > n
 
 
-def test_activity_in_memory_and_flush_is_one_transaction_no_update_in_resolve(db: Path, counted: tuple) -> None:  # type: ignore[type-arg]
+def test_activity_in_memory_and_flush_is_one_transaction_no_update_in_resolve(
+    db: Path, counted: tuple
+) -> None:  # type: ignore[type-arg]
     factory, statements = counted
     th, _, _ = seed(db, owner_pin_verified=clock.to_iso(T0))
     mh = hash_token("member-tok")
@@ -166,7 +168,10 @@ def test_flush_activity_single_transaction(db: Path) -> None:
     statements: list[str] = []
     conn = connect(db)
     conn.set_trace_callback(statements.append)
-    flush_activity(conn, {hash_token("tok"): "2026-03-02T00:00:00.000Z", hash_token("member-tok"): "2026-03-02T00:00:01.000Z"})
+    flush_activity(
+        conn,
+        {hash_token("tok"): "2026-03-02T00:00:00.000Z", hash_token("member-tok"): "2026-03-02T00:00:01.000Z"},
+    )
     conn.close()
     assert sum(q.upper().startswith("BEGIN") for q in statements) == 1
     assert sum(q.upper().startswith("COMMIT") for q in statements) == 1
@@ -226,9 +231,11 @@ def test_flusher_thread_flushes_and_stops(db: Path) -> None:
     th = hash_token("member-tok")
     now = FakeNow()
     s = SessionStore(db, now=now, flush_every_s=0.05)
-    s.resolve("member-tok", lambda: connect(db))
+    conn = connect(db)
+    s.resolve("member-tok", lambda: conn)
     now.advance(30)
-    s.resolve("member-tok", lambda: connect(db))
+    s.resolve("member-tok", lambda: conn)
+    conn.close()
     t = s.start_flusher()
     assert isinstance(t, threading.Thread)
     for _ in range(100):

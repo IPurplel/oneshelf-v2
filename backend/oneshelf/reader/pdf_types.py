@@ -27,7 +27,9 @@ class PdfInfo:
 
 
 class PdfError(Exception):
-    def __init__(self, code: Literal["encrypted", "invalid", "too_many_pages", "timeout", "crashed"], detail: str = "") -> None:
+    def __init__(
+        self, code: Literal["encrypted", "invalid", "too_many_pages", "timeout", "crashed"], detail: str = ""
+    ) -> None:
         super().__init__(f"{code}: {detail}" if detail else code)
         self.code = code
         self.detail = detail

@@ -20,8 +20,15 @@ class Clock:
         return self.t
 
 
-def make(tmp_path: Path, max_bytes: int = 10_000, *, mem: MemCache | None = None, ns: str = "pages",
-         min_age_s: int = 0, clock: Clock | None = None) -> DiskCache:
+def make(
+    tmp_path: Path,
+    max_bytes: int = 10_000,
+    *,
+    mem: MemCache | None = None,
+    ns: str = "pages",
+    min_age_s: int = 0,
+    clock: Clock | None = None,
+) -> DiskCache:
     return DiskCache(tmp_path / "c", max_bytes, mem=mem, ns=ns, min_age_s=min_age_s, clock=clock or time.time)
 
 
@@ -150,7 +157,9 @@ def test_get_performs_no_write_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     assert c.contains("k")
 
 
-def test_sweep_flushes_mtimes_only_for_touched_in_path_order(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_sweep_flushes_mtimes_only_for_touched_in_path_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     clk = Clock()
     c = make(tmp_path, 10**6, clock=clk)
     for k in ("a", "b", "c", "d"):
@@ -158,7 +167,9 @@ def test_sweep_flushes_mtimes_only_for_touched_in_path_order(tmp_path: Path, mon
     c.sweep()  # flush the put-time touches
     calls: list[str] = []
     real = os.utime
-    monkeypatch.setattr(os, "utime", lambda p, times=None, **kw: (calls.append(str(p)), real(p, times, **kw))[1])
+    monkeypatch.setattr(
+        os, "utime", lambda p, times=None, **kw: (calls.append(str(p)), real(p, times, **kw))[1]
+    )
     clk.t += 100
     c.get("c")
     c.get("a")

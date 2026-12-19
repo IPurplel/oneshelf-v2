@@ -11,7 +11,9 @@ HERE = Path(__file__).parent
 
 
 def _chunk(kind: bytes, data: bytes) -> bytes:
-    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    return (
+        struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    )
 
 
 def crafted_png(width: int, height: int) -> bytes:
@@ -23,7 +25,12 @@ def crafted_png(width: int, height: int) -> bytes:
 
 def main() -> None:
     img = Image.new("RGB", (60, 90), (30, 120, 90))
-    for name, fmt in (("valid.jpg", "JPEG"), ("valid.png", "PNG"), ("valid.gif", "GIF"), ("valid.webp", "WEBP")):
+    for name, fmt in (
+        ("valid.jpg", "JPEG"),
+        ("valid.png", "PNG"),
+        ("valid.gif", "GIF"),
+        ("valid.webp", "WEBP"),
+    ):
         img.save(HERE / name, fmt)
     big = Image.new("RGB", (4000, 6000), (200, 180, 120))
     big.save(HERE / "big.jpg", "JPEG", quality=60)

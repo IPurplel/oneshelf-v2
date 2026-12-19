@@ -140,7 +140,7 @@ GOVERNOR_MAX_WAIT_S: dict[Priority, float] = {
 ROBOTS_TTL_S = 86400
 ROBOTS_FAILURE_RETRY_S = 3600
 USER_AGENT = "OneShelf/2.0 (self-hosted personal reader; +https://github.com/IPurplel/oneshelf-v2)"
-ROBOTS_UA_TOKEN = "OneShelf"
+ROBOTS_UA_TOKEN = "OneShelf"  # noqa: S105  (a robots.txt user-agent token, not a secret)
 
 # Host-class budgets (ARCHITECTURE 7.3). Each is also the CAP for its adapter.
 MANGADEX_CLASSES: dict[str, dict[str, object]] = {

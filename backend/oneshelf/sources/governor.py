@@ -184,7 +184,9 @@ class Governor:
                     limit = float(defaults.GOVERNOR_MAX_WAIT_S[ticket.priority])
                     if waited >= limit:
                         raise SourceError(
-                            "rate_limited", "waited too long for a request slot", retry_after=max(1.0, hint or 1.0)
+                            "rate_limited",
+                            "waited too long for a request slot",
+                            retry_after=max(1.0, hint or 1.0),
                         )
                     timeout = hint if (hint is not None and not slot_blocked) else _POLL_S
                     timeout = max(1e-4, min(timeout, limit - waited))
@@ -272,8 +274,12 @@ def check_caps(adapter_id: str, classes: Sequence[HostClass]) -> None:
         if cap is None:
             raise ValueError(f"{adapter_id}: unknown host class {c.name!r}")
         if c.rate_per_s > float(cap["rate_per_s"]) + 1e-9:  # type: ignore[arg-type]
-            raise ValueError(f"{adapter_id}/{c.name}: rate {c.rate_per_s}/s exceeds cap {cap['rate_per_s']}/s")
+            raise ValueError(
+                f"{adapter_id}/{c.name}: rate {c.rate_per_s}/s exceeds cap {cap['rate_per_s']}/s"
+            )
         if c.burst > int(cap["burst"]):  # type: ignore[call-overload]
             raise ValueError(f"{adapter_id}/{c.name}: burst {c.burst} exceeds cap {cap['burst']}")
         if c.concurrency > int(cap["concurrency"]):  # type: ignore[call-overload]
-            raise ValueError(f"{adapter_id}/{c.name}: concurrency {c.concurrency} exceeds cap {cap['concurrency']}")
+            raise ValueError(
+                f"{adapter_id}/{c.name}: concurrency {c.concurrency} exceeds cap {cap['concurrency']}"
+            )

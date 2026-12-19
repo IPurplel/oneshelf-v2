@@ -20,7 +20,9 @@ class SourceRow:
 
 def list_sources(conn: Any) -> list[SourceRow]:
     rows = conn.execute("SELECT id, enabled, settings_json, updated_at FROM sources ORDER BY id").fetchall()
-    return [SourceRow(r["id"], bool(r["enabled"]), json.loads(r["settings_json"]), r["updated_at"]) for r in rows]
+    return [
+        SourceRow(r["id"], bool(r["enabled"]), json.loads(r["settings_json"]), r["updated_at"]) for r in rows
+    ]
 
 
 def ensure_source(conn: Any, source_id: str, default_settings: Mapping[str, Any]) -> None:
