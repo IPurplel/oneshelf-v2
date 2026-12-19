@@ -1,7 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { api } from '../../api/client';
-import { keys } from '../../api/keys';
-import type { ReaderContext } from '../../api/types';
+import { readerContextQuery } from '../reader/readerApi';
 
 const warmed = new Set<string>();
 
@@ -10,11 +8,7 @@ const warmed = new Set<string>();
 export function warmUnit(queryClient: QueryClient, unitId: string): void {
   if (warmed.has(unitId)) return;
   warmed.add(unitId);
-  void queryClient.prefetchQuery({
-    queryKey: keys.reader(unitId),
-    queryFn: ({ signal }) => api.get<ReaderContext>(`/api/reader/units/${unitId}`, { signal }),
-    staleTime: 60_000,
-  });
+  void queryClient.prefetchQuery(readerContextQuery(unitId));
   void import('../reader/ReaderRoute');
 }
 

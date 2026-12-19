@@ -15,7 +15,7 @@ import { PagedView } from './PagedView';
 import { debugEnabled, measureFirstPage } from './perf';
 import { BottomBar, TopBar } from './ReaderChrome';
 import { InlineError, PreparingView, ReaderFrame, ReaderLoading } from './ReaderFrame';
-import { fetchBook, fetchContext, fetchPages, isPreparing } from './readerApi';
+import { fetchBook, fetchPages, isPreparing, readerContextQuery } from './readerApi';
 import { Scrubber } from './Scrubber';
 import { PagesSettingsSheet } from './SettingsSheet';
 import { StripView } from './StripView';
@@ -146,12 +146,7 @@ function PagesViewer({ ctx, list, stored, patch, sync }: ViewerProps) {
 
   // Next chapter: its context and pages are warmed cheaply once the end card shows (server-side warm).
   const nextId = ctx.next_unit_id;
-  const nextCtx = useQuery({
-    queryKey: keys.reader(nextId ?? ''),
-    queryFn: () => fetchContext(nextId as string),
-    enabled: showEnd && nextId !== null,
-    staleTime: 60_000,
-  });
+  const nextCtx = useQuery({ ...readerContextQuery(nextId ?? ''), enabled: showEnd && nextId !== null });
   const nextKind = nextCtx.data?.kind;
   useEffect(() => {
     if (!nextId || !nextKind) return;

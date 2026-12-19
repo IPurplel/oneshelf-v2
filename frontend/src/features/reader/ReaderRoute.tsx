@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useParams } from 'react-router';
-import { keys } from '../../api/keys';
 import type { ReaderContext } from '../../api/types';
 import { useT } from '../../i18n';
 import { ChromeAnchor } from './ChromeControls';
@@ -9,7 +8,7 @@ import { EpubReader } from './EpubReader';
 import { PagesReader } from './PagesReader';
 import { markOpen } from './perf';
 import { InlineError, ReaderFrame, ReaderLoading } from './ReaderFrame';
-import { fetchContext } from './readerApi';
+import { readerContextQuery } from './readerApi';
 
 /** `/read/:unitId`: loads the reader context (E29) and picks the reader for its `kind`. */
 export default function ReaderRoute() {
@@ -19,12 +18,7 @@ export default function ReaderRoute() {
 
 function ReaderForUnit({ unitId }: { unitId: string }) {
   useEffect(() => markOpen(), []);
-  const ctx = useQuery({
-    queryKey: keys.reader(unitId),
-    queryFn: () => fetchContext(unitId),
-    staleTime: 60_000,
-    refetchOnWindowFocus: false,
-  });
+  const ctx = useQuery({ ...readerContextQuery(unitId), refetchOnWindowFocus: false });
   if (ctx.isError)
     return (
       <ReaderFrame backTo="/">
