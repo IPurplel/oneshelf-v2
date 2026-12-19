@@ -1,0 +1,169 @@
+{
+ "result": "ok",
+ "response": "collection",
+ "data": [
+  {
+   "id": "0b531d71-f321-462d-b7ca-d056564bf8b3",
+   "type": "manga",
+   "attributes": {
+    "title": {
+     "en": "Dungeon"
+    },
+    "altTitles": [
+     {
+      "ja": "ダンジョン"
+     },
+     {
+      "ar": "زنزانة"
+     }
+    ],
+    "description": {
+     "en": "5 friends play a tabletop RPG."
+    },
+    "originalLanguage": "ja",
+    "contentRating": "safe",
+    "availableTranslatedLanguages": [
+     "en",
+     "ar"
+    ],
+    "year": 2023,
+    "status": "ongoing"
+   },
+   "relationships": [
+    {
+     "id": "c-0b53",
+     "type": "cover_art",
+     "attributes": {
+      "fileName": "26dcf98a.png"
+     }
+    },
+    {
+     "id": "a-Blu",
+     "type": "author",
+     "attributes": {
+      "name": "Blu Manga"
+     }
+    }
+   ]
+  },
+  {
+   "id": "40a0362f-aac7-4465-bf3d-59652f7e8468",
+   "type": "manga",
+   "attributes": {
+    "title": {
+     "ja-ro": "Dungeon wo Tsukurou"
+    },
+    "altTitles": [
+     {
+      "ja": "ダンジョンを造ろう"
+     },
+     {
+      "en": "Let's Build a Dungeon"
+     }
+    ],
+    "description": {},
+    "originalLanguage": "ko",
+    "contentRating": "suggestive",
+    "availableTranslatedLanguages": [
+     "en"
+    ],
+    "year": 2023,
+    "status": "ongoing"
+   },
+   "relationships": [
+    {
+     "id": "c-40a0",
+     "type": "cover_art",
+     "attributes": {
+      "fileName": "cover-b.jpg"
+     }
+    },
+    {
+     "id": "a-Kim",
+     "type": "author",
+     "attributes": {
+      "name": "Kim"
+     }
+    },
+    {
+     "id": "a-Lee",
+     "type": "author",
+     "attributes": {
+      "name": "Lee"
+     }
+    }
+   ]
+  },
+  {
+   "id": "9c1a2b3c-0000-4000-8000-000000000003",
+   "type": "manga",
+   "attributes": {
+    "title": {
+     "en": "Spicy One"
+    },
+    "altTitles": [],
+    "description": {},
+    "originalLanguage": "ja",
+    "contentRating": "erotica",
+    "availableTranslatedLanguages": [
+     "en"
+    ],
+    "year": 2023,
+    "status": "ongoing"
+   },
+   "relationships": [
+    {
+     "id": "c-9c1a",
+     "type": "cover_art",
+     "attributes": {
+      "fileName": "cover-c.jpg"
+     }
+    },
+    {
+     "id": "a-Blu",
+     "type": "author",
+     "attributes": {
+      "name": "Blu Manga"
+     }
+    }
+   ]
+  },
+  {
+   "id": "9c1a2b3c-0000-4000-8000-000000000004",
+   "type": "manga",
+   "attributes": {
+    "title": {
+     "en": "Only French"
+    },
+    "altTitles": [],
+    "description": {},
+    "originalLanguage": "zh",
+    "contentRating": "safe",
+    "availableTranslatedLanguages": [
+     "fr"
+    ],
+    "year": 2023,
+    "status": "ongoing"
+   },
+   "relationships": [
+    {
+     "id": "c-9c1a",
+     "type": "cover_art",
+     "attributes": {
+      "fileName": "cover-d.jpg"
+     }
+    },
+    {
+     "id": "a-Blu",
+     "type": "author",
+     "attributes": {
+      "name": "Blu Manga"
+     }
+    }
+   ]
+  }
+ ],
+ "limit": 20,
+ "offset": 0,
+ "total": 45
+}

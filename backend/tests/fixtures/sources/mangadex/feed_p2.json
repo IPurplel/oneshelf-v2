@@ -1,0 +1,49 @@
+{
+ "result": "ok",
+ "response": "collection",
+ "data": [
+  {
+   "id": "ch-0003",
+   "type": "chapter",
+   "attributes": {
+    "volume": null,
+    "chapter": null,
+    "title": "Oneshot extra",
+    "translatedLanguage": "en",
+    "externalUrl": null,
+    "isUnavailable": false,
+    "publishAt": "2023-10-28T18:13:12+00:00",
+    "pages": 30
+   },
+   "relationships": [
+    {
+     "id": "u1",
+     "type": "user"
+    }
+   ]
+  },
+  {
+   "id": "ch-0004",
+   "type": "chapter",
+   "attributes": {
+    "volume": null,
+    "chapter": "3.5",
+    "title": "Gone",
+    "translatedLanguage": "en",
+    "externalUrl": null,
+    "isUnavailable": true,
+    "publishAt": "2023-10-28T18:13:12+00:00",
+    "pages": 0
+   },
+   "relationships": [
+    {
+     "id": "u1",
+     "type": "user"
+    }
+   ]
+  }
+ ],
+ "limit": 2,
+ "offset": 2,
+ "total": 5
+}

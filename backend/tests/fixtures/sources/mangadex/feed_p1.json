@@ -1,0 +1,63 @@
+{
+ "result": "ok",
+ "response": "collection",
+ "data": [
+  {
+   "id": "ch-0001",
+   "type": "chapter",
+   "attributes": {
+    "volume": "1",
+    "chapter": "1",
+    "title": "The Start",
+    "translatedLanguage": "en",
+    "externalUrl": null,
+    "isUnavailable": false,
+    "publishAt": "2023-10-28T18:13:12+00:00",
+    "pages": 18
+   },
+   "relationships": [
+    {
+     "id": "g-Group A",
+     "type": "scanlation_group",
+     "attributes": {
+      "name": "Group A"
+     }
+    },
+    {
+     "id": "g-Group B",
+     "type": "scanlation_group",
+     "attributes": {
+      "name": "Group B"
+     }
+    },
+    {
+     "id": "u1",
+     "type": "user"
+    }
+   ]
+  },
+  {
+   "id": "ch-0002",
+   "type": "chapter",
+   "attributes": {
+    "volume": "1",
+    "chapter": "2",
+    "title": null,
+    "translatedLanguage": "en",
+    "externalUrl": "https://publisher.test/c2",
+    "isUnavailable": false,
+    "publishAt": "2023-10-28T18:13:12+00:00",
+    "pages": 0
+   },
+   "relationships": [
+    {
+     "id": "u1",
+     "type": "user"
+    }
+   ]
+  }
+ ],
+ "limit": 2,
+ "offset": 0,
+ "total": 5
+}

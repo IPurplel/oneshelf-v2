@@ -242,11 +242,12 @@ def test_config_has_no_pin_setting() -> None:
 
 
 def test_build_registry_stub(config: Config) -> None:
-    assert build_registry(config).ids() == []
+    # P2a replaced the P0 stub: every phase-1 source in SOURCE_ORDER, the fake one only on request
+    assert build_registry(config).ids() == ["mangadex", "3asq", "noorbook", "gutenberg"]
     from dataclasses import replace
 
     reg = build_registry(replace(config, fake_sources=True))
-    assert reg.ids() == ["fake"]
+    assert reg.ids() == ["mangadex", "3asq", "noorbook", "gutenberg", "fake"]
 
 
 def test_stub_adapters_report_unavailable_and_refuse() -> None:
