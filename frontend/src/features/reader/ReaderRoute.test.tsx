@@ -326,6 +326,20 @@ describe('PagesReader', () => {
     );
   });
 
+  it('a fit-to-width page is centred on the block axis when it is shorter than the viewport', async () => {
+    mockApi(
+      readerRoutes({
+        pages: pageList(18),
+        settings: settings({ reader_pages: { mode: 'paged', direction: 'auto', fit: 'width' } }),
+      }),
+    );
+    open('en');
+    const img = await pageImg();
+    const stage = img.closest('.reader-touch-paged') as HTMLElement;
+    expect(stage).toHaveClass('flex', 'flex-col');
+    expect(img.closest('.my-auto')).not.toBeNull();
+  });
+
   it('a profile with mode and fit on auto shows Auto selected in both', async () => {
     mockApi(
       readerRoutes({

@@ -125,7 +125,7 @@ export function PagedView({
       onPointerUp={onPointerUp}
       onClick={onClick}
       className={cx(
-        'size-full bg-reader-canvas',
+        'flex size-full flex-col bg-reader-canvas',
         scrolls ? 'overflow-auto' : 'overflow-hidden',
         fit === 'original' || zoom ? 'reader-touch-free' : 'reader-touch-paged',
       )}
@@ -137,8 +137,8 @@ export function PagedView({
           key={page.index}
           className={cx(
             fit === 'height' && !zoom && 'size-full',
-            fit === 'width' && !zoom && 'mx-auto w-full',
-            fit === 'original' && !zoom && 'mx-auto w-max min-w-full',
+            fit === 'width' && !zoom && 'mx-auto my-auto w-full',
+            fit === 'original' && !zoom && 'mx-auto my-auto w-max min-w-full',
           )}
           style={zoom ? { inlineSize: '200%' } : undefined}
         >
