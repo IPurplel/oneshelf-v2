@@ -189,8 +189,8 @@ function Page({
         <p className="text-body">{c.body}</p>
         <div className="flex flex-col gap-2">
           {TEXT_SIZES.map(([name, cls]) => (
-            <p key={name} className="flex items-baseline gap-4">
-              <span className="w-20 shrink-0 text-caption text-text-muted">
+            <p key={name} className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <span className="w-full shrink-0 text-caption text-text-muted sm:w-20">
                 <bdi>{name}</bdi>
               </span>
               <span className={`${cls} font-medium`}>{c.uiSample}</span>
