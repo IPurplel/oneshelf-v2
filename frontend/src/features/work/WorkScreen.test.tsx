@@ -4,6 +4,7 @@ import type { Unit, UnitList, WorkProgress } from '../../api/types';
 import { member, mockApi, owner, problem, renderWithProviders, sessionFor } from '../../test';
 import { axeViolations } from '../../test/axe';
 import { sources, track, unit, workDetail } from '../shelf/testdata';
+import { accessChangedKey } from './hooks';
 import { resetWarmed } from './prefetch';
 import WorkScreen from './WorkScreen';
 
@@ -464,5 +465,172 @@ describe('WorkScreen', () => {
     const { container } = mount(language);
     await screen.findAllByRole('link', { name: /3/ });
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  describe('preferred group (E44)', () => {
+    const dawn = 'مجموعة الفجر';
+    const A = 'Group A';
+    const dup = [
+      unit(1, { groups: [A] }),
+      unit(2, { id: 'u-op-2', order: 2, groups: [A] }),
+      unit(2, { id: 'u-op-2b', order: 3, groups: [dawn] }),
+      unit(3, { id: 'u-op-3', order: 4, groups: [A] }),
+    ];
+    const prefs = (preferred: string[] = []) => ({
+      track_id: 't-op',
+      preferred_groups: preferred,
+      groups: [A, dawn],
+    });
+    const prefRoute = (state: { preferred: string[] }) => [
+      {
+        method: 'GET' as const,
+        path: '/api/tracks/t-op/preferences',
+        handler: () => ({ body: prefs(state.preferred) }),
+      },
+      {
+        method: 'PUT' as const,
+        path: '/api/tracks/t-op/preferences',
+        handler: ({ body }: { body: unknown }) => {
+          state.preferred = (body as { preferred_groups: string[] }).preferred_groups;
+          return { body: prefs(state.preferred) };
+        },
+      },
+    ];
+
+    it('a track with two groups offers a preferred-group choice and PUTs E44', async () => {
+      const state = { preferred: [] as string[] };
+      const a = api({ units: unitList(dup), extra: prefRoute(state) });
+      mount('en');
+      const select = await screen.findByRole('combobox', { name: 'Preferred group' });
+      expect(
+        within(select)
+          .getAllByRole('option')
+          .map((o) => o.textContent),
+      ).toEqual(['No preference', A, dawn]);
+      await userEvent.selectOptions(select, dawn);
+      await vi.waitFor(() =>
+        expect(a.calls.find((c) => c.method === 'PUT')?.body).toEqual({ preferred_groups: [dawn] }),
+      );
+      // E44 PUT invalidates the unit list (the server's order and picks may change)
+      await vi.waitFor(() =>
+        expect(a.calls.filter((c) => c.path === '/api/tracks/t-op/units').length).toBeGreaterThan(1),
+      );
+    });
+
+    it('no choice is offered, and E44 is not requested, when the track has one group', async () => {
+      const a = api();
+      mount('en');
+      await screen.findByRole('link', { name: /Chapter 3/ });
+      expect(screen.queryByRole('combobox', { name: 'Preferred group' })).not.toBeInTheDocument();
+      expect(a.calls.some((c) => c.path.endsWith('/preferences'))).toBe(false);
+    });
+
+    it('the list shows one row per chapter with the preferred upload and the others behind a disclosure', async () => {
+      api({ units: unitList(dup), extra: prefRoute({ preferred: [dawn] }) });
+      mount('en');
+      const row2 = await screen.findByRole('link', { name: /Chapter 2/ });
+      expect(row2).toHaveAttribute('href', '/read/u-op-2b');
+      expect(screen.getAllByRole('link', { name: /^Chapter \d/ })).toHaveLength(3);
+      const more = screen.getByRole('button', { name: '1 more upload of chapter 2' });
+      expect(more).toHaveAttribute('aria-expanded', 'false');
+      await userEvent.click(more);
+      expect(more).toHaveAttribute('aria-expanded', 'true');
+      const other = screen.getAllByRole('link').find((l) => l.getAttribute('href') === '/read/u-op-2');
+      expect(other).toBeDefined();
+    });
+
+    it('All uploads lists every upload as its own row, and the toggle goes back', async () => {
+      api({ units: unitList(dup), extra: prefRoute({ preferred: [] }) });
+      mount('en');
+      await screen.findByRole('link', { name: /Chapter 3/ });
+      const toggle = screen.getByRole('switch', { name: 'Show all uploads' });
+      await userEvent.click(toggle);
+      expect(screen.getAllByRole('link', { name: /^Chapter \d/ })).toHaveLength(4);
+      expect(screen.queryByRole('button', { name: /more upload/ })).not.toBeInTheDocument();
+      await userEvent.click(toggle);
+      expect(screen.getAllByRole('link', { name: /^Chapter \d/ })).toHaveLength(3);
+    });
+
+    it('group names are laid out by their own script (dir=auto)', async () => {
+      api({ units: unitList(dup), extra: prefRoute({ preferred: [dawn] }) });
+      mount('en');
+      await screen.findByRole('link', { name: /Chapter 2/ });
+      const names = screen.getAllByText(dawn).filter((el) => el.tagName !== 'OPTION');
+      expect(names.length).toBeGreaterThan(0);
+      for (const el of names) expect(el.closest('[dir="auto"], bdi')).not.toBeNull();
+      expect(screen.getAllByText(dawn).some((el) => el.getAttribute('dir') === 'auto')).toBe(true);
+    });
+
+    it('Start opens the preferred upload', async () => {
+      const a = api({
+        units: unitList([unit(1, { groups: [A] }), unit(1, { id: 'u-op-1b', order: 2, groups: [dawn] })]),
+        extra: prefRoute({ preferred: [dawn] }),
+      });
+      mount('en');
+      await userEvent.click(await screen.findByRole('button', { name: 'Start' }));
+      await screen.findByText('reader reached');
+      expect(a.calls.filter((c) => c.path.startsWith('/api/reader/units/')).map((c) => c.path)).toEqual([
+        '/api/reader/units/u-op-1b',
+      ]);
+    });
+
+    it('the choice is Arabic-labelled in Arabic and passes axe', async () => {
+      api({ units: unitList(dup), extra: prefRoute({ preferred: [dawn] }) });
+      const { container } = mount('ar');
+      expect(await screen.findByRole('combobox', { name: 'المجموعة المفضلة' })).toBeInTheDocument();
+      expect(await axeViolations(container)).toEqual([]);
+    });
+  });
+
+  describe('after the owner changes the source access level', () => {
+    it('shows no units until an E26 answer says refreshing is false, then the new availability', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        let polls = 0;
+        mockApi([
+          { method: 'GET', path: '/api/works/w-op', body: workDetail() },
+          {
+            method: 'GET',
+            path: '/api/tracks/t-op/units',
+            handler: () => {
+              polls++;
+              return polls < 3
+                ? { body: unitList(chapters, { catalog: catalog({ refreshing: true }) }) }
+                : {
+                    body: unitList(
+                      chapters.map((u) => ({
+                        ...u,
+                        availability: 'external' as const,
+                        external_url: `https://3asq.org/c/${u.id}`,
+                      })),
+                    ),
+                  };
+            },
+          },
+          { method: 'GET', path: '/api/progress/works/w-op', body: wp() },
+          { method: 'GET', path: '/api/shelf/w-op', body: { entry: null } },
+          { method: 'GET', path: '/api/sources', body: { items: sources } },
+          { method: 'GET', path: '/api/me/settings', body: settings },
+          { method: 'GET', path: /\/api\/reader\/units\/.+/, body: {} },
+        ]);
+        const view = mount('en');
+        view.queryClient.setQueryData(accessChangedKey('3asq'), Date.now() - 1);
+        expect(await screen.findByText('Updating the chapter list…')).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: /Chapter/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument();
+        await act(async () => {
+          vi.advanceTimersByTime(2100);
+        });
+        await act(async () => {
+          vi.advanceTimersByTime(2100);
+        });
+        const link = await screen.findByRole('link', { name: /Chapter 3/ });
+        expect(link).toHaveAttribute('href', 'https://3asq.org/c/u-op-3');
+        expect(screen.queryByText('Updating the chapter list…')).not.toBeInTheDocument();
+        expect(view.queryClient.getQueryData(accessChangedKey('3asq'))).toBeUndefined();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });

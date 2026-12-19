@@ -1,4 +1,5 @@
-import type { ProfileSettings } from '../../api/types';
+import type { ProfileSettings, SourceInfo } from '../../api/types';
+import { sources } from '../shelf/testdata';
 
 export const settingsBody = (over: Partial<ProfileSettings> = {}): ProfileSettings => ({
   content_languages: ['ar', 'en'],
@@ -7,3 +8,28 @@ export const settingsBody = (over: Partial<ProfileSettings> = {}): ProfileSettin
   content_filter: { mangadex: ['safe', 'suggestive'] },
   ...over,
 });
+
+const base = sources[0] as SourceInfo;
+/** WEBTOON at link-only access: no search, three choices for the owner (O-11). */
+export const webtoon: SourceInfo = {
+  ...base,
+  id: 'webtoon',
+  name: 'WEBTOON',
+  kinds: ['manhwa', 'comic'],
+  languages: ['en', 'fr'],
+  capabilities: ['work', 'catalog'],
+  homepage_url: 'https://www.webtoons.com',
+  attribution: 'WEBTOON · webtoons.com',
+  settings: { access: 'catalog' },
+  access_levels: ['link', 'catalog', 'read'],
+};
+export const tapas: SourceInfo = {
+  ...webtoon,
+  id: 'tapas',
+  name: 'Tapas',
+  languages: ['en'],
+  homepage_url: 'https://tapas.io',
+  attribution: 'Tapas · tapas.io',
+  settings: { access: 'link' },
+  capabilities: ['work'],
+};

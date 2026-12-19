@@ -61,6 +61,20 @@ export const en = {
   'settings.sources.rebuild': 'Rebuild the catalogue',
   'settings.sources.rebuilding': 'The catalogue is rebuilding. This takes about a minute.',
   'settings.sources.error': "Couldn't load the sources.",
+  'settings.profiles.sources': 'Sources',
+  'settings.hidden.title': 'Sources for {name}',
+  'settings.hidden.body':
+    'Untick a source to hide it from this profile: its works leave their shelf and Home until you tick it again.',
+  'settings.hidden.save': 'Save',
+  'settings.access.group': '{source}: how it opens',
+  'settings.access.label': 'How it opens',
+  'settings.access.link': 'Link only',
+  'settings.access.link.hint': 'OneShelf shows the title and cover and sends you to {source} to read.',
+  'settings.access.catalog': 'Chapter list',
+  'settings.access.catalog.hint': 'OneShelf lists the chapters; each one opens on {source}.',
+  'settings.access.read': 'Read in OneShelf',
+  'settings.access.read.hint': 'Free chapters open here, loaded at the pace {source} allows.',
+  'settings.access.readonly': 'The owner of the server chooses how these sources open.',
 } as const;
 
 export const ar: { [K in keyof typeof en]: string } = {
@@ -124,4 +138,18 @@ export const ar: { [K in keyof typeof en]: string } = {
   'settings.sources.rebuild': 'أعد بناء الفهرس',
   'settings.sources.rebuilding': 'بدأت إعادة بناء الفهرس. تستغرق قرابة دقيقة.',
   'settings.sources.error': 'تعذّر تحميل المصادر.',
+  'settings.profiles.sources': 'المصادر',
+  'settings.hidden.title': 'مصادر {name}',
+  'settings.hidden.body':
+    'أزل العلامة عن مصدر لإخفائه عن هذا الملف: تغيب أعماله عن رفّه وعن الرئيسية حتى تعيد العلامة.',
+  'settings.hidden.save': 'احفظ',
+  'settings.access.group': '{source}: طريقة الفتح',
+  'settings.access.label': 'طريقة الفتح',
+  'settings.access.link': 'رابط فقط',
+  'settings.access.link.hint': 'يعرض OneShelf العنوان والغلاف ويحوّلك إلى {source} للقراءة.',
+  'settings.access.catalog': 'قائمة الفصول',
+  'settings.access.catalog.hint': 'يعرض OneShelf قائمة الفصول، ويُفتح كل فصل في {source}.',
+  'settings.access.read': 'القراءة داخل OneShelf',
+  'settings.access.read.hint': 'تُفتح الفصول المجانية هنا، وتُحمَّل بالوتيرة التي يسمح بها {source}.',
+  'settings.access.readonly': 'صاحب الخادم هو من يحدّد طريقة فتح هذه المصادر.',
 };

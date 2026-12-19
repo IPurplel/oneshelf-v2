@@ -4,7 +4,7 @@ import { member, mockApi, owner, problem, renderWithProviders, sessionFor } from
 import { axeViolations } from '../../test/axe';
 import { sources } from '../shelf/testdata';
 import SettingsScreen from './SettingsScreen';
-import { settingsBody } from './settings.fixtures';
+import { settingsBody, webtoon } from './settings.fixtures';
 
 const common = (filter = ['safe', 'suggestive']) => [
   {
@@ -13,8 +13,9 @@ const common = (filter = ['safe', 'suggestive']) => [
     body: settingsBody({ content_filter: { mangadex: filter as never } }),
   },
   { method: 'GET' as const, path: '/api/profiles', body: { items: [owner, member] } },
+  { method: 'GET' as const, path: '/api/sources', body: { items: sources } },
 ];
-const ownerRoutes = [...common(), { method: 'GET' as const, path: '/api/sources', body: { items: sources } }];
+const ownerRoutes = common();
 const mount = (profile = owner, language: 'ar' | 'en' = 'en') =>
   renderWithProviders(<SettingsScreen />, {
     path: '/settings',
@@ -190,8 +191,8 @@ describe('SettingsScreen', () => {
         : s,
     );
     const a = mockApi([
-      ...common(),
       { method: 'GET', path: '/api/sources', body: { items: down } },
+      ...common(),
       {
         method: 'PATCH',
         path: '/api/sources/mangadex',
@@ -232,5 +233,28 @@ describe('SettingsScreen', () => {
     await screen.findByRole('heading', { name: language === 'ar' ? 'المصادر' : 'Sources' });
     await screen.findAllByRole('switch');
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('shows a member how WEBTOON opens, read-only, and nothing else about sources', async () => {
+    mockApi([
+      ...common(['safe']).filter((r) => r.path !== '/api/sources'),
+      { method: 'GET', path: '/api/sources', body: { items: [...sources, webtoon] } },
+    ]);
+    mount(member);
+    expect(await screen.findByRole('heading', { name: 'Sources' })).toBeInTheDocument();
+    expect(screen.getByText('Chapter list')).toBeInTheDocument();
+    const section = screen.getByRole('heading', { name: 'Sources' }).closest('section') as HTMLElement;
+    expect(within(section).queryByRole('radio')).not.toBeInTheDocument();
+  });
+
+  it('opens the hidden-sources picker from a profile row (E45)', async () => {
+    mockApi([
+      ...ownerRoutes,
+      { method: 'GET', path: `/api/profiles/${member.id}/hidden-sources`, body: { source_ids: [] } },
+    ]);
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: 'Sources: Omar' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sources for Omar' });
+    expect(await within(dialog).findAllByRole('checkbox')).toHaveLength(sources.length);
   });
 });

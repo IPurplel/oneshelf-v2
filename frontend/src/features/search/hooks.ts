@@ -22,8 +22,8 @@ export function useMeSettings() {
 /** Display order of the sources (DESIGN §7): the profile's first content language decides. */
 export function sourceOrder(firstLanguage: string | undefined): string[] {
   return firstLanguage?.toLowerCase().startsWith('ar')
-    ? ['3asq', 'mangadex', 'noorbook', 'gutenberg']
-    : ['mangadex', 'gutenberg', '3asq', 'noorbook'];
+    ? ['3asq', 'mangadex', 'noorbook', 'safahat', 'gutenberg', 'standardebooks', 'webtoon', 'tapas', 'arxiv']
+    : ['mangadex', 'gutenberg', 'standardebooks', 'arxiv', 'webtoon', 'tapas', '3asq', 'noorbook', 'safahat'];
 }
 
 /** The languages a listing can be opened in that the profile reads, in the profile's order; the listing's own

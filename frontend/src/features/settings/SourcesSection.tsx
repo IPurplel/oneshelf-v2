@@ -1,33 +1,60 @@
-import type { SourceInfo } from '../../api/types';
+import { useId } from 'react';
+import type { AccessLevel, SourceInfo } from '../../api/types';
 import { useToast } from '../../app/toast';
 import { Button } from '../../components/Button';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { useSources } from '../search/hooks';
-import { usePatchSource, useRebuildCatalog } from './hooks';
+import { useAllSources, usePatchSource, useRebuildCatalog } from './hooks';
 import { Switch } from './Switch';
 
-/** Owner-only: enable toggle, status in words, per-source options (E19, E21). No content ratings here (per profile). */
-export function SourcesSection() {
-  const sources = useSources();
+/** The level the source runs at: `settings.access` when valid, else the first (most conservative) choice. */
+export const currentAccess = (source: SourceInfo): AccessLevel => {
+  const value = source.settings.access;
+  return source.access_levels.find((l) => l === value) ?? source.access_levels[0] ?? 'link';
+};
+
+/** Owner: enable toggle, status in words, access level and per-source options (E19, E21). Everyone else
+ * (`readOnly`): only the access level of the sources that have one, as words. No content ratings here (per profile). */
+export function SourcesSection({ readOnly = false }: { readOnly?: boolean }) {
+  const owner = useAllSources();
+  const visible = useSources();
+  const sources = readOnly ? visible : owner;
   if (sources.isPending) return <Skeleton className="h-40 w-full" />;
   if (sources.isError) return <ErrorState error={sources.error} onRetry={() => sources.refetch()} />;
+  const items = readOnly ? sources.data.items.filter((s) => s.access_levels.length > 0) : sources.data.items;
+  if (readOnly && items.length === 0) return null;
   return (
     <ul className="m-0 list-none border-t border-border p-0">
-      {sources.data.items.map((source) => (
-        <SourceRow key={source.id} source={source} />
+      {items.map((source) => (
+        <SourceRow key={source.id} source={source} readOnly={readOnly} />
       ))}
     </ul>
   );
 }
 
-function SourceRow({ source }: { source: SourceInfo }) {
+function SourceRow({ source, readOnly }: { source: SourceInfo; readOnly: boolean }) {
   const { t } = useT();
   const toast = useToast();
   const patch = usePatchSource(source.id);
   const rebuild = useRebuildCatalog();
   const saver = source.settings.data_saver === true;
+  const level = currentAccess(source);
+
+  if (readOnly) {
+    return (
+      <li className="flex flex-col gap-1 border-b border-border py-4">
+        <h3 className="text-lead font-medium">
+          <bdi>{source.name}</bdi>
+        </h3>
+        <p className="text-body">{t(`settings.access.${level}`)}</p>
+        <p className="text-small text-text-muted">
+          {t(`settings.access.${level}.hint`, { source: source.name })}
+        </p>
+      </li>
+    );
+  }
   return (
     <li className="flex flex-col gap-2 border-b border-border py-4">
       <h3 className="text-lead font-medium">
@@ -47,6 +74,14 @@ function SourceRow({ source }: { source: SourceInfo }) {
       <p className="text-caption text-text-muted">
         <bdi>{source.attribution}</bdi>
       </p>
+      {source.access_levels.length > 0 ? (
+        <AccessChoice
+          source={source}
+          level={level}
+          disabled={patch.isPending}
+          onPick={(access) => patch.mutate({ settings: { access } })}
+        />
+      ) : null}
       {source.id === 'mangadex' ? (
         <Switch
           label={t('settings.sources.dataSaver')}
@@ -71,5 +106,52 @@ function SourceRow({ source }: { source: SourceInfo }) {
       {patch.isError ? <ErrorState error={patch.error} /> : null}
       {rebuild.isError ? <ErrorState error={rebuild.error} /> : null}
     </li>
+  );
+}
+
+/** link / catalogue / read in OneShelf: three radios, one sentence each (a segmented control has no room for the sentence). */
+function AccessChoice({
+  source,
+  level,
+  disabled,
+  onPick,
+}: {
+  source: SourceInfo;
+  level: AccessLevel;
+  disabled: boolean;
+  onPick: (level: AccessLevel) => void;
+}) {
+  const { t } = useT();
+  const name = useId();
+  return (
+    <fieldset
+      aria-label={t('settings.access.group', { source: source.name })}
+      className="m-0 flex flex-col gap-1 border-0 p-0"
+    >
+      <legend className="mb-1 text-small font-medium" aria-hidden="true">
+        {t('settings.access.label')}
+      </legend>
+      {source.access_levels.map((option) => (
+        <label
+          key={option}
+          className="flex min-h-11 cursor-pointer items-start gap-3 rounded-control border border-border-strong px-3 py-2 has-[:checked]:border-text has-[:checked]:bg-surface-sunk"
+        >
+          <input
+            type="radio"
+            name={`${name}-${source.id}`}
+            checked={level === option}
+            disabled={disabled}
+            onChange={() => onPick(option)}
+            className="mt-1 size-5 shrink-0 accent-(--color-text)"
+          />
+          <span className="flex min-w-0 flex-col">
+            <span className="text-body font-medium">{t(`settings.access.${option}`)}</span>
+            <span data-level-hint className="text-small text-text-muted">
+              {t(`settings.access.${option}.hint`, { source: source.name })}
+            </span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
   );
 }

@@ -4,6 +4,19 @@ import type { ProfileSettings } from '../../api/types';
 import { member, mockApi, owner, problem, renderWithProviders, sessionFor } from '../../test';
 import { axeViolations } from '../../test/axe';
 import { listing, sources } from '../shelf/testdata';
+
+const noSearchSource = {
+  ...sources[0],
+  id: 'webtoon',
+  name: 'WEBTOON',
+  languages: ['en'],
+  capabilities: ['work', 'catalog'] as const,
+  homepage_url: 'https://www.webtoons.com',
+  attribution: 'WEBTOON',
+  access_levels: ['link', 'catalog'] as const,
+};
+const withWebtoon = [...sources, noSearchSource] as typeof sources;
+
 import SearchScreen from './SearchScreen';
 
 const settings = (langs: string[]): ProfileSettings => ({
@@ -47,9 +60,7 @@ describe('SearchScreen', () => {
   it('shows the hint and sends nothing before a query', async () => {
     const api = mockApi(base());
     mount('/search');
-    expect(
-      await screen.findByText(/Search 3asq, MangaDex, Noor Book and Project Gutenberg/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Search every source at once/)).toBeInTheDocument();
     expect(searchCalls(api)).toEqual([]);
   });
 
@@ -62,7 +73,7 @@ describe('SearchScreen', () => {
       search('gutenberg', page('gutenberg', [])),
     ]);
     const view = mount('/search');
-    await screen.findByText(/Search 3asq/);
+    await screen.findByText(/Search every source/);
     await userEvent.type(screen.getByLabelText('Search'), 'vagabond');
     expect(searchCalls(api)).toEqual([]);
     await userEvent.keyboard('{Enter}');
@@ -370,5 +381,93 @@ describe('SearchScreen', () => {
     const { container } = mount('/search?q=x', language);
     await screen.findByRole('button', { name: /Vagabond/ });
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  describe('sources without search (WEBTOON, Tapas, arXiv in link-only mode)', () => {
+    const webtoonUrl = 'https://www.webtoons.com/en/fantasy/tower-of-god/list?title_no=95';
+
+    it('a pasted URL is sent to sources without search', async () => {
+      const api = mockApi([
+        ...base(['en'], withWebtoon),
+        search(
+          'webtoon',
+          page('webtoon', [listing({ source_id: 'webtoon', source_key: 'tog', title: 'Tower of God' })], {
+            resolved_from_url: true,
+          }),
+        ),
+        {
+          method: 'POST',
+          path: '/api/works/resolve',
+          status: 201,
+          body: { work_id: 'w-tog', track_id: 't-tog', created: true },
+        },
+      ]);
+      mount(`/search?q=${encodeURIComponent(webtoonUrl)}`);
+      await screen.findByText('work reached');
+      expect(searchCalls(api)).toEqual(['webtoon']);
+    });
+
+    it('a text query skips sources without search and says so, once, in the list of sources', async () => {
+      const api = mockApi([
+        ...base(['en'], withWebtoon),
+        search('3asq', page('3asq', [])),
+        search('mangadex', page('mangadex', [])),
+        search('noorbook', page('noorbook', [])),
+        search('gutenberg', page('gutenberg', [])),
+      ]);
+      mount('/search?q=tower');
+      await vi.waitFor(() => expect(searchCalls(api)).toHaveLength(4));
+      expect(searchCalls(api)).not.toContain('webtoon');
+      expect(screen.queryByRole('heading', { name: 'WEBTOON' })).not.toBeInTheDocument();
+      const note = screen.getByRole('region', { name: 'Sources without search' });
+      expect(within(note).getByText('WEBTOON')).toBeInTheDocument();
+      expect(
+        within(note).getByText('This source has no search — paste a link to a work'),
+      ).toBeInTheDocument();
+    });
+
+    it('the note is there before any query too, and not at all when every source searches', async () => {
+      mockApi(base(['en'], withWebtoon));
+      const first = mount('/search');
+      expect(await screen.findByRole('region', { name: 'Sources without search' })).toBeInTheDocument();
+      first.unmount();
+      mockApi(base());
+      mount('/search');
+      await screen.findByText(/Search every source/);
+      expect(screen.queryByRole('region', { name: 'Sources without search' })).not.toBeInTheDocument();
+    });
+
+    it('Paste a link fills the field from the clipboard and searches it', async () => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { readText: () => Promise.resolve(webtoonUrl) },
+      });
+      const api = mockApi([
+        ...base(['en'], withWebtoon),
+        search('webtoon', page('webtoon', [], { resolved_from_url: true })),
+      ]);
+      const view = mount('/search');
+      await userEvent.click(await screen.findByRole('button', { name: 'Paste a link' }));
+      await vi.waitFor(() => expect(searchCalls(api)).toEqual(['webtoon']));
+      expect(new URLSearchParams(view.router.state.location.search).get('q')).toBe(webtoonUrl);
+    });
+
+    it('Paste a link falls back to focusing the field when the clipboard is not readable', async () => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { readText: () => Promise.reject(new Error('denied')) },
+      });
+      mockApi(base(['en'], withWebtoon));
+      mount('/search');
+      await userEvent.click(await screen.findByRole('button', { name: 'Paste a link' }));
+      await vi.waitFor(() => expect(screen.getByLabelText('Search')).toHaveFocus());
+    });
+
+    it.each(['ar', 'en'] as const)('passes axe (%s)', async (language) => {
+      mockApi(base(['en'], withWebtoon));
+      const { container } = mount('/search', language);
+      await screen.findByRole('region', { name: /Sources without search|مصادر بلا بحث/ });
+      expect(await axeViolations(container)).toEqual([]);
+    });
   });
 });

@@ -13,20 +13,25 @@ import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
 import { useMeSettings, useSources } from '../search/hooks';
+import { Switch } from '../settings/Switch';
 import { useShelfActions, useShelfEntry } from '../shelf/hooks';
 import { Pending } from '../shelf/Pending';
 import { ChapterList } from './ChapterList';
 import {
   pickTarget,
   useAddTrack,
+  useAwaitingAccessChange,
   useMarkRead,
   useRefreshTrack,
+  useSaveTrackPreferences,
+  useTrackPreferences,
   useUnits,
   useWork,
   useWorkLanguages,
   useWorkProgress,
 } from './hooks';
 import { warmUnit } from './prefetch';
+import { collapseUploads, groupNames, type UploadRow } from './uploads';
 
 const BOOK_TYPES = ['book', 'novel', 'paper'];
 
@@ -55,13 +60,22 @@ export default function WorkScreen() {
   }, [tracks, wanted, settings.data]);
 
   const units = useUnits(track?.id);
+  const awaitingAccess = useAwaitingAccessChange(track?.source_id, units);
   const refresh = useRefreshTrack(track?.id ?? '', workId);
-  const list = units.data?.units ?? [];
+  const list = awaitingAccess ? [] : (units.data?.units ?? []);
 
   const [newestFirst, setNewestFirst] = useState(true);
   const [removing, setRemoving] = useState(false);
   const [adding, setAdding] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const groups = useMemo(() => groupNames(list), [list]);
+  const hasGroups = groups.length >= 2;
+  const prefs = useTrackPreferences(track?.id, hasGroups);
+  const savePrefs = useSaveTrackPreferences(track?.id ?? '');
+  const preferred = useMemo(() => prefs.data?.preferred_groups ?? [], [prefs.data]);
+  // The picked upload depends on the preference: wait for it (one small request) rather than pick, warm and re-pick.
+  const prefsPending = (hasGroups && prefs.isPending) || awaitingAccess;
 
   const sourceOf = (id: string) => sources.data?.items.find((s) => s.id === id);
   const names = new Intl.DisplayNames([lang], { type: 'language' });
@@ -77,7 +91,10 @@ export default function WorkScreen() {
     !!work.data &&
     list.length <= 1 &&
     (list[0]?.unit_type === 'one_shot' || BOOK_TYPES.includes(work.data.content_type));
-  const target = useMemo(() => pickTarget(list, progress.data), [list, progress.data]);
+  const target = useMemo(
+    () => (prefsPending ? null : pickTarget(list, progress.data, preferred)),
+    [list, progress.data, preferred, prefsPending],
+  );
   const targetId = target?.unit.id;
   useEffect(() => {
     if (targetId && progress.isSuccess) warmUnit(queryClient, targetId);
@@ -109,9 +126,14 @@ export default function WorkScreen() {
   }
   const data = work.data;
   const trackSource = track ? sourceOf(track.source_id) : undefined;
-  const sorted = newestFirst
-    ? [...list].sort((a, b) => b.order - a.order)
-    : [...list].sort((a, b) => a.order - b.order);
+  const rows: UploadRow[] = showAll
+    ? list.map((u) => ({ rep: u, others: [] }))
+    : collapseUploads(list, preferred);
+  const hasDuplicates =
+    rows.some((r) => r.others.length > 0) || (showAll && list.length > collapseUploads(list, []).length);
+  const sorted = [...rows].sort((a, b) =>
+    newestFirst ? b.rep.order - a.rep.order : a.rep.order - b.rep.order,
+  );
   const description = data.description ?? '';
 
   const primary = () => {
@@ -294,6 +316,38 @@ export default function WorkScreen() {
                 </div>
               </div>
 
+              {hasGroups && !prefsPending ? (
+                <div className="flex flex-col gap-3 border-b border-border py-3">
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="work-preferred-group" className="text-small font-medium">
+                      {t('work.group.label')}
+                    </label>
+                    <select
+                      id="work-preferred-group"
+                      value={preferred[0] ?? ''}
+                      disabled={savePrefs.isPending}
+                      onChange={(event) =>
+                        savePrefs.mutate({ preferred_groups: event.target.value ? [event.target.value] : [] })
+                      }
+                      className="min-h-11 w-full max-w-80 rounded-control border border-border-strong bg-surface-sunk px-3"
+                    >
+                      <option value="">{t('work.group.none')}</option>
+                      {(prefs.data?.groups ?? groups).map((g) => (
+                        <option key={g} value={g} dir="auto">
+                          {g}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-caption text-text-muted">{t('work.group.help')}</p>
+                  </div>
+                  {hasDuplicates || showAll ? (
+                    <Switch label={t('work.uploads.all')} checked={showAll} onChange={setShowAll} />
+                  ) : null}
+                  {prefs.isError ? <ErrorState error={prefs.error} onRetry={() => prefs.refetch()} /> : null}
+                  {savePrefs.isError ? <ErrorState error={savePrefs.error} /> : null}
+                </div>
+              ) : null}
+
               {stale ? (
                 <p role="status" className="py-3 text-small text-warning">
                   {units.data?.catalog.fetched_at
@@ -303,7 +357,11 @@ export default function WorkScreen() {
               ) : null}
               {refresh.isError ? <ErrorState className="py-3" error={refresh.error} /> : null}
 
-              {units.isPending && track ? (
+              {awaitingAccess ? (
+                <p role="status" className="py-4 text-body text-text-muted">
+                  {t('work.access.updating')}
+                </p>
+              ) : (units.isPending && track) || prefsPending ? (
                 <Pending>
                   <div aria-hidden="true" className="flex flex-col">
                     {[0, 1, 2, 3].map((i) => (
@@ -317,7 +375,7 @@ export default function WorkScreen() {
                 <p className="py-4 text-body text-text-muted">{t('work.chapters.empty')}</p>
               ) : (
                 <ChapterList
-                  units={sorted}
+                  rows={sorted}
                   progress={progress.data}
                   onMark={(u, read) => markRead.mutate({ unitId: u.id, read })}
                 />
