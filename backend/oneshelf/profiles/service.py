@@ -31,7 +31,7 @@ from oneshelf.db.connection import transaction
 from oneshelf.profiles import pin as pin_mod
 from oneshelf.profiles import repo, settings_repo
 from oneshelf.profiles.models import ProfileRow
-from oneshelf.profiles.pin_guard import PinGuard
+from oneshelf.profiles.pin_guard import Attempt, PinGuard
 from oneshelf.profiles.session_repo import SessionStore, count_profiles, hash_token
 from oneshelf.settings import defaults
 
@@ -83,8 +83,22 @@ def setup_owner(conn: Any, data: SetupRequest) -> tuple[ProfileRow, str]:
 
 
 # ---- sessions and the owner PIN -------------------------------------------------------------
-def _pin_failed(guard: PinGuard, profile_id: str, client: str, pin_hash: str) -> ApiError:
-    left = guard.failure(profile_id, client)
+def _verify_attempt(guard: PinGuard, profile_id: str, client: str, stored: str, candidate: str) -> None:
+    """Admit, verify and settle one PIN attempt; raises PIN_LOCKED / PIN_INVALID. scrypt never runs outside it."""
+    attempt = guard.begin(profile_id, client, stored)
+    try:
+        good = pin_mod.verify_pin(candidate, stored)
+    except BaseException:
+        attempt.release()
+        raise
+    if good:
+        attempt.ok()
+        return
+    raise _pin_failed(attempt, guard, profile_id, client, stored)
+
+
+def _pin_failed(attempt: Attempt, guard: PinGuard, profile_id: str, client: str, pin_hash: str) -> ApiError:
+    left = attempt.failed()
     log.info("pin outcome=invalid profile=%s client=%s", profile_id, client)
     if left <= 0:
         try:
@@ -130,10 +144,7 @@ def select_profile(
             if pin is None:
                 raise ApiError(401, "PIN_REQUIRED", "the owner PIN is required", profile_id=target.id)
             stored = repo.get_pin_hash(conn, target.id) or ""
-            guard.check(target.id, client, stored)  # scrypt runs only after the guard allows it
-            if not pin_mod.verify_pin(pin.get_secret_value(), stored):
-                raise _pin_failed(guard, target.id, client, stored)
-            guard.success(target.id, client)
+            _verify_attempt(guard, target.id, client, stored, pin.get_secret_value())
             if pin_mod.needs_rehash(stored):
                 rehash = pin_mod.hash_pin(pin.get_secret_value())
             verified_at = clock.now_iso()
@@ -168,10 +179,7 @@ def change_owner_pin(
     client: str,
 ) -> None:
     stored = repo.get_pin_hash(conn, owner.id) or ""
-    guard.check(owner.id, client, stored)
-    if not pin_mod.verify_pin(data.current_pin.get_secret_value(), stored):
-        raise _pin_failed(guard, owner.id, client, stored)
-    guard.success(owner.id, client)
+    _verify_attempt(guard, owner.id, client, stored, data.current_pin.get_secret_value())
     new_hash = pin_mod.hash_pin(data.new_pin.get_secret_value())
     th = hash_token(token)
     with transaction(conn):

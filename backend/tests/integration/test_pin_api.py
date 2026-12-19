@@ -8,6 +8,8 @@ import json
 import logging
 import re
 import sqlite3
+import threading
+import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -419,3 +421,74 @@ def test_env_pin_does_not_create_an_owner(tmp_path: Path, monkeypatch: pytest.Mo
     with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000)) as c:
         assert c.get("/api/session").json()["setup_required"] is True
         assert c.get("/api/profiles").json() == {"items": []}
+
+
+# ---- parallel guesses (review M1): every attempt is counted before scrypt runs -------------------
+def _parallel(n: int, fn: Callable[[], Any]) -> list[Any]:
+    out: list[Any] = []
+    start = threading.Barrier(n)
+
+    def run() -> None:
+        start.wait()
+        out.append(fn())
+
+    threads = [threading.Thread(target=run) for _ in range(n)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    return out
+
+
+def _slow_counting_verify(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    calls: list[int] = []
+    real = pin_mod.verify_pin
+
+    def slow(*a: Any, **k: Any) -> bool:
+        calls.append(1)
+        time.sleep(0.05)  # keep earlier guesses inside "scrypt" while later ones arrive
+        return real(*a, **k)
+
+    monkeypatch.setattr(pin_mod, "verify_pin", slow)
+    return calls
+
+
+def test_parallel_wrong_pins_cannot_exceed_the_client_limit(
+    world: Any, app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, owner, pin = world
+    calls = _slow_counting_verify(monkeypatch)
+    guesses = [wrong_pin(pin) for _ in range(20)]
+    it = iter(guesses)
+    lock = threading.Lock()
+
+    def attempt() -> Any:
+        with lock:
+            g = next(it)
+        return select(peer(app, "192.168.1.77"), owner["id"], g)
+
+    rs = _parallel(20, attempt)
+    codes = [r.json()["code"] for r in rs]
+    assert len(calls) <= defaults.PIN_MAX_FAILURES_PER_CLIENT
+    assert codes.count("PIN_INVALID") + codes.count("PIN_LOCKED") == 20
+    assert all(r.status_code == 429 for r in rs if r.json()["code"] == "PIN_LOCKED")
+
+
+def test_parallel_wrong_current_pins_cannot_exceed_the_client_limit(
+    world: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    c, _, pin = world
+    calls = _slow_counting_verify(monkeypatch)
+    guesses = iter([wrong_pin(pin) for _ in range(20)])
+    lock = threading.Lock()
+
+    def attempt() -> Any:
+        with lock:
+            g = next(guesses)
+        return c.put("/api/me/pin", json={"current_pin": g, "new_pin": factories.random_pin(6)})
+
+    rs = _parallel(20, attempt)
+    codes = [r.json()["code"] for r in rs]
+    assert len(calls) <= defaults.PIN_MAX_FAILURES_PER_CLIENT
+    assert set(codes) <= {"PIN_INVALID", "PIN_LOCKED"}
+    assert "PIN_LOCKED" in codes
