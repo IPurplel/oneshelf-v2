@@ -1,0 +1,4 @@
+# SYNTHETIC: export.arxiv.org/robots.txt could not be read from the cloud (V-4). This allow-all stand-in is
+# only used to exercise full mode offline.
+User-agent: *
+Disallow:
