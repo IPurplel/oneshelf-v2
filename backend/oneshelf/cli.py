@@ -8,12 +8,16 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import os
+import shutil
 import sqlite3
 import sys
 from collections.abc import Callable, Sequence
+from pathlib import Path
 
 from oneshelf.config import Config
 from oneshelf.db.connection import connect, transaction
+from oneshelf.files import backup as backup_mod
 from oneshelf.profiles import pin as pin_mod
 from oneshelf.profiles import repo
 from oneshelf.settings import defaults
@@ -68,6 +72,50 @@ def reset_owner_pin(
     )
 
 
+def verify_backup(path: Path) -> bool:
+    """Open a copy of a backup and report; never prints a hash or a PIN. True when every check passed."""
+    report = backup_mod.verify_backup_file(path)
+    print(f"file: {path}")
+    print(f"integrity: {'FAILED' if 'integrity_check failed' in report.problems else 'ok'}")
+    print(f"schema version: {report.schema_version} (this code: {backup_mod.latest_schema_version()})")
+    print(f"profiles: {report.profiles}")
+    print(f"shelf entries: {report.shelf_entries}")
+    print(f"progress rows: {report.progress_rows}")
+    for problem in report.problems:
+        print(f"problem: {problem}")
+    print("result: " + ("OK" if report.ok else "NOT RESTORABLE"))
+    return report.ok
+
+
+def restore_backup(config: Config, path: Path, into: Path) -> Path:
+    """Write a fresh data directory for a scratch instance. Never touches the live data directory: refuses it, a
+    folder inside it, and any non-empty folder. The backup is verified first."""
+    live = config.data_dir.resolve()
+    target = into.resolve()
+    if target == live or live in target.parents or target in live.parents:
+        raise CliError("refusing to restore into (or around) the live data directory")
+    if target.exists() and (not target.is_dir() or any(target.iterdir())):
+        raise CliError(f"{into} is not empty (or not a directory): choose a new, empty folder")
+    report = backup_mod.verify_backup_file(path)
+    if not report.ok:
+        raise CliError("the backup did not verify: " + "; ".join(report.problems))
+    target.mkdir(parents=True, exist_ok=True)
+    dest = target / "oneshelf.db"
+    part = target / "oneshelf.db.part"
+    try:
+        shutil.copyfile(path, part)
+        fd = os.open(part, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        os.replace(part, dest)
+    except BaseException:
+        part.unlink(missing_ok=True)
+        raise
+    return dest
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m oneshelf.cli", description="OneShelf maintenance commands."
@@ -78,6 +126,20 @@ def _parser() -> argparse.ArgumentParser:
         help="set a new owner PIN (prompts twice, no echo); locks every owner session",
         description="Set a new owner PIN. The PIN is read from the terminal only, never from an argument.",
     )
+    verify = sub.add_parser(
+        "verify-backup",
+        help="check a backup file: integrity, schema version, profile/shelf/progress counts",
+        description="Opens a copy of the backup (the file itself is not touched) and reports. Exit 1 if it is not restorable.",
+    )
+    verify.add_argument("path", type=Path)
+    restore = sub.add_parser(
+        "restore-backup",
+        help="write a fresh data directory from a backup, for a scratch instance",
+        description="Verifies the backup, then writes DIR/oneshelf.db. DIR must be new or empty and is never the live "
+        "data directory. Start a scratch instance with ONESHELF_DATA_DIR=DIR to look at it.",
+    )
+    restore.add_argument("path", type=Path)
+    restore.add_argument("--into", type=Path, required=True, metavar="DIR")
     return parser
 
 
@@ -93,6 +155,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         except CliError as e:
             print(f"error: {e}", file=sys.stderr)
             return 1
+        return 0
+    if args.command == "verify-backup":
+        return 0 if verify_backup(args.path) else 1
+    if args.command == "restore-backup":
+        try:
+            dest = restore_backup(Config.from_env(), args.path, args.into)
+        except CliError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 1
+        print(f"Restored to {dest}")
+        print(f"Start a scratch instance with: ONESHELF_DATA_DIR={dest.parent} python -m oneshelf")
         return 0
     return 2  # pragma: no cover  (argparse requires a command)
 
