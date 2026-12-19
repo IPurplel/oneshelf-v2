@@ -71,7 +71,10 @@ Offline only (fixtures through `FakeSourceHttp` and the real governed stack on a
   body that does not start `%PDF-` (`unavailable`, "not a PDF").
 - Measured on the fake clock: first search of a day waits 3 s (the `robots.txt` fetch is charged to the `api`
   class); the first PDF waits one Crawl-delay (15 s) behind the `arxiv.org` robots fetch; a second PDF opened
-  right after waits 15 s more. The governor refuses to wait past the priority limit (`INTERACTIVE` 15 s, `VIEW`
+  right after waits 15 s more. `get_work` now warms `arxiv.org/robots.txt` in the background (BACKGROUND priority, same
+  class charge, `SourceHttp.warm_robots`), so the delay elapses while the reader is on the paper's page; opening a
+  PDF with no preceding work lookup (cold process, direct unit open) still waits one Crawl-delay (<= VIEW limit 20 s).
+  The reader opens books at `VIEW` (`reader/service.py`); an `INTERACTIVE` ticket (15 s limit) could not wait it out. The governor refuses to wait past the priority limit (`INTERACTIVE` 15 s, `VIEW`
   20 s) and answers `rate_limited` with `retry_after`; a robots Crawl-delay of 30 therefore cannot be served.
 v1 (2026-09-21, live): search and work through the Atom API, a PDF downloaded and its `%PDF-` header checked. v1
 kept version-suffixed ids as separate works; v2 strips the version (one work per paper).

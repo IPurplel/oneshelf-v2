@@ -295,6 +295,10 @@ class HttpClientLike(Protocol):
         on_progress: Callable[[int, int | None], None] | None = None,
     ) -> int: ...
     def last_transport_error(self) -> str | None: ...
+    def warm_robots(self, url: str) -> None:
+        """Fetch (and cache) the robots.txt that governs ``url`` in the background at BACKGROUND priority, so
+        the first reader request to that host does not pay for it. Never raises, never blocks."""
+        ...
 
 
 class SourceRegistry(Protocol):

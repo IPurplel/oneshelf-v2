@@ -147,6 +147,7 @@ class ArxivAdapter:
         )
         self._http: HttpClientLike | None = http
         self._stack: HttpStack | None = None
+        self._warmed_at: float | None = None
         self._clock = clock
         self._cache: OrderedDict[str, tuple[float, _Paper]] = OrderedDict()
         self._lock = threading.Lock()
@@ -317,7 +318,18 @@ class ArxivAdapter:
             raise SourceError("not_found", "not an arXiv id")
         return key
 
+    def _warm_pdf_robots(self) -> None:
+        """arxiv.org's robots.txt (Crawl-delay 15) is charged to the ``site`` class like any request, so the first
+        PDF of a fresh process would wait a full delay behind it. Fetch it while the reader is on the paper's
+        page instead (BACKGROUND, off the request path); re-warm before the cached copy can expire."""
+        now = self._clock()
+        if self._warmed_at is not None and now - self._warmed_at < defaults.ROBOTS_TTL_S / 2:
+            return
+        self._warmed_at = now
+        self._client().warm_robots(f"{ORIGIN}/pdf/")
+
     def get_work(self, source_key: str) -> WorkMeta:
+        self._warm_pdf_robots()
         p = self._by_id(self._need_key(source_key), Priority.INTERACTIVE)
         lst = _listing(p)
         return WorkMeta(**{f: getattr(lst, f) for f in lst.__dataclass_fields__}, reading_direction="ltr")

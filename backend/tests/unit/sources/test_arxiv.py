@@ -492,3 +492,38 @@ def test_robots_disallowing_api_is_robots_disallowed(tmp_path: Path) -> None:
     with pytest.raises(SourceError) as e:
         ad.search("diffusion", 1, languages=["en"])
     assert e.value.code == "robots_disallowed"
+
+
+# ---- first-use wait (P2-4 review): the robots fetch is paid in the background, not on the reader's request ---
+def test_warmed_robots_fetch_does_not_delay_the_first_pdf(tmp_path: Path) -> None:
+    log: list[tuple[float, str]] = []
+    ad, r = rig(tmp_path, log)
+    ad.get_work("1109.2262")  # opening the paper's page warms the arxiv.org robots.txt in the background
+    for t in list(r.http.warming):
+        t.join(5)
+    r.clock.t += 15.0  # the reader spends a Crawl-delay on the paper page before pressing "read"
+    before = r.clock()
+    ad.fetch_book(ad.book_file("1109.2262"), tmp_path / "a.pdf", max_bytes=10**9, ticket=V)
+    assert log[-1][0] - before < 1.0  # no sleep behind the (already cached) robots fetch
+    assert sum(r.clock.sleeps) < 3.5  # only the api-class wait of the work lookup itself
+
+
+def test_warm_still_obeys_the_crawl_delay(tmp_path: Path) -> None:
+    log: list[tuple[float, str]] = []
+    ad, r = rig(tmp_path, log)
+    start = r.clock()
+    ad.get_work("1109.2262")
+    for t in list(r.http.warming):
+        t.join(5)
+    # the PDF must still come a full Crawl-delay after the robots fetch (the budget is never raised)
+    ad.fetch_book(ad.book_file("1109.2262"), tmp_path / "a.pdf", max_bytes=10**9, ticket=V)
+    assert log[-1][0] - start >= 15.0 - 1e-6
+
+
+def test_warm_asks_the_http_layer_once_per_half_ttl() -> None:
+    ad = ArxivAdapter()
+    http = FakeSourceHttp(classes=ad.host_classes)
+    ad.bind_http(http)
+    ad._warm_pdf_robots()
+    ad._warm_pdf_robots()
+    assert http.warmed == ["https://arxiv.org/pdf/"]

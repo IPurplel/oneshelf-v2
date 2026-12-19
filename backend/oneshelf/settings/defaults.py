@@ -214,7 +214,9 @@ WEBTOON_CLASSES: dict[str, dict[str, object]] = {
 }
 WEBTOON_EPISODES_PAGE = 30
 TAPAS_TOKEN_MARGIN_S = 30  # a signed image URL is re-read from the episode page this long before it expires
-COVERS_INTERACTIVE_FIRST = 6  # of one results page only this many covers are fetched at INTERACTIVE; rest PREFETCH
+COVERS_INTERACTIVE_FIRST = (
+    6  # of one results page only this many covers are fetched at INTERACTIVE; rest PREFETCH
+)
 WEBTOON_MAX_LIST_PAGES = 60
 WEBTOON_LANGS = ("en", "fr", "es", "de", "id", "th", "zh-hant")  # first path segment of a series URL
 
