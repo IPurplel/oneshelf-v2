@@ -2,7 +2,8 @@
 shutdown, so app.py itself changes by two lines (the phase-3 rebase touches the same lifespan).
 
 State on ``app.state``: ``events`` (EventPublisher: the EventBus once P4-6 exists, else NullPublisher),
-``release_sink`` (NullReleaseSink until the phase-3 wiring, docs/plan/phase-4.md §6), ``follow_scheduler``
+``release_sink`` (``DownloadReleaseSink`` when phase 3's download engine runs, else NullReleaseSink;
+docs/plan/phase-4.md P4-12), ``follow_scheduler``
 (the FollowScheduler). Routers read them through the getters below.
 """
 
@@ -17,6 +18,7 @@ from fastapi import FastAPI, Request
 from oneshelf.config import Config
 from oneshelf.events.bus import EventBus
 from oneshelf.events.types import EventPublisher
+from oneshelf.follows.download_sink import DownloadReleaseSink
 from oneshelf.follows.scheduler import FollowScheduler
 from oneshelf.follows.types import NullReleaseSink, ReleaseSink
 from oneshelf.sources.base import SourceRegistry
@@ -35,6 +37,10 @@ def _is_refreshing(app: FastAPI) -> Any:
 def start(app: FastAPI, config: Config, registry: SourceRegistry) -> None:
     publisher = EventBus()
     sink: ReleaseSink = NullReleaseSink()
+    if (engine := getattr(app.state, "download_engine", None)) is not None:  # phase 3 wiring (P4-12, INV-9)
+        sink = DownloadReleaseSink(
+            config.db_path, registry, app.state.local_index, engine, getattr(app.state, "caches", None)
+        )
     app.state.events = publisher
     app.state.release_sink = sink
     scheduler = FollowScheduler(

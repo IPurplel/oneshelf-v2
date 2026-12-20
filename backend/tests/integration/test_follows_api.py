@@ -10,6 +10,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from oneshelf.core import clock
+from oneshelf.files.household_repo import FilesSettings, put_files_settings
+from oneshelf.follows.types import NullReleaseSink
 from oneshelf.profiles.models import ProfileRow
 from tests import factories
 from tests.fakes.follows import RecordingPublisher, RecordingReleaseSink
@@ -42,7 +44,8 @@ def test_happy_paths(me: TestClient, conn: Any, pub: RecordingPublisher) -> None
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["track_id"] == t.id and body["work_title"] == w.title
-    assert body["notify"] is True and body["download_new"] is False and body["download_allowed"] is False
+    assert body["notify"] is True and body["download_new"] is False  # INV-9: off unless asked
+    assert body["download_allowed"] is True  # phase 3 wired: the household allows downloads of "fake"
     assert [i["track_id"] for i in me.get("/api/follows").json()["items"]] == [t.id]
     wf = me.get(f"/api/works/{w.id}/follows").json()
     assert wf["tracks"][0]["followable"] is True and wf["tracks"][0]["following"]["track_id"] == t.id
@@ -55,7 +58,8 @@ def test_happy_paths(me: TestClient, conn: Any, pub: RecordingPublisher) -> None
     assert len(me.get("/api/follows").json()["items"]) == 1
 
 
-def test_download_new_with_null_sink_is_422(me: TestClient, conn: Any) -> None:
+def test_download_new_with_null_sink_is_422(me: TestClient, app: FastAPI, conn: Any) -> None:
+    app.state.release_sink = NullReleaseSink()  # no download engine
     _, t = seed(conn)
     r = me.put(f"/api/follows/{t.id}", json={"download_new": True})
     assert r.status_code == 422 and r.json()["code"] == "VALIDATION_FAILED"
@@ -66,6 +70,22 @@ def test_download_new_allowed_with_sink(me: TestClient, app: FastAPI, conn: Any)
     _, t = seed(conn)
     r = me.put(f"/api/follows/{t.id}", json={"download_new": True})
     assert r.status_code == 200 and r.json()["download_new"] is True and r.json()["download_allowed"] is True
+
+
+def test_download_new_is_422_when_the_owner_turned_the_source_off(me: TestClient, conn: Any) -> None:
+    put_files_settings(conn, FilesSettings(source_downloads={"fake": False}))
+    _, t = seed(conn)
+    r = me.put(f"/api/follows/{t.id}", json={"download_new": True})
+    assert r.status_code == 422 and r.json()["code"] == "VALIDATION_FAILED"
+    ok = me.put(f"/api/follows/{t.id}", json={})
+    assert ok.status_code == 200 and ok.json()["download_allowed"] is False
+
+
+def test_download_new_is_accepted_through_the_download_sink(me: TestClient, conn: Any) -> None:
+    _, t = seed(conn)
+    r = me.put(f"/api/follows/{t.id}", json={"download_new": True})
+    assert r.status_code == 200, r.text
+    assert r.json()["download_new"] is True and r.json()["download_allowed"] is True
 
 
 def test_strict_body(me: TestClient, conn: Any) -> None:
