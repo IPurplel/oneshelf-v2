@@ -16,6 +16,7 @@ interface ChipProps {
 
 const BASE =
   'inline-flex min-h-11 items-center gap-1 rounded-control text-body transition-colors duration-(--dur-fast) ease-standard';
+const PRESS = 'os-press';
 
 /** Phase-5 component (DESIGN §13): a compact label that toggles or can be removed. Selected = ink fill, never accent. */
 export function Chip({ label, selected = false, onToggle, onRemove, removeLabel, className }: ChipProps) {
@@ -27,6 +28,7 @@ export function Chip({ label, selected = false, onToggle, onRemove, removeLabel,
         onClick={onToggle}
         className={cx(
           BASE,
+          PRESS,
           'px-3',
           selected
             ? 'bg-text font-medium text-bg'

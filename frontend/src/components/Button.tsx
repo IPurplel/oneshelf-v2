@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react';
+import { Check, type LucideIcon } from 'lucide-react';
 import type { ButtonHTMLAttributes, MouseEvent, Ref } from 'react';
 import { cx } from '../lib/cx';
 import { Spinner } from './Spinner';
@@ -14,6 +14,9 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** keeps the label, shows the inline spinner, ignores clicks */
   loading?: boolean;
   icon?: LucideIcon;
+  /** inline success state (DESIGN §6.1): a check and `successLabel` replace the children, width unchanged */
+  success?: boolean;
+  successLabel?: string;
   ref?: Ref<HTMLButtonElement>;
 }
 
@@ -33,6 +36,8 @@ export function Button({
   size = 'md',
   loading = false,
   icon: Icon,
+  success = false,
+  successLabel,
   className,
   children,
   disabled,
@@ -57,7 +62,7 @@ export function Button({
       aria-disabled={loading || undefined}
       onClick={handleClick}
       className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-control font-medium',
+        'os-press inline-flex items-center justify-center gap-2 rounded-control font-medium',
         'transition-colors duration-(--dur-fast) ease-standard',
         'disabled:cursor-not-allowed disabled:opacity-50',
         VARIANT[variant],
@@ -71,7 +76,36 @@ export function Button({
       ) : Icon ? (
         <Icon aria-hidden="true" size={20} strokeWidth={1.75} />
       ) : null}
-      {children}
+      {successLabel === undefined ? (
+        children
+      ) : (
+        // both labels share one grid cell, so the button keeps the wider one's width
+        <span className="inline-grid">
+          <span
+            className={cx(
+              'col-start-1 row-start-1 inline-flex items-center justify-center',
+              success && 'invisible',
+            )}
+            aria-hidden={success || undefined}
+          >
+            {children}
+          </span>
+          <span
+            aria-live="polite"
+            className={cx(
+              'col-start-1 row-start-1 inline-flex items-center justify-center gap-2',
+              !success && 'invisible',
+            )}
+          >
+            {success ? (
+              <>
+                <Check aria-hidden="true" size={20} strokeWidth={1.75} />
+                {successLabel}
+              </>
+            ) : null}
+          </span>
+        </span>
+      )}
     </button>
   );
 }

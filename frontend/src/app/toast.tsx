@@ -34,7 +34,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const { t } = useT();
   const [queue, setQueue] = useState<Item[]>([]);
   const [paused, setPaused] = useState(false);
-  const [shown, setShown] = useState(false);
   const current = queue[0];
 
   const confirm = useCallback((text: string, options?: ToastOptions) => {
@@ -48,13 +47,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const currentId = current?.id;
   const duration = current?.action ? TOAST_ACTION_MS : TOAST_MS;
-  // fade in on the frame after mount
-  useEffect(() => {
-    setShown(false);
-    if (currentId === undefined) return;
-    const frame = requestAnimationFrame(() => setShown(true));
-    return () => cancelAnimationFrame(frame);
-  }, [currentId]);
   useEffect(() => {
     if (currentId === undefined || paused) return;
     const id = setTimeout(dismiss, duration);
@@ -77,9 +69,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             onMouseLeave={() => setPaused(false)}
             onFocus={() => setPaused(true)}
             onBlur={() => setPaused(false)}
-            className={`pointer-events-auto flex w-full items-center gap-1 rounded-control border border-border bg-surface ps-4 text-body text-text shadow-overlay transition-[opacity,transform] duration-(--dur-moderate) ease-enter lg:w-auto lg:max-w-96 motion-reduce:translate-y-0 ${
-              shown ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0'
-            }`}
+            className="os-enter pointer-events-auto flex w-full items-center gap-1 rounded-control border border-border bg-surface ps-4 text-body text-text shadow-overlay lg:w-auto lg:max-w-96"
           >
             <span className="flex-1 py-3">{current.text}</span>
             {current.action ? (

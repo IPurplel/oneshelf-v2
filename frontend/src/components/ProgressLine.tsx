@@ -24,7 +24,7 @@ export function ProgressLine({ value, label, className }: ProgressLineProps) {
         <div className="os-indeterminate h-full bg-accent" />
       ) : (
         <div
-          className="h-full w-full bg-accent transition-transform duration-(--dur-moderate) ease-standard"
+          className="os-fill h-full w-full bg-accent transition-transform duration-(--dur-moderate) ease-standard"
           style={{ transform: `scaleX(${fraction})`, transformOrigin: 'calc(50% - 50% * var(--dir-sign))' }}
         />
       )}
