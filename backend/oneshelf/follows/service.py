@@ -105,6 +105,14 @@ class FollowService:
     def _publish(self, profile_id: str, track: TrackRow) -> None:
         self.publisher.publish(profile_id, Event("follow", {"track_id": track.id, "work_id": track.work_id}))
 
+    @staticmethod
+    def _baseline_ready(track: TrackRow, now: Any) -> bool:
+        """A baseline may come from the stored catalogue only if it is complete and fresh (review M2)."""
+        if not track.catalog_complete or track.catalog_fetched_at is None:
+            return False
+        age = (now - clock.from_iso(track.catalog_fetched_at)).total_seconds()
+        return age <= defaults.CATALOG_STALE_AFTER_S
+
     # ---- E62 ----------------------------------------------------------------------------------
     def follow(
         self, conn: Any, profile_id: str, track_id: str, *, notify: bool, download_new: bool
@@ -131,7 +139,7 @@ class FollowService:
                 download_new=download_new,
                 now=now_iso,
             )
-            if track.catalog_fetched_at is not None and not self.is_refreshing(track_id):
+            if self._baseline_ready(track, now) and not self.is_refreshing(track_id):
                 jitter = self.rng.uniform(-defaults.FOLLOW_CHECK_JITTER_S, defaults.FOLLOW_CHECK_JITTER_S)
                 nxt = now + timedelta(seconds=defaults.FOLLOW_CHECK_INTERVAL_S + jitter)
                 watch_repo.ensure(
