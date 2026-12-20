@@ -80,8 +80,9 @@ export const api = {
   patch<T>(path: string, body?: unknown): Promise<T> {
     return request<T>('PATCH', path, body);
   },
-  async del(path: string): Promise<void> {
-    await request<void>('DELETE', path);
+  /** DELETE; resolves to the JSON body when the server sends one (E63's undo window), else undefined. */
+  del<T = void>(path: string): Promise<T> {
+    return request<T>('DELETE', path);
   },
   /** Fire-and-forget write that survives page hide (progress). Errors are swallowed. */
   beacon(path: string, method: 'PUT', body: unknown): void {

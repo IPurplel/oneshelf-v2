@@ -515,6 +515,9 @@ the UI language.
   (accent fill — at most one per view), `secondary` (border-strong outline), `quiet` (text only), `danger`; sizes
   `md` (44 px) and `sm` (36 px, desktop only) [DS-ANTI-004]. Every component ships its full state matrix: default,
   hover, active, focus-visible, disabled, loading, error where relevant [DS-ANTI-006].
+- `Menu` (`components/Menu.tsx`) is the one menu: a WAI-ARIA menu button. The trigger slot takes a `Button` or `IconButton`;
+  items are `menuitem` or, with `checked`, `menuitemcheckbox`. Arrows wrap, Home/End jump, Escape and Tab close with focus
+  returned, an outside press closes, and a checkbox item keeps the menu open. `ItemMenu` is the '⋯' trigger around it.
 - `Badge` (`components/Badge.tsx`) is the one small chip, in two tones. `count`: an ink chip (`bg-text text-bg`) with a
   number, hidden at 0, "99+" above 99, `dir="ltr"` so Arabic never moves the plus (S-12); used on the Updates
   destination, placed at the icon's inline-end top corner. `new`: an accent chip with a short text such as "12 new" /

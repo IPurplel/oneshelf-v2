@@ -66,8 +66,8 @@ export default function FollowingScreen() {
 }
 
 /**
- * `api.del` drops the response body today, so `undo_until` can be missing; E64 then still accepts the restore
- * for 10 minutes (plan §2), which is the window the row is kept for. Remove once `del` returns the body.
+ * `undo_until` comes from E63's body; if it is missing, E64 still accepts the restore
+ * for 10 minutes (plan §2), which is the window the row is kept for.
  */
 const FALLBACK_UNDO_MS = 10 * 60_000;
 
@@ -128,7 +128,7 @@ function FollowRows({
   });
   const unfollow = useMutation({
     mutationFn: ({ item }: { item: FollowItem }) =>
-      api.del(`/api/follows/${item.track_id}`) as Promise<unknown> as Promise<FollowRemoved | undefined>,
+      api.del<FollowRemoved | undefined>(`/api/follows/${item.track_id}`),
     onMutate: ({ item }) => clearError(item.track_id),
     onError: (error, { item }) => setError(item.track_id, error),
     onSuccess: (result, { item }) => {
