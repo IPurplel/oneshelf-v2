@@ -9,6 +9,7 @@ import type {
   WorkCorrection,
   WorkTags,
 } from '../../api/types';
+import { ar } from '../../i18n/strings/organise';
 import { member, mockApi, owner, problem, renderWithProviders, sessionFor } from '../../test';
 import { axeViolations } from '../../test/axe';
 import { WorkOrganiseSlot } from './WorkOrganiseSlot';
@@ -104,7 +105,7 @@ describe('WorkOrganiseSlot', () => {
       ],
     });
     mount();
-    expect(await screen.findByText(/In: .*للقراءة لاحقًا/)).toBeInTheDocument();
+    expect(await screen.findByText('للقراءة لاحقًا')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
     const dialog = await screen.findByRole('dialog');
     const first = within(dialog).getByRole('button', { name: 'للقراءة لاحقًا' });
@@ -119,6 +120,44 @@ describe('WorkOrganiseSlot', () => {
     await waitFor(() =>
       expect(m.calls.some((c) => c.method === 'DELETE' && c.path.endsWith('/c1/items/w-op'))).toBe(true),
     );
+  });
+
+  it('lists collection names with a Latin comma in English, each name in a bdi', async () => {
+    api({ collections: [col('c1', 'Summer reading', true), col('c2', 'Re-read later', true)] });
+    mount('en');
+    const line = (await screen.findByText('Summer reading')).closest('p');
+    expect(line?.textContent).toBe('In: Summer reading, Re-read later');
+    expect(line?.textContent).not.toContain('،');
+    expect(line?.querySelectorAll('bdi')).toHaveLength(2);
+  });
+
+  it('lists collection names with the Arabic comma in Arabic', async () => {
+    api({ collections: [col('c1', 'صيف', true), col('c2', 'لاحقًا', true)] });
+    mount('ar');
+    const line = (await screen.findByText('صيف')).closest('p');
+    expect(line?.textContent).toMatch(/صيف.*لاحقًا/);
+  });
+
+  it('keeps the add-to-collection button at the 44 px touch size', async () => {
+    api();
+    mount();
+    expect(await screen.findByRole('button', { name: 'Add to collection' })).toHaveClass('min-h-11');
+  });
+
+  it('on phones the panel is one summary row that expands on tap', async () => {
+    api({ note: { work_id: 'w-op', text: 'ملاحظة', revision: 1, updated_at: at } });
+    mount();
+    const toggle = await screen.findByRole('button', { name: /^1 collection/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => expect(toggle).toHaveTextContent('1 collection'));
+    expect(toggle).toHaveTextContent('1 tag');
+    expect(toggle).toHaveTextContent('Note');
+    const body = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
+    expect(body).toHaveClass('hidden');
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(body).not.toHaveClass('hidden');
+    expect(body).toHaveClass('flex');
   });
 
   it('creates a collection from the sheet', async () => {
@@ -263,5 +302,12 @@ describe('WorkOrganiseSlot', () => {
     const { container } = mount(language);
     await screen.findByText('Isekai');
     expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe('organise strings', () => {
+  it('Arabic tags never use the bookmarks word (DESIGN §7)', () => {
+    for (const [k, v] of Object.entries(ar))
+      if (k.startsWith('organise.tags.')) expect(v, k).not.toContain('علام');
   });
 });

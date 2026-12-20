@@ -17,6 +17,39 @@ export interface Call {
 
 const unmatched: string[] = [];
 
+/**
+ * Phase-5 ambient routes: requests a screen makes on the side (organise slot on the work page, annotations
+ * under a reader page). Empty answers; an explicit route in a test is matched first and wins.
+ */
+const ambientRoutes: MockRoute[] = [
+  { method: 'GET', path: '/api/collections', body: { items: [] } },
+  { method: 'GET', path: '/api/tags', body: { items: [] } },
+  {
+    method: 'GET',
+    path: /^\/api\/works\/[^/]+\/tags$/,
+    handler: ({ url }) => ({ body: { work_id: url.pathname.split('/')[3], tags: [] } }),
+  },
+  {
+    method: 'GET',
+    path: /^\/api\/works\/[^/]+\/note$/,
+    handler: ({ url }) => ({
+      body: { work_id: url.pathname.split('/')[3], text: '', revision: 0, updated_at: null },
+    }),
+  },
+  {
+    method: 'GET',
+    path: /^\/api\/works\/[^/]+\/annotations$/,
+    handler: ({ url }) => ({ body: { work_id: url.pathname.split('/')[3], groups: [] } }),
+  },
+  {
+    method: 'GET',
+    path: /^\/api\/units\/[^/]+\/annotations$/,
+    handler: ({ url }) => ({
+      body: { unit_id: url.pathname.split('/')[3], bookmarks: [], highlights: [] },
+    }),
+  },
+];
+
 /** Called by src/test/setup.ts after every test: a request nobody mocked fails the test. */
 export function assertNoUnmatchedRequests(): void {
   if (unmatched.length) {
@@ -36,7 +69,7 @@ export function mockApi(routes: MockRoute[]): { calls: Call[]; restore(): void }
     let body: unknown;
     if (typeof init?.body === 'string') body = JSON.parse(init.body);
     calls.push({ method, path: url.pathname, url, body });
-    const route = routes.find(
+    const route = [...routes, ...ambientRoutes].find(
       (r) =>
         r.method === method &&
         (typeof r.path === 'string' ? r.path === url.pathname : r.path.test(url.pathname + url.search)),
