@@ -33,6 +33,8 @@ implemented against fixtures.
 Implemented and tested on fixtures only; nothing opened live.
 - search: local SQLite FTS5 index (`unicode61 remove_diacritics 2`, bm25), by title, author, number or URL,
   language filter, 20 per page.
+- latest: served from the same local index (`ORDER BY num DESC`, 20 per page, up to `LATEST_MAX_PAGE`); no
+  request is made. Before the index exists it answers `catalog_building` like search.
 - catalogue: one `one_shot` unit per book.
 - book file: OPDS entry parsed for the EPUB link (prefers `.epub3.images`, then `.images`, then any EPUB),
   streamed to disk with a size cap.
