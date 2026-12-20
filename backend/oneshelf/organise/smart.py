@@ -1,7 +1,7 @@
 """Smart shelves (E97-E99): saved filters evaluated against the profile's library on demand (P5-6).
 
 A shelf stores its definition (``SmartQuery``), never a result. Evaluation is read-only (P-7): visibility (content
-filter and hidden sources, P-9) applies to every candidate, ids of deleted tags/collections are ignored, the text
+filter and hidden sources, P-9) applies to every candidate, ids of deleted tags/collections are dropped (a tags/collections filter left with no id matches nothing), the text
 filter matches the *corrected* title key or the creator, and results are capped at ``SMART_SHELF_ITEMS_MAX``.
 
 State definitions: ``completed`` = shelf ``completed_at`` set; ``reading`` = progress rows and not completed;
@@ -128,18 +128,29 @@ def reorder(conn: Any, profile_id: str, ids: list[str]) -> list[SmartShelf]:
 
 # ---- evaluation ---------------------------------------------------------------------------------------------------------
 def _resolve(conn: Any, profile_id: str, q: SmartQuery, hidden: frozenset[str]) -> smart_repo.Filters | None:
-    """The query with unknown ids dropped; None when it can match nothing (only hidden sources asked for)."""
+    """The query with unknown ids dropped; None when it can match nothing (every id of a filter gone, or only hidden sources)."""
     sources = tuple(s for s in q.sources if s not in hidden)
     if q.sources and not sources:
+        return None
+    tags_all = smart_repo.existing_ids(conn, profile_id, "tags", q.tags_all)
+    tags_any = smart_repo.existing_ids(conn, profile_id, "tags", q.tags_any)
+    collections_any = smart_repo.existing_ids(conn, profile_id, "collections", q.collections_any)
+    # A filter whose every id is gone (deleted or foreign) matches nothing, like sources. ``tags_none`` excludes, so
+    # with every id gone it excludes nothing and imposes no restriction.
+    if (
+        (q.tags_all and not tags_all)
+        or (q.tags_any and not tags_any)
+        or (q.collections_any and not collections_any)
+    ):
         return None
     return smart_repo.Filters(
         on_shelf=q.on_shelf,
         states=tuple(q.states),
         favorite=q.favorite,
-        tags_all=tuple(smart_repo.existing_ids(conn, profile_id, "tags", q.tags_all)),
-        tags_any=tuple(smart_repo.existing_ids(conn, profile_id, "tags", q.tags_any)),
+        tags_all=tuple(tags_all),
+        tags_any=tuple(tags_any),
         tags_none=tuple(smart_repo.existing_ids(conn, profile_id, "tags", q.tags_none)),
-        collections_any=tuple(smart_repo.existing_ids(conn, profile_id, "collections", q.collections_any)),
+        collections_any=tuple(collections_any),
         sources=sources,
         content_types=tuple(q.content_types),
         has_note=q.has_note,
