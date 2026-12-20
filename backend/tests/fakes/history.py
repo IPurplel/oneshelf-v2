@@ -11,6 +11,7 @@ class RecordingSink:
     def __init__(self) -> None:
         self.notes: list[ProgressNote] = []
         self.forgotten: list[tuple[str, str | None]] = []
+        self.forgotten_sessions: list[tuple[str, str]] = []
         self.pending: list[HistorySession] = []
         self.flushes = 0
         self.closed = False
@@ -25,6 +26,10 @@ class RecordingSink:
             for s in self.pending
             if not (s.profile_id == profile_id and (work_id is None or s.work_id == work_id))
         ]
+
+    def forget_session(self, profile_id: str, session_id: str) -> None:
+        self.forgotten_sessions.append((profile_id, session_id))
+        self.pending = [s for s in self.pending if not (s.profile_id == profile_id and s.id == session_id)]
 
     def flush(self) -> None:
         self.flushes += 1

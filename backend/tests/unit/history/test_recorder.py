@@ -311,3 +311,58 @@ def test_background_thread_flushes(env: Env, monkeypatch: pytest.MonkeyPatch) ->
         assert len(rows(env)) == 1
     finally:
         r.close()
+
+
+def test_deleted_entry_is_not_written_again(env: Env) -> None:
+    r = env.rec()
+    r.note(note(env, 0))
+    r.note(note(env, 60))
+    (sid,) = [s.id for s in r.snapshot(env.profile)]
+    r.flush()  # the session is stored; it stays open in memory (not dirty)
+    assert [x["id"] for x in rows(env)] == [sid]
+    r.forget_session(env.profile, sid)
+    history_repo.delete_by_id(env.conn, env.profile, sid)
+    env.conn.commit()
+    r.note(note(env, 120))  # the reader is still open: starts a new session, never the deleted one
+    r.flush()
+    assert rows(env) == []
+    assert all(s.id != sid for s in r.snapshot(env.profile))
+
+
+def test_forget_session_keeps_other_sessions_of_the_work(env: Env) -> None:
+    r = env.rec()
+    r.note(note(env, 0, state="read"))
+    r.note(note(env, 0, state="read", unit=env.unit2))
+    first = next(s.id for s in r.snapshot(env.profile) if s.unit_id == env.unit)
+    r.forget_session(env.profile, first)
+    assert [s.unit_id for s in r.snapshot(env.profile)] == [env.unit2]
+
+
+def test_forget_session_between_take_and_write_is_not_written(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = env.rec()
+    r.note(note(env, 0, state="read"))
+    (sid,) = [s.id for s in r.snapshot(env.profile)]
+    real_take = r._take_dirty  # noqa: SLF001
+
+    def take_then_forget() -> Any:
+        taken = real_take()
+        r.forget_session(env.profile, sid)
+        return taken
+
+    monkeypatch.setattr(r, "_take_dirty", take_then_forget)
+    r.flush()
+    assert rows(env) == []
+
+
+def test_close_never_raises_when_the_final_flush_fails(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    r = env.rec()
+    r.note(note(env, 0, state="read"))
+
+    def boom(conn: Any, sessions: Any) -> None:
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(history_repo, "upsert_sessions", boom)
+    r.close()  # must not raise
+    assert r._conn is None  # noqa: SLF001

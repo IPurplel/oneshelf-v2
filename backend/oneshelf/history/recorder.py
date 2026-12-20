@@ -55,6 +55,8 @@ class Recorder:
         self._closed: dict[tuple[str, str], _Open] = {}  # closed by the open-sessions bound, awaiting a flush
         self._profile_gen: dict[str, int] = {}
         self._work_gen: dict[tuple[str, str], int] = {}
+        self._tombstones: dict[str, set[str]] = {}  # session ids deleted while a flush may hold them
+        self._flushing = 0
         self._conn: Any = None
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -80,10 +82,15 @@ class Recorder:
             thread.join(timeout=10)
         try:
             self.flush()
+        except Exception:  # noqa: BLE001  (history is best effort: shutdown must go on)
+            log.warning("reading-history final flush failed", exc_info=True)
         finally:
             with self._write_lock:
                 if self._conn is not None:
-                    self._conn.close()
+                    try:
+                        self._conn.close()
+                    except Exception:  # noqa: BLE001
+                        log.warning("reading-history connection close failed", exc_info=True)
                     self._conn = None
 
     # ---- request path ---------------------------------------------------------------------------------------------------
@@ -164,6 +171,19 @@ class Recorder:
         ):  # waits for an in-flight flush; its matching sessions are skipped via the generations
             pass
 
+    def forget_session(self, profile_id: str, session_id: str) -> None:
+        with self._lock:
+            self._tombstones.setdefault(profile_id, set()).add(session_id)
+            for store in (self._open, self._closed):
+                for key in [
+                    k
+                    for k, o in store.items()
+                    if o.session.profile_id == profile_id and o.session.id == session_id
+                ]:
+                    del store[key]
+        with self._write_lock:  # waits for an in-flight flush; it skips the id via the tombstone
+            pass
+
     def _take_dirty(self) -> list[_Taken]:
         with self._lock:
             taken: list[_Taken] = []
@@ -188,6 +208,17 @@ class Recorder:
                     o.dirty = True
 
     def flush(self) -> None:
+        with self._lock:
+            self._flushing += 1
+        try:
+            self._flush()
+        finally:
+            with self._lock:
+                self._flushing -= 1
+                if self._flushing == 0:  # no flush can still hold a deleted session
+                    self._tombstones.clear()
+
+    def _flush(self) -> None:
         taken = self._take_dirty()
         if not taken:
             self._drop_idle()
@@ -201,6 +232,7 @@ class Recorder:
                         if (t.session.active_s > 0 or t.session.completed)  # a bare open is not history
                         and t.profile_gen == self._profile_gen.get(t.session.profile_id, 0)
                         and t.work_gen == self._work_gen.get((t.session.profile_id, t.session.work_id), 0)
+                        and t.session.id not in self._tombstones.get(t.session.profile_id, ())
                     ]
                 if keep:
                     if self._conn is None:

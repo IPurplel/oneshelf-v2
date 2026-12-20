@@ -5,7 +5,9 @@ reading sessions **in memory** and writes them in one background transaction per
 and at shutdown): no database write per page view or per progress PUT (P-7, PERF-DB-009). ``note`` must never block
 or raise into the request; ``forget`` drops a profile's pending sessions (clear history, INV-23; profile deletion)
 and returns only once no session noted before the call can still be written (it waits for an in-flight flush), so
-the caller's DELETE that follows leaves nothing behind. History reads (E93/E94) merge ``snapshot`` (the profile's
+the caller's DELETE that follows leaves nothing behind. ``forget_session`` does the same for one session id (removing a
+single history entry): the session is dropped whether or not it is dirty and a flush that took it earlier skips it, so
+the deleted entry is never written again. History reads (E93/E94) merge ``snapshot`` (the profile's
 unflushed sessions) with the stored rows instead of flushing: reads never write.
 """
 
@@ -47,6 +49,8 @@ class HistorySink(Protocol):
 
     def forget(self, profile_id: str, work_id: str | None = None) -> None: ...
 
+    def forget_session(self, profile_id: str, session_id: str) -> None: ...
+
     def flush(self) -> None: ...
 
     def snapshot(self, profile_id: str) -> list[HistorySession]: ...
@@ -61,6 +65,9 @@ class NullHistorySink:
         return None
 
     def forget(self, profile_id: str, work_id: str | None = None) -> None:
+        return None
+
+    def forget_session(self, profile_id: str, session_id: str) -> None:
         return None
 
     def flush(self) -> None:
