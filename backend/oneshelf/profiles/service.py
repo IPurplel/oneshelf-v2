@@ -37,6 +37,7 @@ from oneshelf.profiles.models import ProfileRow
 from oneshelf.profiles.pin_guard import Attempt, PinGuard
 from oneshelf.profiles.session_repo import SessionStore, count_profiles, hash_token
 from oneshelf.settings import defaults
+from oneshelf.sources.base import SourceRegistry
 
 log = logging.getLogger("oneshelf.profiles")
 
@@ -248,6 +249,7 @@ class _Stored(BaseModel):
     reader_pages: ReaderPagesSettings
     reader_book: ReaderBookSettings
     auto_download: AutoDownloadSettings
+    discover_sources: list[str] | None = Field(default=None, max_length=20)
 
     @field_validator("content_languages")
     @classmethod
@@ -257,7 +259,7 @@ class _Stored(BaseModel):
         return list(dict.fromkeys(v))
 
 
-_PATCHABLE = ("content_languages", "reader_pages", "reader_book", "auto_download")
+_PATCHABLE = ("content_languages", "reader_pages", "reader_book", "auto_download", "discover_sources")
 
 
 def _stored_defaults(ui_language: str) -> dict[str, Any]:
@@ -266,6 +268,7 @@ def _stored_defaults(ui_language: str) -> dict[str, Any]:
         "reader_pages": deepcopy(defaults.PROFILE_SETTINGS_DEFAULTS["reader_pages"]),
         "reader_book": deepcopy(defaults.PROFILE_SETTINGS_DEFAULTS["reader_book"]),
         "auto_download": deepcopy(defaults.PROFILE_SETTINGS_DEFAULTS["auto_download"]),
+        "discover_sources": None,  # null = every visible source with `latest`
     }
 
 
@@ -282,7 +285,29 @@ def effective_settings(conn: Any, profile: ProfileRow) -> ProfileSettings:
     return ProfileSettings(**merged, content_filter=settings_repo.get_content_filter(conn, profile.id))
 
 
-def patch_settings(conn: Any, profile: ProfileRow, patch: dict[str, Any]) -> ProfileSettings:
+def _discover_errors(
+    conn: Any, registry: SourceRegistry, profile_id: str, ids: list[str]
+) -> list[tuple[list[str | int], str]]:
+    """Each id must be unique, a registered source with the `latest` capability, and not hidden from the profile."""
+    hidden = settings_repo.get_hidden_sources(conn, profile_id)
+    known = set(registry.ids())
+    errors: list[tuple[list[str | int], str]] = []
+    seen: set[str] = set()
+    for i, sid in enumerate(ids):
+        loc: list[str | int] = ["body", "discover_sources", i]
+        if sid in seen:
+            errors.append((loc, "duplicate source"))
+        elif sid not in known or sid in hidden:
+            errors.append((loc, "unknown source"))
+        elif "latest" not in registry.info(sid).capabilities:
+            errors.append((loc, "source has no latest feed"))
+        seen.add(sid)
+    return errors
+
+
+def patch_settings(
+    conn: Any, registry: SourceRegistry, profile: ProfileRow, patch: dict[str, Any]
+) -> ProfileSettings:
     errors: list[tuple[list[str | int], str]] = []
     if "content_filter" in patch:
         errors.append((["body", "content_filter"], "set by the owner"))
@@ -307,6 +332,9 @@ def patch_settings(conn: Any, profile: ProfileRow, patch: dict[str, Any]) -> Pro
             checked = _Stored.model_validate(candidate)
         except ValidationError as e:
             errors.extend((["body", *map(_loc, err["loc"])], str(err["msg"])) for err in e.errors())
+        else:
+            if "discover_sources" in patch and checked.discover_sources:
+                errors.extend(_discover_errors(conn, registry, profile.id, checked.discover_sources))
     if errors:
         raise _validation(*errors)
     values = checked.model_dump()
