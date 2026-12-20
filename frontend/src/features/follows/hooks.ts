@@ -36,6 +36,13 @@ export function useMarkWorkNotificationsRead(workId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => api.post<NotificationsReadResult>('/api/notifications/read', { work_id: workId }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.follows.summary }),
+    // Inbox and Following list (E60 `new_units`) go stale; E61 is left alone so the page being read keeps its
+    // "new chapters" links for this visit (O-26).
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.follows.summary }),
+        queryClient.invalidateQueries({ queryKey: keys.follows.list }),
+        queryClient.invalidateQueries({ queryKey: keys.notifications.all }),
+      ]),
   });
 }
