@@ -9,7 +9,7 @@ export type ButtonSize = 'md' | 'sm';
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** primary: the one accent action of a view. secondary: outline. quiet: text only. danger: destructive. */
   variant?: ButtonVariant;
-  /** md 44 px; sm 36 px is for desktop only (DESIGN §13) */
+  /** md 44 px; sm 36 px is for fine pointers only; coarse pointers render it as md (DESIGN §13) */
   size?: ButtonSize;
   /** keeps the label, shows the inline spinner, ignores clicks */
   loading?: boolean;
@@ -28,7 +28,7 @@ const VARIANT: Record<ButtonVariant, string> = {
 };
 const SIZE: Record<ButtonSize, string> = {
   md: 'min-h-11 px-4 text-body',
-  sm: 'min-h-9 px-3 text-small',
+  sm: 'min-h-9 px-3 text-small pointer-coarse:min-h-11 pointer-coarse:px-4 pointer-coarse:text-body',
 };
 
 export function Button({

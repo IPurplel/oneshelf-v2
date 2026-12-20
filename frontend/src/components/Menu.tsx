@@ -126,7 +126,7 @@ export function Menu({ label, items, trigger, widthClass = 'w-56' }: MenuProps):
                   item.onSelect();
                 }}
                 className={cx(
-                  'flex min-h-11 w-full items-center justify-between gap-3 rounded-control px-3 text-start text-body hover:bg-surface-sunk',
+                  'flex min-h-11 pointer-coarse:min-h-11 w-full items-center justify-between gap-3 rounded-control px-3 text-start text-body hover:bg-surface-sunk',
                   item.danger ? 'text-danger' : 'text-text',
                 )}
               >
