@@ -74,6 +74,31 @@ describe('SmartShelvesSection', () => {
     });
   });
 
+  it('hides Move earlier on the first row and Move later on the last', async () => {
+    routes();
+    mount();
+    await screen.findByRole('link', { name: /مانغا لم أبدأها/ });
+    await userEvent.click(screen.getByRole('button', { name: /Options for .*مانغا لم أبدأها/ }));
+    expect(screen.queryByRole('menuitem', { name: 'Move earlier' })).not.toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Move later' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: /Options for .*Favourite novels/ }));
+    expect(screen.queryByRole('menuitem', { name: 'Move later' })).not.toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Move earlier' })).toBeInTheDocument();
+  });
+
+  it('refetches the list on EDIT_CONFLICT while reordering', async () => {
+    const api = routes([
+      { method: 'PUT', path: '/api/smart-shelves/order', status: 409, body: problem('EDIT_CONFLICT', 409) },
+    ]);
+    mount();
+    await screen.findByRole('link', { name: /مانغا لم أبدأها/ });
+    const lists = () => api.calls.filter((c) => c.method === 'GET' && c.path === '/api/smart-shelves').length;
+    await userEvent.click(screen.getByRole('button', { name: /Options for .*مانغا لم أبدأها/ }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Move later' }));
+    await waitFor(() => expect(lists()).toBe(2));
+  });
+
   it('creates a smart shelf from the editor', async () => {
     const api = routes([
       previewRoute,

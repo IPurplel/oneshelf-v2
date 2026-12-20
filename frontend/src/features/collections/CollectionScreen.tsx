@@ -1,4 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router';
+import { keys } from '../../api/keys';
 import type { CollectionItem } from '../../api/types';
 import { useToast } from '../../app/toast';
 import { EmptyState } from '../../components/EmptyState';
@@ -100,6 +102,7 @@ interface MemberCellProps {
 function MemberCell({ item, first, last, onMove, onRemove }: MemberCellProps) {
   const { t } = useT();
   const toast = useToast();
+  const queryClient = useQueryClient();
   const { add } = useShelfActions(item.work.id);
   const { read_units: read, total_units: total } = item.progress;
   const actions: MenuAction[] = [];
@@ -112,7 +115,14 @@ function MemberCell({ item, first, last, onMove, onRemove }: MemberCellProps) {
       key: 'shelf',
       label: t('collections.item.addShelf'),
       onSelect: () =>
-        add.mutate(undefined, { onSuccess: () => toast.confirm(t('collections.toast.addedShelf')) }),
+        add.mutate(undefined, {
+          onSuccess: () => {
+            // the detail's `on_shelf` and the smart shelves' `on_shelf` filter both change (plan §4.6)
+            queryClient.invalidateQueries({ queryKey: keys.collections.all });
+            queryClient.invalidateQueries({ queryKey: keys.smartShelves.all });
+            toast.confirm(t('collections.toast.addedShelf'));
+          },
+        }),
     });
   return (
     <li>

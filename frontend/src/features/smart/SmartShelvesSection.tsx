@@ -38,7 +38,7 @@ export function SmartShelvesSection() {
   };
 
   return (
-    <section aria-labelledby="smart-shelves-heading" className="flex flex-col gap-3">
+    <section aria-labelledby="smart-shelves-heading" className="flex max-w-220 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="smart-shelves-heading" className="text-title-3 font-semibold">
           {t('smart.title')}
@@ -49,8 +49,8 @@ export function SmartShelvesSection() {
       {list.isPending ? (
         <Pending>
           <div aria-hidden="true" className="flex flex-col gap-2">
-            <Skeleton className="h-14" />
-            <Skeleton className="h-14" />
+            <Skeleton className="h-16" />
+            <Skeleton className="h-16" />
           </div>
         </Pending>
       ) : list.isError ? (
@@ -70,19 +70,23 @@ export function SmartShelvesSection() {
               <li key={shelf.id} className="flex items-center gap-2 border-b border-border">
                 <Link
                   to={`/shelf/smart/${shelf.id}`}
-                  className="flex min-h-14 min-w-0 flex-1 flex-col justify-center py-2 text-text no-underline"
+                  className="flex min-h-16 min-w-0 flex-1 flex-col justify-center gap-1 py-3 text-text no-underline"
                 >
                   <span className="truncate text-lead font-medium">
                     <bdi>{shelf.name}</bdi>
                   </span>
-                  {count ? <span className="text-caption text-text-muted">{count}</span> : null}
+                  {count ? <span className="text-small text-text-muted">{count}</span> : null}
                 </Link>
                 <ItemMenu
                   label={t('smart.row.menu', { name: shelf.name })}
                   actions={[
                     { key: 'edit', label: t('smart.edit'), onSelect: () => setEditing(shelf) },
-                    { key: 'earlier', label: t('smart.moveEarlier'), onSelect: () => move(index, -1) },
-                    { key: 'later', label: t('smart.moveLater'), onSelect: () => move(index, 1) },
+                    ...(index > 0
+                      ? [{ key: 'earlier', label: t('smart.moveEarlier'), onSelect: () => move(index, -1) }]
+                      : []),
+                    ...(index < shelves.length - 1
+                      ? [{ key: 'later', label: t('smart.moveLater'), onSelect: () => move(index, 1) }]
+                      : []),
                   ]}
                 />
               </li>

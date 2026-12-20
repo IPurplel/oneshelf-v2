@@ -197,21 +197,9 @@ function EditorBody({ shelf, onClose, onDeleted }: Pick<EditorProps, 'shelf' | '
         onChange={(sort) => set({ sort })}
       />
 
-      <p role="status" className="text-body font-medium text-text">
-        {count}
-      </p>
       {saveError && !(saveError instanceof ApiError && NAME_ERRORS.has(saveError.code)) ? (
         <ErrorState error={saveError} />
       ) : null}
-
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="quiet" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button variant="primary" type="submit" loading={saving}>
-          {t('smart.editor.save')}
-        </Button>
-      </div>
 
       {shelf ? (
         <div className="flex flex-col gap-2 border-t border-border pt-4">
@@ -251,6 +239,21 @@ function EditorBody({ shelf, onClose, onDeleted }: Pick<EditorProps, 'shelf' | '
           )}
         </div>
       ) : null}
+
+      {/* the live count and the actions stay in view while the filters above scroll (plan P5-10) */}
+      <div className="sticky bottom-0 -mx-5 -mb-5 flex flex-col gap-3 border-t border-border bg-surface px-5 py-3">
+        <p role="status" className="text-body font-medium text-text">
+          {count}
+        </p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="quiet" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button variant="primary" type="submit" loading={saving}>
+            {t('smart.editor.save')}
+          </Button>
+        </div>
+      </div>
     </form>
   );
 }
