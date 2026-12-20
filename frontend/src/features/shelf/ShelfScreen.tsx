@@ -134,7 +134,7 @@ export default function ShelfScreen() {
         <Pending>
           <div
             aria-hidden="true"
-            className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-4 lg:grid-cols-[repeat(auto-fill,minmax(152px,1fr))]"
+            className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-4 sm:grid-cols-[repeat(auto-fill,minmax(132px,1fr))] lg:grid-cols-[repeat(auto-fill,minmax(152px,1fr))]"
           >
             {Array.from({ length: 6 }, (_, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
@@ -154,7 +154,7 @@ export default function ShelfScreen() {
           }
         />
       ) : (
-        <ul className="os-stagger m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-x-3 gap-y-5 p-0 lg:grid-cols-[repeat(auto-fill,minmax(152px,1fr))] lg:gap-x-4">
+        <ul className="os-stagger m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-x-3 gap-y-5 p-0 sm:grid-cols-[repeat(auto-fill,minmax(132px,1fr))] lg:grid-cols-[repeat(auto-fill,minmax(152px,1fr))] lg:gap-x-4">
           {items.map((item, index) => (
             <ShelfCell key={item.work.id} item={item} index={index} onRemove={() => setRemoving(item)} />
           ))}

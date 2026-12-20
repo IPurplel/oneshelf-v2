@@ -20,7 +20,7 @@ import { LeadItem } from './LeadItem';
 import { SectionHeader } from './SectionHeader';
 
 const ROW =
-  'os-stagger m-0 flex list-none snap-x snap-mandatory gap-3 overflow-x-auto p-0 pb-2 lg:grid lg:grid-cols-[repeat(auto-fill,minmax(152px,1fr))] lg:gap-4 lg:overflow-visible';
+  'os-stagger m-0 flex list-none snap-x snap-mandatory gap-3 overflow-x-auto p-0 pb-2 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(132px,1fr))] sm:gap-4 sm:overflow-visible lg:grid-cols-[repeat(auto-fill,minmax(152px,1fr))]';
 
 /** The unit a Continue card opens: the saved one, or the next one once it is read. */
 const target = (item: ContinueItem): string | null =>
@@ -69,7 +69,7 @@ export default function HomeScreen() {
           <Pending>
             <div aria-hidden="true" className="flex gap-3">
               {[0, 1, 2].map((i) => (
-                <Skeleton key={i} className="aspect-[2/3] w-30" />
+                <Skeleton key={i} className="aspect-[2/3] w-30 sm:w-auto" />
               ))}
             </div>
           </Pending>
@@ -101,7 +101,7 @@ export default function HomeScreen() {
                     <li
                       key={item.work.id}
                       style={{ '--i': index } as React.CSSProperties}
-                      className="w-30 shrink-0 snap-start lg:w-auto"
+                      className="w-30 shrink-0 snap-start sm:w-auto"
                     >
                       <HomeTile
                         to={to}
@@ -154,7 +154,7 @@ export default function HomeScreen() {
               <li
                 key={item.work.id}
                 style={{ '--i': index } as React.CSSProperties}
-                className="w-30 shrink-0 snap-start lg:w-auto"
+                className="w-30 shrink-0 snap-start sm:w-auto"
               >
                 <HomeTile
                   to={`/works/${item.work.id}`}
