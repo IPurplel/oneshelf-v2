@@ -19,4 +19,17 @@ describe('WorkTile', () => {
     await userEvent.click(screen.getByRole('button', { name: /الأيام/ }));
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
+
+  it('shows the new-chapter badge on the cover corner at the logical end when newUnits > 0', () => {
+    renderWithProviders(<WorkTile to="/works/w-1" title="Solo Leveling" coverId={null} newUnits={3} />);
+    const badge = screen.getByText('3 new chapters');
+    expect(badge.parentElement?.className).toContain('end-');
+    expect(badge.parentElement?.className).not.toMatch(/\b(left|right)-/);
+    expect(screen.getByRole('link', { name: /3 new chapters/ })).toBeInTheDocument();
+  });
+
+  it('shows no badge at 0 or when omitted', () => {
+    renderWithProviders(<WorkTile to="/works/w-1" title="Solo Leveling" coverId={null} newUnits={0} />);
+    expect(screen.queryByText(/new chapter/)).not.toBeInTheDocument();
+  });
 });

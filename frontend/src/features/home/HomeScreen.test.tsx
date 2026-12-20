@@ -236,4 +236,19 @@ describe('HomeScreen', () => {
       expect(await axeViolations(container)).toEqual([]);
     });
   });
+
+  it('badges followed works with one summary request', async () => {
+    const api = mockApi(
+      routes([
+        {
+          method: 'GET',
+          path: '/api/follows/summary',
+          body: { unread: 2, works: [{ work_id: shelfItems[0]?.work.id, new_units: 2 }] },
+        },
+      ]),
+    );
+    mount();
+    expect((await screen.findAllByText('2 new chapters')).length).toBeGreaterThan(0);
+    expect(api.calls.filter((c) => c.path === '/api/follows/summary')).toHaveLength(1);
+  });
 });
