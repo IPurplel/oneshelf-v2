@@ -12,6 +12,7 @@ import { Sheet } from '../../components/Sheet';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
+import { FollowPanel } from '../follows/FollowPanel';
 import { useMeSettings, useSources } from '../search/hooks';
 import { Switch } from '../settings/Switch';
 import { useShelfActions, useShelfEntry } from '../shelf/hooks';
@@ -222,6 +223,7 @@ export default function WorkScreen() {
             </div>
             {shelf.add.isError ? <ErrorState error={shelf.add.error} /> : null}
           </div>
+          <FollowPanel workId={workId} />
 
           <div className="flex flex-col gap-2">
             <p id="work-tracks" className="text-small font-medium">
