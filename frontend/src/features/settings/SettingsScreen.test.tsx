@@ -4,8 +4,8 @@ import { member, mockApi, owner, problem, renderWithProviders, sessionFor } from
 import { axeViolations } from '../../test/axe';
 import { sources } from '../shelf/testdata';
 import { backupList, filesSettings, storageStatus } from './files.fixtures';
-import SettingsScreen from './SettingsScreen';
 import { SettingGroup, SettingRow } from './SettingRow';
+import SettingsScreen from './SettingsScreen';
 import { settingsBody, webtoon } from './settings.fixtures';
 
 const common = (filter = ['safe', 'suggestive']) => [
