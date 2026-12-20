@@ -123,3 +123,7 @@ Episode-list timings (P2-2) go here too.
 - **O-12** (owner): access level. **O-8** (owner).
 - **V-2** (P2-2 step 0): exact robots of `tapas.io` and the CDN host(s); the lock flags still present; what a
   signed-out GET of a mature series returns.
+
+## 9. Downloads (phase 3)
+
+Never (O-16, not an owner setting): the terms forbid automated readers and archives. `SourceInfo.downloads` is `never`; E47 skips every unit with `source_policy`. Policy lives in `settings/defaults.py` (`SOURCE_DOWNLOADS_DEFAULT`, `DOWNLOADS_NEVER`), decided 2026-12-19, provisional.

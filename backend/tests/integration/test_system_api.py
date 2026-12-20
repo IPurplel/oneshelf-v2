@@ -13,7 +13,7 @@ from oneshelf.sources.registry_core import SimpleRegistry
 def test_health(client: TestClient) -> None:
     r = client.get("/api/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok", "version": __version__, "schema_version": 3}
+    assert r.json() == {"status": "ok", "version": __version__, "schema_version": 4}
 
 
 def test_ready_true_after_startup(client: TestClient) -> None:

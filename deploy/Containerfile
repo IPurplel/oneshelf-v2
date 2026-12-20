@@ -32,12 +32,16 @@ COPY backend/oneshelf ./oneshelf
 RUN uv sync --frozen --no-dev
 COPY --from=web /src/frontend/dist /app/web
 
-# uid 10001, no login shell; /data (database) and /cache (disk cache) are volumes owned by that uid
+# uid 10001, no login shell; /data (database), /cache (disk cache), /content (permanent files) and /backup
+# (nightly database backups) are volumes owned by that uid
+ENV ONESHELF_CACHE_DIR=/cache \
+    ONESHELF_CONTENT_DIR=/content \
+    ONESHELF_BACKUP_DIR=/backup
 RUN useradd --uid 10001 --user-group --no-create-home --shell /usr/sbin/nologin oneshelf \
-    && mkdir -p /data /cache \
-    && chown -R 10001:10001 /data /cache
+    && mkdir -p /data /cache /content /backup \
+    && chown -R 10001:10001 /data /cache /content /backup
 USER 10001:10001
-VOLUME ["/data", "/cache"]
+VOLUME ["/data", "/cache", "/content", "/backup"]
 EXPOSE 8420
 
 # /api/ready is true once migrations are done (not after the cache scan); loopback is always a trusted peer

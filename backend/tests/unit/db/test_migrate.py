@@ -8,7 +8,7 @@ from oneshelf.db.connection import connect, transaction
 from oneshelf.db.migrate import migrate, schema_version
 from tests import factories
 
-LATEST = 3
+LATEST = 4
 PIN_HASH = "scrypt$15$8$1$salt$hash"
 
 
@@ -167,6 +167,8 @@ def test_0002_turns_legacy_reader_defaults_into_auto_and_keeps_explicit_choices(
         "INSERT INTO profile_settings VALUES ('p1','reader_book','{\"theme\":\"dark\"}',?)", (now(),)
     )
     conn.execute("DROP TABLE track_preferences")  # back to a version-1 database
+    for table in ("household_settings", "file_jobs", "file_ops", "local_files", "storage_roots"):
+        conn.execute(f"DROP TABLE {table}")  # the 0004 tables (file_jobs and local_files reference units)
     conn.execute("DELETE FROM schema_migrations WHERE version >= 2")
     conn.commit()
     conn.close()

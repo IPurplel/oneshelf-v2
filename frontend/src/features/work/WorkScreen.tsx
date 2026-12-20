@@ -12,11 +12,14 @@ import { Sheet } from '../../components/Sheet';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
+import { sourceAttribution, sourceDisplayName } from '../../lib/sourceName';
+import { useRequestDownload } from '../downloads/hooks';
 import { useMeSettings, useSources } from '../search/hooks';
 import { Switch } from '../settings/Switch';
 import { useShelfActions, useShelfEntry } from '../shelf/hooks';
 import { Pending } from '../shelf/Pending';
 import { ChapterList } from './ChapterList';
+import { DeleteUnitDialog, DownloadBar, useWorkDownloads } from './downloads';
 import {
   pickTarget,
   useAddTrack,
@@ -64,6 +67,14 @@ export default function WorkScreen() {
   const refresh = useRefreshTrack(track?.id ?? '', workId);
   const list = awaitingAccess ? [] : (units.data?.units ?? []);
 
+  const downloads = useWorkDownloads(
+    track,
+    track ? sources.data?.items.find((x) => x.id === track.source_id) : undefined,
+    list,
+  );
+  const requestUnit = useRequestDownload(track?.id ?? '');
+  const [requesting, setRequesting] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<Unit | null>(null);
   const [newestFirst, setNewestFirst] = useState(true);
   const [removing, setRemoving] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -78,6 +89,7 @@ export default function WorkScreen() {
   const prefsPending = (hasGroups && prefs.isPending) || awaitingAccess;
 
   const sourceOf = (id: string) => sources.data?.items.find((s) => s.id === id);
+  const sourceName = (id: string) => sourceDisplayName(id, sourceOf(id), t);
   const names = new Intl.DisplayNames([lang], { type: 'language' });
   const languageName = (tag: string) => {
     try {
@@ -182,7 +194,7 @@ export default function WorkScreen() {
                 rel="noopener noreferrer"
                 className="inline-flex min-h-11 items-center justify-center rounded-control bg-accent px-4 text-body font-medium text-on-accent no-underline hover:bg-accent/90"
               >
-                {t('work.openOn', { source: trackSource?.name ?? '' })}
+                {t('work.openOn', { source: track ? sourceName(track.source_id) : '' })}
               </a>
             ) : (
               primary()
@@ -243,7 +255,7 @@ export default function WorkScreen() {
                       selected ? 'border-text bg-surface-sunk font-medium' : 'border-border-strong',
                     )}
                   >
-                    <bdi>{sourceOf(x.source_id)?.name ?? x.source_id}</bdi> · {languageName(x.language)}
+                    <bdi>{sourceName(x.source_id)}</bdi> · {languageName(x.language)}
                   </button>
                 );
               })}
@@ -255,7 +267,7 @@ export default function WorkScreen() {
 
           {trackSource ? (
             <p className="text-caption text-text-muted">
-              <bdi>{trackSource.attribution}</bdi>
+              <bdi>{sourceAttribution(trackSource, t)}</bdi>
             </p>
           ) : null}
         </aside>
@@ -315,6 +327,22 @@ export default function WorkScreen() {
                   </Button>
                 </div>
               </div>
+
+              {track ? (
+                <DownloadBar
+                  track={track}
+                  workId={workId}
+                  downloads={downloads}
+                  fileCount={tracks.reduce((n, x) => n + x.local_units, 0)}
+                  isImported={tracks.some((x) => x.source_id === 'local')}
+                />
+              ) : null}
+              {track && track.local_units > 0 ? (
+                <p className="py-2 text-small text-text-muted">
+                  {tn('work.local.summary', track.local_units, { total: list.length })}
+                </p>
+              ) : null}
+              {requestUnit.isError ? <ErrorState className="py-3" error={requestUnit.error} /> : null}
 
               {hasGroups && !prefsPending ? (
                 <div className="flex flex-col gap-3 border-b border-border py-3">
@@ -378,6 +406,15 @@ export default function WorkScreen() {
                   rows={sorted}
                   progress={progress.data}
                   onMark={(u, read) => markRead.mutate({ unitId: u.id, read })}
+                  downloads={{
+                    state: downloads,
+                    pending: requesting,
+                    onDelete: setDeleting,
+                    onDownload: (u) => {
+                      setRequesting(u.id);
+                      requestUnit.mutate({ unit_ids: [u.id] }, { onSettled: () => setRequesting(null) });
+                    },
+                  }}
                 />
               )}
 
@@ -419,13 +456,29 @@ export default function WorkScreen() {
         </div>
       </Dialog>
 
+      {track ? (
+        <DeleteUnitDialog
+          unit={deleting}
+          unitLabel={
+            deleting
+              ? (deleting.title ?? (deleting.number ? t('work.chapter', { n: deleting.number }) : data.title))
+              : ''
+          }
+          trackId={track.id}
+          workId={workId}
+          isImported={track.source_id === 'local'}
+          lastFile={track.local_units <= 1}
+          onClose={() => setDeleting(null)}
+        />
+      ) : null}
+
       <AddLanguage
         open={adding}
         onClose={() => setAdding(false)}
         workId={workId}
         tracks={tracks}
         languageName={languageName}
-        sourceName={(id) => sourceOf(id)?.name ?? id}
+        sourceName={sourceName}
       />
     </Shell>
   );

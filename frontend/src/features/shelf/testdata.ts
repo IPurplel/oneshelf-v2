@@ -99,6 +99,7 @@ export const sources: SourceInfo[] = [
     status: 'ok',
     status_detail: null,
     rated: false,
+    downloads: 'off',
     settings: {},
     access_levels: [],
   },
@@ -114,6 +115,7 @@ export const sources: SourceInfo[] = [
     status: 'ok',
     status_detail: null,
     rated: true,
+    downloads: 'off',
     settings: { data_saver: false },
     access_levels: [],
   },
@@ -129,6 +131,7 @@ export const sources: SourceInfo[] = [
     status: 'ok',
     status_detail: null,
     rated: false,
+    downloads: 'off',
     settings: {},
     access_levels: [],
   },
@@ -144,6 +147,7 @@ export const sources: SourceInfo[] = [
     status: 'ok',
     status_detail: null,
     rated: false,
+    downloads: 'off',
     settings: {},
     access_levels: [],
   },
@@ -176,6 +180,7 @@ export const track = (over: Partial<Track> = {}): Track => ({
   cover_id: null,
   reading_direction: 'rtl',
   catalog: { fetched_at: '2026-12-19T07:00:00Z', complete: true, unit_count: 3, refreshing: false },
+  local_units: 0,
   ...over,
 });
 
@@ -202,5 +207,6 @@ export const unit = (n: number, over: Partial<Unit> = {}): Unit => ({
   external_url: null,
   groups: ['فريق ون بيس'],
   missing: false,
+  local: 'none',
   ...over,
 });

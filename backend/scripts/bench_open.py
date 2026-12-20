@@ -16,6 +16,15 @@ Phase-2 sources (`--source webtoon|tapas|safahat|arxiv|standardebooks`):
                    15 s of the last arxiv.org request waits for the Crawl-delay: that wait shows as `download=`.
 S-9 (search first answer, medians, live): `--search-timing`, no chapters opened; arXiv's target is 4 s, the rest 3 s.
 
+Phase 3 (files; needs an owner PIN where the profile has one, via getpass or ONESHELF_BENCH_PIN, never an argument):
+  --local            S-10/S-11: queue downloads of the chosen chapters (E47), wait until they are files, then open them.
+                     Expect `X-OneShelf-Cache: local|ram`; RAM <= 150 ms. `--local --cached` re-opens the saved chapters
+                     (RAM tier); `--local --cached --cold-ram` expects the content HDD (p95 <= 400 ms): start the server with
+                     ONESHELF_RAM_CACHE_MIB=0 (a plain restart is not enough, the start-up warm-up refills RAM).
+  --during-download N  S-12c: queue downloads of N further chapters and open the --n chapters (cold, S-1) while they run.
+  --during-backup    S-13: start a backup (E56) and open the chapters while it runs; prints the backup duration. With
+                     --cached --cold-ram this is the S-6 p95 during a backup.
+
 The owner PIN is never an argument: a profile with a PIN asks on the terminal (or ONESHELF_BENCH_PIN).
 """
 
@@ -27,11 +36,12 @@ import json
 import os
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from _common import Api, ApiError, Verdict, median, random_pin
+from _common import Api, ApiError, Verdict, median, percentile, random_pin
 
 from oneshelf.settings import defaults
 
@@ -85,6 +95,40 @@ def cached_verdict(runs: list[tuple[float, str]], *, target_ms: float, tier: str
             v.fail(f"run {i} took {t * 1000:.0f} ms, target {target_ms:.0f} ms")
         if got != tier:
             v.fail(f"run {i} was served from '{got}', expected '{tier}'")
+    return v
+
+
+LOCAL_TIERS_RAM = frozenset({"ram", "local"})
+LOCAL_TIERS_DISK = frozenset({"local"})
+
+
+def local_verdict(
+    runs: list[tuple[float, str]], *, target_ms: float, tiers: frozenset[str], p95: bool
+) -> Verdict:
+    """S-10/S-11 live: every run is served from a local tier. With ``p95`` (the content HDD, RAM cold) the target is
+    the 95th percentile of the run times; otherwise (RAM) each run must meet it."""
+    v = Verdict()
+    for i, (_, got) in enumerate(runs, 1):
+        if got not in tiers:
+            v.fail(f"run {i} was served from '{got}', expected one of {sorted(tiers)}")
+    times_ms = [t * 1000 for t, _ in runs]
+    if p95:
+        top = percentile(times_ms, 95)
+        if top > target_ms:
+            v.fail(f"p95 {top:.0f} ms exceeds target {target_ms:.0f} ms")
+    else:
+        for i, t in enumerate(times_ms, 1):
+            if t > target_ms:
+                v.fail(f"run {i} took {t:.0f} ms, target {target_ms:.0f} ms")
+    return v
+
+
+def overlap_verdict(active_flags: list[bool], *, what: str) -> Verdict:
+    """S-12c/S-13 only mean something when the opens really ran while the download/backup was going: the flags say,
+    for each open, whether it started while the side load was still active. At least half of them must have."""
+    v = Verdict()
+    if not active_flags or sum(active_flags) * 2 < len(active_flags):
+        v.fail(f"{what} was no longer running for most of the opens: not a valid overlap, queue more work")
     return v
 
 
@@ -307,8 +351,18 @@ def search_timing(api: Api, source: str, queries: list[str]) -> int:
     return 0 if v.ok else 1
 
 
-def run_epub(api: Api, a: argparse.Namespace, chapters: list[tuple[str, str]], state_path: Path) -> int:
-    rows = [open_first_spine(api, u, t) for u, t in chapters]
+def run_epub(
+    api: Api,
+    a: argparse.Namespace,
+    chapters: list[tuple[str, str]],
+    state_path: Path,
+    before_each: Callable[[], None] | None = None,
+) -> tuple[int, Verdict]:
+    rows: list[EpubOpened] = []
+    for u, t in chapters:
+        if before_each is not None:
+            before_each()
+        rows.append(open_first_spine(api, u, t))
     print(f"{'book':40} {'download':>8} {'parse':>7} {'spine':>7} {'overhead':>8}  cache  server-timing")
     for r in rows:
         print(
@@ -317,19 +371,63 @@ def run_epub(api: Api, a: argparse.Namespace, chapters: list[tuple[str, str]], s
     print(
         f"median overhead {median([r.overhead_s for r in rows]):.3f}s  median download {median([r.download_s for r in rows]):.3f}s"
     )
-    if a.cached:
+    if a.local and a.cached:  # S-11: after the first open, 150 ms from RAM, 400 ms p95 from the content disk
+        v = local_verdict(
+            [(r.spine_s, r.cache) for r in rows],
+            target_ms=defaults.TARGET_LOCAL_DISK_OPEN_MS if a.cold_ram else defaults.TARGET_LOCAL_RAM_OPEN_MS,
+            tiers=LOCAL_TIERS_DISK if a.cold_ram else LOCAL_TIERS_RAM,
+            p95=a.cold_ram,
+        )
+    elif a.local:  # S-11: the first ever open of a local EPUB (sanitize included) within 1 s
+        v = local_verdict(
+            [(r.overhead_s, r.cache) for r in rows],
+            target_ms=defaults.TARGET_LOCAL_EPUB_FIRST_OPEN_MS,
+            tiers=LOCAL_TIERS_RAM,
+            p95=False,
+        )
+    elif a.cached:
         v = cached_verdict(
             [(r.spine_s, r.cache) for r in rows],
             target_ms=defaults.TARGET_DISK_OPEN_MS if a.cold_ram else defaults.TARGET_CACHED_OPEN_MS,
             tier="disk" if a.cold_ram else "ram",
         )
     else:
-        state_path.write_text(json.dumps({"source": a.source, "chapters": chapters}))
         v = epub_verdict(rows, target_s=TARGETS.get(a.source, defaults.TARGET_BOOK_FILE_OVERHEAD_S))
-    for reason in v.reasons:
-        print("MISS:", reason)
-    print("RESULT:", "pass" if v.ok else "FAIL")
-    return 0 if v.ok else 1
+    return 0, v
+
+
+def start_downloads(api: Api, unit_ids: list[str]) -> list[str]:
+    """E47: queue downloads (units that are already files are skipped by the server). Returns the new job ids."""
+    if not unit_ids:
+        return []
+    body = api.json("POST", "/files/downloads", json={"unit_ids": unit_ids})
+    for sk in body["skipped"]:
+        print(f"  not queued: {sk['unit_id']} ({sk['reason']})")
+    return [j["id"] for j in body["created"]]
+
+
+def wait_downloads(api: Api, job_ids: list[str], *, timeout_s: float = 900.0) -> dict[str, str]:
+    """Poll E46 until none of the jobs is active; returns job id -> final state."""
+    wanted = set(job_ids)
+    end = time.monotonic() + timeout_s
+    while wanted:
+        active = {j["id"] for j in api.json("GET", "/files/jobs", params={"scope": "active"})["jobs"]}
+        if not (wanted & active):
+            break
+        if time.monotonic() > end:
+            raise ApiError(0, "TIMEOUT", "waiting for downloads")
+        time.sleep(1.0)
+    done = {j["id"]: j["state"] for j in api.json("GET", "/files/jobs", params={"scope": "finished"})["jobs"]}
+    return {i: done.get(i, "unknown") for i in job_ids}
+
+
+def downloads_active(api: Api, job_ids: list[str]) -> bool:
+    active = {j["id"] for j in api.json("GET", "/files/jobs", params={"scope": "active"})["jobs"]}
+    return bool(set(job_ids) & active)
+
+
+def backup_running(api: Api) -> bool:
+    return bool(api.json("GET", "/backups")["running"])
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -361,6 +459,21 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--cold-ram", action="store_true", help="with --cached: expect the HDD tier (after a restart)"
     )
+    ap.add_argument(
+        "--local",
+        action="store_true",
+        help="S-10/S-11: download the chapters first, then time the local opens",
+    )
+    ap.add_argument(
+        "--during-download",
+        type=int,
+        default=0,
+        metavar="N",
+        help="S-12c: queue N further chapters and time the opens while they download",
+    )
+    ap.add_argument(
+        "--during-backup", action="store_true", help="S-13: start a backup and time the opens while it runs"
+    )
     ap.add_argument("--state", default=".bench-open-state.json")
     ap.add_argument(
         "--bootstrap", action="store_true", help="TEST SERVERS ONLY: create an owner with a random PIN"
@@ -388,6 +501,8 @@ def main(argv: list[str] | None = None) -> int:
             return search_timing(api, a.source, a.search_query or [a.query or DEFAULT_QUERY[a.source]])
         epub = a.epub or a.source in EPUB_SOURCES
         state_path = Path(a.state)
+        extra = max(0, a.during_download)
+        queued: list[tuple[str, str]] = []
         if a.cached:
             saved = json.loads(state_path.read_text())
             chapters = [tuple(c) for c in saved["chapters"]]
@@ -396,10 +511,18 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{a.source} needs --url <series url> (it has no search)", file=sys.stderr)
                 return 2
             chapters = pick_chapters(
-                api, a.source, a.query or DEFAULT_QUERY.get(a.source, ""), a.n, a.chapter, a.url, epub=epub
+                api,
+                a.source,
+                a.query or DEFAULT_QUERY.get(a.source, ""),
+                a.n + extra,
+                a.chapter,
+                a.url,
+                epub=epub,
             )
-            if len(chapters) < a.n and not a.chapter:
+            if len(chapters) < a.n + extra and not a.chapter:
                 print(f"only {len(chapters)} chapters found; widen --query", file=sys.stderr)
+            if extra:  # the first `extra` chapters download in the background; the rest are the ones timed
+                queued, chapters = chapters[:extra], chapters[extra:]
         if not chapters:
             print("no chapters to open", file=sys.stderr)
             return 2
@@ -408,24 +531,88 @@ def main(argv: list[str] | None = None) -> int:
                 "Expecting the disk tier: restart the server first (or ONESHELF_RAM_CACHE_MIB=0). Optional, as root on\n"
                 "the host, for the no-page-cache number:  sync; echo 3 > /proc/sys/vm/drop_caches"
             )
+        if a.local and not a.cached:
+            ids = start_downloads(api, [u for u, _ in chapters])
+            states = wait_downloads(api, ids)
+            bad = {i: st for i, st in states.items() if st != "done"}
+            if bad:
+                print(f"downloads did not finish: {bad}", file=sys.stderr)
+                return 2
+            print(f"{len(ids)} chapter(s) are files now; opening them")
+        side_ids: list[str] = []
+        if queued:
+            side_ids = start_downloads(api, [u for u, _ in queued])
+            print(f"{len(side_ids)} download(s) queued while the opens are timed")
+        backup_started = 0.0
+        if a.during_backup:
+            api.request("POST", "/backups", ok=(202,))
+            backup_started = time.monotonic()
+            print("backup started")
+        if not a.cached:
+            state_path.write_text(
+                json.dumps({"source": a.source, "chapters": chapters})
+            )  # for --cached re-runs
+        flags: list[bool] = []
+
+        def before_each() -> None:
+            if side_ids:
+                flags.append(downloads_active(api, side_ids))
+            elif a.during_backup:
+                flags.append(backup_running(api))
+
         if epub:
-            return run_epub(api, a, chapters, state_path)
-        rows = [open_first_page(api, u, t) for u, t in chapters]
-        print(f"{'chapter':40} {'E29':>7} {'E30':>7} {'E31':>7} {'total':>7}  cache  server-timing")
-        for r in rows:
-            print(
-                f"{r.title[:40]:40} {r.e29_s:7.3f} {r.e30_s:7.3f} {r.e31_s:7.3f} {r.total_s:7.3f}  {r.cache:5}  {r.timing}"
-                + (f"  download={r.prepare_s:.2f}s" if r.prepare_s else "")
-            )
-        times = [r.total_s for r in rows]
-        print(f"median {median(times):.3f}s  max {max(times):.3f}s  (seconds, to last byte)")
-        if a.cached:
-            tier = "disk" if a.cold_ram else "ram"
-            target = defaults.TARGET_DISK_OPEN_MS if a.cold_ram else defaults.TARGET_CACHED_OPEN_MS
-            v = cached_verdict([(r.total_s, r.cache) for r in rows], target_ms=target, tier=tier)
+            _, v = run_epub(api, a, chapters, state_path, before_each)
         else:
-            state_path.write_text(json.dumps({"source": a.source, "chapters": chapters}))
-            v = verdict(times, target_s=TARGETS[a.source], per_run=a.source not in MEDIAN_ONLY)
+            rows = []
+            for u, t in chapters:
+                before_each()
+                rows.append(open_first_page(api, u, t))
+            print(f"{'chapter':40} {'E29':>7} {'E30':>7} {'E31':>7} {'total':>7}  cache  server-timing")
+            for r in rows:
+                print(
+                    f"{r.title[:40]:40} {r.e29_s:7.3f} {r.e30_s:7.3f} {r.e31_s:7.3f} {r.total_s:7.3f}  {r.cache:5}  {r.timing}"
+                    + (f"  download={r.prepare_s:.2f}s" if r.prepare_s else "")
+                )
+            times = [r.total_s for r in rows]
+            print(f"median {median(times):.3f}s  max {max(times):.3f}s  (seconds, to last byte)")
+            if a.local and a.cached:
+                v = local_verdict(
+                    [(r.total_s, r.cache) for r in rows],
+                    target_ms=defaults.TARGET_LOCAL_DISK_OPEN_MS
+                    if a.cold_ram
+                    else defaults.TARGET_LOCAL_RAM_OPEN_MS,
+                    tiers=LOCAL_TIERS_DISK if a.cold_ram else LOCAL_TIERS_RAM,
+                    p95=a.cold_ram,
+                )
+            elif a.local:  # right after the download the first open is served from the file or from RAM
+                v = local_verdict(
+                    [(r.total_s, r.cache) for r in rows],
+                    target_ms=defaults.TARGET_LOCAL_DISK_OPEN_MS,
+                    tiers=LOCAL_TIERS_RAM,
+                    p95=True,
+                )
+            elif a.cached:
+                tier = "disk" if a.cold_ram else "ram"
+                target = defaults.TARGET_DISK_OPEN_MS if a.cold_ram else defaults.TARGET_CACHED_OPEN_MS
+                v = cached_verdict([(r.total_s, r.cache) for r in rows], target_ms=target, tier=tier)
+            else:
+                v = verdict(times, target_s=TARGETS[a.source], per_run=a.source not in MEDIAN_ONLY)
+        if side_ids or a.during_backup:
+            what = "the download" if side_ids else "the backup"
+            ov = overlap_verdict(flags, what=what)
+            for reason in ov.reasons:
+                v.fail(reason)
+        if side_ids:
+            print("downloads after the opens:", wait_downloads(api, side_ids))
+        if a.during_backup:
+            end = time.monotonic() + 600
+            while backup_running(api) and time.monotonic() < end:
+                time.sleep(0.5)
+            listing = api.json("GET", "/backups")
+            print(
+                f"backup took {time.monotonic() - backup_started:.1f}s; last error: {listing['last_error_code']};"
+                f" {len(listing['items'])} backup(s) kept"
+            )
         for reason in v.reasons:
             print("MISS:", reason)
         print("RESULT:", "pass" if v.ok else "FAIL")

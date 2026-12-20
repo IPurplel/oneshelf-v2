@@ -67,6 +67,9 @@ def setup(
     response: Response,
     conn: LazyConnection = Depends(get_conn),
 ) -> SessionState:
+    roots = getattr(request.app.state, "storage_roots", None)
+    if roots is not None and roots.blocked_reason is not None:  # the data-root guard: no fresh library
+        raise ApiError(503, "STORAGE_UNAVAILABLE", "storage unavailable", reason="data_root")
     owner, token = service.setup_owner(conn, data)
     set_session_cookie(response, token, secure=request.url.scheme == "https")
     return _state(owner)

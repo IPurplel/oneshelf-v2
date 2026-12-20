@@ -70,3 +70,48 @@ def test_a_cover_never_listed_is_interactive(
     svc = get_catalog_service(SimpleNamespace(app=app))  # type: ignore[arg-type]
     cid = catalog_read.cover_id_for(track.source_id, track.cover_url)
     assert svc.cover_priority(cid) == Priority.INTERACTIVE
+
+
+def test_two_cold_loads_make_one_adapter_call(
+    client: TestClient, app: FastAPI, conn: Any, member: ProfileRow, owner: ProfileRow
+) -> None:
+    """Phase-2 LATER 5: E43 is single-flight per (source, page), whatever the profile filters are."""
+    import threading
+    import time as _time
+
+    from oneshelf.library.latest import LatestService
+
+    fake = next(s for s in [app.state.registry.get("fake")])
+    real = fake.latest
+    calls = {"n": 0}
+
+    def slow(page: int, *, ticket: Ticket | None = None) -> SearchResult:
+        calls["n"] += 1
+        _time.sleep(0.3)
+        return real(page)
+
+    fake.latest = slow  # type: ignore[method-assign]
+    svc = LatestService(get_catalog_service_for(app))
+    out: list[object] = []
+
+    def load(profile_id: str) -> None:
+        from oneshelf.db.connection import connect
+
+        c = connect(app.state.config.db_path)
+        try:
+            out.append(svc.latest(c, profile_id, "fake", 1))
+        finally:
+            c.close()
+
+    threads = [threading.Thread(target=load, args=(p,)) for p in (member.id, owner.id)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert calls["n"] == 1 and len(out) == 2
+
+
+def get_catalog_service_for(app: FastAPI) -> Any:
+    from types import SimpleNamespace
+
+    return get_catalog_service(SimpleNamespace(app=app))  # type: ignore[arg-type]

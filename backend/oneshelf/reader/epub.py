@@ -14,6 +14,7 @@ import re
 import threading
 import zipfile
 from collections import OrderedDict
+from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal
 from urllib.parse import quote, unquote
@@ -26,6 +27,7 @@ from selectolax.lexbor import LexborNode as Node
 from oneshelf.core.caches import Caches
 from oneshelf.core.diskcache import CachedFile
 from oneshelf.core.imagecheck import check_image
+from oneshelf.files.types import LocalFile
 from oneshelf.reader.books import BookInvalid, safe_member
 from oneshelf.settings import defaults
 from oneshelf.sources.base import SourceError
@@ -62,16 +64,21 @@ class ResourceNotFound(Exception):
     """A spine index or resource path that the book does not have (404)."""
 
 
-def manifest_key(unit_id: str) -> str:
-    return f"manifest:{unit_id}:{defaults.SANITIZER_VERSION}"
+def _ident(local: LocalFile | None) -> str:
+    """The file identity inside book-derived keys: a downloaded edition never mixes with the cached one."""
+    return local.version if local is not None else "c"
 
 
-def spine_key(unit_id: str, index: int) -> str:
-    return f"spine:{unit_id}:{defaults.SANITIZER_VERSION}:{index}"
+def manifest_key(unit_id: str, local: LocalFile | None = None) -> str:
+    return f"manifest:{unit_id}:{defaults.SANITIZER_VERSION}:{_ident(local)}"
 
 
-def res_key(unit_id: str, path: str) -> str:
-    return f"res:{unit_id}:{path}"
+def spine_key(unit_id: str, index: int, local: LocalFile | None = None) -> str:
+    return f"spine:{unit_id}:{defaults.SANITIZER_VERSION}:{_ident(local)}:{index}"
+
+
+def res_key(unit_id: str, path: str, local: LocalFile | None = None) -> str:
+    return f"res:{unit_id}:{_ident(local)}:{path}"
 
 
 def _resolve(base_dir: str, href: str) -> str | None:
@@ -284,23 +291,30 @@ class EpubStore:
         self._zips: OrderedDict[str, zipfile.ZipFile] = OrderedDict()
         self._zip_lock = threading.Lock()
         self._locks = [threading.Lock() for _ in range(32)]
+        self.path_of: Callable[[LocalFile], Path] | None = None  # set by ReaderFetcher.attach_local
 
     def _lock_for(self, key: str) -> threading.Lock:
         return self._locks[hash(key) % len(self._locks)]
 
     # ---- zip handles (LRU of EPUB_OPEN_HANDLES) ------------------------------------------------
-    def _zip(self, unit_id: str) -> zipfile.ZipFile:
-        got = self._caches.books.get(f"book:{unit_id}")  # stat + 16 bytes, never the body
-        if got is None:
-            raise SourceError("unavailable", "book file not cached")
-        key = str(got.path)
+    def _zip(self, unit_id: str, local: LocalFile | None = None) -> zipfile.ZipFile:
+        if local is not None and self.path_of is not None:
+            path = self.path_of(local)
+        else:
+            got = self._caches.books.get(f"book:{unit_id}")  # stat + 16 bytes, never the body
+            if got is None:
+                raise SourceError("unavailable", "book file not cached")
+            path = got.path
+        key = f"{path}:{_ident(local)}"
         with self._zip_lock:
             z = self._zips.get(key)
             if z is not None:
                 self._zips.move_to_end(key)
                 return z
             try:
-                z = zipfile.ZipFile(got.path)
+                z = zipfile.ZipFile(path)
+            except FileNotFoundError as e:
+                raise SourceError("unavailable", "book file missing") from e
             except zipfile.BadZipFile as e:
                 raise BookInvalid("not a valid zip") from e
             self._zips[key] = z
@@ -316,32 +330,32 @@ class EpubStore:
             self._zips.clear()
 
     # ---- manifest ------------------------------------------------------------------------------
-    def manifest_cached(self, unit_id: str) -> dict[str, Any] | None:
-        got = self._caches.book_html.get_json(manifest_key(unit_id))
+    def manifest_cached(self, unit_id: str, local: LocalFile | None = None) -> dict[str, Any] | None:
+        got = self._caches.book_html.get_json(manifest_key(unit_id, local))
         return got if isinstance(got, dict) else None
 
-    def manifest(self, unit_id: str) -> dict[str, Any]:
-        cached = self.manifest_cached(unit_id)
+    def manifest(self, unit_id: str, local: LocalFile | None = None) -> dict[str, Any]:
+        cached = self.manifest_cached(unit_id, local)
         if cached is not None:
             return cached
-        with self._lock_for(manifest_key(unit_id)):
-            cached = self.manifest_cached(unit_id)
+        with self._lock_for(manifest_key(unit_id, local)):
+            cached = self.manifest_cached(unit_id, local)
             if cached is not None:
                 return cached
-            parsed = parse_book(self._zip(unit_id))
-            self._caches.book_html.put_json(manifest_key(unit_id), parsed)
+            parsed = parse_book(self._zip(unit_id, local))
+            self._caches.book_html.put_json(manifest_key(unit_id, local), parsed)
             return parsed
 
     # ---- spine ---------------------------------------------------------------------------------
-    def spine_cached(self, unit_id: str, index: int) -> bool:
-        return self._caches.book_html.contains(spine_key(unit_id, index))
+    def spine_cached(self, unit_id: str, index: int, local: LocalFile | None = None) -> bool:
+        return self._caches.book_html.contains(spine_key(unit_id, index, local))
 
-    def spine(self, unit_id: str, index: int) -> tuple[CachedFile, Source]:
-        key = spine_key(unit_id, index)
+    def spine(self, unit_id: str, index: int, local: LocalFile | None = None) -> tuple[CachedFile, Source]:
+        key = spine_key(unit_id, index, local)
         hit = self._caches.book_html.get(key)
         if hit is not None:
             return hit, hit.tier
-        man = self.manifest(unit_id)
+        man = self.manifest(unit_id, local)
         if not 0 <= index < len(man["spine"]):
             raise ResourceNotFound(f"spine item {index}")
         with self._lock_for(key):
@@ -349,7 +363,7 @@ class EpubStore:
             if hit is not None:
                 return hit, hit.tier
             path = man["spine"][index]["path"]
-            raw = _read(self._zip(unit_id), path).decode("utf-8", "replace")
+            raw = _read(self._zip(unit_id, local), path).decode("utf-8", "replace")
             doc = sanitize_xhtml(
                 raw,
                 unit_id=unit_id,
@@ -363,22 +377,22 @@ class EpubStore:
             cf = self._caches.book_html.put_bytes(key, doc.encode(), "text/html; charset=utf-8")
             return cf, "miss"
 
-    def warm(self, unit_id: str, index: int) -> None:
-        man = self.manifest(unit_id)
+    def warm(self, unit_id: str, index: int, local: LocalFile | None = None) -> None:
+        man = self.manifest(unit_id, local)
         if 0 <= index < len(man["spine"]):
-            self.spine(unit_id, index)
+            self.spine(unit_id, index, local)
 
     # ---- images --------------------------------------------------------------------------------
-    def resource(self, unit_id: str, path: str) -> tuple[CachedFile, Source]:
+    def resource(self, unit_id: str, path: str, local: LocalFile | None = None) -> tuple[CachedFile, Source]:
         norm = posixpath.normpath(path)
-        key = res_key(unit_id, norm)
+        key = res_key(unit_id, norm, local)
         hit = self._caches.mem.get("book_res", key)
         if hit is not None:
             return CachedFile(Path(), hit.media_type, len(hit.data), "ram", hit.data), "ram"
-        man = self.manifest(unit_id)
+        man = self.manifest(unit_id, local)
         if norm not in man["resources"] or not safe_member(norm):
             raise ResourceNotFound(path)
-        data = _read(self._zip(unit_id), norm)
+        data = _read(self._zip(unit_id, local), norm)
         info = check_image(data, max_bytes=defaults.PAGE_MAX_BYTES)
         self._caches.mem.put("book_res", key, data, info.media_type)
         return CachedFile(Path(norm), info.media_type, len(data), "disk", data), "miss"

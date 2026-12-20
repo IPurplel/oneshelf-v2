@@ -468,8 +468,8 @@ class FakeAdapter:
                 raise SourceError("not_found", "page index")
             return FetchedImage(_page_png(unit_key, index), "image/png")
 
-    def book_file(self, unit_key: str) -> FileRef:
-        self._enter("book_file", unit_key)
+    def book_file(self, unit_key: str, *, ticket: Ticket | None = None) -> FileRef:
+        self._enter("book_file", unit_key, None, ticket)
         if unit_key == "fp-1":
             return FileRef(f"https://{_HOST}/files/fp-1.pdf", "pdf", len(_pdf()))
         if unit_key in ("fb-1", "fk-1"):

@@ -57,6 +57,7 @@ class FakeCall:
     headers: Mapping[str, str]
     priority: Priority
     host_classes: tuple[str, ...]
+    ticket: Ticket | None = None  # the Ticket object an adapter passed (None when it passed a bare Priority)
 
 
 class FakeSourceHttp:
@@ -89,7 +90,8 @@ class FakeSourceHttp:
         check_headers(headers)
         prio = priority.priority if isinstance(priority, Ticket) else Priority(priority)
         classes = tuple(self._governor.classes_for(httpx.URL(url)))
-        self.calls.append(FakeCall(method, url, data, dict(headers), prio, classes))
+        ticket = priority if isinstance(priority, Ticket) else None
+        self.calls.append(FakeCall(method, url, data, dict(headers), prio, classes, ticket))
 
     def _lookup(self, method: str, url: str) -> FakeResponse:
         failure = self._failures.get(url)

@@ -69,12 +69,15 @@ RAM_WARM_MAX_BYTES = 256 * MiB
 CACHE_PAGES_MAX_BYTES = 20 * GiB
 CACHE_DESCRIPTORS_MAX_BYTES = 64 * MiB
 CACHE_BOOKS_MAX_BYTES = 10 * GiB
+# Books downloaded while the cache disk is away are kept on the data disk up to this size (LRU, then deleted).
+BOOK_OFFLINE_MAX_BYTES = 2 * GiB
 CACHE_BOOK_HTML_MAX_BYTES = 512 * MiB
 CACHE_COVERS_MAX_BYTES = 500 * MiB
 CACHE_MIN_AGE_BEFORE_EVICT_S = 600
 CACHE_SWEEP_INTERVAL_S = 900
 PAGE_MAX_BYTES = 25 * MiB
 COVER_MAX_BYTES = 5 * MiB
+IMPORT_COVER_SIDE_PX = 1600  # longest side of a re-encoded cover thumbnail made from an imported file
 IMAGE_MAX_PIXELS = 60_000_000
 IMAGE_MAX_SIDE = 20_000
 
@@ -310,6 +313,7 @@ SOURCE_ORDER = (
     "arxiv",
     "webtoon",
     "tapas",
+    "local",  # phase 3: imported files (ملفاتي · My files); no network, no host classes
 )
 
 LATEST_CACHE_TTL_S = 600  # E43, in the search cache (memory only)
@@ -328,4 +332,67 @@ PROFILE_SETTINGS_DEFAULTS: dict[str, object] = {
     "reader_pages": {"mode": "auto", "direction": "auto", "fit": "auto"},
     "reader_book": {"theme": "light", "font": "serif", "font_scale": 1.0, "line_height": 1.6},
     "content_filter": PROFILE_CONTENT_FILTER_DEFAULT,
+    "auto_download": {"next_units": 0},  # O-20 / INV-8: off by default
 }
+
+# ---- phase 3: files (docs/plan/phase-3.md 4.1; owner decisions O-16..O-20 decided 2026-12-19, provisional) ----
+# storage roots (ARCHITECTURE 8.4 / 8.7)
+ROOT_MARKER_NAME = ".oneshelf-root"  # JSON {root_id, kind, install_id, created_at}
+ROOT_RECHECK_S = 60  # background re-stat of every marker
+CONTENT_LIBRARY_DIR = "library"
+CONTENT_STAGING_DIR = ".oneshelf/staging"
+BACKUP_DEFAULT_SUBDIR = ".oneshelf/backups"
+CONTENT_MIN_FREE_BYTES_DEFAULT = 20 * GiB  # O-20 floor; E55 changes it
+PATH_COMPONENT_MAX_BYTES = 120
+# downloads (O-16, O-17)
+DOWNLOAD_WORKERS = 2
+DOWNLOAD_MAX_RUNNING_PER_SOURCE = 1
+DOWNLOAD_REQUEST_MAX_UNITS = 500
+DOWNLOAD_RETRY_BASE_S = 60
+DOWNLOAD_RETRY_MAX_S = 6 * 3600
+DOWNLOAD_MAX_ATTEMPTS = 8  # full jitter
+DOWNLOAD_PREEMPT_BACKOFF_S = 30  # a preempted job waits this long, no attempt consumed
+DOWNLOAD_CHUNK_BYTES = 256 * KiB  # preemption is checked between chunks
+DOWNLOAD_JOB_RETENTION_S = 7 * 86400  # done/cancelled jobs pruned after this (API-ASYNC-007)
+DOWNLOADS_NEVER = ("webtoon", "tapas")  # not an owner setting (terms forbid permanent copies)
+SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
+    "mangadex": True,
+    "gutenberg": True,
+    "3asq": True,
+    "noorbook": False,  # O-16: v1 rights `reader_cache_only`; the owner may switch it on
+    "safahat": True,
+    "arxiv": True,
+    "standardebooks": True,
+    "local": False,
+    "fake": True,
+}
+AUTO_DOWNLOAD_MAX_NEXT = 3  # O-20; profile setting auto_download.next_units 0..3, default 0
+# CBZ (written by downloads, read by the reader and the importer)
+CBZ_MAX_BYTES = 2 * GiB
+CBZ_MAX_PAGES = 2000
+CBZ_MAX_ENTRIES = 4000
+CBZ_MAX_RATIO = 100
+CBZ_RATIO_MIN_ENTRY_BYTES = 64 * KiB  # the ratio guard only judges entries bigger than this (like EPUB)
+CBZ_COMIC_INFO_MAX_BYTES = 256 * KiB
+# imports (O-18)
+IMPORT_MAX_BYTES = {"cbz": CBZ_MAX_BYTES, "epub": BOOK_MAX_BYTES, "pdf": PDF_MAX_BYTES}
+IMPORT_NAME_MAX_CHARS = 200
+# reader, local files
+LOCAL_OPEN_HANDLES = 8  # LRU of open CBZ zip handles
+# backup (O-19)
+BACKUP_TIME_DEFAULT = "04:30"
+BACKUP_KEEP_DAILY_DEFAULT = 7
+BACKUP_KEEP_WEEKLY_DEFAULT = 4
+BACKUP_STEP_PAGES = 1024  # sqlite3 backup(pages=, sleep=) on the HDD
+BACKUP_STEP_SLEEP_S = 0.02
+BACKUP_MAX_STEPPED_RESTARTS = (
+    2  # then one snapshot pass: a busy database could restart a stepped copy forever
+)
+BACKUP_CATCH_UP_DELAY_S = 600  # a missed nightly run starts this long after startup
+# speed targets (plan 5)
+TARGET_LOCAL_RAM_OPEN_MS = 150
+TARGET_LOCAL_DISK_OPEN_MS = 400
+TARGET_LOCAL_EPUB_FIRST_OPEN_MS = 1000
+TARGET_PREEMPT_MS = 500
+TARGET_BACKUP_WRITE_STALL_MS = 250
+TARGET_LOCAL_INDEX_LOAD_MS = 150

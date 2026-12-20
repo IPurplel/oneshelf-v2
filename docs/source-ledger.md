@@ -25,6 +25,13 @@ Phase-2 owner decisions (2026-12-19, delegated to the lead, provisional, the own
 it (O-13); Standard Ebooks = public website, no credentials (O-14); arXiv paste-only if `export.arxiv.org` robots
 disallows `/api` (O-15). The five phase-2 adapters are implemented; WEBTOON and Tapas `read` is not built or not enabled (not advertised) until the owner chooses it.
 
+## Downloads (phase 3)
+
+Each ledger has a section 9 "Downloads (phase 3)" with the policy and its reason (O-16, decided 2026-12-19,
+provisional): MangaDex, Gutenberg, 3asq, Safahat (when its book files are on), arXiv and Standard Ebooks are allowed;
+Noor Book is off until the owner enables it; WEBTOON and Tapas are never downloadable. The local source "My files"
+(`local`) has no host class and no ledger: it makes no outbound request.
+
 ## Phase-2 home-server session (V-1 … V-6; run on the LAN server, the cloud cannot reach the hosts)
 
 One sitting, in this order. Each step names the ledger section that receives the output. Never raise a budget to pass a

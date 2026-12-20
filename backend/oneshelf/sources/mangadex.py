@@ -446,7 +446,7 @@ class MangaDexAdapter:
         res = self._http.get_bytes(url, priority=ticket, max_bytes=defaults.COVER_MAX_BYTES)
         return FetchedImage(res.data, res.media_type)
 
-    def book_file(self, unit_key: str) -> FileRef:
+    def book_file(self, unit_key: str, *, ticket: Ticket | None = None) -> FileRef:
         raise SourceError("capability", "MangaDex has no book files")
 
     def fetch_book(self, ref: FileRef, dest: Path, *, max_bytes: int, ticket: Ticket) -> int:

@@ -111,3 +111,7 @@ and paste the output here.
 4. Whether `arxiv.org/pdf/{id}` redirects (to `...vN`) and the redirect stays inside the egress allowlist.
 5. First-PDF latency after a restart (robots fetch + Crawl-delay 15) against the `VIEW` wait limit (20 s).
 6. Replace the synthetic fixtures above with recordings.
+
+## 9. Downloads (phase 3)
+
+Allowed (O-16). PDFs are stored as the original file; fetched at BACKGROUND priority within the `site` budget (Crawl-delay 15 s still obeyed). Policy lives in `settings/defaults.py` (`SOURCE_DOWNLOADS_DEFAULT`, `DOWNLOADS_NEVER`), decided 2026-12-19, provisional.

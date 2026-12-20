@@ -43,6 +43,12 @@ export const ERROR_CODES = [
   'SOURCE_FAILED',
   'CONTENT_TOO_LARGE',
   'BOOK_INVALID',
+  'STORAGE_UNAVAILABLE',
+  'STORAGE_FULL',
+  'NOT_DOWNLOADABLE',
+  'IMPORT_INVALID',
+  'BACKUP_RUNNING',
+  'IMPORT_TOO_LARGE',
   'NETWORK_NOT_TRUSTED',
   'HOST_NOT_ALLOWED',
   'ORIGIN_REJECTED',
@@ -62,6 +68,8 @@ export interface Problem {
   current?: Progress;
   profile_id?: Id;
   attempts_left?: number;
+  /** IMPORT_INVALID: why the file was refused (a stable word, never shown raw). */
+  reason?: string;
 }
 
 export interface Profile {
@@ -111,6 +119,10 @@ export interface ContentFilter {
   mangadex: ContentRating[];
 }
 
+/** O-20: download the next N units while reading; 0 = off. */
+export interface AutoDownloadSettings {
+  next_units: 0 | 1 | 2 | 3;
+}
 export interface ProfileSettings {
   content_languages: string[];
   reader_pages: {
@@ -124,6 +136,7 @@ export interface ProfileSettings {
     font_scale: number;
     line_height: number;
   };
+  auto_download: AutoDownloadSettings;
   /** Read-only here (set by the owner via E42); rejected in PATCH. */
   content_filter: ContentFilter;
 }
@@ -132,6 +145,7 @@ export type ProfileSettingsPatch = {
   content_languages?: string[];
   reader_pages?: Partial<ProfileSettings['reader_pages']>;
   reader_book?: Partial<ProfileSettings['reader_book']>;
+  auto_download?: ProfileSettings['auto_download'];
 };
 
 export interface SourceInfo {
@@ -146,6 +160,8 @@ export interface SourceInfo {
   status: 'ok' | 'disabled' | 'catalog_building' | 'unavailable';
   status_detail: string | null;
   rated: boolean;
+  /** phase 3: may the server keep this source's units as files? */
+  downloads: DownloadPolicy;
   settings: Record<string, unknown>;
   /** non-empty only for WEBTOON and Tapas: the choices of the owner-set `settings.access` (E19) */
   access_levels: AccessLevel[];
@@ -227,6 +243,8 @@ export interface Track {
   cover_id: string | null;
   reading_direction: Direction;
   catalog: CatalogStatus;
+  /** phase 3: how many of this track's units are stored on the server */
+  local_units: number;
 }
 export interface WorkSummary {
   id: Id;
@@ -262,6 +280,8 @@ export interface Unit {
   external_url: string | null;
   groups: string[];
   missing: boolean;
+  /** phase 3: stored on the server (`ready`), not stored (`none`), or stored but the disk is away */
+  local: LocalState;
 }
 export interface UnitList {
   track_id: Id;
@@ -346,6 +366,8 @@ export interface ReaderContext {
   next_unit_id: Id | null;
   reading_direction: Direction;
   attribution: string;
+  /** phase 3: this unit is served from the server's own files */
+  local: boolean;
 }
 export interface PageList {
   unit_id: Id;
@@ -366,4 +388,103 @@ export interface BookManifest {
   direction: 'ltr' | 'rtl';
   spine: { index: number; url: string; linear: boolean }[];
   toc: { label: string; spine_index: number; fragment: string | null; depth: number }[];
+}
+
+// ---- phase 3: files, downloads, import, backup (phase-3 plan §4.5) ----
+export type DownloadPolicy = 'allowed' | 'off' | 'never';
+export type LocalState = 'none' | 'ready' | 'unavailable';
+export type JobKind = 'download' | 'import';
+export type JobState = 'queued' | 'running' | 'waiting' | 'done' | 'failed' | 'cancelled';
+export type WaitReason = 'backoff' | 'preempted' | 'storage' | 'space' | 'paused' | 'source_disabled';
+export type SkipReason = 'already_local' | 'queued' | 'not_readable' | 'source_policy';
+export type RootKind = 'data' | 'cache' | 'content' | 'backup';
+export type RootState = 'ok' | 'unavailable' | 'unadopted';
+
+export interface FileJob {
+  id: Id;
+  kind: JobKind;
+  state: JobState;
+  wait_reason: WaitReason | null;
+  unit_id: Id | null;
+  work_id: Id | null;
+  work_title: string | null;
+  unit_label: string | null;
+  source_id: string | null;
+  pages_done: number | null;
+  pages_total: number | null;
+  received_bytes: number | null;
+  total_bytes: number | null;
+  attempts: number;
+  next_attempt_at: Iso | null;
+  /** A stable code; the UI maps it to text, never shows it. */
+  error_code: string | null;
+  /** A stable reason token (e.g. for IMPORT_INVALID); the UI maps it to text. */
+  error_reason: string | null;
+  unit_number: string | null;
+  unit_volume: string | null;
+  unit_title: string | null;
+  created_at: Iso;
+  updated_at: Iso;
+  /** requested by the current profile */
+  mine: boolean;
+  /** The requester's profile name; sent to the owner only, null for everyone else. */
+  requested_by_name: string | null;
+}
+export interface FileJobList {
+  jobs: FileJob[];
+  paused: boolean;
+}
+/** Exactly one of `unit_ids` / `track_id`. */
+export interface DownloadRequest {
+  unit_ids?: Id[];
+  track_id?: Id;
+  scope?: 'all' | 'unread';
+}
+export interface DownloadSkip {
+  unit_id: Id;
+  reason: SkipReason;
+}
+export interface DownloadResult {
+  created: FileJob[];
+  skipped: DownloadSkip[];
+}
+export interface StorageRoot {
+  kind: RootKind;
+  state: RootState;
+  free_bytes: number | null;
+  total_bytes: number | null;
+}
+export interface StorageStatus {
+  roots: StorageRoot[];
+  content_files: number;
+  content_bytes: number;
+  strays: number;
+}
+export interface DeleteFilesResult {
+  deleted: number;
+}
+/** E55 (owner). */
+export interface FilesSettings {
+  backup_enabled: boolean;
+  /** "HH:MM", server local time */
+  backup_time: string;
+  keep_daily: number;
+  keep_weekly: number;
+  downloads_paused: boolean;
+  content_min_free_gib: number;
+  source_downloads: Record<string, boolean>;
+}
+export interface BackupItem {
+  name: string;
+  created_at: Iso;
+  size_bytes: number;
+  schema_version: number;
+  verified: boolean;
+}
+export interface BackupList {
+  items: BackupItem[];
+  running: boolean;
+  last_error_code: string | null;
+  next_run_at: Iso | null;
+  location_state: RootState;
 }

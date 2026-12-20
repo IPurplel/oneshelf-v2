@@ -77,3 +77,7 @@ Filled in by P6 on the home server (`ONESHELF_LIVE=1 uv run pytest -m live tests
 - **O-5** robots verdicts for the four hosts above; if unreadable the gate disallows and the lead asks the owner.
 - Fixtures are synthetic; replace with redacted live captures after the first home-server run.
 - Owner decision: enable `report_images` or keep it off.
+
+## 9. Downloads (phase 3)
+
+Allowed (O-16). Chapter images are fetched at BACKGROUND priority through `SourceHttp`, preemptible, within the `at-home`/`api` budgets above; stored as CBZ. Policy lives in `settings/defaults.py` (`SOURCE_DOWNLOADS_DEFAULT`, `DOWNLOADS_NEVER`), decided 2026-12-19, provisional.
