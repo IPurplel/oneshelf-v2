@@ -607,6 +607,17 @@ SQL or hostnames in responses `[API-ERROR-007]`.
 | `GET/PUT /api/progress/units/{id}` · `POST /api/progress/units/{id}/read` | profile | progress with revision CAS; mark read/unread |
 | `GET /api/progress/works/{id}` · `GET /api/progress/continue` | profile | per-unit states for a work; "continue reading" row |
 
+**Phase 5 (Organise, E80–E99; exact shapes and rules in `docs/plan/phase-5.md` §4.3).** All per profile, all
+behind `current_profile`, another profile's ids → 404, content filter and hidden sources applied through
+`organise.visibility`; creates carry a client `op_id` (replay → 200 with the first row): collections
+(`/api/collections`, `/order`, `/{id}`, `/{id}/items/{work_id}`, `/{id}/items/order`), tags (`/api/tags`,
+`/api/works/{id}/tags`), the note (`/api/works/{id}/note`, revision CAS → 409 `EDIT_CONFLICT`), bookmarks and
+highlights (`/api/units/{id}/annotations`, `/api/works/{id}/annotations`, `/api/units/{id}/bookmarks|highlights`,
+`/api/bookmarks/{id}`, `/api/highlights/{id}`), history (`/api/history`, `/stats`, `/settings`), corrections
+(`/api/works/{id}/correction`, overlaid on E13/E23/E29/E39 — INV-4), smart shelves (`/api/smart-shelves`,
+`/order`, `/{id}`, `/{id}/items`, `/preview`). New error codes `EDIT_CONFLICT`, `NAME_TAKEN`, `LIMIT_REACHED`
+(409). Reading history is recorded in memory from progress writes and flushed in the background (P-7).
+
 `GET /api/profiles`, `/api/session`, `/api/setup`, `/api/health`, `/api/ready` are the only routes that work
 without a selected (and, for the owner, PIN-unlocked) profile.
 
@@ -1462,3 +1473,11 @@ V-1 WEBTOON robots, image hosts, episode-API lock flags, age gate (P2-1) · V-2 
 (P2-2) · V-3 Safahat `downloads.hindawi.org` robots and a cookie-less EPUB GET (P2-3) · V-4 arXiv
 `export.arxiv.org` and `arxiv.org` robots, one API query, one PDF (P2-4) · V-5 Standard Ebooks search paging and
 the EPUB link form (P2-5) · V-6 3asq `/manga/page/{p}/?m_orderby=latest` allowed by robots (P2-6).
+
+### 15.2 Phase-5 owner decisions (provisional, 2026-12-20; `docs/plan/phase-5.md` §2)
+
+O-28 corrections are per profile · O-29 reading history on by default, per-profile pause and clear, kept until
+cleared · O-30 one highlight style, no colours · O-31 one plain-text note per work, revision CAS · O-32 smart
+shelves filter the profile's own library only · O-33 adding to a collection does not shelve the work. Schema:
+`0006_organise.sql` (ten per-profile tables, §5.4 rules); never run it on a database before phases 3 and 4 merged.
+
