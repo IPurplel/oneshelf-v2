@@ -12,6 +12,8 @@ from typing import Protocol
 from oneshelf.config import Config
 from oneshelf.files.local_index import LocalIndex
 from oneshelf.settings import defaults
+from oneshelf.sources.aco import AcoAdapter
+from oneshelf.sources.archive import ArchiveAdapter
 from oneshelf.sources.arxiv import ArxivAdapter
 from oneshelf.sources.base import HostClass, SourceAdapter, SourceRegistry
 from oneshelf.sources.fake import FakeAdapter
@@ -21,6 +23,7 @@ from oneshelf.sources.http import HttpStack, build_http
 from oneshelf.sources.local import LocalAdapter, LocalTitles
 from oneshelf.sources.mangadex import MangaDexAdapter
 from oneshelf.sources.noorbook import NoorBookAdapter
+from oneshelf.sources.openiti import OpenItiAdapter
 from oneshelf.sources.registry_core import SimpleRegistry
 from oneshelf.sources.safahat import SafahatAdapter
 from oneshelf.sources.standardebooks import StandardEbooksAdapter
@@ -71,6 +74,9 @@ def build_registry(
             StandardEbooksAdapter(), "standardebooks", config, defaults.STANDARDEBOOKS_HOSTS
         ),
         "arxiv": _bound(ArxivAdapter(), "arxiv", config, defaults.ARXIV_HOSTS),
+        "archive": _bound(ArchiveAdapter(), "archive", config, defaults.ARCHIVE_HOSTS),
+        "openiti": _bound(OpenItiAdapter(), "openiti", config, defaults.OPENITI_HOSTS),
+        "aco": _bound(AcoAdapter(), "aco", config, defaults.ACO_HOSTS),
         "webtoon": _bound(WebtoonAdapter(), "webtoon", config, defaults.WEBTOON_HOSTS),
         "tapas": _bound(TapasAdapter(), "tapas", config, defaults.TAPAS_HOSTS),
         "mangadex": MangaDexAdapter(config),

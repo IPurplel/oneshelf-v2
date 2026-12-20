@@ -63,6 +63,9 @@ def test_rated_only_for_mangadex_and_fake(tmp_path: Path) -> None:
         "arxiv": False,
         "webtoon": False,
         "tapas": False,
+        "archive": False,
+        "openiti": False,
+        "aco": False,
         "local": False,
         "fake": True,
     }

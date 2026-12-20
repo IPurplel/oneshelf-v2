@@ -301,6 +301,9 @@ _CAPS: dict[str, dict[str, dict[str, object]]] = {
     "arxiv": defaults.ARXIV_CLASSES,
     "webtoon": defaults.WEBTOON_CLASSES,
     "tapas": defaults.TAPAS_CLASSES,
+    "archive": defaults.ARCHIVE_CLASSES,
+    "openiti": defaults.OPENITI_CLASSES,
+    "aco": defaults.ACO_CLASSES,
     "local": {},  # phase 3: imported files, no network, no host classes
 }
 

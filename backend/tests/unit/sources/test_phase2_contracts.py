@@ -20,10 +20,10 @@ from oneshelf.sources.registry_core import StubAdapter
 NEW = ("safahat", "standardebooks", "arxiv", "webtoon", "tapas")
 
 
-def test_source_order_has_the_nine_remote_sources_then_local() -> None:
+def test_source_order_has_the_remote_sources_then_local() -> None:
     assert defaults.SOURCE_ORDER == (
-        "mangadex", "3asq", "noorbook", "safahat", "gutenberg", "standardebooks", "arxiv", "webtoon", "tapas",
-        "local",
+        "mangadex", "3asq", "noorbook", "safahat", "aco", "openiti", "archive", "gutenberg", "standardebooks",
+        "arxiv", "webtoon", "tapas", "local",
     )  # fmt: skip
 
 
