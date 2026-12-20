@@ -35,8 +35,11 @@ from oneshelf.api import (
 )
 from oneshelf.api import collections as collections_api
 from oneshelf.api import corrections as corrections_api
+from oneshelf.api import events as events_api
+from oneshelf.api import follows as follows_api
 from oneshelf.api import history as history_api
 from oneshelf.api import notes as notes_api
+from oneshelf.api import notifications as notifications_api
 from oneshelf.api import smart_shelves as smart_shelves_api
 from oneshelf.api import tags as tags_api
 from oneshelf.config import Config
@@ -52,6 +55,7 @@ from oneshelf.files.local_index import LocalIndex
 from oneshelf.files.scheduler import BackupScheduler
 from oneshelf.files.storage import StorageRoots
 from oneshelf.files.types import ContentStore
+from oneshelf.follows import runtime as follows_runtime
 from oneshelf.history.types import HistorySink, NullHistorySink
 from oneshelf.organise.corrections import CorrectionStore
 from oneshelf.profiles.pin_guard import PinGuard
@@ -244,12 +248,14 @@ def create_app(
             warm_on_start(config.db_path, caches, local_index=local_index, local_pages=fetcher.local_pages)
         except NotImplementedError:  # P3 not merged yet
             log.debug("reader warm-up not implemented yet")
+        follows_runtime.start(app, config, reg)  # phase 4: event bus, release sink, follow scheduler
         app.state.ready = not getattr(app.state, "ready_blocked", False)
         try:
             yield
         finally:
             app.state.ready = False
             stop.set()
+            follows_runtime.stop(app)  # before the fetcher and registry: the scheduler uses the adapters
             files.stop()  # engine, import worker and scheduler stop before the fetcher
             sessions.stop()  # flushes session activity
             app.state.history.close()  # flushes pending reading sessions (phase 5)
@@ -290,6 +296,8 @@ def create_app(
         imports,
         backups,
     ):
+        app.include_router(module.router, prefix="/api")
+    for module in (follows_api, notifications_api, events_api):  # phase 4
         app.include_router(module.router, prefix="/api")
     for module in _PHASE5_ROUTERS:
         app.include_router(module.router, prefix="/api")

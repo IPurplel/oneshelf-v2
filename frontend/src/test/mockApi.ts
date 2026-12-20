@@ -18,10 +18,18 @@ export interface Call {
 const unmatched: string[] = [];
 
 /**
- * Phase-5 ambient routes: requests a screen makes on the side (organise slot on the work page, annotations
- * under a reader page). Empty answers; an explicit route in a test is matched first and wins.
+ * Ambient routes: requests the shell and screens make on the side in every test. Empty answers; an explicit
+ * route in a test is matched first and wins. Phase 4 (P4-0): follows; phase 5: organise slot on the work page,
+ * annotations under a reader page.
  */
 const ambientRoutes: MockRoute[] = [
+  { method: 'GET', path: '/api/follows/summary', body: { unread: 0, works: [] } },
+  {
+    method: 'GET',
+    path: /^\/api\/works\/[^/]+\/follows$/,
+    handler: ({ url }) => ({ body: { work_id: url.pathname.split('/')[3], tracks: [] } }),
+  },
+  // phase 5
   { method: 'GET', path: '/api/collections', body: { items: [] } },
   { method: 'GET', path: '/api/tags', body: { items: [] } },
   {

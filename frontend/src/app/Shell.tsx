@@ -1,27 +1,37 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { House, Library, Search, Settings } from 'lucide-react';
+import { Bell, House, Library, Search, Settings } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import { api } from '../api/client';
 import { useSession } from '../api/session';
 import { Avatar } from '../components/Avatar';
-import { useT } from '../i18n';
+import { Badge } from '../components/Badge';
+import { useFollowSummary } from '../features/follows/useFollowSummary';
+import { type StringKey, useT } from '../i18n';
 import { cx } from '../lib/cx';
+import LiveEvents from './LiveEvents';
 import { ToastProvider } from './toast';
 
 const DESTINATIONS = [
   { to: '/', key: 'shell.nav.home', icon: House, end: true },
   { to: '/search', key: 'shell.nav.search', icon: Search, end: false },
   { to: '/shelf', key: 'shell.nav.shelf', icon: Library, end: false },
+  { to: '/updates', key: 'shell.nav.updates', icon: Bell, end: false },
   { to: '/settings', key: 'shell.nav.settings', icon: Settings, end: false },
 ] as const;
 
-/** DESIGN §7: bottom bar below 1024 px, a 232 px sidebar from there. Four destinations, always labelled. */
+/** DESIGN §7: bottom bar below 1024 px, a 232 px sidebar from there. Five destinations, always labelled; Updates carries the unread count. */
 export default function Shell() {
-  const { t } = useT();
+  const { t, tn } = useT();
   const profile = useSession().data?.profile ?? null;
+  const unread = useFollowSummary().data?.unread ?? 0;
+  const label = (to: string, key: StringKey) =>
+    to === '/updates' && unread > 0
+      ? `${t(key)}${t('shell.nav.updates.sep')} ${tn('shell.nav.updates.count', unread)}`
+      : undefined;
   return (
     <ToastProvider>
+      <LiveEvents />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-(--layer-toast) focus:rounded-control focus:bg-surface focus:px-4 focus:py-3"
@@ -37,6 +47,7 @@ export default function Shell() {
                 key={to}
                 to={to}
                 end={end}
+                aria-label={label(to, key)}
                 className={({ isActive }) =>
                   cx(
                     'flex min-h-11 items-center gap-3 rounded-control px-3 text-body no-underline',
@@ -47,6 +58,7 @@ export default function Shell() {
               >
                 <Icon aria-hidden="true" size={20} strokeWidth={1.75} />
                 {t(key)}
+                {to === '/updates' ? <Badge tone="count" count={unread} className="ms-auto" /> : null}
               </NavLink>
             ))}
           </nav>
@@ -69,6 +81,7 @@ export default function Shell() {
             key={to}
             to={to}
             end={end}
+            aria-label={label(to, key)}
             className={({ isActive }) =>
               cx(
                 'relative flex flex-1 flex-col items-center justify-center gap-1 text-caption no-underline',
@@ -81,7 +94,12 @@ export default function Shell() {
                 {isActive ? (
                   <span aria-hidden="true" className="absolute inset-x-4 top-0 h-0.5 bg-accent" />
                 ) : null}
-                <Icon aria-hidden="true" size={20} strokeWidth={1.75} />
+                <span className="relative inline-flex">
+                  <Icon aria-hidden="true" size={20} strokeWidth={1.75} />
+                  {to === '/updates' ? (
+                    <Badge tone="count" count={unread} className="absolute -end-2 -top-1" />
+                  ) : null}
+                </span>
                 {t(key)}
               </>
             )}

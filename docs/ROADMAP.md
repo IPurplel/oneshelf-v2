@@ -146,6 +146,17 @@ opt-in (default off, INV-9).
 **Exit:** a fixture source that adds chapters produces exactly one notification per profile following it;
 a collapsing catalogue produces a "suspicious" state and no false releases; unfollow undo works.
 
+**Plan:** `docs/plan/phase-4.md` (packages P4-0…P4-12). Owner decisions O-21…O-26 (check interval, no follows for
+one-shot book sources, notification retention, the Updates destination, when a changed catalogue is believed, the
+work page clearing its notifications) ship as the lead's provisional defaults (ARCHITECTURE §15.3).
+
+**Exit status (P4-12, 2026-12-20): done** on branch `phase-4` (phase 3 merged in). The three exit criteria are the
+real-app tests in `backend/tests/integration/test_phase4_exit.py`: `test_adding_chapters_notifies_each_follower_exactly_once`,
+`test_collapsing_catalogue_is_suspicious_and_silent`, `test_unfollow_undo_restores_the_follow`; INV-9 adds
+`test_download_new_queues_jobs_only_when_opted_in` (downloads go through phase 3's eligibility and job queue). Every
+command set is green and the design review screenshots are in `docs/design-review/phase-4/`. Open: owner answers to
+O-21…O-26; a live check interval on the home server (the scheduler's real cadence is only exercised offline).
+
 ## Phase 5 — Organise
 
 **Scope (all per profile):** collections (multi-membership, ordered), tags, private notes per work,

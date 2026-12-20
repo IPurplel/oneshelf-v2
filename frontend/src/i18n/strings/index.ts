@@ -6,6 +6,8 @@ import * as collections from './collections';
 import * as common from './common';
 import * as downloads from './downloads';
 import * as errors from './errors';
+import * as following from './following';
+import * as follows from './follows';
 import * as history from './history';
 import * as home from './home';
 import * as organise from './organise';
@@ -17,6 +19,7 @@ import * as shelf from './shelf';
 import * as shell from './shell';
 import * as smart from './smart';
 import * as storage from './storage';
+import * as updates from './updates';
 import * as work from './work';
 
 export const en = {
@@ -27,6 +30,9 @@ export const en = {
   ...home.en,
   ...search.en,
   ...shelf.en,
+  ...follows.en,
+  ...following.en,
+  ...updates.en,
   ...work.en,
   ...settings.en,
   ...reader.en,
@@ -47,6 +53,9 @@ export const ar: { [K in keyof typeof en]: string } = {
   ...home.ar,
   ...search.ar,
   ...shelf.ar,
+  ...follows.ar,
+  ...following.ar,
+  ...updates.ar,
   ...work.ar,
   ...settings.ar,
   ...reader.ar,

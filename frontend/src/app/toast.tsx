@@ -1,13 +1,24 @@
 import { X } from 'lucide-react';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { Button } from '../components/Button';
 import { IconButton } from '../components/IconButton';
 import { useT } from '../i18n';
 
 const TOAST_MS = 4000;
+/** A toast with an action (phase 4: "Unfollowed · Undo") stays long enough to reach the button (UX-FB-008). */
+const TOAST_ACTION_MS = 8000;
+
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+export interface ToastOptions {
+  action?: ToastAction;
+}
 
 interface ToastApi {
   /** A confirmation ("Added to shelf"). Errors are never toasts (DESIGN S-18): they stay inline. */
-  confirm: (text: string) => void;
+  confirm: (text: string, options?: ToastOptions) => void;
 }
 const Context = createContext<ToastApi>({ confirm: () => {} });
 export const useToast = (): ToastApi => useContext(Context);
@@ -15,6 +26,7 @@ export const useToast = (): ToastApi => useContext(Context);
 interface Item {
   id: number;
   text: string;
+  action?: ToastAction;
 }
 
 /** One queue, one toast visible at a time; polite live region; pauses on hover and focus (review A1). */
@@ -25,8 +37,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [shown, setShown] = useState(false);
   const current = queue[0];
 
-  const confirm = useCallback((text: string) => {
-    setQueue((q) => [...q, { id: Date.now() + q.length + Math.random(), text }]);
+  const confirm = useCallback((text: string, options?: ToastOptions) => {
+    setQueue((q) => [...q, { id: Date.now() + q.length + Math.random(), text, action: options?.action }]);
   }, []);
   const api = useMemo<ToastApi>(() => ({ confirm }), [confirm]);
   const dismiss = useCallback(() => {
@@ -35,6 +47,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const currentId = current?.id;
+  const duration = current?.action ? TOAST_ACTION_MS : TOAST_MS;
   // fade in on the frame after mount
   useEffect(() => {
     setShown(false);
@@ -44,9 +57,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [currentId]);
   useEffect(() => {
     if (currentId === undefined || paused) return;
-    const id = setTimeout(dismiss, TOAST_MS);
+    const id = setTimeout(dismiss, duration);
     return () => clearTimeout(id);
-  }, [currentId, paused, dismiss]);
+  }, [currentId, paused, dismiss, duration]);
 
   return (
     <Context.Provider value={api}>
@@ -69,6 +82,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             }`}
           >
             <span className="flex-1 py-3">{current.text}</span>
+            {current.action ? (
+              <Button
+                variant="quiet"
+                onClick={() => {
+                  const run = current.action?.onClick;
+                  dismiss();
+                  run?.();
+                }}
+              >
+                {current.action.label}
+              </Button>
+            ) : null}
             <IconButton label={t('shell.toast.dismiss')} icon={X} onClick={dismiss} />
           </div>
         ) : null}

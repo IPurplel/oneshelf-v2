@@ -141,10 +141,10 @@ describe('CollectionsScreen', () => {
     await userEvent.click(screen.getByRole('button', { name: /Options for .*قبل النوم/ }));
     expect(screen.queryByRole('menuitem', { name: 'Move earlier' })).not.toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
-    // second row, by keyboard only: Enter opens, Tab reaches "Move earlier", Enter selects
+    // second row, by keyboard only: Enter opens (focus on Rename), ArrowDown reaches "Move earlier", Enter selects
     screen.getByRole('button', { name: 'Options for Weekend binge' }).focus();
     await userEvent.keyboard('{Enter}');
-    await userEvent.keyboard('{Tab}{Enter}');
+    await userEvent.keyboard('{ArrowDown}{Enter}');
     await waitFor(() => expect(api.calls.some((c) => c.method === 'PUT')).toBe(true));
     expect(api.calls.find((c) => c.method === 'PUT')?.body).toEqual({
       collection_ids: ['c-2', 'c-1', 'c-3'],

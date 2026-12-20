@@ -1,0 +1,112 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Button } from './Button';
+import { Menu, type MenuItem } from './Menu';
+
+function mount(items: MenuItem[]) {
+  return render(
+    <div>
+      <Menu
+        label="Actions"
+        items={items}
+        trigger={(props) => (
+          <Button variant="secondary" {...props}>
+            Open
+          </Button>
+        )}
+      />
+      <button type="button">after</button>
+    </div>,
+  );
+}
+
+const base = (over: Partial<MenuItem> = {}): MenuItem[] => [
+  { key: 'a', label: 'Alpha', onSelect: () => {}, ...over },
+  { key: 'b', label: 'Beta', onSelect: () => {} },
+  { key: 'c', label: 'Gamma', onSelect: () => {}, danger: true },
+];
+
+describe('Menu', () => {
+  it('arrows move focus with wrap, Home/End jump, Tab closes, Escape returns focus', async () => {
+    const user = userEvent.setup();
+    mount(base());
+    const trigger = screen.getByRole('button', { name: 'Open' });
+    await user.click(trigger);
+    expect(screen.getByRole('menuitem', { name: 'Alpha' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('menuitem', { name: 'Beta' })).toHaveFocus();
+    await user.keyboard('{ArrowUp}{ArrowUp}');
+    expect(screen.getByRole('menuitem', { name: 'Gamma' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('menuitem', { name: 'Alpha' })).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(screen.getByRole('menuitem', { name: 'Gamma' })).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(screen.getByRole('menuitem', { name: 'Alpha' })).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(trigger).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('menu', { name: 'Actions' })).toBeInTheDocument();
+    await user.tab();
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.getByRole('button', { name: 'after' })).toHaveFocus();
+  });
+
+  it('scrolls the whole open panel into view inside a scrolling column (sticky work-page aside)', async () => {
+    const seen: Element[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element, arg?: boolean | ScrollIntoViewOptions) {
+      if (typeof arg === 'object' && arg.block === 'nearest') seen.push(this);
+    };
+    try {
+      mount(base());
+      await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+      expect(seen).toContain(screen.getByRole('menu'));
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  it('ArrowDown on the trigger opens the menu', async () => {
+    const user = userEvent.setup();
+    mount(base());
+    screen.getByRole('button', { name: 'Open' }).focus();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('menuitem', { name: 'Alpha' })).toHaveFocus();
+  });
+
+  it('checkbox items keep the menu open and report aria-checked', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    mount(base({ checked: true, onSelect }));
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    const box = screen.getByRole('menuitemcheckbox', { name: 'Alpha' });
+    expect(box).toHaveAttribute('aria-checked', 'true');
+    await user.click(box);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+  });
+
+  it('a plain item closes the menu, returns focus and runs its action', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    mount(base({ onSelect }));
+    const trigger = screen.getByRole('button', { name: 'Open' });
+    await user.click(trigger);
+    await user.click(screen.getByRole('menuitem', { name: 'Alpha' }));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('an outside press closes it', async () => {
+    const user = userEvent.setup();
+    mount(base());
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    await user.click(screen.getByRole('button', { name: 'after' }));
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+});

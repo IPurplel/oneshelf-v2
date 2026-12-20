@@ -13,7 +13,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2] / "oneshelf"
-PER_PROFILE = re.compile(r"\b(shelf_entries|reading_state|profile_settings|track_preferences)\b", re.I)
+PER_PROFILE = re.compile(
+    r"\b(shelf_entries|reading_state|profile_settings|track_preferences|follows|notifications)\b", re.I
+)
 SQL_START = re.compile(r"^\s*\(?\s*(SELECT|INSERT|UPDATE|DELETE|WITH|REPLACE)\b", re.I)
 
 # Modules allowed to mention pin_hash. profiles/repo.py is the only reader/writer of the hash value. The session

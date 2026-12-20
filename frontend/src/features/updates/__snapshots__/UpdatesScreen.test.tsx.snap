@@ -1,0 +1,62 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`UpdatesScreen > Arabic row: RTL plural, Western digits, isolated numbers 1`] = `
+<a
+  class="flex min-h-11 items-start gap-3 py-3 text-text no-underline font-semibold"
+  data-discover="true"
+  href="/works/w-vg"
+>
+  <div
+    aria-label="Vagabond"
+    class="aspect-[2/3] shrink-0 overflow-hidden rounded-cover border border-border w-14 flex items-center justify-center bg-surface-sunk p-2 text-center font-read font-medium text-text text-caption"
+    role="img"
+  >
+    <span
+      aria-hidden="true"
+      class="line-clamp-5"
+    >
+      <bdi>
+        Vagabond
+      </bdi>
+    </span>
+  </div>
+  <span
+    class="flex min-w-0 flex-1 flex-col gap-1"
+  >
+    <span
+      class="line-clamp-2 font-read text-lead"
+    >
+      <bdi>
+        Vagabond
+      </bdi>
+    </span>
+    <span
+      class="text-small"
+    >
+      3 فصول جديدة
+    </span>
+    <span
+      class="text-caption font-normal text-text-muted"
+    >
+      الفصول
+       
+      <bdi>
+        326، 327، 328
+      </bdi>
+    </span>
+  </span>
+  <span
+    class="flex shrink-0 items-center gap-2 pt-1 text-caption text-text-muted"
+  >
+    <span
+      aria-hidden="true"
+      class="size-2 rounded-round bg-accent"
+    />
+    <span
+      class="sr-only"
+    >
+      غير مقروء
+    </span>
+  </span>
+</a>
+`;

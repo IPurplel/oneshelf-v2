@@ -133,10 +133,12 @@ oneshelf-v2/
 │   │   ├── settings/defaults.py  every default value, nowhere else
 │   │   ├── api/                  deps.py, middleware.py, schemas.py (all response/request models),
 │   │   │                         system.py, profiles.py, shelf.py, sources.py, works.py, covers.py,
-│   │   │                         reader.py, progress.py   (thin routers)
+│   │   │                         reader.py, progress.py, (phase 3) downloads.py, storage.py, imports.py,
+│   │   │                         backups.py, (phase 4) follows.py, notifications.py, events.py   (thin routers)
 │   │   ├── profiles/             models.py, session_repo.py (+ SessionStore), settings_repo.py (content
 │   │   │                         filter read), repo.py, service.py, pin.py (scrypt), pin_guard.py (lockouts)
-│   │   ├── library/              shelf_repo.py, catalog_read.py, catalog_write.py, catalog.py
+│   │   ├── library/              shelf_repo.py, catalog_read.py, catalog_write.py, catalog.py,
+│   │   │                         catalog_trust.py (phase 4, INV-1 suspicious catalogue)
 │   │   ├── sources/              base.py (contract), registry_core.py, sources_repo.py, registry.py,
 │   │   │                         http.py, policy.py, robots.py, governor.py, search_cache.py, html.py (safe
 │   │   │                         HTML parsing helpers), mangadex.py, gutenberg/ (adapter.py, catalog_index.py),
@@ -151,6 +153,12 @@ oneshelf-v2/
 │   │                             auto_download.py, storage.py (roots), journal.py, content.py (ContentStore),
 │   │                             eligibility.py, downloads.py (engine), importer.py, backup.py, scheduler.py;
 │   │                             sources/local.py is the "My files" adapter
+│   │   ├── follows/              (phase 4, §8.8) types.py (rows, ReleaseSink seam), follows_repo.py, watch_repo.py,
+│   │   │                         service.py (E60–E64, E69), detect.py (release detection against a baseline),
+│   │   │                         checker.py, scheduler.py (one thread, BACKGROUND checks), download_sink.py
+│   │   │                         (DownloadReleaseSink → files/), runtime.py (start/stop + app.state getters)
+│   │   ├── notifications/        (phase 4) notifications_repo.py, service.py (fan-out, inbox, summary)
+│   │   ├── events/               (phase 4) types.py (Event, EventPublisher), bus.py (EventBus behind E68)
 │   ├── scripts/                  smoke.py, bench_open.py (live open-time measurement), soak_rss.py
 │   └── tests/                    conftest.py, factories.py, fakes/ (FakeSourceHttp), unit/, integration/,
 │                                 fixtures/ (sources/<id>/, images/, epub/, pdf/), live/
@@ -158,10 +166,12 @@ oneshelf-v2/
 │   ├── package.json, vite.config.ts, biome.json, tsconfig.json
 │   └── src/
 │       ├── main.tsx, app/        App, routes, providers, RequireProfile, Shell (nav)
-│       ├── api/                  client.ts (fetch + ApiError), types.ts (contracts), keys.ts (query keys)
+│       ├── api/                  client.ts (fetch + ApiError), types.ts (contracts), keys.ts (query keys),
+│       │                         events.ts (phase 4: one E68 stream per browser, relayed to other tabs)
 │       ├── i18n/                 I18nProvider, useT, strings/<area>.ts (en + ar), format.ts
 │       ├── components/           small shared primitives (Button, Spinner, ErrorState, Cover…)
-│       ├── features/             profiles/, home/, search/, shelf/, work/, settings/, reader/, downloads/
+│       ├── features/             profiles/, home/, search/, shelf/, work/, settings/, reader/, downloads/,
+│       │                         (phase 4) follows/ (FollowPanel, NewChapters, badges), following/, updates/
 │       ├── styles/               tokens.css (all design tokens, docs/DESIGN.md §13), fonts.css, base.css,
 │       │                         tokens.test.ts (contrast + completeness)
 │       └── test/                 renderWithProviders, mockApi
@@ -174,7 +184,9 @@ oneshelf-v2/
 may *read* another module's table through its own repo query (joins are fine) but only the owning module
 *writes* it: `profiles` → profiles (incl. `pin_hash`), sessions, profile_settings (incl. the content
 filter); `library` → works, tracks, units, covers, shelf_entries; `progress` → reading_state; `sources` →
-sources (and the Gutenberg index file). `files` → local_files, file_ops, file_jobs, storage_roots, household_settings. Cache namespaces have one writer each, in both tiers (the RAM tier is
+sources (and the Gutenberg index file). `files` → local_files, file_ops, file_jobs, storage_roots, household_settings. `follows` → follows, track_watch,
+release_batches, release_units; `library` (catalog_trust.py) → catalog_trust; `notifications` → notifications. The
+follow checker queues downloads only through `files` (`eligibility.check`, `jobs_repo.insert_download`). Cache namespaces have one writer each, in both tiers (the RAM tier is
 written only through the owning namespace's `DiskCache`, §8.4): `reader` → pages (source images and
 PDF pages rendered by `reader/pdf.py`), descriptors, books (EPUB and PDF files), book_html (+ RAM-only
 `book_res`); `library` → covers. Cross-module calls go through the public functions
@@ -584,9 +596,22 @@ allows one active download per unit), `household_settings` (key/value, owner-wri
 filtered with `requested_by = ?` and by the content filter of the unit's work (P-1, P-9). The scoping test
 (`tests/unit/test_profile_scoping.py`) classifies them explicitly.
 
+### 5.6 Phase-4 schema (`0005_follows.sql`; the SQL file is the contract)
+
+Per profile (filtered by `profile_id` in every query, P-1): `follows` (PK `(profile_id, track_id)`; `notify` default
+1, `download_new` default 0 (INV-9), `removed_at` for the soft unfollow and its undo window, a partial index of active
+follows per track [DB-LIFE-001]) and `notifications` (PK `(profile_id, id)`; `kind = 'release'`,
+`UNIQUE(profile_id, dedupe_key)` with `dedupe_key = 'release:{batch_id}'`, so a re-run notifies nobody twice; a keyset
+index `(profile_id, created_at, id)` and a partial unread index per work). Household tables holding only track and
+unit ids, no profile data: `track_watch` (one row per followed track: `baseline_at`, `next_check_at`, `last_result`,
+failures), `release_batches`, `release_units` (`unit_id` PK: a unit is released at most once, ever) and
+`catalog_trust` (INV-1 state per track: `trusted | suspicious`, the lost set's hash, `rebased_at`). None of them
+references a unit with `ON DELETE CASCADE`; local works, which phase 3 deletes, are never followed (O-22), so they own
+no rows here (`test_a_local_work_is_not_followable_and_deletes_cleanly`).
+
 ---
 
-## 6. API (phase 1; phase 3 adds E46–E56 below)
+## 6. API (phase 1; phase 3 adds E46–E56 and phase 4 E60–E69 below)
 
 Conventions: JSON over `/api`, snake_case fields, resource nouns `[API-REST-001/002]`, deliberate status
 codes `[API-REST-006]`, additive-only evolution `[API-EVOL-001]`. Lists are small in phase 1 and return
@@ -658,6 +683,24 @@ New problem codes: `STORAGE_UNAVAILABLE` (503), `STORAGE_FULL` (507), `NOT_DOWNL
 extra field `reason`), `IMPORT_TOO_LARGE` (413); the source error `preempted` maps to 503 `SOURCE_UNAVAILABLE` and
 never reaches a client as such (a preempted job waits). In P3-0 the routers are empty; each route arrives with the
 package named in the plan.
+
+**Phase 4 (E60–E69; contract in `docs/plan/phase-4.md` §4.3).** All routes are per profile; another profile's follow
+or notification answers 404, and the content filter and hidden sources apply on every read. E60 `GET /api/follows`
+(active follows, newest first) · E61 `GET /api/works/{id}/follows` (per visible track: `followable`, `following`,
+`new_unit_ids`) · E62 `PUT /api/follows/{track_id}` (`FollowWrite {notify=true, download_new=false}`, strict; 409 for
+a source that cannot be followed (O-22); 422 over the cap or for `download_new` the source policy does not allow;
+`FollowItem.download_allowed` tells the UI whether to offer it) · E63 `DELETE /api/follows/{track_id}` (soft; →
+`{track_id, undo_until}`) · E64 `POST /api/follows/{track_id}/restore` (inside the undo window, keeps `created_at`;
+404 after) · E65 `GET /api/notifications?before=&limit=` (keyset, newest first, `{items, unread, next_before}`) · E66
+`POST /api/notifications/read` (exactly one of `ids` / `work_id` / `all`; → `{unread}`) · E67 `GET
+/api/follows/summary` (`{unread, works: [{work_id, new_units}]}`, for the nav badge and tiles) · E68 `GET /api/events`
+(server-sent events; types `hello`, `notification`, `notifications_read`, `follow`, `units`, `resync`; thin
+`LiveEvent` data with ids and counts only [API-EVENT-009]; `id:` per event, `Last-Event-ID` replay from a per-profile
+ring, `resync` when it is too old; a heartbeat comment every `EVENTS_HEARTBEAT_S`; the stream only reads) · E69 `POST
+/api/follows/{track_id}/check` (at most once per `FOLLOW_MANUAL_CHECK_MIN_S`, else `queued: false`; a check already
+running absorbs the request). E60, E61, E65, E67 and E68 never write; marking read is the explicit E66, which the work
+page calls once on open (O-26). The SPA opens one E68 stream per browser: the tab holding a Web Lock owns the
+`EventSource` and relays events to the other tabs over a `BroadcastChannel`.
 
 ---
 
@@ -743,7 +786,8 @@ separately and orders work by priority `[API-PROVIDER-004, PERF-API-001, ARCH-PE
    `VIEW(0)` the page on screen · `NEAR(1)` the next 2–3 pages and the previous one · `INTERACTIVE(2)` user is
    waiting on search/work/catalogue · `AHEAD(3)` rest of the open chapter · `PREFETCH(4)` next chapter's
    descriptor and first pages, warming the unit a work screen points at · `BACKGROUND(5)` catalogue builds,
-   reports, sweeps. Rules: waiters are ordered by their ticket's *current* priority, then age; in each class
+   reports, sweeps, and the phase-4 follow checks (§8.8: grouped by source, one source's checks in sequence, never
+   above a declared budget). Rules: waiters are ordered by their ticket's *current* priority, then age; in each class
    the last concurrency slot and the last token are **reserved for VIEW/NEAR/INTERACTIVE**, so AHEAD and
    below can never make the page on screen wait for a slot (INV-26, P-6); `429`/`503` put the class in
    cooldown for `Retry-After` (or exponential backoff with full jitter, max 3 attempts for idempotent
@@ -1291,6 +1335,42 @@ is answered 499 (nobody reads it). E49 retry of an import is 404 by design (the 
 work page); `unit_label` stays for compatibility.
 
 
+### 8.8 Follows, release detection and notifications (phase 4)
+
+Details: `docs/plan/phase-4.md`. A profile follows one **track** (work + source + language), with `notify` and an
+explicit `download_new` opt-in (INV-9). Sources that publish a work once (`FOLLOW_EXCLUDED_SOURCES`: Gutenberg,
+Standard Ebooks, arXiv, Safahat, Noor Book, local files) cannot be followed (O-22).
+
+- **Checks** run in the `FollowScheduler` thread, never on a request: every `FOLLOW_CHECK_INTERVAL_S` ± jitter per
+  followed track (O-21), grouped by source, `FOLLOW_CHECK_PARALLEL_SOURCES` groups at a time, each source's checks in
+  sequence and spaced, every request a `Priority.BACKGROUND` ticket through `SourceHttp` (robots, Crawl-delay,
+  governor; a reader request always overtakes). An incremental 3asq check reads only the first, newest-first page;
+  a full check (first check, suspicious track, or older than `FOLLOW_FULL_CHECK_EVERY_S`) reads the whole list.
+  Failures back off exponentially with full jitter, never sooner than a source's `Retry-After`. A user's catalogue
+  refresh of the same track is never run beside a check.
+- **INV-1, suspicious catalogue** (`library/catalog_trust.py`, O-25): a complete result that loses ≥
+  `CATALOG_SUSPICIOUS_MIN_LOST` units and ≥ `CATALOG_SUSPICIOUS_MIN_FRACTION` of the known ones (or a first-page
+  check that shares no key with the known units) is **held**: nothing is marked missing, nothing is released, and a
+  full re-check runs after `FOLLOW_SUSPICIOUS_RECHECK_S`. A second complete check at least
+  `CATALOG_SUSPICIOUS_CONFIRM_MIN_S` later that loses the same set confirms it; the change is applied and re-keyed
+  units are absorbed by moving the baseline, without notifications.
+- **Release detection** (`follows/detect.py`) is "first seen after the baseline", never "highest number": candidates
+  are units with `first_seen_at > baseline_at`, still listed and not in `release_units`. The first check only sets
+  the baseline; E62 sets it at once only from a complete, fresh, not-refreshing stored catalogue. Detection and the
+  fan-out to followers run in one `BEGIN IMMEDIATE` transaction, so two racing checks release a unit once.
+- **Fan-out** (`notifications/service.py`): one notification per follower with `notify` per batch, dedupe key
+  `release:{batch_id}`; units first seen before a profile's follow are not that profile's news; the filter and hidden
+  sources apply at fan-out and again on every read. Live events are published after the commit. Notifications are
+  kept `NOTIFICATIONS_KEEP_DAYS` or the newest `NOTIFICATIONS_KEEP_MAX` per profile (O-23) [DB-LIFE-003]; the hourly
+  sweep also purges unfollows past the undo window and orphan watches. Nothing here writes reading state (INV-22).
+- **Download new releases** (`follows/download_sink.py`): after the commit, the releases of follows with
+  `download_new` go to `DownloadReleaseSink`, which queues a download job per unit that passes phase 3's
+  `eligibility.check` for that profile (source policy O-16, filter, readable kind, not already local or queued) and
+  wakes the engine once. It never raises. Without a download engine the sink is `NullReleaseSink` and E62 refuses
+  `download_new`.
+
+---
+
 ## 9. Frontend
 
 - **Routing**: `/setup`, `/profiles` (picker), and inside `RequireProfile`: `/` (home), `/search`,
@@ -1308,8 +1388,8 @@ work page); `unit_label` stays for compatibility.
   buttons plus the keyboard (`inputmode="numeric"`, `autocomplete="off"`), masked dots, digits laid out LTR
   inside `<bdi dir="ltr">` in both languages, Arabic-Indic digits accepted, attempts left after a wrong PIN, a
   countdown from `retry_after` while locked, and a "Forgot PIN?" disclosure with the server command (§4.4).
-- **Navigation**: sidebar on wide screens, bottom bar with 4 destinations on phones (Home, Search, Shelf,
-  Settings) `[UX-NAV-001, UX-NAV-006]`; skip link and landmarks `[UX-NAV-013]`; avatar menu → "Switch
+- **Navigation**: sidebar on wide screens, bottom bar on phones with 5 destinations since phase 4 (Home, Search,
+  Shelf, Updates with an unread count (O-24), Settings) `[UX-NAV-001, UX-NAV-006]`; skip link and landmarks `[UX-NAV-013]`; avatar menu → "Switch
   profile".
 - **i18n/RTL**: Arabic first: per-area string files (typed `ar` is the source of truth for tone, `en` mirrors
   it), `<html lang dir>` from the profile, logical CSS only (no `left`/`right`/`ml-`/`mr-`; the design lint
@@ -1357,7 +1437,16 @@ Carried from v1 REFERENCE §20, numbering kept (INV-n). Each gets a guarding tes
   `test_journal_*`, `test_unmounted_content_root_is_unavailable_not_deleted` (P3-1), `test_local_index.py::
   test_usable_is_none_when_root_not_ok` (P3-0). Contract tests added by P3-0: `test_migration_0004.py`,
   `test_http_resume.py`, `test_governor_better_waiting.py`, `test_cbz.py`, `test_phase3_contracts.py`.
-- **Phase 4:** INV-9 following never auto-downloads · INV-22 notifications never change reading state.
+- **Phase 4:** INV-9 following never auto-downloads · INV-22 notifications never change reading state; INV-1 gains
+  its "suspicious" half. Guarding tests: INV-1 `test_collapse_holds_and_never_marks_missing` (P4-1),
+  `test_confirmed_rebase_is_absorbed_silently` (P4-3), `test_collapsing_catalogue_is_suspicious_and_silent` (P4-12
+  exit); INV-9 `test_download_new_queues_jobs_only_when_opted_in` (exit), `test_download_sink.py` (P4-12),
+  `test_download_new_is_422_when_the_owner_turned_the_source_off`; INV-22 `test_never_touches_reading_state` (P4-5);
+  P-1 for follows and notifications `test_profile_scoping_phase4.py`, `test_filter_change_hides_existing_notifications`
+  (P4-5); exactly one notification per follower `test_concurrent_detection_releases_once` (P4-3),
+  `test_adding_chapters_notifies_each_follower_exactly_once` (exit); undo `test_unfollow_undo_restores_the_follow`
+  (exit), `test_undo_after_check_keeps_created_at` (P4-2); a slow SSE client never blocks a check
+  `test_slow_subscriber_gets_resync_and_never_blocks_publish` (P4-6).
 - **Phase 5:** INV-4 source refresh never overwrites user corrections · INV-23 clearing history deletes
   nothing else. Guarding tests: INV-4 `test_corrections_overlay.py::test_refresh_never_overwrites_a_correction`
   (work, shelf, reader, continue row and the phase-3 downloads list), `test_download_jobs_show_each_profiles_own_
@@ -1491,7 +1580,7 @@ browser receives only sanitized XHTML or validated images.
 | Single user | Profiles + server-side sessions + owner guard + owner PIN (phase 1) | Owner requirement (O-3). |
 | No content filter beyond the source default | Per-profile MangaDex content filter set by the owner | Owner requirement (O-1); several people share one server. |
 | Disk-only caches (on whatever disk `/data` was) | RAM tier (byte-capped LRU) in front of HDD disk caches; no write on any read path | The server has no SSD (O-2): a random HDD read is ~10 ms+ before a byte moves, and every SQLite commit waits for an HDD fsync. |
-| SSE event bus in phase 1 | Not in phase 1 (TanStack Query refetch + progress CAS) | Nothing in phase 1 needs push; it returns with follows/notifications (phase 4). |
+| SSE event bus in phase 1 | Not in phase 1 (TanStack Query refetch + progress CAS); phase 4 adds E68 for follows and notifications | Nothing in phase 1 needs push; phase 4's events are thin hints that invalidate queries, never state. |
 | Search over SSE across many sources | One request per source, parallel from the client, each section filling in as it answers | Four sources; simpler and independently retryable per source; a slow 3asq never holds back MangaDex results. |
 | Gutendex / site search | Local FTS over Gutenberg's offline catalogue | Robots-compliant and much faster (local). |
 | Separate `cache.db`, `secrets.db` | One `oneshelf.db` + disk caches + adapter-owned index file | No source sessions/secrets in v2. |
@@ -1612,6 +1701,19 @@ E46–E56, a new §8.7 "Files") are written into this document by the plan's P3-
 | O-19 | Nightly backup location, time, retention | `/backup` on the 1 TB disk (default `/content/.oneshelf/backups`), 04:30 server time, 7 daily + 4 weekly, database only, sessions removed from the copy |
 | O-20 | Auto-download while reading; free-space floor | per profile, off by default (INV-8), next 1–3 chapters; downloads pause below 20 GiB free on the content disk |
 
+### 15.3 Phase-4 owner decisions (decided by the lead under the owner's delegation, provisional; the owner may change them)
+
+Details and the reasons: `docs/plan/phase-4.md` §2.
+
+| # | Question | Decision |
+|---|---|---|
+| O-21 | How often a followed track is checked | every 12 h ± 1 h jitter; a full check at least every 7 days; "check now" (E69) at most once per 10 min per track |
+| O-22 | Can one-shot book sources be followed | no: Gutenberg, Standard Ebooks, arXiv, Safahat, Noor Book and local imports have no follow button |
+| O-23 | How long notifications are kept | 90 days or the newest 500 per profile, read or unread; the hourly sweep prunes |
+| O-24 | Where the inbox lives | a fifth destination «التحديثات» / "Updates" with an unread count; "Following" is reached from the Updates header and from Settings |
+| O-25 | When a shrunken or changed catalogue is believed | ≥ 5 and ≥ 50 % lost → suspicious (held, re-checked in 2 h); a second agreeing complete check ≥ 30 min later confirms it; re-keyed units are absorbed without notifications |
+| O-26 | Does opening a work page clear its notifications | yes: the work page calls E66 `{work_id}` once when it opens with unread notifications; opening a chapter marks nothing |
+| (undo) | How long an unfollow can be undone | 10 min; the toast's Undo shows 8 s, the Following list keeps an Undo row until the window ends |
 ### 15.4 Phase-5 owner decisions (provisional, 2026-12-20; `docs/plan/phase-5.md` §2)
 
 O-28 corrections are per profile · O-29 reading history on by default, per-profile pause and clear, kept until

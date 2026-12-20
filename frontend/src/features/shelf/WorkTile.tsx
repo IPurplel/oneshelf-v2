@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Cover } from '../../components/Cover';
 import { ProgressLine } from '../../components/ProgressLine';
+import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
+import { NewBadge } from '../follows/NewBadge';
 
 interface WorkTileProps {
   /** a link target; omit it and pass `onOpen` for a tile that runs an action (resolve, then open) */
@@ -17,6 +19,8 @@ interface WorkTileProps {
   progressLabel?: string;
   /** the bookmark ribbon: a work in progress (DESIGN §7 Home) */
   ribbon?: boolean;
+  /** followed work with unread new chapters: a badge on the cover's end-bottom corner */
+  newUnits?: number;
   className?: string;
   /** sits beside the title (the ⋯ menu button) */
   action?: ReactNode;
@@ -32,16 +36,25 @@ export function WorkTile({
   fraction,
   progressLabel,
   ribbon,
+  newUnits,
   className,
   action,
 }: WorkTileProps) {
+  const { tn } = useT();
   const tileClass = 'flex min-w-0 flex-col gap-2 text-text no-underline';
   const body = (
     <>
       <span className="flex flex-col">
-        <span aria-hidden="true" className="relative block">
-          {coverId ? <Cover coverId={coverId} title={title} size="lg" /> : <TitleCover title={title} />}
-          {ribbon ? <span className="absolute end-2 top-0 h-4 w-1.5 bg-accent" /> : null}
+        <span className="relative block">
+          <span aria-hidden="true" className="block">
+            {coverId ? <Cover coverId={coverId} title={title} size="lg" /> : <TitleCover title={title} />}
+            {ribbon ? <span className="absolute end-2 top-0 h-4 w-1.5 bg-accent" /> : null}
+          </span>
+          {newUnits ? (
+            <span className="absolute end-1 bottom-1 start-1 flex justify-end">
+              <NewBadge count={newUnits} />
+            </span>
+          ) : null}
         </span>
         {fraction !== null && fraction !== undefined ? (
           <ProgressLine value={fraction} label={progressLabel ?? title} className="mt-1" />
@@ -50,6 +63,7 @@ export function WorkTile({
       <span className="line-clamp-2 font-read text-body font-medium">
         <bdi>{title}</bdi>
       </span>
+      {newUnits ? <span className="sr-only">{tn('follows.badge.new', newUnits)}</span> : null}
       {caption ? <span className="text-caption text-text-muted">{caption}</span> : null}
     </>
   );

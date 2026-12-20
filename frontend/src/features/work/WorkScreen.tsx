@@ -14,6 +14,7 @@ import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
 import { sourceAttribution, sourceDisplayName } from '../../lib/sourceName';
 import { useRequestDownload } from '../downloads/hooks';
+import { FollowPanel, NewChapters } from '../follows/FollowPanel';
 import { WorkOrganiseSlot } from '../organise/WorkOrganiseSlot';
 import { useMeSettings, useSources } from '../search/hooks';
 import { Switch } from '../settings/Switch';
@@ -177,7 +178,7 @@ export default function WorkScreen() {
   return (
     <Shell>
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[300px_1fr] lg:items-start lg:gap-8">
-        <aside className="flex flex-col gap-4 lg:sticky lg:top-6">
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-6 lg:-m-1 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto lg:p-1">
           <div className="flex gap-4 lg:flex-col">
             <div className="w-28 shrink-0 lg:w-full">
               <Cover coverId={track?.cover_id ?? data.cover_id} title={data.title} size="lg" />
@@ -235,6 +236,7 @@ export default function WorkScreen() {
             </div>
             {shelf.add.isError ? <ErrorState error={shelf.add.error} /> : null}
           </div>
+          <FollowPanel workId={workId} />
 
           <div className="flex flex-col gap-2">
             <p id="work-tracks" className="text-small font-medium">
@@ -292,6 +294,8 @@ export default function WorkScreen() {
               ) : null}
             </div>
           ) : null}
+
+          <NewChapters workId={workId} />
 
           {book ? null : (
             <section aria-labelledby="work-chapters" className="flex flex-col">

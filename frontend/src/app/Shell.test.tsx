@@ -16,12 +16,87 @@ const mount = (profile = owner, language: 'ar' | 'en' = 'ar') =>
     ],
   });
 
+const summary = (unread: number) => ({
+  method: 'GET' as const,
+  path: '/api/follows/summary',
+  body: { unread, works: [] },
+});
+
+describe('Shell updates destination', () => {
+  it('shows the unread count from E67 and puts it in the accessible name', async () => {
+    mockApi([summary(3)]);
+    mount(member, 'en');
+    const links = await screen.findAllByRole('link', { name: 'Updates, 3 unread' });
+    expect(links.length).toBe(2);
+    for (const link of links) expect(link).toHaveAttribute('href', '/updates');
+    expect(screen.getAllByText('3').length).toBeGreaterThan(0);
+  });
+
+  it('hides the badge at 0', async () => {
+    const api = mockApi([summary(0)]);
+    mount(member, 'en');
+    await vi.waitFor(() => expect(api.calls.some((c) => c.path === '/api/follows/summary')).toBe(true));
+    expect(screen.getAllByRole('link', { name: 'Updates' }).length).toBe(2);
+    expect(screen.queryByText('0')).toBeNull();
+  });
+
+  it('caps the visible count at 99+ but keeps the real count in the name', async () => {
+    mockApi([summary(120)]);
+    mount(member, 'en');
+    expect((await screen.findAllByText('99+')).length).toBe(2);
+    expect(screen.getAllByRole('link', { name: 'Updates, 120 unread' }).length).toBe(2);
+  });
+
+  it('is RTL with an Arabic plural name', async () => {
+    mockApi([summary(3)]);
+    mount(member, 'ar');
+    expect((await screen.findAllByRole('link', { name: 'التحديثات، 3 تحديثات غير مقروءة' })).length).toBe(2);
+    expect(document.documentElement.dir).toBe('rtl');
+  });
+
+  it('the 99+ count is LTR in an Arabic UI', async () => {
+    mockApi([summary(137)]);
+    mount(member, 'ar');
+    const chips = await screen.findAllByText('99+');
+    expect(chips.length).toBe(2);
+    for (const chip of chips) expect(chip).toHaveAttribute('dir', 'ltr');
+  });
+
+  it('the Arabic accessible name says تحديثات', async () => {
+    mockApi([summary(1)]);
+    mount(member, 'ar');
+    expect((await screen.findAllByRole('link', { name: 'التحديثات، تحديث واحد غير مقروء' })).length).toBe(2);
+  });
+
+  it('opens the event stream once for the profile and closes it on unmount', () => {
+    const instances: { closed: boolean }[] = [];
+    vi.stubGlobal(
+      'EventSource',
+      class {
+        closed = false;
+        constructor() {
+          instances.push(this);
+        }
+        addEventListener() {}
+        close() {
+          this.closed = true;
+        }
+      },
+    );
+    const view = mount(member, 'en');
+    expect(instances.length).toBe(1);
+    view.unmount();
+    expect(instances[0]?.closed).toBe(true);
+    vi.unstubAllGlobals();
+  });
+});
+
 describe('Shell', () => {
-  it('has the four destinations, a skip link and landmarks', () => {
+  it('has the five destinations, a skip link and landmarks', () => {
     mount(member, 'en');
     const nav = screen.getAllByRole('navigation');
     expect(nav.length).toBeGreaterThan(0);
-    for (const name of ['Home', 'Search', 'My shelf', 'Settings']) {
+    for (const name of ['Home', 'Search', 'My shelf', 'Updates', 'Settings']) {
       expect(screen.getAllByRole('link', { name }).length).toBeGreaterThan(0);
     }
     expect(screen.getByRole('link', { name: 'Skip to content' })).toHaveAttribute('href', '#main');
@@ -52,7 +127,7 @@ describe('Shell', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Profile menu for Omar' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Switch profile' }));
     await screen.findByText('picker reached');
-    expect(api.calls[0]?.method).toBe('DELETE');
+    expect(api.calls.some((c) => c.method === 'DELETE' && c.path === '/api/session')).toBe(true);
     expect(view.queryClient.getQueryData(['shelf'])).toBeUndefined();
   });
 
