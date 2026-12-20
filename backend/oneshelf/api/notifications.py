@@ -107,16 +107,16 @@ def mark_read(
     now = clock.now_iso()
     with transaction(conn):
         if body.ids is not None:
-            updated = repo.mark_read_ids(conn, me.id, body.ids, now=now)
+            repo.mark_read_ids(conn, me.id, body.ids, now=now)
         elif body.work_id is not None:
-            updated = repo.mark_read_work(conn, me.id, body.work_id, now=now)
+            repo.mark_read_work(conn, me.id, body.work_id, now=now)
         else:
-            updated = repo.mark_read_all(conn, me.id, now=now)
+            repo.mark_read_all(conn, me.id, now=now)
     unread = repo.unread_count(
         conn, me.id, allowed=allowed_ratings(conn, me.id, "mangadex"), hidden=get_hidden_sources(conn, me.id)
     )
     runtime.get_publisher(request).publish(me.id, Event("notifications_read", {"unread": unread}))
-    return NotificationsReadResult(updated=updated, unread=unread)
+    return NotificationsReadResult(unread=unread)  # the E66 contract is {unread} (review L1)
 
 
 @router.get("/follows/summary", response_model=FollowSummary)

@@ -39,7 +39,9 @@ def _sink(db: sqlite3.Connection, engine: Any) -> DownloadReleaseSink:
 def _jobs(db: sqlite3.Connection) -> list[tuple[str, str]]:
     return [
         (r["unit_id"], r["requested_by"])
-        for r in db.execute("SELECT unit_id, requested_by FROM file_jobs WHERE kind='download' ORDER BY rowid")
+        for r in db.execute(
+            "SELECT unit_id, requested_by FROM file_jobs WHERE kind='download' ORDER BY rowid"
+        )
     ]
 
 
@@ -98,4 +100,6 @@ def test_on_releases_never_raises(db: sqlite3.Connection) -> None:
     assert engine.wakes == 1
     closed = sqlite3.connect(":memory:")
     closed.close()
-    sink.on_releases(closed, [_release(p.id, track, [units[1].id])])  # a broken connection: logged, not raised
+    sink.on_releases(
+        closed, [_release(p.id, track, [units[1].id])]
+    )  # a broken connection: logged, not raised

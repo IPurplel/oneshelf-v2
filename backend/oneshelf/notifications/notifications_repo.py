@@ -198,8 +198,8 @@ def unread_summary(
 
 
 def prune(conn: Any, profile_id: str, *, now: str) -> int:
-    """DB-LIFE-001: drop notifications older than NOTIFICATIONS_KEEP_DAYS, then everything beyond the newest
-    NOTIFICATIONS_KEEP_MAX of this profile."""
+    """DB-LIFE-003 (retention policy): drop notifications older than NOTIFICATIONS_KEEP_DAYS, then everything
+    beyond the newest NOTIFICATIONS_KEEP_MAX of this profile."""
     cutoff = clock.to_iso(clock.from_iso(now) - timedelta(days=defaults.NOTIFICATIONS_KEEP_DAYS))
     removed = conn.execute(
         "DELETE FROM notifications WHERE profile_id = ? AND created_at < ?", (profile_id, cutoff)

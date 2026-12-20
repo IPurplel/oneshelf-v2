@@ -435,7 +435,7 @@ NOTIFY_UNITS_MAX = 50  # unit ids stored per notification (unit_count may be lar
 NOTIFY_PREVIEW_UNITS = 3  # units listed in a Notification answer
 NOTIFICATIONS_PAGE_DEFAULT = 30
 NOTIFICATIONS_PAGE_MAX = 100
-NOTIFICATIONS_KEEP_DAYS = 90  # O-23: older notifications are pruned by the sweep (read ones first)
+NOTIFICATIONS_KEEP_DAYS = 90  # O-23: older notifications (read or unread) are pruned by the sweep
 NOTIFICATIONS_KEEP_MAX = 500  # per profile
 # live events (SSE, E68)
 EVENTS_HEARTBEAT_S = 25  # ':' comment line so proxies keep the stream open
