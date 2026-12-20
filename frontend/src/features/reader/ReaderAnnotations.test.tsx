@@ -141,13 +141,27 @@ describe('reader highlights (pages)', () => {
     fireEvent.pointerDown(layer, { clientX: 50, clientY: 100, pointerId: 1, button: 0 });
     fireEvent.pointerUp(layer, { clientX: 150, clientY: 300, pointerId: 1, button: 0 });
     await waitFor(() => expect(server.posted).toHaveLength(1));
-    expect(server.posted[0]?.body.anchor).toMatchObject({ type: 'page_region', x: 0.25, y: 0.25, w: 0.5, h: 0.5 });
+    expect(server.posted[0]?.body.anchor).toMatchObject({
+      type: 'page_region',
+      x: 0.25,
+      y: 0.25,
+      w: 0.5,
+      h: 0.5,
+    });
   });
 
   it('draws saved regions as outlines over the page', async () => {
     pagesApp({
       highlights: [
-        highlightRow('h1', { type: 'page_region', page_index: 0, page_count: 18, x: 0.1, y: 0.1, w: 0.5, h: 0.2 }),
+        highlightRow('h1', {
+          type: 'page_region',
+          page_index: 0,
+          page_count: 18,
+          x: 0.1,
+          y: 0.1,
+          w: 0.5,
+          h: 0.2,
+        }),
         highlightRow('h2', { type: 'page_region', page_index: 3, page_count: 18, x: 0, y: 0, w: 1, h: 1 }),
       ],
     });

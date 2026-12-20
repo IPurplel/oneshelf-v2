@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EpubTextAnchor } from '../../api/types';
-import {
-  anchorFromRange,
-  applyHighlights,
-  atParam,
-  locateAnchor,
-  parseAt,
-  regionFromDrag,
-} from './anchors';
+import { anchorFromRange, applyHighlights, atParam, locateAnchor, parseAt, regionFromDrag } from './anchors';
 
 function docWith(html: string): Document {
   const doc = document.implementation.createHTMLDocument('x');
@@ -82,7 +75,11 @@ describe('epub anchors', () => {
 
   it('wraps a range across elements in marks and removes them again', () => {
     const doc = docWith('<p>hello <em>big</em> world again</p>');
-    const result = applyHighlights(doc, [{ id: 'h1', anchor: anchor({ start: 6, end: 17, exact: 'big world' }) }], 1);
+    const result = applyHighlights(
+      doc,
+      [{ id: 'h1', anchor: anchor({ start: 6, end: 17, exact: 'big world' }) }],
+      1,
+    );
     expect(result.get('h1')).toBe('placed');
     const marks = Array.from(doc.querySelectorAll('mark[data-os-highlight="h1"]'));
     expect(marks.map((m) => m.textContent).join('')).toBe('big world');
@@ -102,7 +99,7 @@ describe('epub anchors', () => {
 
 describe('page regions and locators', () => {
   it('turns a drag inside the image into fractions, clamped', () => {
-    const image = { left: 100, top: 50, width: 200, height: 400 };
+    const image = { x: 100, y: 50, width: 200, height: 400 };
     expect(regionFromDrag(image, { x: 150, y: 100 }, { x: 250, y: 300 })).toEqual({
       x: 0.25,
       y: 0.125,
@@ -113,7 +110,7 @@ describe('page regions and locators', () => {
   });
 
   it('ignores a tiny drag', () => {
-    const image = { left: 0, top: 0, width: 200, height: 400 };
+    const image = { x: 0, y: 0, width: 200, height: 400 };
     expect(regionFromDrag(image, { x: 10, y: 10 }, { x: 12, y: 12 })).toBeNull();
   });
 
@@ -122,6 +119,8 @@ describe('page regions and locators', () => {
     expect(parseAt(atParam(loc))).toEqual(loc);
     expect(parseAt('nonsense')).toBeNull();
     expect(parseAt(null)).toBeNull();
-    expect(parseAt(encodeURIComponent(JSON.stringify({ type: 'pages', page_index: -1, page_count: 3 })))).toBeNull();
+    expect(
+      parseAt(encodeURIComponent(JSON.stringify({ type: 'pages', page_index: -1, page_count: 3 }))),
+    ).toBeNull();
   });
 });

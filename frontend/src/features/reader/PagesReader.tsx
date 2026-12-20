@@ -8,10 +8,10 @@ import type { Locator, PageList, ProfileSettings, Progress, ReaderContext } from
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
 import { AnnotationsSheet } from '../annotations/AnnotationsSheet';
-import { type Region } from '../annotations/anchors';
+import type { Region } from '../annotations/anchors';
 import { useAnnotationMutations, useUnitAnnotations } from '../annotations/annotationsApi';
-import { RegionLayer } from '../annotations/RegionLayer';
 import { AnnotationsButton, BookmarkToggle } from '../annotations/ReaderButtons';
+import { RegionLayer } from '../annotations/RegionLayer';
 import { ChromeIconButton, ChromeIconLink } from './ChromeControls';
 import { ConflictDialog } from './ConflictDialog';
 import { type FitMode, keyAction, pagedDirection, resolveFit, resolveMode } from './direction';
@@ -36,6 +36,7 @@ import { useReaderSettings } from './useReaderSettings';
 type Pages = ProfileSettings['reader_pages'];
 const DEFAULT_PAGES: Pages = { mode: 'auto', direction: 'auto', fit: 'auto' };
 const FALLBACK_ASPECT = 2 / 3;
+const NONE: never[] = [];
 
 function restoredIndex(progress: Progress | null | undefined, count: number): number {
   const locator = progress?.locator;
@@ -295,14 +296,16 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
   // Bookmarks and highlights load only after the first page is on screen (P-6).
   const annotations = useUnitAnnotations(ctx.unit.id, firstShown);
   const mutations = useAnnotationMutations();
-  const bookmarks = annotations.data?.bookmarks ?? [];
-  const highlights = annotations.data?.highlights ?? [];
+  const bookmarks = annotations.data?.bookmarks ?? NONE;
+  const highlights = annotations.data?.highlights ?? NONE;
   const here = bookmarks.find((b) => b.locator.type === 'pages' && b.locator.page_index === current);
   const bookmarkBusy = mutations.createBookmark.isPending || mutations.deleteBookmark.isPending;
   const toggleBookmark = () => {
     if (bookmarkBusy) return;
     if (here) {
-      mutations.deleteBookmark.mutate(here, { onSuccess: () => setNotice(t('annotations.announce.bookmarkRemoved')) });
+      mutations.deleteBookmark.mutate(here, {
+        onSuccess: () => setNotice(t('annotations.announce.bookmarkRemoved')),
+      });
     } else {
       mutations.createBookmark.mutate(
         { unitId: ctx.unit.id, locator: { type: 'pages', page_index: current, page_count: count } },
@@ -312,11 +315,16 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
   };
   const addRegion = (region: Region) =>
     mutations.createHighlight.mutate(
-      { unitId: ctx.unit.id, anchor: { type: 'page_region', page_index: current, page_count: count, ...region } },
+      {
+        unitId: ctx.unit.id,
+        anchor: { type: 'page_region', page_index: current, page_count: count, ...region },
+      },
       { onSuccess: () => setNotice(t('annotations.announce.highlightAdded')) },
     );
   const regionsOf = (i: number) =>
-    highlights.flatMap((h) => (h.anchor.type === 'page_region' && h.anchor.page_index === i ? [h.anchor] : []));
+    highlights.flatMap((h) =>
+      h.anchor.type === 'page_region' && h.anchor.page_index === i ? [h.anchor] : [],
+    );
   const overlayFor = (i: number, aspect: number, drawingHere: boolean) => (
     <RegionLayer regions={regionsOf(i)} aspect={aspect} drawing={drawingHere} onDraw={addRegion} />
   );

@@ -10,14 +10,14 @@ import type {
   ReaderContext,
 } from '../../api/types';
 import { Sheet } from '../../components/Sheet';
+import { useT } from '../../i18n';
+import { cx } from '../../lib/cx';
 import { AnnotationsSheet } from '../annotations/AnnotationsSheet';
 import { anchorFromRange, applyHighlights } from '../annotations/anchors';
 import { useAnnotationMutations, useUnitAnnotations } from '../annotations/annotationsApi';
 import { EPUB_BOOKMARK_TOLERANCE } from '../annotations/constants';
 import { AnnotationsButton, BookmarkToggle } from '../annotations/ReaderButtons';
 import { NoteSheet, SelectionBar } from '../annotations/SelectionBar';
-import { useT } from '../../i18n';
-import { cx } from '../../lib/cx';
 import { ChromeIconButton, ChromeIconLink } from './ChromeControls';
 import { ConflictDialog } from './ConflictDialog';
 import { buildReadingCss } from './epubCss';
@@ -31,6 +31,7 @@ import { useChrome } from './useChrome';
 import { useProgressSync } from './useProgressSync';
 import { useReaderSettings } from './useReaderSettings';
 
+const NONE: never[] = [];
 type Book = ProfileSettings['reader_book'];
 const DEFAULT_BOOK: Book = { theme: 'light', font: 'serif', font_scale: 1, line_height: 1.6 };
 
@@ -135,7 +136,12 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
   const writeProgress = useCallback(
     (spineIndex: number, at_: number) => {
       const last = spineIndex >= count - 1 && at_ >= 0.98;
-      const locator: Locator = { type: 'epub', spine_index: spineIndex, progression: at_, spine_count: count };
+      const locator: Locator = {
+        type: 'epub',
+        spine_index: spineIndex,
+        progression: at_,
+        spine_count: count,
+      };
       setProgression(Math.round(at_ * 100) / 100);
       save(locator, last ? 1 : fractionOf(spineIndex, at_, count), last ? 'read' : 'partial');
     },
@@ -231,8 +237,8 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
   // Bookmarks and highlights load only after the first page is on screen (P-6).
   const annotations = useUnitAnnotations(ctx.unit.id, firstShown);
   const mutations = useAnnotationMutations();
-  const bookmarks = annotations.data?.bookmarks ?? [];
-  const highlights = annotations.data?.highlights ?? [];
+  const bookmarks = annotations.data?.bookmarks ?? NONE;
+  const highlights = annotations.data?.highlights ?? NONE;
   const here = bookmarks.find(
     (b) =>
       b.locator.type === 'epub' &&
@@ -283,7 +289,10 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
     }
     style.textContent = `mark[data-os-highlight]{background:${own.getPropertyValue('--color-reading-highlight').trim()};color:inherit;text-decoration:underline;text-decoration-color:${own.getPropertyValue('--color-reading-muted').trim()};text-decoration-thickness:1px;text-underline-offset:3px}`;
     const placed = applyHighlights(doc, spineHighlights, sanitizerVersion);
-    setUnplaced(new Set([...placed].filter(([, v]) => v === 'unplaced').map(([id]) => id)));
+    const missing = [...placed].filter(([, v]) => v === 'unplaced').map(([id]) => id);
+    setUnplaced((old) =>
+      old.size === missing.length && missing.every((id) => old.has(id)) ? old : new Set(missing),
+    );
     if (pendingHighlight.current && scrollToMark(pendingHighlight.current)) pendingHighlight.current = null;
   }, [spineHighlights, docVersion, firstShown, sanitizerVersion, book.theme, scrollToMark]);
 

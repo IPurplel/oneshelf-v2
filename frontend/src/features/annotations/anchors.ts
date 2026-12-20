@@ -162,8 +162,8 @@ export function applyHighlights(
 }
 
 export interface Box {
-  left: number;
-  top: number;
+  x: number;
+  y: number;
   width: number;
   height: number;
 }
@@ -184,10 +184,10 @@ const clamp01 = (n: number): number => Math.min(1, Math.max(0, n));
 /** A pointer drag over the displayed page image as fractions of the page; null when it is only a click. */
 export function regionFromDrag(image: Box, a: Point, b: Point): Region | null {
   if (image.width <= 0 || image.height <= 0) return null;
-  const x1 = clamp01((Math.min(a.x, b.x) - image.left) / image.width);
-  const x2 = clamp01((Math.max(a.x, b.x) - image.left) / image.width);
-  const y1 = clamp01((Math.min(a.y, b.y) - image.top) / image.height);
-  const y2 = clamp01((Math.max(a.y, b.y) - image.top) / image.height);
+  const x1 = clamp01((Math.min(a.x, b.x) - image.x) / image.width);
+  const x2 = clamp01((Math.max(a.x, b.x) - image.x) / image.width);
+  const y1 = clamp01((Math.min(a.y, b.y) - image.y) / image.height);
+  const y2 = clamp01((Math.max(a.y, b.y) - image.y) / image.height);
   if (x2 - x1 < MIN_REGION_FRACTION || y2 - y1 < MIN_REGION_FRACTION) return null;
   return { x: round4(x1), y: round4(y1), w: round4(x2 - x1), h: round4(y2 - y1) };
 }

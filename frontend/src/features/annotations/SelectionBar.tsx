@@ -27,6 +27,8 @@ export function SelectionBar({
     >
       <div
         role="toolbar"
+        // keep the selection alive: pressing a button here must not move focus or collapse it
+        onMouseDown={(event) => event.preventDefault()}
         aria-label={t('annotations.highlight.bar')}
         className="pointer-events-auto flex gap-1 rounded-control bg-reader-chrome-bg/94 p-1 text-reader-chrome-text shadow-overlay"
       >

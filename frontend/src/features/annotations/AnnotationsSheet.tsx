@@ -1,10 +1,10 @@
 import { Highlighter, PencilLine } from 'lucide-react';
-import { useMediaQuery } from '../reader/useMediaQuery';
 import type { Bookmark, Highlight, Locator } from '../../api/types';
 import { Button } from '../../components/Button';
 import { ErrorState } from '../../components/ErrorState';
 import { Sheet } from '../../components/Sheet';
 import { useT } from '../../i18n';
+import { useMediaQuery } from '../reader/useMediaQuery';
 import { AnnotationList } from './AnnotationList';
 import type { AnnotationMutations } from './annotationsApi';
 

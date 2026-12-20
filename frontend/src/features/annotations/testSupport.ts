@@ -15,7 +15,11 @@ export function annotationServer(
       method: 'GET',
       path: `/api/units/${unitId}/annotations`,
       handler: () => ({
-        body: { unit_id: unitId, bookmarks: state.bookmarks, highlights: state.highlights } satisfies UnitAnnotations,
+        body: {
+          unit_id: unitId,
+          bookmarks: state.bookmarks,
+          highlights: state.highlights,
+        } satisfies UnitAnnotations,
       }),
     },
     {

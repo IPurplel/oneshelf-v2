@@ -5,9 +5,9 @@ import type { Bookmark, Highlight, Locator } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
 import { type I18n, useT } from '../../i18n';
-import { BOOKMARK_LABEL_MAX_CHARS, HIGHLIGHT_NOTE_MAX_CHARS } from './constants';
-import type { AnnotationMutations } from './annotationsApi';
 import { atParam } from './anchors';
+import type { AnnotationMutations } from './annotationsApi';
+import { BOOKMARK_LABEL_MAX_CHARS, HIGHLIGHT_NOTE_MAX_CHARS } from './constants';
 
 export function locatorLabel(locator: Locator, i18n: I18n): string {
   const { t, formatNumber, formatPercent } = i18n;
@@ -112,10 +112,8 @@ export function AnnotationList({ bookmarks, highlights, mutations, unplaced, onJ
   return (
     <div className="flex flex-col gap-5">
       {bookmarks.length > 0 ? (
-        <section aria-labelledby="ann-bookmarks" className="flex flex-col">
-          <h3 id="ann-bookmarks" className="text-small font-semibold text-text-muted">
-            {t('annotations.bookmarks')}
-          </h3>
+        <div className="flex flex-col">
+          <h3 className="text-small font-semibold text-text-muted">{t('annotations.bookmarks')}</h3>
           <ul className="flex flex-col divide-y divide-border">
             {bookmarks.map((b) => {
               const where = locatorLabel(b.locator, i18n);
@@ -144,13 +142,11 @@ export function AnnotationList({ bookmarks, highlights, mutations, unplaced, onJ
               );
             })}
           </ul>
-        </section>
+        </div>
       ) : null}
       {highlights.length > 0 ? (
-        <section aria-labelledby="ann-highlights" className="flex flex-col">
-          <h3 id="ann-highlights" className="text-small font-semibold text-text-muted">
-            {t('annotations.highlights')}
-          </h3>
+        <div className="flex flex-col">
+          <h3 className="text-small font-semibold text-text-muted">{t('annotations.highlights')}</h3>
           <ul className="flex flex-col divide-y divide-border">
             {highlights.map((h) => {
               const where = highlightLabel(h, i18n);
@@ -174,7 +170,12 @@ export function AnnotationList({ bookmarks, highlights, mutations, unplaced, onJ
                       ) : null}
                       {unplaced?.has(h.id) ? (
                         <p className="flex items-start gap-2 text-small text-text-muted">
-                          <CircleAlert aria-hidden="true" size={20} strokeWidth={1.75} className="shrink-0 text-warning" />
+                          <CircleAlert
+                            aria-hidden="true"
+                            size={20}
+                            strokeWidth={1.75}
+                            className="shrink-0 text-warning"
+                          />
                           {t('annotations.highlight.unplaced')}
                         </p>
                       ) : null}
@@ -193,7 +194,7 @@ export function AnnotationList({ bookmarks, highlights, mutations, unplaced, onJ
               );
             })}
           </ul>
-        </section>
+        </div>
       ) : null}
     </div>
   );

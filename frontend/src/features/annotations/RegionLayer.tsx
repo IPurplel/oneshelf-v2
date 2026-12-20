@@ -25,7 +25,7 @@ export function RegionLayer({ regions, aspect, drawing, onDraw }: RegionLayerPro
   const finish = (a: Point, b: Point): Region | null => {
     const rect = box.current?.getBoundingClientRect();
     if (!rect) return null;
-    return regionFromDrag({ left: rect.left, top: rect.top, width: rect.width, height: rect.height }, a, b);
+    return regionFromDrag({ x: rect.x, y: rect.y, width: rect.width, height: rect.height }, a, b);
   };
 
   return (
@@ -78,24 +78,25 @@ export function RegionLayer({ regions, aspect, drawing, onDraw }: RegionLayerPro
             : undefined
         }
       >
-        {[...regions.map((r) => ({ x: r.x, y: r.y, w: r.w, h: r.h, saved: true })), ...(live ? [{ ...live, saved: false }] : [])].map(
-          (r, i) => (
-            <div
-              // biome-ignore lint/suspicious/noArrayIndexKey: regions of one page are positional and static
-              key={i}
-              data-region={r.saved ? '' : undefined}
-              style={{
-                inset: `${r.y * 100}% auto auto ${r.x * 100}%`,
-                width: `${r.w * 100}%`,
-                height: `${r.h * 100}%`,
-              }}
-              className={cx(
-                'absolute outline-2 -outline-offset-1 outline-reader-chrome-accent',
-                !r.saved && 'outline-dashed',
-              )}
-            />
-          ),
-        )}
+        {[
+          ...regions.map((r) => ({ x: r.x, y: r.y, w: r.w, h: r.h, saved: true })),
+          ...(live ? [{ ...live, saved: false }] : []),
+        ].map((r, i) => (
+          <div
+            // biome-ignore lint/suspicious/noArrayIndexKey: regions of one page are positional and static
+            key={i}
+            data-region={r.saved ? '' : undefined}
+            style={{
+              inset: `${r.y * 100}% auto auto ${r.x * 100}%`,
+              width: `${r.w * 100}%`,
+              height: `${r.h * 100}%`,
+            }}
+            className={cx(
+              'absolute outline-2 -outline-offset-1 outline-reader-chrome-accent',
+              !r.saved && 'outline-dashed',
+            )}
+          />
+        ))}
       </div>
     </div>
   );
