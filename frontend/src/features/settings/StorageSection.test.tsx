@@ -32,6 +32,17 @@ describe('StorageSection', () => {
     expect(screen.getByText('Saved files: 42 (12 GB)')).toBeInTheDocument();
   });
 
+  it('groups the disks, shows a usage line only for a working disk, and groups the safety rows', async () => {
+    mockApi(routes(unavailable));
+    mount();
+    expect(await screen.findByRole('heading', { name: 'Disks' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Safety' })).toBeInTheDocument();
+    const rows = screen.getAllByRole('listitem');
+    expect(rows[0]?.querySelector('.os-fill')).not.toBeNull();
+    expect(rows[2]?.querySelector('.os-fill')).toBeNull();
+    expect(await screen.findByRole('switch', { name: 'Pause downloads' })).toBeInTheDocument();
+  });
+
   it('an unavailable root says the disk is not connected and nothing was deleted', async () => {
     mockApi(routes(unavailable));
     mount();

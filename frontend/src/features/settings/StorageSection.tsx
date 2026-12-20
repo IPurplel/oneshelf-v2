@@ -8,9 +8,10 @@ import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import type { StringKey } from '../../i18n/strings';
+import { cx } from '../../lib/cx';
 import { normalizeDigits } from '../../lib/digits';
 import { useAdoptRoot, useFilesSettings, useSaveFilesSettings, useStorage } from './filesHooks';
-import { Switch } from './Switch';
+import { SettingGroup, SettingRow } from './SettingRow';
 
 const MIN_FREE_RANGE = [1, 10_000] as const;
 const ROOT_ORDER: RootKind[] = ['data', 'cache', 'content', 'backup'];
@@ -44,31 +45,47 @@ export function StorageSection() {
 
   return (
     <div className="flex flex-col gap-5">
-      <ul className="m-0 list-none border-t border-border p-0">
-        {roots.map((root) => (
-          <li key={root.kind} className="flex flex-col gap-1 border-b border-border py-3">
-            <div className="flex items-baseline justify-between gap-3">
-              <h3 className="text-lead font-medium">{t(`storage.root.${root.kind}`)}</h3>
-              <span className="text-small">{t(`storage.state.${root.state}`)}</span>
-            </div>
-            {root.state === 'ok' ? <p className="text-small text-text-muted">{space(root)}</p> : null}
-            {root.state === 'unavailable' ? (
-              <p className="text-small">{t('storage.unavailable.note')}</p>
-            ) : null}
-            {root.state === 'unadopted' ? <p className="text-small">{t('storage.unadopted.note')}</p> : null}
-            {root.state === 'unavailable' ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                className="mt-1 w-fit"
-                onClick={() => setAdopting(root.kind)}
-              >
-                {t('storage.adopt')}
-              </Button>
-            ) : null}
-          </li>
-        ))}
-      </ul>
+      <SettingGroup title={t('settingsServer.group.disks')}>
+        <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
+          {roots.map((root) => {
+            const used =
+              root.state === 'ok' && root.free_bytes !== null && root.total_bytes
+                ? Math.min(1, Math.max(0, 1 - root.free_bytes / root.total_bytes))
+                : null;
+            return (
+              <li key={root.kind} className="flex flex-col pb-3">
+                <SettingRow
+                  label={t(`storage.root.${root.kind}`)}
+                  description={
+                    root.state === 'ok'
+                      ? space(root)
+                      : root.state === 'unavailable'
+                        ? t('storage.unavailable.note')
+                        : t('storage.unadopted.note')
+                  }
+                >
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="text-small">{t(`storage.state.${root.state}`)}</span>
+                    {root.state === 'unavailable' ? (
+                      <Button variant="secondary" size="sm" onClick={() => setAdopting(root.kind)}>
+                        {t('storage.adopt')}
+                      </Button>
+                    ) : null}
+                  </div>
+                </SettingRow>
+                {used !== null ? (
+                  <div aria-hidden="true" className="h-0.5 w-full overflow-hidden bg-progress-track">
+                    <div
+                      className="os-fill h-full w-full bg-accent"
+                      style={{ transform: `scaleX(${used})` }}
+                    />
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      </SettingGroup>
       <p className="text-small text-text-muted">
         {t('storage.content.totals', {
           files: formatNumber(status.content_files),
@@ -164,19 +181,46 @@ function DownloadControls() {
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <Switch
+    <SettingGroup title={t('settingsServer.group.safety')}>
+      <SettingRow
         label={t('storage.paused')}
         description={t('storage.paused.hint')}
-        checked={current.downloads_paused}
-        disabled={save.isPending}
-        onChange={(downloads_paused) => save.mutate({ ...current, downloads_paused })}
-      />
-      <div className="flex flex-col gap-1">
-        <label htmlFor={fieldId} className="text-small font-medium">
-          {t('storage.minFree')}
-        </label>
-        <div className="flex items-start gap-2">
+        labelId={`${fieldId}-paused`}
+      >
+        <button
+          type="button"
+          role="switch"
+          aria-checked={current.downloads_paused}
+          aria-labelledby={`${fieldId}-paused`}
+          disabled={save.isPending}
+          onClick={() => save.mutate({ ...current, downloads_paused: !current.downloads_paused })}
+          className={cx(
+            'relative inline-flex h-7 w-12 shrink-0 items-center rounded-round border border-border-strong p-0.5',
+            'transition-colors duration-(--dur-fast) ease-standard disabled:cursor-not-allowed disabled:opacity-50',
+            current.downloads_paused ? 'bg-text' : 'bg-surface-sunk',
+          )}
+        >
+          <span
+            aria-hidden="true"
+            className={cx(
+              'size-5 rounded-round transition-transform duration-(--dur-fast) ease-standard',
+              current.downloads_paused ? 'bg-bg' : 'bg-border-strong',
+            )}
+            style={{
+              transform: current.downloads_paused ? 'translateX(calc(var(--dir-sign) * 20px))' : undefined,
+            }}
+          />
+        </button>
+      </SettingRow>
+      <SettingRow
+        label={<label htmlFor={fieldId}>{t('storage.minFree')}</label>}
+        description={
+          <span id={`${fieldId}-hint`} className={invalid ? 'text-danger' : undefined}>
+            {invalid ? t('storage.minFree.invalid') : t('storage.minFree.hint')}
+          </span>
+        }
+      >
+        <div className="flex items-center gap-2">
           <input
             id={fieldId}
             type="text"
@@ -186,17 +230,18 @@ function DownloadControls() {
             aria-invalid={invalid || undefined}
             aria-describedby={`${fieldId}-hint`}
             onChange={(event) => setDraft(event.target.value)}
-            className="min-h-11 w-32 rounded-control border border-border-strong bg-surface-sunk px-3"
+            className="min-h-11 w-24 rounded-control border border-border-strong bg-surface-sunk px-3"
           />
           <Button variant="secondary" loading={save.isPending} onClick={submit}>
             {t('storage.save')}
           </Button>
         </div>
-        <p id={`${fieldId}-hint`} className="text-small text-text-muted">
-          {invalid ? t('storage.minFree.invalid') : t('storage.minFree.hint')}
-        </p>
-      </div>
-      {save.isError ? <ErrorState error={save.error} /> : null}
-    </div>
+      </SettingRow>
+      {save.isError ? (
+        <div className="py-3">
+          <ErrorState error={save.error} />
+        </div>
+      ) : null}
+    </SettingGroup>
   );
 }
