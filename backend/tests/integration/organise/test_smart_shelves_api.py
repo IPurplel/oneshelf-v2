@@ -212,25 +212,75 @@ def test_tags_all_any_none(conn: Any, library: Library, alice: ProfileRow, as_al
     assert _ids(c, tags_none=[a]) == [third.id]
 
 
-def test_deleted_tag_in_a_query_is_ignored(
+def test_deleted_ids_are_dropped_while_a_live_id_remains(
     conn: Any, library: Library, alice: ProfileRow, as_alice: Client
 ) -> None:
     c = as_alice()
     a = _tag(conn, alice.id, "a", library.work)
+    col = _collection(conn, alice.id, "c", library.work)
     gone = new_id()
-    shelf = _create(c, 1, "S", tags_all=[a, gone], tags_none=[gone], collections_any=[gone])
+    shelf = _create(
+        c, 1, "S", tags_all=[a, gone], tags_any=[a, gone], tags_none=[gone], collections_any=[col, gone]
+    )
     r = c.get(f"/api/smart-shelves/{shelf['id']}/items")
     assert [i["work"]["id"] for i in r.json()["items"]] == [library.work.id]
-    assert _ids(c, tags_all=[gone]) == [library.work.id]  # only unknown ids: no constraint
+
+
+def test_tags_all_with_every_id_gone_matches_nothing(
+    conn: Any, library: Library, alice: ProfileRow, as_alice: Client
+) -> None:
+    c = as_alice()
+    _shelve(c, library.work, library.other)
+    assert _ids(c, tags_all=[new_id()]) == []
+
+
+def test_tags_any_with_every_id_gone_matches_nothing(
+    conn: Any, library: Library, alice: ProfileRow, as_alice: Client
+) -> None:
+    c = as_alice()
+    _shelve(c, library.work, library.other)
+    assert _ids(c, tags_any=[new_id(), new_id()]) == []
+
+
+def test_collections_any_with_every_id_gone_matches_nothing(
+    conn: Any, library: Library, alice: ProfileRow, as_alice: Client
+) -> None:
+    c = as_alice()
+    _shelve(c, library.work, library.other)
+    assert _ids(c, collections_any=[new_id()]) == []
+
+
+def test_tags_none_with_every_id_gone_excludes_nothing(
+    conn: Any, library: Library, alice: ProfileRow, as_alice: Client
+) -> None:
+    c = as_alice()
+    _shelve(c, library.work, library.other)
+    assert set(_ids(c, tags_none=[new_id()])) == {library.work.id, library.other.id}
+
+
+def test_a_tag_deleted_after_saving_empties_the_shelf(
+    conn: Any, library: Library, alice: ProfileRow, as_alice: Client
+) -> None:
+    c = as_alice()
+    _shelve(c, library.work)
+    a = _tag(conn, alice.id, "a", library.work)
+    shelf = _create(c, 1, "S", tags_any=[a])
+    conn.execute("DELETE FROM work_tags WHERE profile_id = ? AND tag_id = ?", (alice.id, a))
+    conn.execute("DELETE FROM tags WHERE profile_id = ? AND id = ?", (alice.id, a))
+    conn.commit()
+    r = c.get(f"/api/smart-shelves/{shelf['id']}/items")
+    assert r.json()["items"] == []
 
 
 def test_other_profiles_tag_ids_are_ignored(
     conn: Any, library: Library, alice: ProfileRow, bob: ProfileRow, as_alice: Client
 ) -> None:
     c = as_alice()
+    _shelve(c, library.work, library.other)
     _tag(conn, alice.id, "mine", library.work)
     bobs = _tag(conn, bob.id, "bobs", library.other)
-    assert _ids(c, tags_any=[bobs], tags_none=[bobs]) == [library.work.id]
+    assert _ids(c, tags_any=[bobs]) == []  # foreign id = gone id: the filter matches nothing
+    assert set(_ids(c, tags_none=[bobs])) == {library.work.id, library.other.id}
 
 
 def test_text_matches_the_corrected_title_and_folds_arabic(
