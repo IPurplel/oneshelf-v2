@@ -47,7 +47,7 @@ def test_happy_paths(me: TestClient, conn: Any, pub: RecordingPublisher) -> None
     wf = me.get(f"/api/works/{w.id}/follows").json()
     assert wf["tracks"][0]["followable"] is True and wf["tracks"][0]["following"]["track_id"] == t.id
     chk = me.post(f"/api/follows/{t.id}/check")
-    assert chk.status_code == 200 and chk.json()["queued"] is False  # no scheduler yet
+    assert chk.status_code == 200 and isinstance(chk.json()["queued"], bool)  # scheduler wired by P4-4
     rm = me.delete(f"/api/follows/{t.id}")
     assert rm.status_code == 200 and rm.json()["track_id"] == t.id and rm.json()["undo_until"]
     assert me.get("/api/follows").json() == {"items": []}
