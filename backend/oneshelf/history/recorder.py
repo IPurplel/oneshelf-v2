@@ -134,7 +134,11 @@ class Recorder:
     # ---- reads ----------------------------------------------------------------------------------------------------------
     def snapshot(self, profile_id: str) -> list[HistorySession]:
         with self._lock:
-            pending = [o for o in (*self._open.values(), *self._closed.values()) if o.session.profile_id == profile_id]
+            pending = [
+                o
+                for o in (*self._open.values(), *self._closed.values())
+                if o.session.profile_id == profile_id
+            ]
             return [o.session for o in pending if o.dirty and (o.session.active_s > 0 or o.session.completed)]
 
     # ---- forget / flush -------------------------------------------------------------------------------------------------
@@ -147,13 +151,17 @@ class Recorder:
                 self._work_gen[k] = self._work_gen.get(k, 0) + 1
 
             def match(o: _Open) -> bool:
-                return o.session.profile_id == profile_id and (work_id is None or o.session.work_id == work_id)
+                return o.session.profile_id == profile_id and (
+                    work_id is None or o.session.work_id == work_id
+                )
 
             for key in [k for k, o in self._open.items() if match(o)]:
                 del self._open[key]
             for key in [k for k, o in self._closed.items() if match(o)]:
                 del self._closed[key]
-        with self._write_lock:  # waits for an in-flight flush; its matching sessions are skipped via the generations
+        with (
+            self._write_lock
+        ):  # waits for an in-flight flush; its matching sessions are skipped via the generations
             pass
 
     def _take_dirty(self) -> list[_Taken]:
@@ -190,7 +198,8 @@ class Recorder:
                     keep = [
                         t.session
                         for t in taken
-                        if t.profile_gen == self._profile_gen.get(t.session.profile_id, 0)
+                        if (t.session.active_s > 0 or t.session.completed)  # a bare open is not history
+                        and t.profile_gen == self._profile_gen.get(t.session.profile_id, 0)
                         and t.work_gen == self._work_gen.get((t.session.profile_id, t.session.work_id), 0)
                     ]
                 if keep:

@@ -67,9 +67,19 @@ def env(tmp_path: Path) -> Iterator[Env]:
     conn.close()
 
 
-def note(env: Env, seconds: int, *, state: str = "partial", fraction: float | None = 0.1, unit: str | None = None,
-         work: str | None = None, profile: str | None = None) -> ProgressNote:
-    return ProgressNote(profile or env.profile, unit or env.unit, work or env.work, state, fraction, at(seconds))
+def note(
+    env: Env,
+    seconds: int,
+    *,
+    state: str = "partial",
+    fraction: float | None = 0.1,
+    unit: str | None = None,
+    work: str | None = None,
+    profile: str | None = None,
+) -> ProgressNote:
+    return ProgressNote(
+        profile or env.profile, unit or env.unit, work or env.work, state, fraction, at(seconds)
+    )
 
 
 def rows(env: Env) -> list[sqlite3.Row]:
@@ -149,8 +159,8 @@ def test_flush_is_one_transaction(env: Env) -> None:
     r = env.rec()
     r.note(note(env, 0))
     r.note(note(env, 5))
-    r.note(note(env, 0, unit=env.unit2))
-    r.note(note(env, 0, unit=env.unit3, work=env.work2))
+    r.note(note(env, 0, unit=env.unit2, state="read"))
+    r.note(note(env, 0, unit=env.unit3, work=env.work2, state="read"))
     commits: list[str] = []
     wconn = connect(env.db_path)
     wconn.set_trace_callback(lambda sql: commits.append(sql) if sql.startswith("COMMIT") else None)
@@ -163,6 +173,16 @@ def test_flush_is_one_transaction(env: Env) -> None:
     stored = [x for x in rows(env) if x["unit_id"] == env.unit]
     assert len(stored) == 1 and stored[0]["active_s"] == 20 and stored[0]["ended_at"] == at(20)
     assert stored[0]["started_at"] == at(0)
+
+
+def test_flush_skips_an_open_nobody_read(env: Env) -> None:
+    r = env.rec()
+    r.note(note(env, 0))  # a single note: no time spent, not finished
+    r.flush()
+    assert rows(env) == []
+    r.note(note(env, 30))  # the same session now has reading time
+    r.flush()
+    assert len(rows(env)) == 1
 
 
 def test_note_is_constant_time(env: Env) -> None:

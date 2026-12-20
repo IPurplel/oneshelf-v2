@@ -70,17 +70,13 @@ def page(
     conn: Any, profile_id: str, after: tuple[str, str] | None, limit: int, work_id: str | None = None
 ) -> list[HistorySession]:
     """Newest first, keyset on (started_at DESC, id ASC); ``after`` = the last (started_at, id) already served."""
-    where = "profile_id = ?"
-    args: list[Any] = [profile_id]
-    if work_id is not None:
-        where += " AND work_id = ?"
-        args.append(work_id)
-    if after is not None:
-        where += " AND (started_at < ? OR (started_at = ? AND id > ?))"
-        args += [after[0], after[0], after[1]]
+    after_at, after_id = after if after is not None else (None, None)
     rows = conn.execute(
-        f"SELECT {_COLS} FROM reading_history WHERE {where} ORDER BY started_at DESC, id ASC LIMIT ?",  # noqa: S608
-        (*args, limit),
+        f"SELECT {_COLS} FROM reading_history WHERE profile_id = ?"  # noqa: S608
+        " AND (? IS NULL OR work_id = ?)"
+        " AND (? IS NULL OR started_at < ? OR (started_at = ? AND id > ?))"
+        " ORDER BY started_at DESC, id ASC LIMIT ?",
+        (profile_id, work_id, work_id, after_at, after_at, after_at, after_id, limit),
     ).fetchall()
     return [_session(r) for r in rows]
 
