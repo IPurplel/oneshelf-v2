@@ -6,9 +6,11 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Response
 
 from oneshelf.api import schemas
-from oneshelf.api.deps import get_conn, get_fetcher, require_profile
+from oneshelf.api.deps import get_conn, get_corrections, get_fetcher, require_profile
 from oneshelf.db.connection import LazyConnection
 from oneshelf.library.catalog import CatalogService, get_catalog_service
+from oneshelf.organise import corrections_service
+from oneshelf.organise.corrections import CorrectionStore
 from oneshelf.profiles.models import ProfileRow
 from oneshelf.reader.fetcher import ReaderFetcher
 
@@ -35,8 +37,10 @@ def work_detail(
     profile: ProfileRow = Depends(require_profile),
     catalog: CatalogService = Depends(get_catalog_service),
     conn: LazyConnection = Depends(get_conn),
+    corrections: CorrectionStore = Depends(get_corrections),
 ) -> schemas.WorkDetail:
-    return catalog.work_detail(conn, profile.id, work_id)
+    detail = catalog.work_detail(conn, profile.id, work_id)
+    return corrections_service.overlay_work_detail(conn, corrections, profile.id, detail)  # E96 overlay
 
 
 @router.get("/works/{work_id}/languages", response_model=schemas.WorkLanguages)

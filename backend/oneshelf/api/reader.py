@@ -8,9 +8,18 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 
 from oneshelf.api import schemas
-from oneshelf.api.deps import SESSION_COOKIE, get_conn, get_fetcher, get_registry, require_profile
+from oneshelf.api.deps import (
+    SESSION_COOKIE,
+    get_conn,
+    get_corrections,
+    get_fetcher,
+    get_registry,
+    require_profile,
+)
 from oneshelf.core.diskcache import CachedFile
 from oneshelf.db.connection import LazyConnection
+from oneshelf.organise import corrections_service
+from oneshelf.organise.corrections import CorrectionStore
 from oneshelf.profiles.models import ProfileRow
 from oneshelf.reader import service
 from oneshelf.reader.fetcher import PageTiming, ReaderFetcher
@@ -46,9 +55,15 @@ def _preparing(body: schemas.BookPreparing) -> JSONResponse:
 
 @router.get("/reader/units/{unit_id}", response_model=schemas.ReaderContext)
 def reader_context(
-    unit_id: str, conn: Conn, profile: Profile, registry: Registry, fetcher: Fetcher
+    unit_id: str,
+    conn: Conn,
+    profile: Profile,
+    registry: Registry,
+    fetcher: Fetcher,
+    corrections: Annotated[CorrectionStore, Depends(get_corrections)],
 ) -> schemas.ReaderContext:
-    return service.context(conn, registry, fetcher, profile, unit_id)
+    out = service.context(conn, registry, fetcher, profile, unit_id)
+    return corrections_service.overlay_reader_context(conn, corrections, profile.id, out)  # E96 overlay
 
 
 @router.get("/reader/units/{unit_id}/pages", response_model=schemas.PageList)

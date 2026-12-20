@@ -136,7 +136,7 @@ _VIEW_SQL: dict[str, str] = {
 }
 _ORDER: dict[str, str] = {
     "recent": "MAX(e.updated_at, COALESCE(last_read_at, e.updated_at)) DESC, w.id",
-    "title": "w.search_key ASC, w.id",
+    "title": "COALESCE(c.title_key, w.search_key) ASC, w.id",
     "added": "e.added_at DESC, w.id",
 }
 
@@ -157,11 +157,11 @@ def list_shelf(
     args: list[Any] = [profile_id, *rating_args, *visible_args]
     like = _like(q)
     if like:
-        where.append("w.search_key LIKE ? ESCAPE '\\'")
+        where.append("COALESCE(c.title_key, w.search_key) LIKE ? ESCAPE '\\'")
         args.append(like)
     sql = (
         "SELECT e.work_id, e.added_at, e.updated_at, e.is_favorite, e.completed_at,"  # noqa: S608
-        " w.title, w.content_type, w.creator,"
+        " COALESCE(c.title, w.title) AS title, COALESCE(c.content_type, w.content_type) AS content_type, w.creator,"
         f" {_LAST_READ} AS last_read_at,"
         " (SELECT rs.unit_id FROM reading_state rs WHERE rs.profile_id = e.profile_id AND rs.work_id = w.id"
         "  ORDER BY rs.updated_at DESC, rs.unit_id LIMIT 1) AS last_unit_id,"
@@ -174,6 +174,7 @@ def list_shelf(
         " (SELECT t.cover_url FROM tracks t WHERE t.work_id = w.id AND t.cover_url IS NOT NULL"
         "  ORDER BY t.created_at, t.id LIMIT 1) AS cover_url"
         " FROM shelf_entries e JOIN works w ON w.id = e.work_id"
+        " LEFT JOIN work_corrections c ON c.profile_id = e.profile_id AND c.work_id = w.id"  # E96 overlay
         f" WHERE {' AND '.join(where)} ORDER BY {_ORDER[sort]}"
     )
     rows = conn.execute(sql, args).fetchall()
