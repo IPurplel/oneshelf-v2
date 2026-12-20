@@ -289,6 +289,66 @@ STANDARDEBOOKS_CLASSES: dict[str, dict[str, object]] = {
 }
 STANDARDEBOOKS_SEARCH_PER_PAGE = 24
 
+# ---- phase 2b sources (docs/plan/phase-2b.md; ledgers docs/source-ledger/{archive,openiti,aco}.md). Caps. ----
+# Internet Archive: public advancedsearch + metadata + download APIs (robots: only /control/ and /report/
+# disallowed, 2026-12-20). No published numeric limit, so budgets are conservative. Downloads redirect from
+# archive.org/download/ to a data node (ia*.us.archive.org), which has its own robots.txt (checked at runtime).
+ARCHIVE_HOSTS = ("archive.org", "*.us.archive.org")
+ARCHIVE_CLASSES: dict[str, dict[str, object]] = {
+    "api": {
+        "hosts": ("archive.org",),
+        "exclude_prefixes": ("/download/", "/services/img/"),
+        "rate_per_s": 1.0,
+        "burst": 2,
+        "concurrency": 2,
+    },
+    "covers": {
+        "hosts": ("archive.org",),
+        "path_prefix": "/services/img/",
+        "rate_per_s": 2.0,
+        "burst": 4,
+        "concurrency": 2,
+    },
+    "download": {
+        "hosts": ("archive.org",),
+        "path_prefix": "/download/",
+        "rate_per_s": 0.5,
+        "burst": 1,
+        "concurrency": 1,
+    },
+    "files": {"hosts": ("*.us.archive.org",), "rate_per_s": 0.5, "burst": 1, "concurrency": 1},
+}
+ARCHIVE_SEARCH_ROWS = 24
+ARCHIVE_MAX_PAGE = 40
+# Only items whose uploader declared an open licence or the public-domain mark are listed (owner rule: legal
+# sources only). Lending-library collections are always excluded.
+ARCHIVE_LICENSE_PATTERNS = ("creativecommons.org", "publicdomain")
+ARCHIVE_EXCLUDED_COLLECTIONS = ("inlibrary", "printdisabled", "lendinglibrary", "internetarchivebooks")
+ARCHIVE_LANGUAGES = {"ar": "ara", "en": "eng"}  # profile content language -> IA MARC language code
+
+# OpenITI (Open Islamicate Texts Initiative): premodern Arabic texts in OpenITI mARkdown, served from GitHub's
+# raw host (robots.txt answers 404 = allow all, 2026-12-20). The adapter keeps a local search index of the
+# release metadata (like Gutenberg) and turns a text into an EPUB on the server.
+OPENITI_HOSTS = ("raw.githubusercontent.com",)
+OPENITI_CLASSES: dict[str, dict[str, object]] = {
+    "raw": {"rate_per_s": 0.5, "burst": 2, "concurrency": 2},
+}
+OPENITI_CATALOG_MAX_AGE_S = 30 * 86400
+# Pinned release (a git tag on OpenITI/RELEASE, so URLs never move under an existing index). Bump both together
+# when a new release is adopted; record it in docs/source-ledger/openiti.md.
+OPENITI_RELEASE_REF = "v2025.1.9"
+OPENITI_METADATA_FILE = "metadata/OpenITI_metadata_2025-1-9.tsv"
+OPENITI_EPUB_MAX_PARA_CHARS = 20_000  # one paragraph longer than this is split at whitespace (bounded XHTML)
+OPENITI_TEXT_MAX_BYTES = 64 * MiB
+
+# Arabic Collections Online (NYU and partners): public-domain Arabic books, search HTML on aco.dlib.nyu.edu,
+# per-book low-resolution PDF on mc.dlib.nyu.edu, read through the sandboxed PDF worker.
+ACO_HOSTS = ("aco.dlib.nyu.edu", "mc.dlib.nyu.edu")
+ACO_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"hosts": ("aco.dlib.nyu.edu",), "rate_per_s": 0.5, "burst": 2, "concurrency": 2},
+    "files": {"hosts": ("mc.dlib.nyu.edu",), "rate_per_s": 0.2, "burst": 1, "concurrency": 1},
+}
+
 # Source access levels (WEBTOON, Tapas): link = paste a URL and open on the source; catalog = also list the
 # episodes (each opens on the source); read = also show free episodes' images in OneShelf.
 SOURCE_ACCESS_LEVELS = ("link", "catalog", "read")
@@ -301,6 +361,9 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "safahat": {},
     "arxiv": {},
     "standardebooks": {},
+    "archive": {},
+    "openiti": {},
+    "aco": {},
     "webtoon": {"access": "link"},
     "tapas": {"access": "link"},
     "fake": {},
@@ -310,6 +373,9 @@ SOURCE_ORDER = (
     "3asq",
     "noorbook",
     "safahat",
+    "aco",
+    "openiti",
+    "archive",
     "gutenberg",
     "standardebooks",
     "arxiv",
@@ -365,6 +431,9 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "safahat": True,
     "arxiv": True,
     "standardebooks": True,
+    "archive": True,  # open licence or public-domain mark only (ARCHIVE_LICENSE_PATTERNS)
+    "openiti": True,  # CC BY-NC-SA 4.0, household non-commercial use
+    "aco": True,  # public domain
     "local": False,
     "fake": True,
 }

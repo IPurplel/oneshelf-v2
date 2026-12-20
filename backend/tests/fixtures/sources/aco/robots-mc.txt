@@ -1,0 +1,3 @@
+User-agent: *
+# Disable access to Discovery search and filters
+Disallow: /files/nyupress/pdfs/*.pdf 

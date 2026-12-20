@@ -18,6 +18,9 @@ same package. CLAUDE.md "Sources and network" is the rulebook the ledgers record
 | Tapas | `source-ledger/tapas.md` | partial (cloud reading): `/search` and `/mature` disallowed; series info, episode list and episodes allowed; CDN not verified; terms restrict automated readers (O-12) | 2026-12-19 (cloud, WebFetch; exact file pending V-2) |
 | Safahat (صفحات, Hindawi) | `source-ledger/safahat.md` | allowed for search and book pages (cloud reading); `downloads.hindawi.org` not verified (V-3, O-13) | 2026-12-19 (cloud, WebFetch) |
 | arXiv | `source-ledger/arxiv.md` | partial: `arxiv.org` allows `/abs` and `/pdf` (Crawl-delay 15), disallows `/api` and `/search`; `export.arxiv.org` not verified (V-4, O-15) | 2026-09-25 (WebFetch stored copy of arxiv.org) |
+| Internet Archive | `source-ledger/archive.md` | allowed: archive.org disallows only `/control/`, `/report/`; data node `ia800407.us.archive.org` robots 404 (allow) | 2026-12-20 (cloud, curl + Firecrawl) |
+| OpenITI | `source-ledger/openiti.md` | allowed: `raw.githubusercontent.com/robots.txt` answers 404 (allow all) | 2026-12-20 (cloud, curl) |
+| Arabic Collections Online | `source-ledger/aco.md` | allowed: aco.dlib.nyu.edu empty Disallow; mc.dlib.nyu.edu disallows only `/files/nyupress/pdfs/*.pdf` | 2026-12-20 (cloud, Firecrawl) |
 | Standard Ebooks | `source-ledger/standardebooks.md` | allowed for `*` (only `/honeypot` disallowed); OPDS feeds are members-only by policy, not by robots (O-14) | 2026-12-19 (cloud, WebFetch) |
 
 Phase-2 owner decisions (2026-12-19, delegated to the lead, provisional, the owner may change them; ARCHITECTURE

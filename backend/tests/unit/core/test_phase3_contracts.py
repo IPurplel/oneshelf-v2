@@ -45,6 +45,9 @@ def test_phase3_defaults_match_the_plan() -> None:
         "safahat": True,
         "arxiv": True,
         "standardebooks": True,
+        "archive": True,
+        "openiti": True,
+        "aco": True,
         "local": False,
         "fake": True,
     }

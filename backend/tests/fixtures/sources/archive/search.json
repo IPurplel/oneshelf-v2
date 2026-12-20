@@ -1,0 +1,43 @@
+{
+ "responseHeader": {
+  "status": 0,
+  "QTime": 95,
+  "params": {
+   "query": "(text:تداول OR text:تداول OR text__reviews:تداول) AND mediatype:texts AND (licenseurl:*creativecommons.org* OR licenseurl:*publicdomain*) AND NOT collection:(inlibrary OR printdisabled OR lendinglibrary OR internetarchivebooks) AND language:(ara OR eng)",
+   "qin": "(تداول) AND mediatype:texts AND (licenseurl:*creativecommons.org* OR licenseurl:*publicdomain*) AND NOT collection:(inlibrary OR printdisabled OR lendinglibrary OR internetarchivebooks) AND language:(ara OR eng)",
+   "fields": "identifier,title,creator,language,licenseurl,description",
+   "wt": "json",
+   "rows": 3,
+   "start": 0
+  }
+ },
+ "response": {
+  "numFound": 61,
+  "start": 0,
+  "docs": [
+   {
+    "description": "تداول الهارمونيك سكوت كارني الثلاث اجزاء",
+    "identifier": "harmonic-trading",
+    "language": "eng",
+    "licenseurl": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "title": "تداول الهارمونيك سكوت كارني الثلاث اجزاء"
+   },
+   {
+    "creator": "جمال لكبير",
+    "description": "لدليل الشامل للتداول والاستثمار المحترف هو مرجع عربي فريد ومتكامل يهدف إلى إزالة الغموض عن عالم التمويل والتداول، وتقديم محتوى تعليمي دقيق ومنظم لجميع المستويات — من المبتدئين إلى المتداولين الراغبين ",
+    "identifier": "20260710_20260710_2327",
+    "language": "ara",
+    "licenseurl": "https://creativecommons.org/licenses/by-nd/4.0/",
+    "title": "الدليل الشامل للتداول والاستثمار"
+   },
+   {
+    "creator": "م.م نوفل رحمن ملغيط الجبوريّ",
+    "description": "           يعد الاستثمار   غير المباشر في الوقت الحاضر من المسائل المهمة وأحد العناصر الأساسية للاقتصاد الوطني, وإنّ التعامل بالأوراق المالية هو الصورة الأبرز من صور الاستثمار غير المباشر, والتعامل با",
+    "identifier": "hum_925",
+    "language": "ara",
+    "licenseurl": "http://creativecommons.org/publicdomain/mark/1.0/",
+    "title": "أوامر التداول في سوق الأوراق المالية"
+   }
+  ]
+ }
+}
