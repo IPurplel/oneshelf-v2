@@ -56,3 +56,12 @@ Merge U-1…U-10 into the integration branch; run the full frontend gate; take s
 every section), Home, Shelf, Work at 390 × 844 and 1440 × 900 in Arabic/light and English/dark into
 `docs/design-review/ui-refresh/`; an Opus reviewer checks them against DESIGN §2 and §14; one fix round; PR into
 `main` (the owner approves the merge).
+
+## 4. Round 2 — phones and tablets (owner request 2026-12-20, DESIGN §7.1)
+
+| Pkg | Owns | Does |
+|---|---|---|
+| **M-1 Reader touch** | `features/reader/{PagedView,ReaderChrome,ChromeControls,Scrubber,direction}.tsx/ts`, `features/reader/reader.css`, new `features/reader/TapZoneHint.tsx`, `strings/reader.ts` (+ tests) | swipe follow-the-finger + spring back, tap-zone first-run hint (localStorage), 48/56 px chrome targets, 44 px scrubber hit area |
+| **M-2 Shell for tablets and phones** | `app/Shell.tsx` (+test), new `app/useScrollDirection.ts` (+test), `features/shelf/ShelfScreen.tsx` grid, `features/home/*` grid classes only | tablet nav rail 640–1023, phone bottom bar hides on scroll down, grid minmax at tablet widths |
+| **M-3 Touch components** | `components/{Sheet,DialogShell,Dialog,IconButton,Chip,Menu,Segmented,Button}.tsx`, `components/components.css` (+tests), `features/shelf/ItemMenu.tsx` | Sheet grab handle + drag-to-close, coarse-pointer 44 px sizing, always-visible row menus |
+| **M-4 Settings test integration** | `features/settings/SettingsScreen.test.tsx` | fix the 9 integration tests broken by U-2…U-6 markup (open disclosures/menus/sheets first), restore the dropped label-style and member checks against the new rows |

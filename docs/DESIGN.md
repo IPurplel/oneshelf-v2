@@ -458,6 +458,31 @@ inline-start, control at inline-end).
 
 ---
 
+### 7.1 Phones and tablets (owner request 2026-12-20: «تحكمه افضل للجوالات والتابلتات»)
+
+Touch is the main way this app is used (phone in bed, tablet on the sofa), so every control is designed for a
+thumb first [UX-NAV-006, UX-A11Y-006, UX-A11Y-012].
+- **Tablet portrait (640–1023 px) gets a navigation rail**, not the phone's bottom bar: an 80 px column at
+  inline-start with the five destinations as icon + label stacked (labels always visible), the same sliding accent
+  indicator, the profile avatar at the bottom; content gets the full height. Phones (< 640) keep the bottom bar.
+- **The phone bottom bar steps aside while you scroll down** a long list and comes back on any scroll up, on
+  reaching the end, or on focus inside it (MOT pattern #40; transform only; never on screens shorter than two
+  viewports; always visible under reduced motion is NOT required — it moves without animation instead).
+- **Sheets are touch objects**: a visible 36 × 4 px grab handle at the top (in a 44 px tall grab area) and a drag
+  down to close — the sheet follows the finger with `transform`, closes past 30 % of its height or a fast flick,
+  springs back otherwise. The close button stays (UX-A11Y-012: every gesture has a button).
+- **Coarse pointers** (`@media (pointer: coarse)`): every interactive control is ≥ 44 × 44 px (IconButton, Chip,
+  Menu items, Segmented segments, small `sm` buttons become `md`); the '⋯' row menus are always visible (no
+  hover-only affordance); hover-only styling never hides information.
+- **Reader on touch** (§11 still binding): a page follows the finger during a horizontal swipe in paged mode
+  (`transform`, up to the screen width, with resistance at the first/last page) and either completes the turn —
+  the next page then appears instantly, no slide animation of the new page — or springs back when the swipe is
+  short or slow; vertical movement and pinch never start a drag. On the first open of the reader on a touch device
+  a one-time overlay names the three tap zones for *this work's* direction («السابق · القائمة · التالي»), dismissed
+  by any tap and never shown again on that device. Chrome buttons are 48 px on touch and 56 px on tablets; the
+  scrubber has a 44 px tall hit area.
+- Grids breathe at tablet widths: shelf/home covers `minmax(132px, 1fr)` from 640 px.
+
 ## 8. Iconography and numerals
 
 ### 8.1 Icons
