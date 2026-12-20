@@ -19,12 +19,11 @@ from oneshelf.follows import follows_repo, watch_repo
 from oneshelf.follows.checker import FollowChecker
 from oneshelf.follows.types import DueTrack, ReleaseSink
 from oneshelf.library import catalog_trust
+from oneshelf.notifications import service as notification_service
 from oneshelf.settings import defaults
 from oneshelf.sources.base import SourceRegistry
 
 log = logging.getLogger("oneshelf.follows.scheduler")
-
-STOP_JOIN_S = 5.0
 
 
 class FollowScheduler:
@@ -74,7 +73,7 @@ class FollowScheduler:
         self._wake.set()
         t = self._thread
         if t is not None:
-            t.join(STOP_JOIN_S)
+            t.join(defaults.FOLLOW_SCHEDULER_STOP_JOIN_S)
         self._thread = None
 
     def wake(self) -> None:
@@ -179,17 +178,9 @@ class FollowScheduler:
                     conn, removed_before=clock.to_iso(now - timedelta(seconds=defaults.FOLLOW_UNDO_WINDOW_S))
                 )
                 watch_repo.drop_orphans(conn)
-            self._prune_notifications(conn, now)
+            try:
+                notification_service.prune(conn, clock.to_iso(now))
+            except Exception:
+                log.exception("notification prune failed")
         finally:
             conn.close()
-
-    @staticmethod
-    def _prune_notifications(conn: Any, now: Any) -> None:
-        try:
-            from oneshelf.notifications import service
-
-            prune = getattr(service, "prune", None)
-            if prune is not None:  # P4-5; it manages its own transaction
-                prune(conn, clock.to_iso(now))
-        except Exception:
-            log.exception("notification prune failed")

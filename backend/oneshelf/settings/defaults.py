@@ -352,6 +352,8 @@ FOLLOW_MANUAL_CHECK_MIN_S = 600  # E69 "check now" at most once per track per 10
 FOLLOW_UNDO_WINDOW_S = 600  # E64 restores an unfollow this long after E63; the sweep purges it afterwards
 FOLLOW_SWEEP_INTERVAL_S = 3600  # purge expired unfollows, prune notifications, drop orphan watches
 FOLLOW_MAX_PER_PROFILE = 2000
+FOLLOW_REFRESH_RETRY_S = 60  # a user's refresh of the same track is running: look again after this
+FOLLOW_SCHEDULER_STOP_JOIN_S = 5.0  # stop() waits at most this long for the scheduler thread
 # one-shot book sources: a "new chapter" never comes, so their tracks are not followable (O-22)
 FOLLOW_EXCLUDED_SOURCES = ("gutenberg", "standardebooks", "arxiv", "safahat", "noorbook", "local")
 # incremental checks of these sources read only the first chapter-list page (newest first); full checks read all

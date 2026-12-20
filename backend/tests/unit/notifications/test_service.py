@@ -4,7 +4,8 @@ import json
 import sqlite3
 
 from oneshelf.events.types import Event
-from oneshelf.notifications.service import notify_release
+from oneshelf.notifications import notifications_repo
+from oneshelf.notifications.service import fan_out, notify_release, prune
 from tests import factories
 from tests.fakes.follows import RecordingPublisher
 from tests.unit.notifications.conftest import follow, make_scene, release, set_first_seen
@@ -132,3 +133,46 @@ def test_events_published_after_commit(db: sqlite3.Connection) -> None:
 
     notify_release(db, batch, publisher=Probe())
     assert seen == [(False, 1)]
+
+
+def test_fan_out_skips_a_follower_whose_track_source_is_hidden(db: sqlite3.Connection) -> None:
+    hides, plain = factories.make_profile(db), factories.make_profile(db)
+    sc = make_scene(db, n=1, source="mangadex")
+    factories.make_track(db, sc.work_id, source_id="fake")  # the work stays visible through its other track
+    for p in (hides, plain):
+        follow(db, p.id, sc, at=T0)
+    db.execute(
+        "INSERT INTO profile_settings(profile_id, key, value_json, updated_at) VALUES (?,?,?,?)",
+        (hides.id, "hidden_sources", json.dumps({"source_ids": ["mangadex"]}), T1),
+    )
+    set_first_seen(db, sc.unit_ids, T1)
+    batch = release(db, sc, sc.unit_ids, at=T1)
+    out = notify_release(db, batch, publisher=RecordingPublisher())
+    assert [r.profile_id for r in out] == [plain.id]
+    assert rows(db, hides.id) == [] and len(rows(db, plain.id)) == 1
+
+
+def test_fan_out_does_not_commit(db: sqlite3.Connection) -> None:
+    p = factories.make_profile(db)
+    sc = make_scene(db, n=1)
+    follow(db, p.id, sc, at=T0)
+    set_first_seen(db, sc.unit_ids, T1)
+    batch = release(db, sc, sc.unit_ids, at=T1)
+    db.execute("BEGIN IMMEDIATE")
+    out = fan_out(db, batch)
+    assert len(out.notified) == 1 and db.in_transaction  # the caller's transaction owns the commit
+    db.execute("ROLLBACK")
+    assert rows(db, p.id) == []
+
+
+def test_prune_removes_old_notifications_of_every_profile(db: sqlite3.Connection) -> None:
+    a, b = factories.make_profile(db), factories.make_profile(db)
+    sc = make_scene(db, n=1)
+    for p, key, at in ((a, "old", T0), (b, "old", T0), (b, "new", "2026-06-10T10:00:00.000Z")):
+        notifications_repo.insert(
+            db, p.id, id=f"{p.id}-{key}", dedupe_key=key, work_id=sc.work_id, track_id=sc.track_id,
+            batch_id=None, unit_ids=[], unit_count=1, created_at=at,
+        )  # fmt: skip
+    prune(db, "2026-06-15T10:00:00.000Z")
+    assert rows(db, a.id) == []
+    assert [r["dedupe_key"] for r in rows(db, b.id)] == ["new"]

@@ -18,6 +18,7 @@ from oneshelf.db.migrate import migrate
 from oneshelf.follows import follows_repo, watch_repo
 from oneshelf.follows.checker import FollowChecker
 from oneshelf.follows.types import DetectResult, ProfileRelease, ReleaseBatch
+from oneshelf.notifications import service as notify_service
 from oneshelf.settings import defaults
 from oneshelf.sources.base import CatalogResult, Priority, SourceError, Ticket, UnitMeta
 from oneshelf.sources.registry_core import SimpleRegistry
@@ -61,12 +62,16 @@ class StubNotify:
     batches: list[ReleaseBatch] = field(default_factory=list)
     conn_holder: list[sqlite3.Connection] = field(default_factory=list)
 
-    def __call__(self, conn: Any, batch: ReleaseBatch, *, publisher: Any) -> list[ProfileRelease]:
+    def __call__(self, conn: Any, batch: ReleaseBatch) -> notify_service.FanOut:
         self.batches.append(batch)
         rows = follows_repo.active_followers(conn, batch.track_id)
-        return [
-            ProfileRelease(f.profile_id, f.track_id, f.work_id, batch.unit_ids, f.download_new) for f in rows
-        ]
+        return notify_service.FanOut(
+            [
+                ProfileRelease(f.profile_id, f.track_id, f.work_id, batch.unit_ids, f.download_new)
+                for f in rows
+            ],
+            [],
+        )
 
 
 @dataclass
@@ -79,7 +84,7 @@ class Env:
     publisher: RecordingPublisher
     sink: RecordingReleaseSink
     detect: StubDetect
-    notify: StubNotify
+    notify: Any  # StubNotify, or a replacement fan-out callable
     track_id: str
     work_id: str
     profiles: list[str]
@@ -91,7 +96,7 @@ class Env:
             self.registry,
             publisher=self.publisher,
             sink=self.sink,
-            notify=self.notify,
+            fan_out_fn=self.notify,
             detect_fn=self.detect,
             is_refreshing=lambda t: t in self.refreshing,
             rng=random.Random(7),
@@ -344,7 +349,7 @@ def test_refreshing_track_is_rescheduled(env: Env) -> None:
     assert out.result == "skipped"
     assert env.adapter.calls == []  # never runs together with a user's refresh
     wait = (clock.from_iso(env.watch().next_check_at) - env.clock.now()).total_seconds()
-    assert wait == pytest.approx(60)
+    assert wait == pytest.approx(defaults.FOLLOW_REFRESH_RETRY_S)
 
 
 def test_followers_get_follow_and_units_events_on_new_releases(env: Env) -> None:
@@ -366,3 +371,36 @@ def test_detect_failure_rolls_back_the_catalogue_write(env: Env) -> None:
     assert out.result == "error"
     n = env.conn.execute("SELECT COUNT(*) FROM units WHERE track_id = ?", (env.track_id,)).fetchone()[0]
     assert n == 0  # apply_catalog + detect + record_check are one transaction
+
+
+def test_notify_failure_rolls_back_the_batch_and_the_next_check_notifies_once(env: Env) -> None:
+    env.checker().check(env.track_id, full=True)  # baseline
+    env.adapter.grow(KEY, 2)
+    env.clock.advance(60)  # the new units are first seen after the follows
+    calls: list[int] = []
+
+    def flaky(conn: Any, batch: ReleaseBatch) -> notify_service.FanOut:
+        out = notify_service.fan_out(conn, batch)  # really inserts, then fails: e.g. "database is locked"
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("database is locked")
+        return out
+
+    env.notify = flaky
+    first = env.checker().check(env.track_id, full=True)
+    assert first.result == "error"
+    count = "SELECT COUNT(*) FROM {} WHERE track_id = ?"
+    assert env.conn.execute(count.format("notifications"), (env.track_id,)).fetchone()[0] == 0
+    assert env.conn.execute(count.format("release_batches"), (env.track_id,)).fetchone()[0] == 0  # not lost
+    assert [
+        e for pid in env.profiles for e in env.publisher.for_profile(pid) if e.type == "notification"
+    ] == []
+
+    env.clock.advance(7200)
+    second = env.checker().check(env.track_id, full=True)
+    assert second.result == "new"
+    for pid in env.profiles:
+        n = env.conn.execute("SELECT COUNT(*) FROM notifications WHERE profile_id = ?", (pid,)).fetchone()[0]
+        assert n == 1
+        events = [e for e in env.publisher.for_profile(pid) if e.type == "notification"]
+        assert len(events) == 1  # published after the commit, once
