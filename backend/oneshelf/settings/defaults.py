@@ -354,6 +354,8 @@ FOLLOW_SWEEP_INTERVAL_S = 3600  # purge expired unfollows, prune notifications, 
 FOLLOW_MAX_PER_PROFILE = 2000
 # one-shot book sources: a "new chapter" never comes, so their tracks are not followable (O-22)
 FOLLOW_EXCLUDED_SOURCES = ("gutenberg", "standardebooks", "arxiv", "safahat", "noorbook", "local")
+# incremental checks of these sources read only the first chapter-list page (newest first); full checks read all
+FOLLOW_FIRST_PAGE_ONLY_SOURCES = ("3asq",)
 # INV-1 suspicious catalogue (library/catalog_trust.py)
 CATALOG_SUSPICIOUS_MIN_LOST = 5
 CATALOG_SUSPICIOUS_MIN_FRACTION = 0.5

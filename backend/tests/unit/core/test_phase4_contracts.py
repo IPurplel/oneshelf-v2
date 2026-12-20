@@ -51,6 +51,8 @@ def test_follow_defaults_are_consistent() -> None:
     assert defaults.NOTIFICATIONS_PAGE_DEFAULT <= defaults.NOTIFICATIONS_PAGE_MAX
     assert defaults.EVENTS_HEARTBEAT_S < 60
     assert "gutenberg" in defaults.FOLLOW_EXCLUDED_SOURCES and "3asq" not in defaults.FOLLOW_EXCLUDED_SOURCES
+    # ROADMAP phase 4: an incremental 3asq check reads only the first (newest-first) chapter-list page
+    assert defaults.FOLLOW_FIRST_PAGE_ONLY_SOURCES == ("3asq",)
 
 
 # ---- schemas (§4.3) ---------------------------------------------------------------------------------
