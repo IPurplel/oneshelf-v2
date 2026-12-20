@@ -140,3 +140,36 @@ def test_incremental_refresh_stops_early_and_keeps_complete_flag(
     t = catalog_read.get_track(conn, setup)
     assert t is not None and t.catalog_complete
     conn.close()
+
+
+def test_first_listing_failure_is_an_error_not_an_empty_success(
+    pclient: TestClient, fake: FakeAdapter, setup: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Symptom '0 chapters, updated now': a failed first fetch must surface as problem JSON, never as an empty list.
+
+    The refresh worker wakes the request (``first``) a moment before it sets ``done``; the request used to look at
+    ``done`` and so could return an empty success while the error was already recorded. ``done`` is delayed here
+    to make that window wide.
+    """
+    import threading
+
+    from oneshelf.library import catalog as catalog_mod
+    from oneshelf.sources.base import SourceError
+
+    class SlowDone(threading.Event):
+        def set(self) -> None:
+            time.sleep(0.3)
+            super().set()
+
+    real = catalog_mod._Refresh
+
+    def slow_refresh() -> Any:
+        rf = real()
+        rf.done = SlowDone()
+        return rf
+
+    monkeypatch.setattr(catalog_mod, "_Refresh", slow_refresh)
+    fake.fail_next("list_units", SourceError("unavailable", "site unreachable"))
+    r = pclient.post(f"/api/tracks/{setup}/refresh")
+    assert r.status_code >= 500, r.json()
+    assert r.json()["code"] == "SOURCE_UNAVAILABLE"

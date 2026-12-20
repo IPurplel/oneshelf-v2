@@ -459,7 +459,9 @@ class CatalogService:
                 )
                 if wait_for is not None:
                     wait_for.wait(_FIRST_BATCH_WAIT_S)
-                if rf.done.is_set() and rf.error is not None:
+                # ``first`` is set a moment before ``done`` (and also on failure), so test the error itself, not
+                # ``done``: otherwise a failed first fetch is served as an empty, error-free list.
+                if rf.error is not None:
                     error = rf.error
         elif adapter is not None:
             with self._lock:
