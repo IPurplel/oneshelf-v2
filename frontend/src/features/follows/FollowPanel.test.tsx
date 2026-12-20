@@ -2,10 +2,10 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { FollowItem, TrackFollow, UnitList } from '../../api/types';
 import { ToastProvider } from '../../app/toast';
-import { mockApi, renderWithProviders } from '../../test';
+import { mockApi, problem, renderWithProviders } from '../../test';
 import { axeViolations } from '../../test/axe';
 import { sources } from '../shelf/testdata';
-import { FollowPanel } from './FollowPanel';
+import { FollowPanel, NewChapters } from './FollowPanel';
 
 const item = (over: Partial<FollowItem> = {}): FollowItem => ({
   track_id: 't1',
@@ -48,6 +48,7 @@ const mount = (language: 'ar' | 'en' = 'en') =>
   renderWithProviders(
     <ToastProvider>
       <FollowPanel workId="w1" />
+      <NewChapters workId="w1" />
     </ToastProvider>,
     { language },
   );
@@ -214,6 +215,60 @@ describe('FollowPanel', () => {
       mount();
       const link = await screen.findByRole('link', { name: /12/ });
       expect(link).toHaveAttribute('href', '/read/u1');
+    } finally {
+      restore();
+    }
+  });
+
+  it('a failed undo says so inline', async () => {
+    const { calls, restore } = mockApi([
+      sourcesRoute,
+      follows([track({ following: item() })]),
+      {
+        method: 'DELETE',
+        path: '/api/follows/t1',
+        body: { track_id: 't1', undo_until: '2026-12-20T00:00:30Z' },
+      },
+      { method: 'POST', path: '/api/follows/t1/restore', status: 404, body: problem('NOT_FOUND', 404) },
+    ]);
+    try {
+      mount();
+      await userEvent.click(await screen.findByRole('button', { name: /Following/ }));
+      await userEvent.click(screen.getByRole('menuitem', { name: /Unfollow/ }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+      await waitFor(() => expect(calls.some((c) => c.path === '/api/follows/t1/restore')).toBe(true));
+      expect(await screen.findByRole('alert')).toHaveTextContent(/find|found/i);
+    } finally {
+      restore();
+    }
+  });
+
+  it('a failed notification toggle shows an inline error', async () => {
+    const { restore } = mockApi([
+      sourcesRoute,
+      follows([track({ following: item() })]),
+      { method: 'PUT', path: '/api/follows/t1', status: 404, body: problem('NOT_FOUND', 404) },
+    ]);
+    try {
+      mount();
+      await userEvent.click(await screen.findByRole('button', { name: /Following/ }));
+      await userEvent.click(screen.getByRole('menuitemcheckbox', { name: /notifications/i }));
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+    } finally {
+      restore();
+    }
+  });
+
+  it('the menu is a real menu: arrows move between items and Tab closes it', async () => {
+    const { restore } = mockApi([sourcesRoute, follows([track({ following: item() })])]);
+    try {
+      mount();
+      await userEvent.click(await screen.findByRole('button', { name: /Following/ }));
+      expect(screen.getByRole('menuitemcheckbox', { name: /notifications/i })).toHaveFocus();
+      await userEvent.keyboard('{ArrowDown}');
+      expect(screen.getByRole('menuitem', { name: /Unfollow/ })).toHaveFocus();
+      await userEvent.tab();
+      expect(screen.queryByRole('menu')).toBeNull();
     } finally {
       restore();
     }

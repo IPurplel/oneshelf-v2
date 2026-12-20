@@ -1,12 +1,11 @@
-import { Check } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import type { TrackFollow } from '../../api/types';
 import { useToast } from '../../app/toast';
 import { Button } from '../../components/Button';
 import { ErrorState } from '../../components/ErrorState';
+import { Menu, type MenuItem } from '../../components/Menu';
 import { useT } from '../../i18n';
-import { cx } from '../../lib/cx';
 import { unitLabel } from '../reader/unitLabel';
 import { useSources } from '../search/hooks';
 import { useUnits } from '../work/hooks';
@@ -15,7 +14,7 @@ import { useNewUnits } from './useFollowSummary';
 
 /** Follow buttons per followable track and the list of new chapters (phase 4, P4-10). Nothing renders without a followable track (O-22). */
 export function FollowPanel({ workId }: { workId: string }) {
-  const { t, tn } = useT();
+  const { t } = useT();
   const follows = useWorkFollows(workId);
   const sources = useSources();
   const unread = useNewUnits(workId);
@@ -32,7 +31,6 @@ export function FollowPanel({ workId }: { workId: string }) {
 
   const tracks = (follows.data?.tracks ?? []).filter((x) => x.followable);
   if (tracks.length === 0) return null;
-  const newTotal = tracks.reduce((n, x) => n + x.new_unit_ids.length, 0);
   const sourceName = (id: string) => sources.data?.items.find((s) => s.id === id)?.name ?? id;
 
   return (
@@ -40,7 +38,6 @@ export function FollowPanel({ workId }: { workId: string }) {
       <h2 id={`follow-${workId}`} className="sr-only">
         {t('follows.panel.title')}
       </h2>
-      {newTotal > 0 ? <p className="text-body font-medium">{tn('follows.badge.new', newTotal)}</p> : null}
       <ul className="flex flex-col gap-3">
         {tracks.map((x) => (
           <TrackRow key={x.track_id} track={x} sourceName={sourceName(x.source_id)} />
@@ -67,7 +64,6 @@ function TrackRow({ track, sourceName }: { track: TrackFollow; sourceName: strin
         </p>
         <FollowControl track={track} label={`${sourceName} · ${language}`} t={t} />
       </div>
-      {track.new_unit_ids.length > 0 ? <NewUnits track={track} /> : null}
     </li>
   );
 }
@@ -84,29 +80,20 @@ function FollowControl({
   const toast = useToast();
   const actions = useFollowActions(track.track_id);
   const following = track.following;
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
+  // S-18: a failed write, unfollow or Undo is said inline under the control, never only silently.
+  const failed = actions.write.error ?? actions.remove.error ?? actions.restore.error;
+  const clearErrors = () => {
+    actions.write.reset();
+    actions.remove.reset();
+    actions.restore.reset();
+  };
+  const toggle = (patch: { notify?: boolean; download_new?: boolean }) => {
+    if (!following) return;
+    clearErrors();
+    actions.write.mutate({ notify: following.notify, download_new: following.download_new, ...patch });
+  };
 
-  useEffect(() => {
-    if (!open) return;
-    root.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus();
-    const onDown = (event: MouseEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false);
-        trigger.current?.focus();
-      }
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
+  const error = failed ? <ErrorState error={failed} /> : null;
 
   if (!following) {
     return (
@@ -114,84 +101,91 @@ function FollowControl({
         <Button
           variant="secondary"
           aria-label={`${t('follows.action.follow')} · ${label}`}
-          loading={actions.write.isPending}
-          onClick={() =>
+          loading={actions.write.isPending || actions.restore.isPending}
+          onClick={() => {
+            clearErrors();
             actions.write.mutate(
               { notify: true, download_new: false },
               { onSuccess: () => toast.confirm(t('follows.toast.followed')) },
-            )
-          }
+            );
+          }}
         >
           {t('follows.action.follow')}
         </Button>
-        {actions.write.isError ? <ErrorState error={actions.write.error} /> : null}
+        {error}
       </div>
     );
   }
 
-  const rowClass = (danger?: boolean) =>
-    cx(
-      'flex min-h-11 w-full items-center justify-between gap-3 rounded-control px-3 text-start text-body hover:bg-surface-sunk',
-      danger ? 'text-danger' : 'text-text',
-    );
-  const check = (text: string, checked: boolean, onSelect: () => void) => (
-    <button
-      type="button"
-      role="menuitemcheckbox"
-      aria-checked={checked}
-      onClick={onSelect}
-      className={rowClass()}
-    >
-      {text}
-      {checked ? <Check aria-hidden="true" size={20} strokeWidth={1.75} /> : null}
-    </button>
-  );
+  const items: MenuItem[] = [
+    {
+      key: 'notify',
+      label: t('follows.menu.notify'),
+      checked: following.notify,
+      onSelect: () => toggle({ notify: !following.notify }),
+    },
+    ...(following.download_allowed
+      ? [
+          {
+            key: 'download',
+            label: t('follows.menu.download'),
+            checked: following.download_new,
+            onSelect: () => toggle({ download_new: !following.download_new }),
+          },
+        ]
+      : []),
+    {
+      key: 'unfollow',
+      label: t('follows.menu.unfollow'),
+      danger: true,
+      onSelect: () => {
+        clearErrors();
+        actions.remove.mutate(undefined, {
+          onSuccess: () =>
+            toast.confirm(t('follows.toast.unfollowed'), {
+              action: { label: t('follows.toast.undo'), onClick: () => actions.restore.mutate() },
+            }),
+        });
+      },
+    },
+  ];
 
   return (
-    <div ref={root} className="relative">
-      <Button
-        ref={trigger}
-        variant="secondary"
-        aria-label={`${t('follows.action.following')} · ${label}`}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        {t('follows.action.following')}
-      </Button>
-      {open ? (
-        <div
-          role="menu"
-          aria-label={t('follows.menu.label')}
-          className="absolute end-0 top-full z-(--layer-overlay) mt-1 w-64 rounded-control border border-border bg-surface p-1 shadow-overlay"
-        >
-          {check(t('follows.menu.notify'), following.notify, () =>
-            actions.write.mutate({ notify: !following.notify, download_new: following.download_new }),
-          )}
-          {following.download_allowed
-            ? check(t('follows.menu.download'), following.download_new, () =>
-                actions.write.mutate({ notify: following.notify, download_new: !following.download_new }),
-              )
-            : null}
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              actions.remove.mutate(undefined, {
-                onSuccess: () =>
-                  toast.confirm(t('follows.toast.unfollowed'), {
-                    action: { label: t('follows.toast.undo'), onClick: () => actions.restore.mutate() },
-                  }),
-              });
-            }}
-            className={rowClass(true)}
-          >
-            {t('follows.menu.unfollow')}
-          </button>
-        </div>
-      ) : null}
+    <div className="flex flex-col items-end gap-1">
+      <Menu
+        label={t('follows.menu.label')}
+        items={items}
+        widthClass="w-64"
+        trigger={(props) => (
+          <Button variant="secondary" aria-label={`${t('follows.action.following')} · ${label}`} {...props}>
+            {t('follows.action.following')}
+          </Button>
+        )}
+      />
+      {error}
     </div>
+  );
+}
+
+/**
+ * The new-chapter links (DESIGN §7: above the chapter list, so on desktop in the main column, not the sticky
+ * aside). Renders nothing without new chapters.
+ */
+export function NewChapters({ workId }: { workId: string }) {
+  const { tn } = useT();
+  const follows = useWorkFollows(workId);
+  const tracks = (follows.data?.tracks ?? []).filter((x) => x.followable && x.new_unit_ids.length > 0);
+  if (tracks.length === 0) return null;
+  const total = tracks.reduce((n, x) => n + x.new_unit_ids.length, 0);
+  return (
+    <section aria-labelledby={`new-${workId}`} className="flex flex-col gap-2">
+      <h2 id={`new-${workId}`} className="text-body font-medium">
+        {tn('follows.badge.new', total)}
+      </h2>
+      {tracks.map((x) => (
+        <NewUnits key={x.track_id} track={x} />
+      ))}
+    </section>
   );
 }
 
