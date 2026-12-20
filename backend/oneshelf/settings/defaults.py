@@ -349,10 +349,15 @@ ACO_CLASSES: dict[str, dict[str, object]] = {
 
 # ---- phase 2c sources (docs/plan/phase-2c.md). Each block is owned by its package (P2c-1/2/3). Caps. ----
 # >>> P2c-1 peppercarrot
-PEPPERCARROT_HOSTS = ("www.peppercarrot.com",)
+PEPPERCARROT_HOSTS = ("www.peppercarrot.com",)  # pages, listing and images all live on this one host
+# No published rate limit and no robots Crawl-delay (ledger peppercarrot.md); budgets are our own modest choice.
 PEPPERCARROT_CLASSES: dict[str, dict[str, object]] = {
-    "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 2},
+    "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 2, "exclude_prefixes": ("/0_sources/",)},
+    "images": {"rate_per_s": 1.0, "burst": 3, "concurrency": 2, "path_prefix": "/0_sources/"},
 }
+# Translation tracks offered (site language codes; the low-res file names are prefixed with the same code).
+PEPPERCARROT_LANGS = ("ar", "en")
+# <<< P2c-1 peppercarrot
 # <<< P2c-1 peppercarrot
 # >>> P2c-2 aldiwan
 ALDIWAN_HOSTS = ("www.aldiwan.net",)
