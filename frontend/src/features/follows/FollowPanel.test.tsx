@@ -1,5 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useParams } from 'react-router';
 import type { FollowItem, TrackFollow, UnitList } from '../../api/types';
 import { ToastProvider } from '../../app/toast';
 import { mockApi, problem, renderWithProviders } from '../../test';
@@ -52,6 +53,12 @@ const mount = (language: 'ar' | 'en' = 'en') =>
     </ToastProvider>,
     { language },
   );
+
+/** The panel under a `/works/:id` route: navigating between works keeps the same component mounted. */
+function ByRoute() {
+  const { id = '' } = useParams();
+  return <FollowPanel workId={id} />;
+}
 
 describe('FollowPanel', () => {
   it('follow PUTs notify true and download_new false', async () => {
@@ -178,6 +185,45 @@ describe('FollowPanel', () => {
       await screen.findByText('2 new chapters');
       await waitFor(() => expect(calls.filter((c) => c.path === '/api/notifications/read')).toHaveLength(1));
       expect(calls.find((c) => c.path === '/api/notifications/read')?.body).toEqual({ work_id: 'w1' });
+    } finally {
+      restore();
+    }
+  });
+
+  it('marks the next work read too when the panel stays mounted across a work-to-work navigation', async () => {
+    const tracksOf = (w: string) => ({
+      method: 'GET' as const,
+      path: `/api/works/${w}/follows`,
+      body: { work_id: w, tracks: [track({ track_id: `t-${w}`, following: item({ track_id: `t-${w}` }) })] },
+    });
+    const { calls, restore } = mockApi([
+      sourcesRoute,
+      tracksOf('w1'),
+      tracksOf('w2'),
+      {
+        method: 'GET',
+        path: '/api/follows/summary',
+        body: {
+          unread: 2,
+          works: [
+            { work_id: 'w1', new_units: 1 },
+            { work_id: 'w2', new_units: 1 },
+          ],
+        },
+      },
+      { method: 'POST', path: '/api/notifications/read', body: { unread: 1 } },
+    ]);
+    try {
+      const { router } = renderWithProviders(
+        <ToastProvider>
+          <ByRoute />
+        </ToastProvider>,
+        { route: '/works/w1', path: '/works/:id' },
+      );
+      const reads = () => calls.filter((c) => c.path === '/api/notifications/read').map((c) => c.body);
+      await waitFor(() => expect(reads()).toEqual([{ work_id: 'w1' }]));
+      await act(() => router.navigate('/works/w2'));
+      await waitFor(() => expect(reads()).toEqual([{ work_id: 'w1' }, { work_id: 'w2' }]));
     } finally {
       restore();
     }

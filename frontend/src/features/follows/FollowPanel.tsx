@@ -19,15 +19,16 @@ export function FollowPanel({ workId }: { workId: string }) {
   const sources = useSources();
   const unread = useNewUnits(workId);
   const markRead = useMarkWorkNotificationsRead(workId);
-  const marked = useRef(false);
+  // the work last marked: a work-to-work navigation can keep this component mounted (frontend review LATER 3)
+  const marked = useRef<string | null>(null);
 
   // O-26: the work page itself marks the work's notifications read, once per visit.
   useEffect(() => {
-    if (unread > 0 && !marked.current) {
-      marked.current = true;
+    if (unread > 0 && marked.current !== workId) {
+      marked.current = workId;
       markRead.mutate();
     }
-  }, [unread, markRead]);
+  }, [unread, markRead, workId]);
 
   const tracks = (follows.data?.tracks ?? []).filter((x) => x.followable);
   if (tracks.length === 0) return null;
