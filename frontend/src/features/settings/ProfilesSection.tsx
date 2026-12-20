@@ -4,12 +4,15 @@ import { Avatar } from '../../components/Avatar';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { ErrorState } from '../../components/ErrorState';
+import { Sheet } from '../../components/Sheet';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
+import { ItemMenu } from '../shelf/ItemMenu';
 import { ContentFilterEditor } from './ContentFilterEditor';
 import { HiddenSourcesEditor } from './HiddenSourcesEditor';
 import { useCreateProfile, useDeleteProfile, useEditProfile, useProfilesList } from './hooks';
 import { ProfileForm } from './ProfileForm';
+import { SettingGroup } from './SettingRow';
 
 /** Owner-only: list, add, edit, delete, and the per-profile content filter (the owner's own row included). */
 export function ProfilesSection() {
@@ -31,66 +34,55 @@ export function ProfilesSection() {
       ) : list.isError ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : (
-        <ul className="m-0 list-none border-t border-border p-0">
-          {list.data.items.map((p) => (
-            <li
-              key={p.id}
-              className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border py-3"
-            >
-              <Avatar profile={p} size="sm" />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-body font-medium">
-                  <bdi>{p.name}</bdi>
+        <SettingGroup>
+          <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
+            {list.data.items.map((p) => (
+              <li key={p.id} className="flex min-h-14 items-center gap-4 py-2">
+                <Avatar profile={p} size="sm" />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-body font-medium">
+                    <bdi>{p.name}</bdi>
+                  </span>
+                  {p.is_owner ? (
+                    <span className="text-small text-text-muted">{t('settingsHousehold.owner.line')}</span>
+                  ) : null}
                 </span>
-                {p.is_owner ? (
-                  <span className="text-caption text-text-muted">{t('settings.profiles.owner')}</span>
-                ) : null}
-              </span>
-              <span className="flex flex-wrap gap-1">
-                <Button
-                  variant="quiet"
-                  size="sm"
-                  aria-label={`${t('settings.profiles.filter')}: ${p.name}`}
-                  onClick={() => setFiltering(p)}
-                >
-                  {t('settings.profiles.filter')}
-                </Button>
-                <Button
-                  variant="quiet"
-                  size="sm"
-                  aria-label={`${t('settings.profiles.sources')}: ${p.name}`}
-                  onClick={() => setHiding(p)}
-                >
-                  {t('settings.profiles.sources')}
-                </Button>
-                <Button
-                  variant="quiet"
-                  size="sm"
-                  aria-label={`${t('settings.profiles.edit')} ${p.name}`}
-                  onClick={() => setEditing(p)}
-                >
-                  {t('settings.profiles.edit')}
-                </Button>
-                {p.is_owner ? null : (
-                  <Button
-                    variant="quiet"
-                    size="sm"
-                    aria-label={`${t('settings.profiles.delete')} ${p.name}`}
-                    onClick={() => setDeleting(p)}
-                  >
-                    {t('settings.profiles.delete')}
-                  </Button>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
+                <ItemMenu
+                  label={t('settingsHousehold.menu.label', { name: p.name })}
+                  actions={[
+                    { key: 'edit', label: t('settingsHousehold.menu.edit'), onSelect: () => setEditing(p) },
+                    {
+                      key: 'filter',
+                      label: t('settingsHousehold.menu.filter'),
+                      onSelect: () => setFiltering(p),
+                    },
+                    {
+                      key: 'sources',
+                      label: t('settingsHousehold.menu.sources'),
+                      onSelect: () => setHiding(p),
+                    },
+                    ...(p.is_owner
+                      ? []
+                      : [
+                          {
+                            key: 'delete',
+                            label: t('settingsHousehold.menu.delete'),
+                            danger: true,
+                            onSelect: () => setDeleting(p),
+                          },
+                        ]),
+                  ]}
+                />
+              </li>
+            ))}
+          </ul>
+        </SettingGroup>
       )}
       <Button variant="secondary" className="w-fit" onClick={() => setAdding(true)}>
-        {t('settings.profiles.add')}
+        {t('settingsHousehold.new')}
       </Button>
 
-      <Dialog open={adding} onClose={() => setAdding(false)} title={t('settings.profiles.add.title')}>
+      <Sheet open={adding} onClose={() => setAdding(false)} title={t('settings.profiles.add.title')}>
         {adding ? (
           <ProfileForm
             submitLabel={t('settings.profiles.create')}
@@ -101,9 +93,9 @@ export function ProfilesSection() {
             onSubmit={(values) => create.mutate(values, { onSuccess: () => setAdding(false) })}
           />
         ) : null}
-      </Dialog>
+      </Sheet>
 
-      <Dialog
+      <Sheet
         open={editing !== null}
         onClose={() => setEditing(null)}
         title={t('settings.profiles.edit.title', { name: editing?.name ?? '' })}
@@ -121,7 +113,7 @@ export function ProfilesSection() {
             }
           />
         ) : null}
-      </Dialog>
+      </Sheet>
 
       <Dialog
         open={deleting !== null}

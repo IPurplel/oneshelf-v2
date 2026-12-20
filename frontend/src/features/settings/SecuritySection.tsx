@@ -1,6 +1,11 @@
 import { ChangePinSection } from './ChangePinSection';
+import { SettingGroup } from './SettingRow';
 
-/** Settings › Security (owner). Package U-4 owns this file. */
+/** Settings › Security (owner): the owner PIN row. */
 export function SecuritySection() {
-  return <ChangePinSection />;
+  return (
+    <SettingGroup>
+      <ChangePinSection />
+    </SettingGroup>
+  );
 }
