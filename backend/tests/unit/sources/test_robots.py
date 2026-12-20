@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 import httpx
 import pytest
 
+from oneshelf.settings import defaults
 from oneshelf.sources.base import Priority, SourceError, Ticket
 from tests.unit.sources._http_helpers import FIXTURES, Rig, robots_ok, routes
 
@@ -44,7 +46,7 @@ def test_missing_robots_allows_all(tmp_path: Path, status: int) -> None:
     assert allowed(rig(tmp_path, httpx.Response(status)), "https://api.mangadex.org/anything")
 
 
-@pytest.mark.parametrize("status", [401, 403, 429, 418, 500, 503])
+@pytest.mark.parametrize("status", [401, 403, 429, 418])
 def test_unreadable_robots_disallows_all(tmp_path: Path, status: int) -> None:
     assert not allowed(rig(tmp_path, httpx.Response(status)), "https://api.mangadex.org/anything")
 
@@ -55,7 +57,30 @@ def test_html_challenge_body_disallows(tmp_path: Path) -> None:
     assert not allowed(r, "https://api.mangadex.org/manga")
 
 
-def test_5xx_retried_only_after_failure_window(tmp_path: Path) -> None:
+def code_of(r: Rig, url: str) -> str | None:
+    try:
+        r.robots.check(httpx.URL(url), T)
+    except SourceError as e:
+        return e.code
+    return None
+
+
+@pytest.mark.parametrize("status", [500, 503])
+def test_5xx_robots_is_unavailable_not_disallowed(tmp_path: Path, status: int) -> None:
+    # The site did not say "no": we could not read its rules. Still no fetch, but an honest error code.
+    r = rig(tmp_path, httpx.Response(status))
+    assert code_of(r, "https://api.mangadex.org/anything") == "unavailable"
+
+
+def test_network_failure_is_unavailable_not_disallowed(tmp_path: Path) -> None:
+    def handler(req: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("no route", request=req)
+
+    r = Rig(tmp_path, handler)
+    assert code_of(r, "https://api.mangadex.org/x") == "unavailable"
+
+
+def test_unreachable_robots_retried_after_short_window(tmp_path: Path) -> None:
     state = {"status": 500}
 
     def handler(req: httpx.Request) -> httpx.Response:
@@ -66,14 +91,29 @@ def test_5xx_retried_only_after_failure_window(tmp_path: Path) -> None:
         return httpx.Response(200)
 
     r = Rig(tmp_path, handler)
-    assert not allowed(r, "https://api.mangadex.org/x")
+    assert code_of(r, "https://api.mangadex.org/x") == "unavailable"
     state["status"] = 200
     r.clock.t += 60
-    assert not allowed(r, "https://api.mangadex.org/x")  # still inside ROBOTS_FAILURE_RETRY_S
+    assert code_of(r, "https://api.mangadex.org/x") == "unavailable"  # inside ROBOTS_UNREACHABLE_RETRY_S
     assert len(r.requests) == 1
-    r.clock.t += 3600
+    r.clock.t += defaults.ROBOTS_UNREACHABLE_RETRY_S
     assert allowed(r, "https://api.mangadex.org/x")
     assert len(r.requests) == 2
+
+
+def test_403_still_waits_the_full_failure_window(tmp_path: Path) -> None:
+    r = rig(tmp_path, httpx.Response(403))
+    assert code_of(r, "https://api.mangadex.org/x") == "robots_disallowed"
+    r.clock.t += defaults.ROBOTS_UNREACHABLE_RETRY_S + 1
+    assert code_of(r, "https://api.mangadex.org/x") == "robots_disallowed"
+    assert len(r.requests) == 1
+
+
+def test_robots_failure_reason_is_logged(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.WARNING, logger="oneshelf.sources.robots")
+    r = rig(tmp_path, httpx.Response(403))
+    code_of(r, "https://api.mangadex.org/x")
+    assert any("api.mangadex.org" in m and "403" in m for m in caplog.messages)
 
 
 def test_cache_ttl(tmp_path: Path) -> None:

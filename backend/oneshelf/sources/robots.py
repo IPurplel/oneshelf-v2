@@ -1,7 +1,9 @@
 """RobotsGate (ARCHITECTURE 7.2 step 2): robots.txt per origin, RFC 9309 via protego, stricter on purpose.
 
 2xx text/plain -> parsed. 404/410 -> allow all. 401/403/429, a non-text body (bot-challenge HTML), other
-4xx, 5xx, network failure -> disallow all until ``ROBOTS_FAILURE_RETRY_S`` later. The check is by path and
+4xx -> disallow all (``robots_disallowed``) until ``ROBOTS_FAILURE_RETRY_S`` later. 5xx, network or DNS failure
+-> nothing is fetched either, but the error is ``unavailable`` (the site said nothing; we could not read it) and
+the file is tried again after ``ROBOTS_UNREACHABLE_RETRY_S``. Every failure is logged with its reason. The check is by path and
 applies to every method (a POST is no way around robots). robots.txt redirects (RFC 9309 2.3.1.2): up to
 ``HTTP_MAX_REDIRECTS`` hops, each through the egress policy; a hop to another origin makes the original origin
 disallow-all (the target's file serves the target origin only); more hops -> disallow-all. ``Crawl-delay`` -> ``governor.clamp_rate``.
@@ -9,6 +11,7 @@ disallow-all (the target's file serves the target origin only); more hops -> dis
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from collections.abc import Callable
@@ -26,6 +29,8 @@ if TYPE_CHECKING:
     from oneshelf.sources.http import ClientPool
     from oneshelf.sources.policy import EgressPolicy
 
+log = logging.getLogger(__name__)
+
 _MAX_ROBOTS_BYTES = 512 * 1024
 _REDIRECTS = frozenset({301, 302, 303, 307, 308})
 
@@ -34,6 +39,8 @@ _REDIRECTS = frozenset({301, 302, 303, 307, 308})
 class _Entry:
     rules: Any | None  # Protego, or None = disallow all
     expires: float
+    code: str = "robots_disallowed"  # the SourceError code while rules is None
+    reason: str = ""
 
 
 class RobotsGate:
@@ -71,33 +78,42 @@ class RobotsGate:
                     entry = self._load(origin, url, ticket)
                     self._entries[origin] = entry
         if entry.rules is None:
-            raise SourceError("robots_disallowed", "robots.txt unavailable or unreadable")
+            if entry.code == "unavailable":
+                raise SourceError("unavailable", f"robots.txt unreachable: {entry.reason}")
+            raise SourceError("robots_disallowed", f"robots.txt unreadable: {entry.reason}")
         target = url.raw_path.decode()
         if not entry.rules.can_fetch(f"{origin}{target}", self._ua):
             raise SourceError("robots_disallowed", f"robots.txt disallows {url.path}")
 
     # ---- fetching --------------------------------------------------------------------------
-    def _fail(self) -> _Entry:
-        return _Entry(None, self._clock() + defaults.ROBOTS_FAILURE_RETRY_S)
+    def _fail(self, origin: str, reason: str) -> _Entry:
+        log.warning("robots.txt for %s refused or unreadable (%s); treated as disallow-all", origin, reason)
+        return _Entry(None, self._clock() + defaults.ROBOTS_FAILURE_RETRY_S, "robots_disallowed", reason)
+
+    def _unreachable(self, origin: str, reason: str) -> _Entry:
+        log.warning("robots.txt for %s could not be fetched (%s); source unavailable for now", origin, reason)
+        return _Entry(None, self._clock() + defaults.ROBOTS_UNREACHABLE_RETRY_S, "unavailable", reason)
 
     def _load(self, origin: str, url: httpx.URL, ticket: Ticket) -> _Entry:
         try:
             resp, final = self._fetch(httpx.URL(f"{origin}/robots.txt"), ticket)
-        except SourceError:
-            return self._fail()
-        except httpx.HTTPError:
-            return self._fail()
-        if resp is None:  # too many redirects
-            return self._fail()
+        except SourceError as e:
+            if e.code == "forbidden_host":  # egress policy: an off-allowlist redirect or a non-public address
+                return self._fail(origin, f"{e.code}: {e.detail}")
+            return self._unreachable(origin, f"{e.code}: {e.detail}")
+        except httpx.HTTPError as e:
+            return self._unreachable(origin, f"{type(e).__name__}: {e}")
+        if resp is None:
+            return self._fail(origin, "too many redirects")
         final_origin = f"{final.scheme}://{final.netloc.decode()}"
-        entry = self._interpret(resp, url.host if final_origin == origin else final.host)
+        entry = self._interpret(resp, origin, url.host if final_origin == origin else final.host)
         if final_origin == origin:
             return entry
         # RFC 9309 2.3.1.2, stricter reading: the file of another origin is not this origin's file. It is kept
         # for the origin it came from; the original origin is disallow-all.
         if entry.rules is not None:
             self._entries.setdefault(final_origin, entry)
-        return self._fail()
+        return self._fail(origin, f"redirected to another origin {final_origin}")
 
     def _fetch(self, robots_url: httpx.URL, ticket: Ticket) -> tuple[httpx.Response | None, httpx.URL]:
         """GET robots.txt following up to HTTP_MAX_REDIRECTS hops; every hop passes the egress policy."""
@@ -118,16 +134,18 @@ class RobotsGate:
             return resp, robots_url
         return None, robots_url
 
-    def _interpret(self, resp: httpx.Response, host: str) -> _Entry:
+    def _interpret(self, resp: httpx.Response, origin: str, host: str) -> _Entry:
         status = resp.status_code
         if status in (404, 410):
             self._apply_delay(host, None)
             return _Entry(Protego.parse(""), self._clock() + self._ttl)
+        if status >= 500:
+            return self._unreachable(origin, f"HTTP {status}")
         if not 200 <= status < 300:
-            return self._fail()
+            return self._fail(origin, f"HTTP {status}")
         media = resp.headers.get("content-type", "").split(";")[0].strip().lower()
         if media != "text/plain":
-            return self._fail()
+            return self._fail(origin, f"HTTP {status}, content-type {media or 'missing'}")
         rules = Protego.parse(resp.text)
         self._apply_delay(host, rules.crawl_delay(self._ua))
         return _Entry(rules, self._clock() + self._ttl)
