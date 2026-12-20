@@ -109,6 +109,28 @@ def test_follow_while_refreshing_leaves_baseline_null(
     assert watch is not None and watch.baseline_at is None
 
 
+def test_follow_with_incomplete_catalogue_leaves_baseline_null(
+    db: sqlite3.Connection, pid: str, fclock: FakeClock, pub: RecordingPublisher
+) -> None:
+    _, t = seed(db)
+    db.execute("UPDATE tracks SET catalog_complete = 0 WHERE id = ?", (t.id,))
+    make_service(pub).follow(db, pid, t.id, notify=True, download_new=False)
+    watch = watch_repo.get(db, t.id)
+    assert watch is not None and watch.baseline_at is None
+    assert clock.from_iso(watch.next_check_at) == T0 + timedelta(seconds=defaults.FOLLOW_FIRST_CHECK_DELAY_S)
+
+
+def test_follow_with_stale_catalogue_leaves_baseline_null(
+    db: sqlite3.Connection, pid: str, fclock: FakeClock, pub: RecordingPublisher
+) -> None:
+    _, t = seed(db)
+    old = clock.to_iso(T0 - timedelta(seconds=defaults.CATALOG_STALE_AFTER_S + 1))
+    db.execute("UPDATE tracks SET catalog_fetched_at = ? WHERE id = ?", (old, t.id))
+    make_service(pub).follow(db, pid, t.id, notify=True, download_new=False)
+    watch = watch_repo.get(db, t.id)
+    assert watch is not None and watch.baseline_at is None
+
+
 def test_follow_is_idempotent_and_update_changes_only_settings(
     db: sqlite3.Connection, pid: str, fclock: FakeClock, pub: RecordingPublisher
 ) -> None:
