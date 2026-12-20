@@ -6,10 +6,12 @@ Same names and fields as frontend/src/api/types.ts; snake_case on the wire. Opti
 
 from __future__ import annotations
 
+import unicodedata
 from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
+from oneshelf.core.text import normalize_key
 from oneshelf.library.catalog_read import (
     TrackRow,
     UnitRow,
@@ -49,6 +51,10 @@ ErrorCode = Literal[
     "PROFILE_NAME_TAKEN",
     "PROFILE_LIMIT",
     "CANNOT_DELETE_OWNER",
+    # phase 5 (Organise): a stale revision or order (409), a name already used by this profile (409), a cap (409)
+    "EDIT_CONFLICT",
+    "NAME_TAKEN",
+    "LIMIT_REACHED",
     "LANGUAGE_UNAVAILABLE",
     "CAPABILITY_UNAVAILABLE",
     "PROGRESS_CONFLICT",
@@ -574,6 +580,8 @@ class BookManifest(_Model):
     direction: Literal["ltr", "rtl"]
     spine: list[SpineItem]
     toc: list[TocItem]
+    # phase 5: EpubTextAnchor offsets are computed for this version
+    sanitizer_version: int = defaults.SANITIZER_VERSION
 
 
 # ---- system ---------------------------------------------------------------------------------
@@ -914,3 +922,482 @@ class LiveEvent(_Model):
     track_id: Id | None = None
     notification_id: Id | None = None
     check_state: FollowCheckState | None = None
+
+
+# ==== phase 5: Organise (CONTRACT, docs/plan/phase-5.md 4.3; mirrored in frontend/src/api/types.ts) ===============
+# Everything here is per profile. Creates carry a client operation id (`op_id`): replaying a create with the same
+# op_id answers 200 with the row it made the first time (201 the first time) and never makes a second row (API-REL-001).
+OpId = Annotated[
+    str,
+    Field(
+        min_length=defaults.OP_ID_MIN_CHARS, max_length=defaults.OP_ID_MAX_CHARS, pattern=r"^[A-Za-z0-9_-]+$"
+    ),
+]
+CorrectableType = Literal["manga", "manhwa", "manhua", "comic", "book", "novel", "paper", "other"]
+StatsRange = Literal["7d", "30d", "365d", "all"]
+SmartState = Literal["unread", "reading", "completed"]
+SmartSort = Literal["recent", "title", "added", "progress"]
+
+
+def _clean_text(v: str, *, max_chars: int, what: str) -> str:
+    """NFC, trimmed, non-empty, at most ``max_chars``."""
+    out = unicodedata.normalize("NFC", v).strip()
+    if not out:
+        raise ValueError(f"{what} must not be empty")
+    if len(out) > max_chars:
+        raise ValueError(f"{what} must be at most {max_chars} characters")
+    return out
+
+
+def _optional_text(v: str | None, *, max_chars: int, what: str) -> str | None:
+    """None or blank -> None; otherwise as ``_clean_text``."""
+    if v is None or not v.strip():
+        return None
+    return _clean_text(v, max_chars=max_chars, what=what)
+
+
+def _unique_ids(v: list[str], *, max_items: int) -> list[str]:
+    if len(set(v)) != len(v):
+        raise ValueError("ids must not repeat")
+    if len(v) > max_items:
+        raise ValueError(f"at most {max_items} ids")
+    return v
+
+
+# ---- collections (E80-E84) ----------------------------------------------------------------------------------------
+class CollectionCreate(_Strict):
+    op_id: OpId
+    name: str
+    description: str | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        return _clean_text(v, max_chars=defaults.COLLECTION_NAME_MAX_CHARS, what="name")
+
+    @field_validator("description")
+    @classmethod
+    def _description(cls, v: str | None) -> str | None:
+        return _optional_text(v, max_chars=defaults.COLLECTION_DESCRIPTION_MAX_CHARS, what="description")
+
+
+class CollectionPatch(_Strict):
+    """Absent = unchanged; ``description: null`` (or blank) clears it (API-DATA-003: use ``model_fields_set``)."""
+
+    name: str | None = None
+    description: str | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str | None) -> str | None:
+        return (
+            None if v is None else _clean_text(v, max_chars=defaults.COLLECTION_NAME_MAX_CHARS, what="name")
+        )
+
+    @field_validator("description")
+    @classmethod
+    def _description(cls, v: str | None) -> str | None:
+        return _optional_text(v, max_chars=defaults.COLLECTION_DESCRIPTION_MAX_CHARS, what="description")
+
+
+class CollectionSummary(_Model):
+    id: Id
+    name: str
+    description: str | None = None
+    item_count: int  # visible to this profile (content filter / hidden sources applied)
+    cover_ids: list[str]  # up to COLLECTION_COVER_IDS, in collection order
+    has_work: bool | None = None  # only with ?work_id= on E80: is that work in this collection
+    created_at: Iso
+    updated_at: Iso
+
+
+class CollectionList(_Model):
+    items: list[CollectionSummary]  # in the profile's order
+
+
+class CollectionItem(_Model):
+    work: WorkSummary  # corrections applied
+    added_at: Iso
+    on_shelf: bool
+    progress: ShelfProgress
+
+
+class CollectionDetail(CollectionSummary):
+    items: list[CollectionItem]  # in collection order
+    hidden_count: int = 0  # members hidden from this profile by its content filter / hidden sources
+
+
+class CollectionOrder(_Strict):
+    collection_ids: list[Id]
+
+    @field_validator("collection_ids")
+    @classmethod
+    def _ids(cls, v: list[str]) -> list[str]:
+        return _unique_ids(v, max_items=defaults.COLLECTIONS_MAX)
+
+
+class CollectionItemsOrder(_Strict):
+    """The visible members in their new order (exactly the set the profile sees; hidden ones keep their slots)."""
+
+    work_ids: list[Id]
+
+    @field_validator("work_ids")
+    @classmethod
+    def _ids(cls, v: list[str]) -> list[str]:
+        return _unique_ids(v, max_items=defaults.COLLECTION_ITEMS_MAX)
+
+
+# ---- tags (E85-E87) -------------------------------------------------------------------------------------------------
+class Tag(_Model):
+    id: Id
+    name: str
+    work_count: int  # visible works carrying the tag
+
+
+class TagList(_Model):
+    items: list[Tag]  # by name key
+
+
+class TagCreate(_Strict):
+    op_id: OpId
+    name: str
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        return _clean_text(v, max_chars=defaults.TAG_NAME_MAX_CHARS, what="tag")
+
+
+class TagPatch(_Strict):
+    name: str
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        return _clean_text(v, max_chars=defaults.TAG_NAME_MAX_CHARS, what="tag")
+
+
+class WorkTags(_Model):
+    work_id: Id
+    tags: list[Tag]
+
+
+class WorkTagsWrite(_Strict):
+    """The complete set of the work's tags, by name; unknown names create tags (same name key = same tag)."""
+
+    names: list[str]
+
+    @field_validator("names")
+    @classmethod
+    def _names(cls, v: list[str]) -> list[str]:
+        out: list[str] = []
+        seen: set[str] = set()
+        for raw in v:
+            name = _clean_text(raw, max_chars=defaults.TAG_NAME_MAX_CHARS, what="tag")
+            key = normalize_key(name)
+            if key not in seen:
+                seen.add(key)
+                out.append(name)
+        if len(out) > defaults.TAGS_PER_WORK_MAX:
+            raise ValueError(f"at most {defaults.TAGS_PER_WORK_MAX} tags per work")
+        return out
+
+
+# ---- notes (E88) ----------------------------------------------------------------------------------------------------
+class Note(_Model):
+    work_id: Id
+    text: str  # "" when there is no note
+    revision: int  # 0 when there is no note
+    updated_at: Iso | None = None
+
+
+class NoteWrite(_Strict):
+    """Revision CAS like progress: base_revision 0 creates; a stale base -> 409 EDIT_CONFLICT. Blank text deletes."""
+
+    text: str = Field(max_length=defaults.NOTE_MAX_CHARS)
+    base_revision: int = Field(ge=0)
+
+
+# ---- bookmarks and highlights (E89-E92) -------------------------------------------------------------------------------
+class Bookmark(_Model):
+    id: Id
+    unit_id: Id
+    work_id: Id
+    locator: Locator
+    label: str | None = None
+    created_at: Iso
+    updated_at: Iso
+
+
+class BookmarkCreate(_Strict):
+    op_id: OpId
+    locator: Locator
+    label: str | None = None
+
+    @field_validator("label")
+    @classmethod
+    def _label(cls, v: str | None) -> str | None:
+        return _optional_text(v, max_chars=defaults.BOOKMARK_LABEL_MAX_CHARS, what="label")
+
+
+class BookmarkPatch(_Strict):
+    label: str | None = None
+
+    @field_validator("label")
+    @classmethod
+    def _label(cls, v: str | None) -> str | None:
+        return _optional_text(v, max_chars=defaults.BOOKMARK_LABEL_MAX_CHARS, what="label")
+
+
+class EpubTextAnchor(_Strict):
+    """A text range in one sanitized spine item (W3C TextPosition + TextQuote selectors): ``start``/``end`` are
+    offsets into the item's text content as served for ``sanitizer_version``; ``exact``/``prefix``/``suffix``
+    re-anchor the range when the offsets no longer match."""
+
+    type: Literal["epub_text"]
+    spine_index: int = Field(ge=0)
+    spine_count: int = Field(ge=1)
+    start: int = Field(ge=0)
+    end: int = Field(ge=1)
+    exact: str = Field(min_length=1, max_length=defaults.HIGHLIGHT_QUOTE_MAX_CHARS)
+    prefix: str = Field(default="", max_length=defaults.HIGHLIGHT_CONTEXT_MAX_CHARS)
+    suffix: str = Field(default="", max_length=defaults.HIGHLIGHT_CONTEXT_MAX_CHARS)
+    sanitizer_version: int = Field(ge=1)
+
+    @model_validator(mode="after")
+    def _bounds(self) -> EpubTextAnchor:
+        if self.spine_index >= self.spine_count:
+            raise ValueError("spine_index must be below spine_count")
+        if self.end <= self.start:
+            raise ValueError("end must be after start")
+        return self
+
+
+class PageRegionAnchor(_Strict):
+    """A rectangle on one page image (manga or PDF page), in fractions of the page's width and height."""
+
+    type: Literal["page_region"]
+    page_index: int = Field(ge=0)
+    page_count: int = Field(ge=1)
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+    w: float = Field(gt=0, le=1)
+    h: float = Field(gt=0, le=1)
+
+    @model_validator(mode="after")
+    def _bounds(self) -> PageRegionAnchor:
+        if self.page_index >= self.page_count:
+            raise ValueError("page_index must be below page_count")
+        if self.x + self.w > 1 + 1e-9 or self.y + self.h > 1 + 1e-9:
+            raise ValueError("the region must stay on the page")
+        return self
+
+
+HighlightAnchor = Annotated[EpubTextAnchor | PageRegionAnchor, Field(discriminator="type")]
+
+
+class Highlight(_Model):
+    id: Id
+    unit_id: Id
+    work_id: Id
+    anchor: HighlightAnchor
+    note: str | None = None
+    created_at: Iso
+    updated_at: Iso
+
+
+class HighlightCreate(_Strict):
+    op_id: OpId
+    anchor: HighlightAnchor
+    note: str | None = None
+
+    @field_validator("note")
+    @classmethod
+    def _note(cls, v: str | None) -> str | None:
+        return _optional_text(v, max_chars=defaults.HIGHLIGHT_NOTE_MAX_CHARS, what="note")
+
+
+class HighlightPatch(_Strict):
+    note: str | None = None
+
+    @field_validator("note")
+    @classmethod
+    def _note(cls, v: str | None) -> str | None:
+        return _optional_text(v, max_chars=defaults.HIGHLIGHT_NOTE_MAX_CHARS, what="note")
+
+
+class UnitAnnotations(_Model):
+    unit_id: Id
+    bookmarks: list[Bookmark]  # by position in the unit
+    highlights: list[Highlight]
+
+
+class WorkAnnotationGroup(_Model):
+    unit: ContinueUnit
+    bookmarks: list[Bookmark]
+    highlights: list[Highlight]
+
+
+class WorkAnnotations(_Model):
+    work_id: Id
+    groups: list[WorkAnnotationGroup]  # units in track order; only units that hold an annotation
+
+
+# ---- reading history and stats (E93-E95) -------------------------------------------------------------------------------
+class HistoryEntry(_Model):
+    id: Id
+    work: WorkSummary  # corrections applied
+    unit: ContinueUnit
+    started_at: Iso
+    ended_at: Iso
+    active_seconds: int
+    completed: bool  # the unit reached "read" during this session
+
+
+class HistoryPage(_Model):
+    items: list[HistoryEntry]  # newest first
+    next_before: str | None = None  # opaque keyset cursor (API-PAGE-003); None on the last page
+
+
+class HistorySettings(_Strict):
+    enabled: bool
+
+
+class StatsWork(_Model):
+    work: WorkSummary
+    active_seconds: int
+
+
+class ReadingStats(_Model):
+    range: StatsRange
+    tz: str  # IANA zone the days were counted in
+    active_seconds: int
+    sessions: int
+    days_read: int
+    units_completed: int
+    works_read: int
+    current_streak_days: int
+    longest_streak_days: int
+    top_works: list[StatsWork]  # up to STATS_TOP_WORKS, most time first
+
+
+# ---- metadata corrections (E96) ------------------------------------------------------------------------------------------
+class WorkCorrection(_Model):
+    work_id: Id
+    title: str | None = None  # None = the source's value is used
+    content_type: CorrectableType | None = None
+    reading_direction: Direction | None = None
+    source_title: str
+    source_content_type: ContentType
+    updated_at: Iso | None = None  # None when there is no correction
+
+
+class WorkCorrectionWrite(_Strict):
+    """The full correction (PUT): every field the profile wants to override; null fields use the source."""
+
+    title: str | None = None
+    content_type: CorrectableType | None = None
+    reading_direction: Direction | None = None
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, v: str | None) -> str | None:
+        return _optional_text(v, max_chars=defaults.CORRECTION_TITLE_MAX_CHARS, what="title")
+
+    @model_validator(mode="after")
+    def _something(self) -> WorkCorrectionWrite:
+        if self.title is None and self.content_type is None and self.reading_direction is None:
+            raise ValueError("correct at least one field (DELETE removes the correction)")
+        return self
+
+
+# ---- smart shelves (E97-E99) ------------------------------------------------------------------------------------------------
+class SmartQuery(_Strict):
+    """A saved filter over the profile's library (shelf, collections, tags, progress, notes, annotations).
+    Empty lists and null booleans mean "any". Ids of deleted tags/collections are ignored when evaluated."""
+
+    v: Literal[1] = 1
+    on_shelf: bool | None = None
+    states: list[SmartState] = Field(default_factory=list)
+    favorite: bool | None = None
+    tags_all: list[Id] = Field(default_factory=list)
+    tags_any: list[Id] = Field(default_factory=list)
+    tags_none: list[Id] = Field(default_factory=list)
+    collections_any: list[Id] = Field(default_factory=list)
+    sources: list[str] = Field(default_factory=list)
+    content_types: list[ContentType] = Field(default_factory=list)
+    has_note: bool | None = None
+    has_annotations: bool | None = None
+    text: str = Field(default="", max_length=defaults.SMART_QUERY_TEXT_MAX_CHARS)
+    sort: SmartSort = "recent"
+
+    @field_validator("tags_all", "tags_any", "tags_none", "collections_any", "sources")
+    @classmethod
+    def _ids(cls, v: list[str]) -> list[str]:
+        return _unique_ids(v, max_items=defaults.SMART_QUERY_MAX_IDS)
+
+    @field_validator("states")
+    @classmethod
+    def _states(cls, v: list[SmartState]) -> list[SmartState]:
+        return _unique_ids(v, max_items=defaults.SMART_QUERY_MAX_STATES)  # type: ignore[arg-type,return-value]
+
+    @field_validator("content_types")
+    @classmethod
+    def _content_types(cls, v: list[ContentType]) -> list[ContentType]:
+        return _unique_ids(v, max_items=defaults.SMART_QUERY_MAX_CONTENT_TYPES)  # type: ignore[arg-type,return-value]
+
+
+class SmartShelf(_Model):
+    id: Id
+    name: str
+    query: SmartQuery
+    created_at: Iso
+    updated_at: Iso
+
+
+class SmartShelfList(_Model):
+    items: list[SmartShelf]  # in the profile's order
+
+
+class SmartShelfCreate(_Strict):
+    op_id: OpId
+    name: str
+    query: SmartQuery
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        return _clean_text(v, max_chars=defaults.SMART_SHELF_NAME_MAX_CHARS, what="name")
+
+
+class SmartShelfPatch(_Strict):
+    name: str | None = None
+    query: SmartQuery | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str | None) -> str | None:
+        return (
+            None if v is None else _clean_text(v, max_chars=defaults.SMART_SHELF_NAME_MAX_CHARS, what="name")
+        )
+
+
+class SmartShelfOrder(_Strict):
+    smart_shelf_ids: list[Id]
+
+    @field_validator("smart_shelf_ids")
+    @classmethod
+    def _ids(cls, v: list[str]) -> list[str]:
+        return _unique_ids(v, max_items=defaults.SMART_SHELVES_MAX)
+
+
+class SmartShelfItem(_Model):
+    work: WorkSummary  # corrections applied
+    entry: ShelfEntry | None = None  # None when the work is not on the shelf
+    progress: ShelfProgress
+
+
+class SmartShelfItems(_Model):
+    smart_shelf_id: Id | None = None  # None for a preview of an unsaved query
+    items: list[SmartShelfItem]
+    truncated: bool = False  # more than SMART_SHELF_ITEMS_MAX matched

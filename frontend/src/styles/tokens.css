@@ -43,6 +43,8 @@
   --color-reading-text: #1f1a14;
   --color-reading-muted: #5c5246;
   --color-reading-link: #8a3615;
+  /* phase 5: the one highlight style (a solid marker behind the text, plus an underline in reading-muted) */
+  --color-reading-highlight: #ecd9ae;
 
   /* §4.2 reader canvas and chrome (identical in every theme). Chrome is used at 94 % opacity: bg-reader-chrome-bg/94 */
   --color-reader-canvas: #000000;
@@ -146,6 +148,7 @@
   --color-reading-text: #3a2d1e;
   --color-reading-muted: #6a5741;
   --color-reading-link: #7e3212;
+  --color-reading-highlight: #e2c994;
 }
 
 [data-reading-theme="dark"] {
@@ -153,6 +156,7 @@
   --color-reading-text: #d6cdbd;
   --color-reading-muted: #9c927f;
   --color-reading-link: #e39a72;
+  --color-reading-highlight: #3d3322;
 }
 
 /* Arabic: one step larger for x-height parity (§3.2). Components never pick a script-specific size. */

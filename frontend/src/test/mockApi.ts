@@ -17,13 +17,44 @@ export interface Call {
 
 const unmatched: string[] = [];
 
-/** Phase 4 (P4-0): answers for requests the shell and the work page make in every test. An explicit route wins. */
-const AMBIENT: MockRoute[] = [
+/**
+ * Ambient routes: requests the shell and screens make on the side in every test. Empty answers; an explicit
+ * route in a test is matched first and wins. Phase 4 (P4-0): follows; phase 5: organise slot on the work page,
+ * annotations under a reader page.
+ */
+const ambientRoutes: MockRoute[] = [
   { method: 'GET', path: '/api/follows/summary', body: { unread: 0, works: [] } },
   {
     method: 'GET',
     path: /^\/api\/works\/[^/]+\/follows$/,
     handler: ({ url }) => ({ body: { work_id: url.pathname.split('/')[3], tracks: [] } }),
+  },
+  // phase 5
+  { method: 'GET', path: '/api/collections', body: { items: [] } },
+  { method: 'GET', path: '/api/tags', body: { items: [] } },
+  {
+    method: 'GET',
+    path: /^\/api\/works\/[^/]+\/tags$/,
+    handler: ({ url }) => ({ body: { work_id: url.pathname.split('/')[3], tags: [] } }),
+  },
+  {
+    method: 'GET',
+    path: /^\/api\/works\/[^/]+\/note$/,
+    handler: ({ url }) => ({
+      body: { work_id: url.pathname.split('/')[3], text: '', revision: 0, updated_at: null },
+    }),
+  },
+  {
+    method: 'GET',
+    path: /^\/api\/works\/[^/]+\/annotations$/,
+    handler: ({ url }) => ({ body: { work_id: url.pathname.split('/')[3], groups: [] } }),
+  },
+  {
+    method: 'GET',
+    path: /^\/api\/units\/[^/]+\/annotations$/,
+    handler: ({ url }) => ({
+      body: { unit_id: url.pathname.split('/')[3], bookmarks: [], highlights: [] },
+    }),
   },
 ];
 
@@ -46,10 +77,11 @@ export function mockApi(routes: MockRoute[]): { calls: Call[]; restore(): void }
     let body: unknown;
     if (typeof init?.body === 'string') body = JSON.parse(init.body);
     calls.push({ method, path: url.pathname, url, body });
-    const matches = (r: MockRoute) =>
-      r.method === method &&
-      (typeof r.path === 'string' ? r.path === url.pathname : r.path.test(url.pathname + url.search));
-    const route = routes.find(matches) ?? AMBIENT.find(matches);
+    const route = [...routes, ...ambientRoutes].find(
+      (r) =>
+        r.method === method &&
+        (typeof r.path === 'string' ? r.path === url.pathname : r.path.test(url.pathname + url.search)),
+    );
     if (!route) {
       unmatched.push(`${method} ${url.pathname}${url.search}`);
       throw new TypeError(`Unmatched API request: ${method} ${url.pathname}${url.search}`);

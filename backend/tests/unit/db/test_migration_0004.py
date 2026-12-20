@@ -13,6 +13,7 @@ from oneshelf.db import migrate as migrate_mod
 from oneshelf.db.connection import connect
 from oneshelf.db.migrate import migrate, schema_version
 from tests import factories
+from tests.unit.db.migration_versions import latest_version
 
 NOW = "2026-01-01T00:00:00.000Z"
 
@@ -59,10 +60,10 @@ def test_applies_on_a_phase_2_database_after_a_snapshot(
         (NOW, NOW),
     )
     c.close()
-    assert migrate(db, snaps) == 5  # 0004 then phase 4's 0005
+    assert migrate(db, snaps) == latest_version()  # 0004 and every later migration
     assert [p.name for p in snaps.glob("oneshelf-v3-*.db")] != []  # snapshot of the phase-2 database first
     c = connect(db)
-    assert schema_version(c) == 5
+    assert schema_version(c) == latest_version()
     assert c.execute("SELECT COUNT(*) FROM profiles").fetchone()[0] == 1
     tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert {"storage_roots", "local_files", "file_ops", "file_jobs", "household_settings"} <= tables

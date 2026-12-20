@@ -337,6 +337,7 @@ describe('WorkScreen', () => {
   it('a long catalogue renders only a window of rows', async () => {
     api({ units: unitList(Array.from({ length: 400 }, (_, i) => unit(i + 1))) });
     mount('en');
+    // jsdom has to lay out and query the 400-row window: ~0.7 s alone, over the 1 s default under parallel load.
     await screen.findByRole('link', { name: /Chapter 400/ }, { timeout: 10_000 });
     expect(screen.getAllByRole('link', { name: /^Chapter \d/ }).length).toBeLessThan(120);
   }, 15_000);

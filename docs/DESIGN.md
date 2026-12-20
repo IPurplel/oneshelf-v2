@@ -162,6 +162,11 @@ system colours; the focus ring stays visible [DS-PATTERN-052].
 | `sepia` | `#F0E4CC` | `#3A2D1E` | `#6A5741` (5.46) | `#7E3212` (7.09) | 10.59 |
 | `dark` (night) | `#100F0D` | `#D6CDBD` | `#9C927F` (6.23) | `#E39A72` (8.33) | 12.16 |
 
+**Highlight (phase 5, O-30):** one style in every theme, `--color-reading-highlight` — paper `#ECD9AE`
+(text 12.42, link 5.77), sepia `#E2C994` (text 8.27, link 5.53), night `#3D3322` (text 7.86, link 5.39) — drawn
+behind the text **plus** a 1 px underline in `--color-reading-muted`, so a highlight is never colour alone. No
+colour picker. Region highlights on page images are a 2 px outline in `--color-reader-chrome-accent`.
+
 Page images (manga, PDF) sit on `--reader-canvas: #000000` in every theme (a black surround is what manga readers
 expect and it hides letterboxing) [LIB-MANGA-006]. Reader chrome: `--reader-chrome-bg` `#0B0A09` at 94 % opacity,
 text `#F2EEE6` (17.10), muted `#A8A093` (7.64), accent `#E58A5C` (7.65). No blur (S-2).
@@ -374,6 +379,29 @@ switch, the minimum-free-space field, the backup switch, time and retention fiel
 checked or not) and one secondary button "نسخ احتياطي الآن" / "Back up now". Toggles follow §7 Settings (label at
 inline-start, control at inline-end).
 
+**Phase 5 — Organise** (plan `docs/plan/phase-5.md`; components `Chip` and `Field` from §13)
+- *Shelf area*: under the screen title of Shelf, Collections, a smart shelf and History, the same text tabs as the
+  shelf views — الرف · المجموعات · السجل / Shelf · Collections · History (`ShelfSectionNav`). The shell's four
+  destinations do not change.
+- *Collections*: a **list**, not a card grid: each row the name (`--text-lead`), count, one line of description
+  and up to four 40 px covers in a row; hairlines between rows; a "⋯" menu (rename, move earlier/later, delete).
+  "مجموعة جديدة" / "New collection" is a secondary button. Smart shelves follow as their own section, same rows.
+  A collection's page is the shelf grid; members hidden by the filter are one muted line, never named.
+- *Work page*: an "تنظيم" / "Organise" section at the end of the inline-start column: collections line + "أضف إلى
+  مجموعة" / "Add to collection" (Sheet of toggle chips), tag chips (removable) with an add field, note preview
+  (3 lines, reading face) and its link, "العلامات والتمييزات (n)" / "Bookmarks and highlights (n)", and a quiet
+  "تصحيح البيانات" / "Correct details" (Sheet: title, type, direction). No accent here: the page's one accent stays
+  the read button.
+- *Note*: a single column (max 720 px), one large `Field` in the reading face, Save as the one primary action.
+- *Reader*: a bookmark toggle in the top bar (the ribbon icon, filled in the chrome accent when set); a list
+  Sheet of this chapter's bookmarks and highlights. EPUB selection shows a small action bar above the selection
+  (Highlight · Highlight with note), in the chrome colours; page images offer "Highlight this page" and, with a
+  pointer, a drawn rectangle.
+- *History*: single column (max 720 px). Stats first as plain figures in text (time read, days, current and
+  longest streak, chapters finished, top works) with a range `Segmented`; no charts, rings or gauges. Then the
+  list grouped by day headings; each row a 56 px cover, title, chapter, time and minutes. "مسح السجل" / "Clear
+  history" is a danger button whose dialog says what is kept.
+
 ---
 
 ## 8. Iconography and numerals
@@ -551,7 +579,9 @@ the UI language.
   `shadow-overlay` (S-4); `lorem`/`ipsum` anywhere (S-5). Each rule prints the DESIGN.md rule number.
 - **Components** stay the small set from the phase plan §5.5 (Button, IconButton, Spinner, Skeleton, ErrorState,
   EmptyState, Cover, Avatar, Dialog, Segmented) plus `Sheet` (bottom sheet on phones, dialog on desktop) and
-  `ProgressLine` and `Badge` — about a dozen, nothing speculative [DS §9.2, DS-ANTI-014/015]. Button variants: `primary`
+  `ProgressLine`, `Badge` (phase 4) and from phase 5 `Chip` (toggle with `aria-pressed`, or removable with a labelled remove
+  button; selected = ink fill `bg-text`, never accent) and `Field` (labelled input or textarea with hint and error,
+  `dir="auto"`) — about a dozen, nothing speculative [DS §9.2, DS-ANTI-014/015]. Button variants: `primary`
   (accent fill — at most one per view), `secondary` (border-strong outline), `quiet` (text only), `danger`; sizes
   `md` (44 px) and `sm` (36 px, desktop only) [DS-ANTI-004]. Every component ships its full state matrix: default,
   hover, active, focus-visible, disabled, loading, error where relevant [DS-ANTI-006].

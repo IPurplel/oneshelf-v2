@@ -238,3 +238,9 @@ def test_mark_read_publishes_notifications_read_once(
     assert [(p, e.type, dict(e.data)) for p, e in pub.events] == [
         (member.id, "notifications_read", {"unread": 1})
     ]
+
+
+def test_e65_shows_the_profiles_corrected_title(me: TestClient, conn: Any, member: ProfileRow) -> None:
+    w, _t, _us, _nid = seed(conn, member)
+    assert me.put(f"/api/works/{w.id}/correction", json={"title": "My title"}).status_code == 200
+    assert me.get("/api/notifications").json()["items"][0]["work_title"] == "My title"

@@ -10,6 +10,8 @@ import pytest
 
 from oneshelf.db.connection import connect
 from oneshelf.db.migrate import migrate
+from tests.unit.db.migration_versions import latest_version
+from tests.unit.db.test_migration_0006 import drop_organise
 
 NOW = "2026-01-01T00:00:00.000Z"
 
@@ -69,6 +71,7 @@ def test_applies_on_a_phase_1_database(tmp_path: Path) -> None:
     db, snaps = tmp_path / "db" / "oneshelf.db", tmp_path / "snaps"
     migrate(db, snaps)
     c = connect(db)
+    drop_organise(c)  # phase 5 (0006) rewound first
     for table in (
         "notifications",
         "release_units",
@@ -84,7 +87,7 @@ def test_applies_on_a_phase_1_database(tmp_path: Path) -> None:
     c.execute("DELETE FROM schema_migrations WHERE version >= 3")
     c.commit()
     c.close()
-    assert migrate(db, snaps) == 5
+    assert migrate(db, snaps) == latest_version()  # later migrations re-apply on top
     c = connect(db)
     assert c.execute("SELECT count(*) FROM track_preferences").fetchone()[0] == 0
     c.close()

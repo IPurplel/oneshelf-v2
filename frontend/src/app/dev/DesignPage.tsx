@@ -7,10 +7,12 @@ import { ApiError } from '../../api/client';
 import type { ErrorCode, ProfileColor, UiLanguage } from '../../api/types';
 import { Avatar } from '../../components/Avatar';
 import { Button } from '../../components/Button';
+import { Chip } from '../../components/Chip';
 import { Cover } from '../../components/Cover';
 import { Dialog } from '../../components/Dialog';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
+import { Field } from '../../components/Field';
 import { IconButton } from '../../components/IconButton';
 import { ProgressLine } from '../../components/ProgressLine';
 import { Segmented } from '../../components/Segmented';
@@ -62,6 +64,14 @@ const COPY = {
     preparing: 'نجهّز الكتاب',
     skeleton: 'هيكل التحميل (ثابت، بلا وميض)',
     focus: 'حلقة التركيز: اضغط Tab',
+    organise: 'التنظيم (المرحلة 5)',
+    tagSample: 'خيال',
+    removeTag: 'إزالة الوسم خيال',
+    fieldName: 'اسم المجموعة',
+    fieldHint: 'حتى 60 حرفًا',
+    fieldNote: 'ملاحظة',
+    fieldError: 'تستخدم هذا الاسم من قبل. اختر اسمًا مختلفًا.',
+    highlight: 'تمييز في نص القراءة',
   },
   en: {
     title: 'Design system',
@@ -105,6 +115,14 @@ const COPY = {
     preparing: 'Preparing the book',
     skeleton: 'Skeleton (static, no shimmer)',
     focus: 'Focus ring: press Tab',
+    organise: 'Organise (phase 5)',
+    tagSample: 'Fantasy',
+    removeTag: 'Remove tag Fantasy',
+    fieldName: 'Collection name',
+    fieldHint: 'Up to 60 characters',
+    fieldNote: 'Note',
+    fieldError: 'You already use this name. Choose a different one.',
+    highlight: 'A highlight in reading text',
   },
 } as const;
 
@@ -310,6 +328,10 @@ function Page({
         />
       </Section>
 
+      <Section title={c.organise}>
+        <OrganiseDemo c={c} />
+      </Section>
+
       <Section title={c.controls}>
         <Segmented
           label={c.dir}
@@ -390,5 +412,35 @@ export default function DesignPage() {
         onTheme={(t) => set('theme', t)}
       />
     </I18nProvider>
+  );
+}
+
+type Copy = (typeof COPY)[keyof typeof COPY];
+
+/** Phase-5 components: Chip (toggle and removable), Field (input, textarea, error) and the reading highlight. */
+function OrganiseDemo({ c }: { c: Copy }) {
+  const [on, setOn] = useState(true);
+  const [name, setName] = useState('');
+  const [note, setNote] = useState('');
+  return (
+    <>
+      <Row>
+        <Chip label={c.tagSample} selected={on} onToggle={() => setOn(!on)} />
+        <Chip label="Isekai" selected={false} onToggle={() => {}} />
+        <Chip label={c.tagSample} onRemove={() => {}} removeLabel={c.removeTag} />
+        <Chip label="One Piece" />
+      </Row>
+      <div className="flex max-w-md flex-col gap-4">
+        <Field label={c.fieldName} value={name} onChange={setName} hint={c.fieldHint} maxLength={60} />
+        <Field label={c.fieldName} value="ون بيس" onChange={() => {}} error={c.fieldError} />
+        <Field label={c.fieldNote} value={note} onChange={setNote} multiline rows={4} />
+      </div>
+      <p className="max-w-md bg-reading-bg p-4 font-read text-reading-text">
+        {c.body}{' '}
+        <mark className="bg-reading-highlight text-reading-text underline decoration-reading-muted underline-offset-4">
+          {c.highlight}
+        </mark>
+      </p>
+    </>
   );
 }

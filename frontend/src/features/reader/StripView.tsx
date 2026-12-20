@@ -30,6 +30,8 @@ interface StripViewProps {
   endCard: ReactNode;
   measured: RefObject<Map<number, number>>;
   dir: PagedDirection;
+  /** annotation layer drawn over each mounted page (phase 5) */
+  renderOverlay?: (index: number, aspect: number) => ReactNode;
 }
 
 /**
@@ -50,6 +52,7 @@ export function StripView({
   endCard,
   measured,
   dir,
+  renderOverlay,
 }: StripViewProps) {
   const { t, formatNumber } = useT();
   const [center, setCenter] = useState(startIndex);
@@ -146,7 +149,9 @@ export function StripView({
             onSettled(i, ok);
           }}
           onRetry={() => onRetry(i)}
-        />
+        >
+          {renderOverlay?.(i, aspectOf(i))}
+        </PageImage>
       </div>,
     );
   }

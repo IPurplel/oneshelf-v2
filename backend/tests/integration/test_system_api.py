@@ -5,15 +5,20 @@ from fastapi.testclient import TestClient
 from oneshelf import __version__
 from oneshelf.app import create_app
 from oneshelf.config import Config
+from oneshelf.db import migrate as migrate_mod
 from oneshelf.reader.pdf import PoolPdfRenderer
 from oneshelf.reader.pdf_types import FakePdfRenderer, PdfError
 from oneshelf.sources.registry_core import SimpleRegistry
+
+MIGRATIONS = Path(migrate_mod.__file__).parent / "migrations"
 
 
 def test_health(client: TestClient) -> None:
     r = client.get("/api/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok", "version": __version__, "schema_version": 5}
+    # the newest migration on disk, so each phase's migration needs no edit here
+    latest = max(int(f.name[:4]) for f in MIGRATIONS.glob("[0-9][0-9][0-9][0-9]_*.sql"))
+    assert r.json() == {"status": "ok", "version": __version__, "schema_version": latest}
 
 
 def test_ready_true_after_startup(client: TestClient) -> None:

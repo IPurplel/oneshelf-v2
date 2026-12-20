@@ -14,6 +14,7 @@ import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
 import { useNewUnits } from '../follows/useFollowSummary';
+import { ShelfSectionNav } from '../organise/ShelfSectionNav';
 import { useShelfActions } from './hooks';
 import { ItemMenu } from './ItemMenu';
 import { Pending } from './Pending';
@@ -70,6 +71,7 @@ export default function ShelfScreen() {
   return (
     <div className="mx-auto flex w-full max-w-300 flex-col gap-5 px-4 py-6 md:px-5 lg:px-6 lg:py-7">
       <h1 className="text-title-2 font-semibold">{t('shelf.title')}</h1>
+      <ShelfSectionNav />
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <nav aria-label={t('shelf.view.label')} className="-mx-1 flex gap-1 overflow-x-auto">

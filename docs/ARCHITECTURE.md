@@ -652,6 +652,23 @@ SQL or hostnames in responses `[API-ERROR-007]`.
 | `GET/PUT /api/progress/units/{id}` · `POST /api/progress/units/{id}/read` | profile | progress with revision CAS; mark read/unread |
 | `GET /api/progress/works/{id}` · `GET /api/progress/continue` | profile | per-unit states for a work; "continue reading" row |
 
+**Phase 5 (Organise, E80–E99; exact shapes and rules in `docs/plan/phase-5.md` §4.3).** All per profile, all
+behind `current_profile`, another profile's ids → 404, content filter and hidden sources applied through
+`organise.visibility`; creates carry a client `op_id` (replay → 200 with the first row): collections
+(`/api/collections`, `/order`, `/{id}`, `/{id}/items/{work_id}`, `/{id}/items/order`), tags (`/api/tags`,
+`/api/works/{id}/tags`), the note (`/api/works/{id}/note`, revision CAS → 409 `EDIT_CONFLICT`), bookmarks and
+highlights (`/api/units/{id}/annotations`, `/api/works/{id}/annotations`, `/api/units/{id}/bookmarks|highlights`,
+`/api/bookmarks/{id}`, `/api/highlights/{id}`), history (`/api/history`, `/stats`, `/settings`), corrections
+(`/api/works/{id}/correction`, overlaid on E13/E23/E29/E39 — INV-4), smart shelves (`/api/smart-shelves`,
+`/order`, `/{id}`, `/{id}/items`, `/preview`). New error codes `EDIT_CONFLICT`, `NAME_TAKEN`, `LIMIT_REACHED`
+(409). Reading history is recorded in memory from progress writes and flushed in the background (P-7).
+Final at the phase-5 exit (P5-12): every route above that takes an id answers 404 `NOT_FOUND` to another
+profile's id or to a work/unit the profile may not see, and writes nothing (`test_guard_404.py`, table-driven over
+the routers, with a check that every new id route joins the table); an order (`/collections/order`,
+`/smart-shelves/order`) naming another profile's ids is 409 `EDIT_CONFLICT`; a smart query whose tag/collection
+ids are all unknown to the profile matches nothing. Work titles shown in phase-3 lists follow the viewer's
+correction too (E46 `FileJob.work_title`); search listings (E21, E43) stay the source's data.
+
 `GET /api/profiles`, `/api/session`, `/api/setup`, `/api/health`, `/api/ready` are the only routes that work
 without a selected (and, for the owner, PIN-unlocked) profile.
 
@@ -1431,7 +1448,15 @@ Carried from v1 REFERENCE §20, numbering kept (INV-n). Each gets a guarding tes
   (exit), `test_undo_after_check_keeps_created_at` (P4-2); a slow SSE client never blocks a check
   `test_slow_subscriber_gets_resync_and_never_blocks_publish` (P4-6).
 - **Phase 5:** INV-4 source refresh never overwrites user corrections · INV-23 clearing history deletes
-  nothing else.
+  nothing else. Guarding tests: INV-4 `test_corrections_overlay.py::test_refresh_never_overwrites_a_correction`
+  (work, shelf, reader, continue row and the phase-3 downloads list), `test_download_jobs_show_each_profiles_own_
+  correction`, `test_corrections_contract.py`; INV-23 `test_migration_0006.py::test_clearing_history_touches_no_
+  other_table` (P5-0), `test_history_api.py::test_clearing_history_keeps_progress_and_everything_else` and
+  `test_recorder.py::test_clear_during_flush_leaves_nothing` (P5-4), `test_inv23.py::test_clearing_history_
+  deletes_nothing_else` (P5-12: every phase-5 table, shelf, progress and settings filled for two profiles). P-1
+  for phase 5: `test_guard_404.py::test_every_phase5_endpoint_answers_404_for_another_profiles_ids`,
+  `test_profile_scoping_phase5.py`; the ROADMAP exit: `test_exit.py::test_two_profiles_organise_the_same_work_
+  independently`.
 - **Phase 6–7:** INV-27 search results are grouped works · INV-19 backups hold no tokens/secrets · INV-20
   export never modifies the library · INV-21 "download missing then export" needs explicit consent.
 - Replaced: INV-13 (community adapters run no code) → only first-party adapters in this repo; INV-30 (remote
@@ -1689,3 +1714,9 @@ Details and the reasons: `docs/plan/phase-4.md` §2.
 | O-25 | When a shrunken or changed catalogue is believed | ≥ 5 and ≥ 50 % lost → suspicious (held, re-checked in 2 h); a second agreeing complete check ≥ 30 min later confirms it; re-keyed units are absorbed without notifications |
 | O-26 | Does opening a work page clear its notifications | yes: the work page calls E66 `{work_id}` once when it opens with unread notifications; opening a chapter marks nothing |
 | (undo) | How long an unfollow can be undone | 10 min; the toast's Undo shows 8 s, the Following list keeps an Undo row until the window ends |
+### 15.4 Phase-5 owner decisions (provisional, 2026-12-20; `docs/plan/phase-5.md` §2)
+
+O-28 corrections are per profile · O-29 reading history on by default, per-profile pause and clear, kept until
+cleared · O-30 one highlight style, no colours · O-31 one plain-text note per work, revision CAS · O-32 smart
+shelves filter the profile's own library only · O-33 adding to a collection does not shelve the work. Schema:
+`0006_organise.sql` (ten per-profile tables, §5.4 rules); never run it on a database before phases 3 and 4 merged.

@@ -15,6 +15,7 @@ import { cx } from '../../lib/cx';
 import { sourceAttribution, sourceDisplayName } from '../../lib/sourceName';
 import { useRequestDownload } from '../downloads/hooks';
 import { FollowPanel, NewChapters } from '../follows/FollowPanel';
+import { WorkOrganiseSlot } from '../organise/WorkOrganiseSlot';
 import { useMeSettings, useSources } from '../search/hooks';
 import { Switch } from '../settings/Switch';
 import { useShelfActions, useShelfEntry } from '../shelf/hooks';
@@ -272,6 +273,7 @@ export default function WorkScreen() {
               <bdi>{sourceAttribution(trackSource, t)}</bdi>
             </p>
           ) : null}
+          <WorkOrganiseSlot workId={data.id} />
         </aside>
 
         <div className="flex min-w-0 flex-col gap-6">

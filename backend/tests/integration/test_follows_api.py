@@ -179,3 +179,14 @@ def test_reads_issue_no_writes(me: TestClient, conn: Any, app: FastAPI) -> None:
 
 def test_unauthenticated_is_401(client: TestClient) -> None:
     assert client.get("/api/follows").status_code in (401, 409)
+
+
+def test_a_corrected_title_shows_in_the_follow_lists(
+    me: TestClient, conn: Any, pub: RecordingPublisher
+) -> None:
+    w, t = seed(conn)
+    assert me.put(f"/api/follows/{t.id}", json={}).status_code == 200
+    assert me.put(f"/api/works/{w.id}/correction", json={"title": "My title"}).status_code == 200
+    assert me.get("/api/follows").json()["items"][0]["work_title"] == "My title"
+    assert me.get(f"/api/works/{w.id}/follows").json()["tracks"][0]["following"]["work_title"] == "My title"
+    assert me.put(f"/api/follows/{t.id}", json={}).json()["work_title"] == "My title"

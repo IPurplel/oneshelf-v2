@@ -17,6 +17,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 
 from oneshelf import __version__
+from oneshelf.api import annotations as annotations_api  # phase 5 routers (plan 4.5)
 from oneshelf.api import (
     backups,
     covers,
@@ -32,9 +33,15 @@ from oneshelf.api import (
     system,
     works,
 )
+from oneshelf.api import collections as collections_api
+from oneshelf.api import corrections as corrections_api
 from oneshelf.api import events as events_api
 from oneshelf.api import follows as follows_api
+from oneshelf.api import history as history_api
+from oneshelf.api import notes as notes_api
 from oneshelf.api import notifications as notifications_api
+from oneshelf.api import smart_shelves as smart_shelves_api
+from oneshelf.api import tags as tags_api
 from oneshelf.config import Config
 from oneshelf.core.caches import Caches, build_caches
 from oneshelf.core.errors import ApiError, install_error_handlers
@@ -49,6 +56,8 @@ from oneshelf.files.scheduler import BackupScheduler
 from oneshelf.files.storage import StorageRoots
 from oneshelf.files.types import ContentStore
 from oneshelf.follows import runtime as follows_runtime
+from oneshelf.history.types import HistorySink, NullHistorySink
+from oneshelf.organise.corrections import CorrectionStore
 from oneshelf.profiles.pin_guard import PinGuard
 from oneshelf.profiles.session_repo import SessionStore
 from oneshelf.reader.fetcher import ReaderFetcher
@@ -71,6 +80,27 @@ def _sweeper(caches: Caches, stop: threading.Event) -> None:
                 cache.sweep()
             except OSError:
                 log.warning("cache sweep failed", exc_info=True)
+
+
+_PHASE5_ROUTERS = (
+    collections_api,
+    tags_api,
+    notes_api,
+    annotations_api,
+    history_api,
+    corrections_api,
+    smart_shelves_api,
+)
+
+
+def _start_history(config: Config) -> HistorySink:
+    try:
+        from oneshelf.history.recorder import start_recorder
+
+        return start_recorder(config.db_path)
+    except NotImplementedError:  # P5-4 not merged yet
+        log.debug("reading-history recorder not implemented yet")
+        return NullHistorySink()
 
 
 def _bind_cache_root(roots: StorageRoots, caches: Caches) -> None:
@@ -200,6 +230,8 @@ def create_app(
         app.state.sessions = sessions
         app.state.fetcher = fetcher
         app.state.pin_guard = PinGuard()
+        app.state.history = _start_history(config)  # phase 5: in-memory sessions, background flush
+        app.state.corrections = CorrectionStore()
         app.state.local_index = local_index
         app.state.local_titles = local_titles
         files = _Files()
@@ -226,6 +258,7 @@ def create_app(
             follows_runtime.stop(app)  # before the fetcher and registry: the scheduler uses the adapters
             files.stop()  # engine, import worker and scheduler stop before the fetcher
             sessions.stop()  # flushes session activity
+            app.state.history.close()  # flushes pending reading sessions (phase 5)
             if (catalog := getattr(app.state, "catalog_service", None)) is not None:
                 catalog.close()  # stops the catalogue refresh threads (phase-1 LATER 10)
             fetcher.close()
@@ -265,6 +298,8 @@ def create_app(
     ):
         app.include_router(module.router, prefix="/api")
     for module in (follows_api, notifications_api, events_api):  # phase 4
+        app.include_router(module.router, prefix="/api")
+    for module in _PHASE5_ROUTERS:
         app.include_router(module.router, prefix="/api")
 
     if config.web_dir is not None:

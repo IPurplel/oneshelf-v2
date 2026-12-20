@@ -108,6 +108,9 @@ def _tables_with_columns() -> dict[str, str]:
 def test_every_table_with_a_profile_id_is_covered_by_the_scoping_scan() -> None:
     per_profile = {t for t, body in _tables_with_columns().items() if re.search(r"\bprofile_id\b", body)}
     named = {t for t in per_profile if PER_PROFILE.search(t)}
+    from tests.unit.test_profile_scoping_phase5 import PHASE5_PER_PROFILE  # phase 5's own scan (plan 0.1)
+
+    named |= {t for t in per_profile if PHASE5_PER_PROFILE.fullmatch(t)}
     assert per_profile - named <= {"sessions"}, (
         f"add {per_profile - named} to PER_PROFILE"
     )  # sessions: own repo

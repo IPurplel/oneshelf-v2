@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 
 from oneshelf.api import schemas
-from oneshelf.api.deps import get_conn, get_registry, require_profile
+from oneshelf.api.deps import get_conn, get_corrections, get_history, get_registry, require_profile
 from oneshelf.core.errors import ApiError, problem_response
 from oneshelf.db.connection import LazyConnection
+from oneshelf.history.types import HistorySink, ProgressNote
 from oneshelf.library import shelf_repo
+from oneshelf.organise import corrections_service
+from oneshelf.organise.corrections import CorrectionStore
 from oneshelf.profiles import settings_repo
 from oneshelf.profiles.models import ProfileRow
 from oneshelf.progress import repo as progress_repo
@@ -23,6 +27,26 @@ router = APIRouter(tags=["progress"])
 
 Conn = Annotated[LazyConnection, Depends(get_conn)]
 Profile = Annotated[ProfileRow, Depends(require_profile)]
+History = Annotated[HistorySink, Depends(get_history)]
+
+log = logging.getLogger("oneshelf.api.progress")
+
+
+def _note_history(history: HistorySink, profile: ProfileRow, p: schemas.Progress) -> None:
+    """Phase 5: hand the committed write to the in-memory history recorder. Never fails the request."""
+    try:
+        history.note(
+            ProgressNote(
+                profile_id=profile.id,
+                unit_id=p.unit_id,
+                work_id=p.work_id,
+                state=p.state,
+                fraction=p.fraction,
+                at=p.updated_at or "",
+            )
+        )
+    except Exception:  # noqa: BLE001  (history is best effort; progress is the source of truth)
+        log.warning("history note failed", exc_info=True)
 
 
 def _unit_visible(conn: LazyConnection, profile: ProfileRow, unit_id: str) -> None:
@@ -40,11 +64,13 @@ def get_unit_progress(unit_id: str, conn: Conn, profile: Profile) -> schemas.Pro
 
 @router.put("/progress/units/{unit_id}", response_model=schemas.Progress)
 def put_unit_progress(
-    unit_id: str, body: schemas.ProgressWrite, conn: Conn, profile: Profile
+    unit_id: str, body: schemas.ProgressWrite, conn: Conn, profile: Profile, history: History
 ) -> schemas.Progress | JSONResponse:
     _unit_visible(conn, profile, unit_id)
     try:
-        return service.write(conn, profile.id, unit_id, body)
+        out = service.write(conn, profile.id, unit_id, body)
+        _note_history(history, profile, out)
+        return out
     except service.ProgressConflict as e:
         return problem_response(
             409,
@@ -55,9 +81,13 @@ def put_unit_progress(
 
 
 @router.post("/progress/units/{unit_id}/read", response_model=schemas.Progress)
-def mark_unit(unit_id: str, body: schemas.MarkRead, conn: Conn, profile: Profile) -> schemas.Progress:
+def mark_unit(
+    unit_id: str, body: schemas.MarkRead, conn: Conn, profile: Profile, history: History
+) -> schemas.Progress:
     _unit_visible(conn, profile, unit_id)
-    return service.mark(conn, profile.id, unit_id, body.read)
+    out = service.mark(conn, profile.id, unit_id, body.read)
+    _note_history(history, profile, out)
+    return out
 
 
 @router.get("/progress/works/{work_id}", response_model=schemas.WorkProgress)
@@ -72,11 +102,13 @@ def continue_list(
     conn: Conn,
     profile: Profile,
     registry: Annotated[SourceRegistry, Depends(get_registry)],
+    corrections: Annotated[CorrectionStore, Depends(get_corrections)],
     limit: Annotated[int, Query(ge=1, le=50)] = defaults.CONTINUE_LIMIT,
 ) -> schemas.ContinueList:
     # 'mangadex' is the only rating scheme in phase 1: every non-NULL works.content_rating belongs to it
     allowed = settings_repo.allowed_ratings(conn, profile.id, "mangadex")
     hidden = settings_repo.get_hidden_sources(conn, profile.id)  # O-8
+    items = service.continue_items(conn, profile.id, limit, allowed=allowed, hidden=hidden)
     return schemas.ContinueList(
-        items=service.continue_items(conn, profile.id, limit, allowed=allowed, hidden=hidden)
+        items=corrections_service.overlay_continue(conn, corrections, profile.id, items)
     )

@@ -16,6 +16,8 @@ from oneshelf.files.local_index import LocalIndex
 from oneshelf.files.scheduler import BackupScheduler
 from oneshelf.files.storage import StorageRoots
 from oneshelf.files.types import ContentStore
+from oneshelf.history.types import HistorySink
+from oneshelf.organise.corrections import CorrectionStore
 from oneshelf.profiles.models import ProfileRow, SessionView
 from oneshelf.profiles.pin_guard import PinGuard
 from oneshelf.profiles.session_repo import SessionStore, count_profiles
@@ -174,3 +176,16 @@ def set_session_cookie(response: Response, token: str, *, secure: bool) -> None:
 
 def clear_session_cookie(response: Response) -> None:
     response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="lax")
+
+
+# ---- phase 5 (docs/plan/phase-5.md 4.5) --------------------------------------------------------------------------
+def get_history(request: Request) -> HistorySink:
+    """The reading-history sink (in-memory recorder; NullHistorySink until P5-4 lands)."""
+    sink: HistorySink = request.app.state.history
+    return sink
+
+
+def get_corrections(request: Request) -> CorrectionStore:
+    """The per-profile metadata-correction memo (organise.corrections)."""
+    store: CorrectionStore = request.app.state.corrections
+    return store

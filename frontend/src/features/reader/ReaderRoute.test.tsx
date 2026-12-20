@@ -3,8 +3,23 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockApi, renderWithProviders } from '../../test';
 import { axeViolations } from '../../test/axe';
+import { annotationServer } from '../annotations/testSupport';
 import ReaderRoute from './ReaderRoute';
-import { context, manifest, pageList, progress, readerRoutes, settings, unit } from './readerFixtures';
+import {
+  readerRoutes as baseRoutes,
+  context,
+  manifest,
+  pageList,
+  progress,
+  settings,
+  unit,
+} from './readerFixtures';
+
+/** Reader routes plus the (empty) annotation endpoints the reader asks for once the first page shows. */
+const readerRoutes = (opts: Parameters<typeof baseRoutes>[0]) => [
+  ...baseRoutes(opts),
+  ...annotationServer('u1').routes,
+];
 
 const open = (language: 'ar' | 'en' = 'en', route = '/read/u1') =>
   renderWithProviders(<ReaderRoute />, {

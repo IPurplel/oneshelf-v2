@@ -9,7 +9,7 @@ import binascii
 
 from fastapi import APIRouter, Depends, Query, Request
 
-from oneshelf.api.deps import get_conn, require_profile
+from oneshelf.api.deps import get_conn, get_corrections, require_profile
 from oneshelf.api.schemas import (
     FollowSummary,
     Notification,
@@ -26,6 +26,7 @@ from oneshelf.events.types import Event
 from oneshelf.follows import runtime
 from oneshelf.library.catalog_read import cover_id_for
 from oneshelf.notifications import notifications_repo as repo
+from oneshelf.organise.corrections import CorrectionStore
 from oneshelf.profiles.models import ProfileRow
 from oneshelf.profiles.settings_repo import allowed_ratings, get_hidden_sources
 from oneshelf.settings import defaults
@@ -66,18 +67,22 @@ def list_notifications(
     limit: int = Query(defaults.NOTIFICATIONS_PAGE_DEFAULT, ge=1, le=defaults.NOTIFICATIONS_PAGE_MAX),
     me: ProfileRow = Depends(require_profile),
     conn: LazyConnection = Depends(get_conn),
+    corrections: CorrectionStore = Depends(get_corrections),
 ) -> NotificationPage:
     cursor = _decode(before) if before else None
     allowed = allowed_ratings(conn, me.id, "mangadex")
     hidden = get_hidden_sources(conn, me.id)
     rows = repo.page(conn, me.id, before=cursor, limit=limit, allowed=allowed, hidden=hidden)
     page = rows[:limit]
+    corr = corrections.for_profile(
+        conn, me.id
+    )  # phase 5: the viewer's corrected title (E96), not the source's
     items = [
         Notification(
             id=r.id,
             kind="release",
             work_id=r.work_id,
-            work_title=r.work_title,
+            work_title=c.title if (c := corr.get(r.work_id)) and c.title else r.work_title,
             cover_id=cover_id_for(r.source_id, r.cover_url) if r.cover_url else None,
             track_id=r.track_id,
             source_id=r.source_id,
