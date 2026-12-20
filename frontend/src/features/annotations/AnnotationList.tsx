@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 import type { Bookmark, Highlight, Locator } from '../../api/types';
 import { Button } from '../../components/Button';
+import { Dialog } from '../../components/Dialog';
 import { Field } from '../../components/Field';
 import { type I18n, useT } from '../../i18n';
 import { atParam } from './anchors';
@@ -55,6 +56,20 @@ export function AnnotationList({ bookmarks, highlights, mutations, unplaced, onJ
   const { t } = i18n;
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  // a row with a note or label is confirmed before it goes (S13); a bare one deletes at once
+  const [confirm, setConfirm] = useState<
+    { kind: 'bookmark'; row: Bookmark } | { kind: 'highlight'; row: Highlight } | null
+  >(null);
+  const askDelete = (target: NonNullable<typeof confirm>, text: string | null) => {
+    if (text) setConfirm(target);
+    else if (target.kind === 'bookmark') mutations.deleteBookmark.mutate(target.row);
+    else mutations.deleteHighlight.mutate(target.row);
+  };
+  const confirmed = () => {
+    if (confirm?.kind === 'bookmark') mutations.deleteBookmark.mutate(confirm.row);
+    else if (confirm) mutations.deleteHighlight.mutate(confirm.row);
+    setConfirm(null);
+  };
 
   const open = (unitId: string, locator: Locator, label: string, highlightId?: string): ReactNode =>
     linkFor ? (
@@ -132,7 +147,10 @@ export function AnnotationList({ bookmarks, highlights, mutations, unplaced, onJ
                         <Button variant="quiet" onClick={() => startEdit(b.id, b.label)}>
                           {t('annotations.edit.bookmark')}
                         </Button>
-                        <Button variant="quiet" onClick={() => mutations.deleteBookmark.mutate(b)}>
+                        <Button
+                          variant="quiet"
+                          onClick={() => askDelete({ kind: 'bookmark', row: b }, b.label)}
+                        >
                           {t('annotations.delete.bookmark')}
                         </Button>
                       </div>
@@ -184,7 +202,10 @@ export function AnnotationList({ bookmarks, highlights, mutations, unplaced, onJ
                         <Button variant="quiet" onClick={() => startEdit(h.id, h.note)}>
                           {t('annotations.edit.highlight')}
                         </Button>
-                        <Button variant="quiet" onClick={() => mutations.deleteHighlight.mutate(h)}>
+                        <Button
+                          variant="quiet"
+                          onClick={() => askDelete({ kind: 'highlight', row: h }, h.note)}
+                        >
                           {t('annotations.delete.highlight')}
                         </Button>
                       </div>
@@ -196,6 +217,25 @@ export function AnnotationList({ bookmarks, highlights, mutations, unplaced, onJ
           </ul>
         </div>
       ) : null}
+      <Dialog
+        open={confirm !== null}
+        onClose={() => setConfirm(null)}
+        title={
+          confirm?.kind === 'bookmark'
+            ? t('annotations.delete.confirm.bookmark.title')
+            : t('annotations.delete.confirm.highlight.title')
+        }
+        description={t('annotations.delete.confirm.body')}
+      >
+        <div className="flex flex-wrap gap-2">
+          <Button variant="primary" onClick={() => setConfirm(null)}>
+            {t('annotations.delete.confirm.no')}
+          </Button>
+          <Button variant="quiet" onClick={confirmed}>
+            {t('annotations.delete.confirm.yes')}
+          </Button>
+        </div>
+      </Dialog>
     </div>
   );
 }

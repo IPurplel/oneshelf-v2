@@ -32,6 +32,11 @@ export const en = {
   'annotations.edit.highlight': 'Edit note',
   'annotations.delete.bookmark': 'Delete bookmark',
   'annotations.delete.highlight': 'Delete highlight',
+  'annotations.delete.confirm.bookmark.title': 'Delete this bookmark and its label?',
+  'annotations.delete.confirm.highlight.title': 'Delete this highlight and its note?',
+  'annotations.delete.confirm.body': 'This cannot be undone.',
+  'annotations.delete.confirm.yes': 'Delete',
+  'annotations.delete.confirm.no': 'Keep it',
   'annotations.open': 'Open',
   'annotations.jump': 'Go to this place',
 } as const;
@@ -69,6 +74,11 @@ export const ar: { [K in keyof typeof en]: string } = {
   'annotations.edit.highlight': 'عدّل الملاحظة',
   'annotations.delete.bookmark': 'احذف العلامة',
   'annotations.delete.highlight': 'احذف التمييز',
+  'annotations.delete.confirm.bookmark.title': 'احذف هذه العلامة وتسميتها؟',
+  'annotations.delete.confirm.highlight.title': 'احذف هذا التمييز وملاحظته؟',
+  'annotations.delete.confirm.body': 'لا يمكن التراجع عن الحذف.',
+  'annotations.delete.confirm.yes': 'احذف',
+  'annotations.delete.confirm.no': 'أبقِه',
   'annotations.open': 'افتح',
   'annotations.jump': 'اذهب إلى هذا الموضع',
 };

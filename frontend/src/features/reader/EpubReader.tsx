@@ -109,7 +109,7 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
   );
   const [annOpen, setAnnOpen] = useState(false);
   const [noteFor, setNoteFor] = useState<EpubTextAnchor | null>(null);
-  const [selected, setSelected] = useState<{ anchor: EpubTextAnchor; top: number } | null>(null);
+  const [selected, setSelected] = useState<{ top: number } | null>(null);
   const [docVersion, setDocVersion] = useState(0);
   const [unplaced, setUnplaced] = useState<ReadonlySet<string>>(new Set());
   const [notice, setNotice] = useState('');
@@ -304,17 +304,20 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
       return;
     }
     const range = selection.getRangeAt(0);
-    const anchor = anchorFromRange(doc, range, spineRef.current, count, sanitizerVersion);
-    if (!anchor) {
-      setSelected(null);
-      return;
-    }
     const rect = range.getBoundingClientRect?.();
     const frameTop = frame.current?.getBoundingClientRect().top ?? 0;
     const above = frameTop + (rect?.top ?? 0) - 56;
     const top = above < 60 ? frameTop + (rect?.bottom ?? 0) + 12 : above;
-    setSelected({ anchor, top: Math.max(60, top) });
-  }, [count, sanitizerVersion]);
+    setSelected({ top: Math.max(60, top) });
+  }, []);
+
+  // The anchor walks the chapter text, so it is built once, on Highlight, from the live selection (S14).
+  const anchorOfSelection = (): EpubTextAnchor | null => {
+    const doc = docRef.current;
+    const selection = doc?.getSelection();
+    if (!doc || !selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
+    return anchorFromRange(doc, selection.getRangeAt(0), spineRef.current, count, sanitizerVersion);
+  };
 
   const addHighlight = (anchor: EpubTextAnchor, note: string | null) => {
     mutations.createHighlight.mutate(
@@ -524,8 +527,16 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
       {selected ? (
         <SelectionBar
           top={selected.top}
-          onHighlight={() => addHighlight(selected.anchor, null)}
-          onHighlightWithNote={() => setNoteFor(selected.anchor)}
+          onHighlight={() => {
+            const anchor = anchorOfSelection();
+            if (anchor) addHighlight(anchor, null);
+            else setSelected(null);
+          }}
+          onHighlightWithNote={() => {
+            const anchor = anchorOfSelection();
+            if (anchor) setNoteFor(anchor);
+            else setSelected(null);
+          }}
         />
       ) : null}
       <div role="status" aria-live="polite" className="sr-only">

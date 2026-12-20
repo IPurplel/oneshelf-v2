@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mockApi, renderWithProviders } from '../../test';
+import { type MockRoute, mockApi, renderWithProviders } from '../../test';
 import { axeViolations } from '../../test/axe';
 import { atParam } from '../annotations/anchors';
 import { annotationServer, bookmarkRow, highlightRow } from '../annotations/testSupport';
@@ -40,7 +40,76 @@ function pagesApp(seed?: Parameters<typeof annotationServer>[1], ctx = context()
   return { server, api };
 }
 
+/** Wraps the in-memory server so the first create answers 503: the response is lost, the tap is retried. */
+function failFirstCreate(server: ReturnType<typeof annotationServer>, path: string): MockRoute[] {
+  const real = server.routes.find((r) => r.method === 'POST' && r.path === path) as MockRoute;
+  let failed = false;
+  const wrapped: MockRoute = {
+    ...real,
+    handler: (req) => {
+      if (failed) return real.handler?.(req) ?? {};
+      failed = true;
+      server.posted.push({
+        kind: path.endsWith('bookmarks') ? 'bookmark' : 'highlight',
+        body: req.body as Record<string, unknown>,
+      });
+      return { status: 503, body: { type: 'about:blank', title: 'down', status: 503, code: 'UNAVAILABLE' } };
+    },
+  };
+  return [wrapped, ...server.routes];
+}
+
 describe('reader bookmarks (pages)', () => {
+  it('a retried bookmark create reuses the first op id', async () => {
+    const server = annotationServer('u1');
+    mockApi([
+      ...readerRoutes({ ctx: context(), pages: pageList(18) }),
+      ...failFirstCreate(server, '/api/units/u1/bookmarks'),
+    ]);
+    open();
+    await shown();
+    showChrome();
+    await userEvent.click(await screen.findByRole('button', { name: 'Bookmark this page' }));
+    await waitFor(() => expect(server.posted).toHaveLength(1));
+    await userEvent.click(await screen.findByRole('button', { name: 'Bookmark this page' }));
+    await screen.findByRole('button', { name: 'Remove bookmark' });
+    expect(server.posted).toHaveLength(2);
+    expect(server.posted[1]?.body.op_id).toBe(server.posted[0]?.body.op_id);
+  });
+
+  it('a retried page highlight reuses the first op id', async () => {
+    const server = annotationServer('u1');
+    mockApi([
+      ...readerRoutes({ ctx: context(), pages: pageList(18) }),
+      ...failFirstCreate(server, '/api/units/u1/highlights'),
+    ]);
+    open();
+    await shown();
+    showChrome();
+    await userEvent.click(screen.getByRole('button', { name: 'Bookmarks and highlights' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Highlight this page' }));
+    await waitFor(() => expect(server.posted).toHaveLength(1));
+    showChrome();
+    await userEvent.click(screen.getByRole('button', { name: 'Bookmarks and highlights' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Highlight this page' }),
+    );
+    await waitFor(() => expect(server.posted).toHaveLength(2));
+    expect(server.posted[1]?.body.op_id).toBe(server.posted[0]?.body.op_id);
+  });
+
+  it('the set bookmark ribbon is drawn in the chrome accent', async () => {
+    pagesApp({ bookmarks: [bookmarkRow('b9', { type: 'pages', page_index: 0, page_count: 18 })] });
+    open();
+    await shown();
+    showChrome();
+    const button = await screen.findByRole('button', { name: 'Remove bookmark' });
+    // the colour goes on the icon itself, so the button's own text colour cannot win over it
+    expect(button.className).toContain('[&_svg]:text-reader-chrome-accent');
+    expect(button.className).toContain('[&_svg]:fill-current');
+  });
+
   it('bookmark toggles with one op id per action', async () => {
     const { server } = pagesApp();
     open();

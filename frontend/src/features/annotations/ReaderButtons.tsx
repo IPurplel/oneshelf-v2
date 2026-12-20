@@ -20,7 +20,7 @@ export function BookmarkToggle({
       icon={Bookmark}
       disabled={busy}
       onClick={onToggle}
-      className={cx(set && 'text-reader-chrome-accent [&_svg]:fill-current')}
+      className={cx(set && '[&_svg]:text-reader-chrome-accent [&_svg]:fill-current')}
     />
   );
 }
