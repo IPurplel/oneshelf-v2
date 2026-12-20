@@ -36,7 +36,7 @@ export function Scrubber({ value, count, dir, label, valueText, onChange }: Scru
   return (
     <div
       dir={dir}
-      className="reader-scrubber relative h-11 min-w-0 flex-1 rounded-control has-focus-visible:outline-(length:--focus-width) has-focus-visible:outline-offset-2 has-focus-visible:outline-reader-chrome-text"
+      className="reader-scrubber relative h-11 pointer-coarse:h-12 min-w-0 flex-1 rounded-control has-focus-visible:outline-(length:--focus-width) has-focus-visible:outline-offset-2 has-focus-visible:outline-reader-chrome-text"
     >
       <div
         aria-hidden="true"
