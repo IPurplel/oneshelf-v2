@@ -180,10 +180,10 @@ function UpdateRow({ item }: { item: Notification }) {
           <span className="text-small">{tn('updates.row.count', item.unit_count)}</span>
           {numbers.length > 0 ? (
             <span className="text-caption font-normal text-text-muted">
-              {t('updates.row.prefix')}{' '}
+              {tn('updates.row.units', numbers.length)}{' '}
               <bdi>
-                {numbers.join(', ')}
-                {cut ? ', …' : ''}
+                {numbers.join(t('updates.row.sep'))}
+                {cut ? `${t('updates.row.sep')}…` : ''}
               </bdi>
             </span>
           ) : null}

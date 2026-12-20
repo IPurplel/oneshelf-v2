@@ -1,9 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api } from '../../api/client';
 import { keys } from '../../api/keys';
-import type { FollowCheckRequested, FollowItem, FollowList, FollowWrite } from '../../api/types';
+import type {
+  FollowCheckRequested,
+  FollowItem,
+  FollowList,
+  FollowRemoved,
+  FollowWrite,
+} from '../../api/types';
 import { useToast } from '../../app/toast';
 import { Button } from '../../components/Button';
 import { Cover } from '../../components/Cover';
@@ -24,6 +30,8 @@ export default function FollowingScreen() {
     queryFn: ({ signal }) => api.get<FollowList>('/api/follows', { signal }),
   });
   const items = list.data?.items ?? [];
+  const [removed, setRemoved] = useState<readonly RemovedRow[]>([]);
+  const showRows = items.length > 0 || removed.length > 0;
 
   return (
     <div className="mx-auto flex w-full max-w-220 flex-col gap-5 px-4 py-6 md:px-5 lg:px-6 lg:py-7">
@@ -45,46 +53,99 @@ export default function FollowingScreen() {
         </Pending>
       ) : list.isError ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
-      ) : items.length === 0 ? (
+      ) : !showRows ? (
         <EmptyState
           title={t('following.empty.title')}
           action={<Button onClick={() => navigate('/search')}>{t('following.empty.action')}</Button>}
         />
       ) : (
-        <FollowRows items={items} />
+        <FollowRows items={items} removed={removed} setRemoved={setRemoved} />
       )}
     </div>
   );
 }
 
-function FollowRows({ items }: { items: FollowItem[] }) {
+/**
+ * `api.del` drops the response body today, so `undo_until` can be missing; E64 then still accepts the restore
+ * for 10 minutes (plan §2), which is the window the row is kept for. Remove once `del` returns the body.
+ */
+const FALLBACK_UNDO_MS = 10 * 60_000;
+
+/** An unfollowed row kept (with its title) until the server's undo window ends (plan §2). */
+interface RemovedRow {
+  item: FollowItem;
+  until: number;
+}
+
+function FollowRows({
+  items,
+  removed,
+  setRemoved,
+}: {
+  items: FollowItem[];
+  removed: readonly RemovedRow[];
+  setRemoved: (update: (prev: readonly RemovedRow[]) => readonly RemovedRow[]) => void;
+}) {
   const { t } = useT();
   const toast = useToast();
   const queryClient = useQueryClient();
   const sources = useSources();
   const [throttled, setThrottled] = useState<ReadonlySet<string>>(new Set());
+  const [errors, setErrors] = useState<Readonly<Record<string, unknown>>>({});
   const refresh = () => queryClient.invalidateQueries({ queryKey: keys.follows.all });
+  const setError = (trackId: string, error: unknown) => setErrors((prev) => ({ ...prev, [trackId]: error }));
+  const clearError = (trackId: string) =>
+    setErrors((prev) => {
+      if (!(trackId in prev)) return prev;
+      const { [trackId]: _gone, ...rest } = prev;
+      return rest;
+    });
+
+  // Drop each removed row when its undo window ends.
+  useEffect(() => {
+    if (removed.length === 0) return;
+    const next = Math.min(...removed.map((r) => r.until));
+    const timer = setTimeout(
+      () => setRemoved((prev) => prev.filter((r) => r.until > Date.now())),
+      Math.max(0, next - Date.now()) + 5,
+    );
+    return () => clearTimeout(timer);
+  }, [removed, setRemoved]);
 
   const write = useMutation({
     mutationFn: ({ trackId, body }: { trackId: string; body: FollowWrite }) =>
       api.put<FollowItem>(`/api/follows/${trackId}`, body),
+    onMutate: ({ trackId }) => clearError(trackId),
+    onError: (error, { trackId }) => setError(trackId, error),
     onSuccess: refresh,
   });
   const restore = useMutation({
     mutationFn: (trackId: string) => api.post<FollowItem>(`/api/follows/${trackId}/restore`),
+    onMutate: (trackId) => clearError(trackId),
+    onError: (error, trackId) => setError(trackId, error),
+    onSuccess: (_data, trackId) => setRemoved((prev) => prev.filter((r) => r.item.track_id !== trackId)),
     onSettled: refresh,
   });
   const unfollow = useMutation({
-    mutationFn: (trackId: string) => api.del(`/api/follows/${trackId}`) as Promise<unknown>,
-    onSuccess: (_data, trackId) => {
+    mutationFn: ({ item }: { item: FollowItem }) =>
+      api.del(`/api/follows/${item.track_id}`) as Promise<unknown> as Promise<FollowRemoved | undefined>,
+    onMutate: ({ item }) => clearError(item.track_id),
+    onError: (error, { item }) => setError(item.track_id, error),
+    onSuccess: (result, { item }) => {
+      const given = Date.parse(result?.undo_until ?? '');
+      const until = Number.isFinite(given) ? given : Date.now() + FALLBACK_UNDO_MS;
+      if (until > Date.now())
+        setRemoved((prev) => [...prev.filter((r) => r.item.track_id !== item.track_id), { item, until }]);
       toast.confirm(t('follows.toast.unfollowed'), {
-        action: { label: t('follows.toast.undo'), onClick: () => restore.mutate(trackId) },
+        action: { label: t('follows.toast.undo'), onClick: () => restore.mutate(item.track_id) },
       });
       return refresh();
     },
   });
   const check = useMutation({
     mutationFn: (trackId: string) => api.post<FollowCheckRequested>(`/api/follows/${trackId}/check`),
+    onMutate: (trackId) => clearError(trackId),
+    onError: (error, trackId) => setError(trackId, error),
     onSuccess: (result, trackId) => {
       setThrottled((prev) => {
         const next = new Set(prev);
@@ -97,6 +158,7 @@ function FollowRows({ items }: { items: FollowItem[] }) {
   });
 
   const sourceName = (id: string) => sources.data?.items.find((s) => s.id === id)?.name ?? id;
+  const live = new Set(items.map((i) => i.track_id));
 
   return (
     <ul className="m-0 flex list-none flex-col p-0">
@@ -106,6 +168,8 @@ function FollowRows({ items }: { items: FollowItem[] }) {
           item={item}
           sourceName={sourceName(item.source_id)}
           throttled={throttled.has(item.track_id)}
+          error={errors[item.track_id]}
+          hasError={item.track_id in errors}
           onToggleNotify={() =>
             write.mutate({
               trackId: item.track_id,
@@ -113,10 +177,57 @@ function FollowRows({ items }: { items: FollowItem[] }) {
             })
           }
           onCheck={() => check.mutate(item.track_id)}
-          onUnfollow={() => unfollow.mutate(item.track_id)}
+          onUnfollow={() => unfollow.mutate({ item })}
         />
       ))}
+      {removed
+        .filter((r) => !live.has(r.item.track_id))
+        .map((r) => (
+          <RemovedFollowRow
+            key={r.item.track_id}
+            item={r.item}
+            error={errors[r.item.track_id]}
+            hasError={r.item.track_id in errors}
+            pending={restore.isPending && restore.variables === r.item.track_id}
+            onUndo={() => restore.mutate(r.item.track_id)}
+          />
+        ))}
     </ul>
+  );
+}
+
+function RemovedFollowRow({
+  item,
+  error,
+  hasError,
+  pending,
+  onUndo,
+}: {
+  item: FollowItem;
+  error: unknown;
+  hasError: boolean;
+  pending: boolean;
+  onUndo: () => void;
+}) {
+  const { t } = useT();
+  return (
+    <li
+      aria-label={t('following.removed.label', { title: item.work_title })}
+      className="flex flex-col gap-2 border-b border-border py-3"
+    >
+      <div className="flex items-center gap-3">
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="line-clamp-2 font-read text-lead font-medium text-text-muted">
+            <bdi>{item.work_title}</bdi>
+          </span>
+          <span className="text-small text-text-muted">{t('follows.toast.unfollowed')}</span>
+        </span>
+        <Button loading={pending} onClick={onUndo}>
+          {t('follows.toast.undo')}
+        </Button>
+      </div>
+      {hasError ? <ErrorState error={error} /> : null}
+    </li>
   );
 }
 
@@ -124,6 +235,8 @@ function FollowRow({
   item,
   sourceName,
   throttled,
+  error,
+  hasError,
   onToggleNotify,
   onCheck,
   onUnfollow,
@@ -131,6 +244,8 @@ function FollowRow({
   item: FollowItem;
   sourceName: string;
   throttled: boolean;
+  error: unknown;
+  hasError: boolean;
   onToggleNotify: () => void;
   onCheck: () => void;
   onUnfollow: () => void;
@@ -152,34 +267,37 @@ function FollowRow({
   }
 
   return (
-    <li aria-label={item.work_title} className="flex items-center gap-3 border-b border-border py-3">
-      <Link to={`/works/${item.work_id}`} className="flex min-w-0 flex-1 items-center gap-3 no-underline">
-        <Cover coverId={item.cover_id} title={item.work_title} size="sm" />
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="line-clamp-2 font-read text-lead font-medium text-text">
-            <bdi>{item.work_title}</bdi>
+    <li aria-label={item.work_title} className="flex flex-col gap-2 border-b border-border py-3">
+      <div className="flex items-center gap-3">
+        <Link to={`/works/${item.work_id}`} className="flex min-w-0 flex-1 items-center gap-3 no-underline">
+          <Cover coverId={item.cover_id} title={item.work_title} size="sm" />
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="line-clamp-2 font-read text-lead font-medium text-text">
+              <bdi>{item.work_title}</bdi>
+            </span>
+            <span className="text-small text-text-muted">
+              {t('following.row.source', { source: sourceName, language })}
+            </span>
+            <span className="text-small text-text-muted">{status}</span>
+            {item.notify ? null : (
+              <span className="text-small text-text-muted">{t('following.notify.off')}</span>
+            )}
           </span>
-          <span className="text-small text-text-muted">
-            {t('following.row.source', { source: sourceName, language })}
-          </span>
-          <span className="text-small text-text-muted">{status}</span>
-          {item.notify ? null : (
-            <span className="text-small text-text-muted">{t('following.notify.off')}</span>
-          )}
-        </span>
-      </Link>
-      <ItemMenu
-        label={t('following.menu.label', { title: item.work_title })}
-        actions={[
-          {
-            key: 'notify',
-            label: t(item.notify ? 'following.menu.notifyOff' : 'following.menu.notifyOn'),
-            onSelect: onToggleNotify,
-          },
-          { key: 'check', label: t('following.menu.checkNow'), onSelect: onCheck },
-          { key: 'unfollow', label: t('following.menu.unfollow'), onSelect: onUnfollow, danger: true },
-        ]}
-      />
+        </Link>
+        <ItemMenu
+          label={t('following.menu.label', { title: item.work_title })}
+          actions={[
+            {
+              key: 'notify',
+              label: t(item.notify ? 'following.menu.notifyOff' : 'following.menu.notifyOn'),
+              onSelect: onToggleNotify,
+            },
+            { key: 'check', label: t('following.menu.checkNow'), onSelect: onCheck },
+            { key: 'unfollow', label: t('following.menu.unfollow'), onSelect: onUnfollow, danger: true },
+          ]}
+        />
+      </div>
+      {hasError ? <ErrorState error={error} /> : null}
     </li>
   );
 }

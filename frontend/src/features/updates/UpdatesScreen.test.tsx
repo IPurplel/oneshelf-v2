@@ -147,13 +147,22 @@ describe('UpdatesScreen', () => {
     mount('ar');
     const row = await screen.findByRole('link', { name: /Vagabond/ });
     expect(within(row).getByText('3 فصول جديدة')).toBeInTheDocument();
-    expect(within(row).getByText('326, 327, 328').tagName).toBe('BDI');
+    expect(within(row).getByText('326، 327، 328').tagName).toBe('BDI');
+    expect(within(row).getByText('الفصول')).toBeInTheDocument();
     expect(within(row).getByText('غير مقروء')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'اليوم' })).toBeInTheDocument();
     expect(
       within(screen.getByRole('link', { name: /Frieren/ })).getByText('8 فصول جديدة'),
     ).toBeInTheDocument();
     expect(row).toMatchSnapshot();
+  });
+
+  it('Arabic: one chapter number reads in the singular', async () => {
+    mockApi([list(page([solo]))]);
+    mount('ar');
+    const row = await screen.findByRole('link', { name: /أرض الأحلام/ });
+    expect(within(row).getByText('الفصل')).toBeInTheDocument();
+    expect(within(row).getByText('45').tagName).toBe('BDI');
   });
 
   it('has no axe violations', async () => {
