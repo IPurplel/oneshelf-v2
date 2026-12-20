@@ -332,6 +332,11 @@ OPENITI_CLASSES: dict[str, dict[str, object]] = {
     "raw": {"rate_per_s": 0.5, "burst": 2, "concurrency": 2},
 }
 OPENITI_CATALOG_MAX_AGE_S = 30 * 86400
+# Pinned release (a git tag on OpenITI/RELEASE, so URLs never move under an existing index). Bump both together
+# when a new release is adopted; record it in docs/source-ledger/openiti.md.
+OPENITI_RELEASE_REF = "v2025.1.9"
+OPENITI_METADATA_FILE = "metadata/OpenITI_metadata_2025-1-9.tsv"
+OPENITI_EPUB_MAX_PARA_CHARS = 20_000  # one paragraph longer than this is split at whitespace (bounded XHTML)
 OPENITI_TEXT_MAX_BYTES = 64 * MiB
 
 # Arabic Collections Online (NYU and partners): public-domain Arabic books, search HTML on aco.dlib.nyu.edu,

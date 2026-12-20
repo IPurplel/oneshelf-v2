@@ -24,7 +24,7 @@ from tests.unit.sources._http_helpers import Rig
 FX = Path(__file__).parent.parent / "fixtures" / "sources" / "openiti"
 KEY = "0378IbnIsmacilWarraq.MajlisFiFadlYawmCarafa.Shamela0027097-ara1"
 TEXT_PATH = (
-    f"/OpenITI/RELEASE/master/data/0378IbnIsmacilWarraq/0378IbnIsmacilWarraq.MajlisFiFadlYawmCarafa/{KEY}"
+    f"/OpenITI/RELEASE/v2025.1.9/data/0378IbnIsmacilWarraq/0378IbnIsmacilWarraq.MajlisFiFadlYawmCarafa/{KEY}"
 )
 
 

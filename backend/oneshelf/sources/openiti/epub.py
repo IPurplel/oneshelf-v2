@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from html import escape
 from pathlib import Path
 
+from oneshelf.settings import defaults
 from oneshelf.sources.base import SourceError
 
 MAGIC = "######OpenITI#"
@@ -86,13 +87,14 @@ class _Writer:
         self._chars += len(text)
 
     def paragraph(self, text: str) -> None:
-        if self._chars >= MAX_FILE_CHARS:
-            self._flush()
-        if not self._heads:
-            self._preface = True
-        self._parts.append(f"<p>{escape(text)}</p>")
-        self._chars += len(text)
-        self.paragraphs += 1
+        for piece in _split_long(text, defaults.OPENITI_EPUB_MAX_PARA_CHARS):
+            if self._chars >= MAX_FILE_CHARS:
+                self._flush()
+            if not self._heads:
+                self._preface = True
+            self._parts.append(f"<p>{escape(piece)}</p>")
+            self._chars += len(piece)
+            self.paragraphs += 1
 
     def finish(self) -> list[tuple[str, str]]:
         self._flush()
@@ -102,9 +104,26 @@ class _Writer:
         return nav
 
 
+def _split_long(text: str, limit: int) -> list[str]:
+    """``text`` in pieces of at most ``limit`` characters, cut at the last whitespace before the limit when there
+    is one (a text with no line breaks must not become one huge XHTML paragraph)."""
+    out: list[str] = []
+    while len(text) > limit:
+        cut = text.rfind(" ", 0, limit)
+        if cut <= limit // 2:
+            cut = limit
+        out.append(text[:cut].strip())
+        text = text[cut:].lstrip()
+    if text:
+        out.append(text)
+    return [p for p in out if p]
+
+
 def markdown_to_epub(src: Path, dest: Path, *, title: str, author: str | None, identifier: str) -> int:
     """Convert the mARkdown file ``src`` into the EPUB ``dest``; returns its size. ``SourceError("unavailable")``
     when ``src`` is not OpenITI mARkdown text (HTML error page, binary, empty) or holds no text."""
+    title = _clean(title) or identifier
+    author = (_clean(author) or None) if author else None
     with src.open("rb") as fh:
         head = fh.read(4096)
     if b"\x00" in head or not head.lstrip(b"\xef\xbb\xbf").lstrip().startswith(MAGIC.encode()):
@@ -136,13 +155,24 @@ def markdown_to_epub(src: Path, dest: Path, *, title: str, author: str | None, i
 def _convert(src: Path, w: _Writer) -> None:
     in_header = True
     para: list[str] = []
+    para_chars = 0
+    limit = defaults.OPENITI_EPUB_MAX_PARA_CHARS
 
     def end_para() -> None:
+        nonlocal para_chars
         if para:
             text = _clean(" ".join(para))
             if text:
                 w.paragraph(text)
             para.clear()
+        para_chars = 0
+
+    def add(s: str) -> None:
+        nonlocal para_chars
+        para.append(s)
+        para_chars += len(s)
+        if para_chars >= limit:  # a long run of continuation lines is written out in bounded pieces
+            end_para()
 
     with src.open("r", encoding="utf-8", errors="replace", newline=None) as fh:
         for raw in fh:
@@ -157,7 +187,7 @@ def _convert(src: Path, w: _Writer) -> None:
             if not line.strip():
                 end_para()
             elif line.startswith("~~"):
-                para.append(line[2:])
+                add(line[2:])
             elif line.startswith("### |"):
                 end_para()
                 rest = line[4:]
@@ -169,10 +199,10 @@ def _convert(src: Path, w: _Writer) -> None:
                 end_para()  # other structural tags carry no text
             elif line.startswith("#"):
                 end_para()
-                para.append(line.lstrip("#").lstrip())
+                add(line.lstrip("#").lstrip())
             else:
                 end_para()
-                para.append(line)
+                add(line)
         end_para()
 
 

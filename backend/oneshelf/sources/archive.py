@@ -57,7 +57,7 @@ _PDF_MAGIC = b"%PDF-"
 
 
 def _check_key(key: str) -> str:
-    if not isinstance(key, str) or not _KEY.match(key):
+    if not isinstance(key, str) or not _KEY.fullmatch(key):
         raise SourceError("not_found", "not an Internet Archive identifier")
     return key
 
@@ -189,7 +189,7 @@ class ArchiveAdapter:
             return SearchResult((), None)
         codes: list[str] = []
         for lang in languages:
-            code = defaults.ARCHIVE_LANGUAGES.get(lang)
+            code = defaults.ARCHIVE_LANGUAGES.get(lang.lower().split("-", 1)[0])
             if code and code not in codes:
                 codes.append(code)
         q = terms + _licence_clause()
@@ -216,7 +216,7 @@ class ArchiveAdapter:
     def _listing(doc: Mapping[str, Any]) -> Listing | None:
         ident = doc.get("identifier")
         titles = _as_list(doc.get("title"))
-        if not isinstance(ident, str) or not _KEY.match(ident) or not titles:
+        if not isinstance(ident, str) or not _KEY.fullmatch(ident) or not titles:
             return None
         codes, _ = _languages(doc.get("language"))
         creators = _as_list(doc.get("creator"))
@@ -244,7 +244,7 @@ class ArchiveAdapter:
         if parts.scheme != "https" or (parts.hostname or "").lower() not in _PAGE_HOSTS or port is not None:
             return None
         m = _DETAILS.match(unquote(parts.path))
-        return m.group(1) if m and _KEY.match(m.group(1)) else None
+        return m.group(1) if m and _KEY.fullmatch(m.group(1)) else None
 
     # ---- metadata (licence re-checked here) ------------------------------------------------
     @staticmethod
@@ -349,7 +349,7 @@ class ArchiveAdapter:
         return (
             len(segs) >= 4
             and segs[:2] == ["", "download"]
-            and bool(_KEY.match(segs[2]))
+            and bool(_KEY.fullmatch(segs[2]))
             and all(s not in ("", ".", "..") for s in segs[3:])
             and segs[-1].lower().endswith(".pdf")
         )
@@ -372,7 +372,7 @@ class ArchiveAdapter:
             ok = False
         if not ok:
             raise SourceError("forbidden_host", "not an archive.org download link")
-        cap = min(max_bytes, defaults.BOOK_MAX_BYTES)
+        cap = min(max_bytes, defaults.PDF_MAX_BYTES)
         progress = on_progress or self.book_progress
         try:
             size = int(
@@ -382,8 +382,9 @@ class ArchiveAdapter:
             )
             with dest.open("rb") as f:
                 head = f.read(5)
-        except SourceError:
-            dest.unlink(missing_ok=True)
+        except SourceError as e:
+            if e.code != "preempted":  # a preempted download keeps its partial file for the Range resume
+                dest.unlink(missing_ok=True)
             raise
         if head != _PDF_MAGIC:
             dest.unlink(missing_ok=True)

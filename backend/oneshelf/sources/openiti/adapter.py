@@ -36,17 +36,18 @@ from oneshelf.sources.openiti.catalog_index import CatalogIndex, WorkRow
 from oneshelf.sources.openiti.epub import markdown_to_epub
 
 HOST = "raw.githubusercontent.com"
-RAW = f"https://{HOST}/OpenITI/RELEASE/master"
-DATA_PREFIX = "/OpenITI/RELEASE/master/data/"
-METADATA_URL = f"{RAW}/metadata/OpenITI_metadata_2025-1-9.tsv"
-BLOB = "https://github.com/OpenITI/RELEASE/blob/master"
+_REF = defaults.OPENITI_RELEASE_REF
+RAW = f"https://{HOST}/OpenITI/RELEASE/{_REF}"
+DATA_PREFIX = f"/OpenITI/RELEASE/{_REF}/data/"
+METADATA_URL = f"{RAW}/{defaults.OPENITI_METADATA_FILE}"
+BLOB = f"https://github.com/OpenITI/RELEASE/blob/{_REF}"
 _KEY = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._-]{2,250}$")
 _RECHECK_S = 600.0
 _EXT = re.compile(r"\.(?:mARkdown|completed|inProgress)$")
 
 
 def _check_key(key: str) -> str:
-    if not isinstance(key, str) or not _KEY.match(key):
+    if not isinstance(key, str) or not _KEY.fullmatch(key):
         raise SourceError("not_found", "not an OpenITI version URI")
     return key
 
@@ -210,7 +211,7 @@ class OpenItiAdapter:
         path = unquote(parts.path)
         if host == HOST and not path.startswith(DATA_PREFIX):
             return None
-        if host == "github.com" and not path.startswith("/OpenITI/RELEASE/blob/master/data/"):
+        if host == "github.com" and not path.startswith(f"/OpenITI/RELEASE/blob/{_REF}/data/"):
             return None
         key = _EXT.sub("", path.rsplit("/", 1)[-1])
         return key if _KEY.match(key) else None
@@ -276,6 +277,8 @@ class OpenItiAdapter:
                 title, author = row.title, row.creator
         cap = min(max_bytes, defaults.OPENITI_TEXT_MAX_BYTES)
         part = dest.with_name(dest.name + ".part")
+        validator = part.with_name(part.name + ".validator")
+        keep_part = False
         try:
             self._call(
                 lambda c: c.download(
@@ -283,11 +286,17 @@ class OpenItiAdapter:
                 )
             )
             return markdown_to_epub(part, dest, title=title, author=author, identifier=key)
+        except SourceError as e:
+            dest.unlink(missing_ok=True)
+            keep_part = e.code == "preempted"  # the download engine resumes it (Range on the .part file)
+            raise
         except BaseException:
             dest.unlink(missing_ok=True)
             raise
         finally:
-            part.unlink(missing_ok=True)
+            if not keep_part:
+                part.unlink(missing_ok=True)
+                validator.unlink(missing_ok=True)
 
     def fetch_cover(self, url: str, *, ticket: Ticket) -> FetchedImage:
         raise SourceError("capability", "OpenITI has no covers")

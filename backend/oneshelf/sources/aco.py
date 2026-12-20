@@ -217,7 +217,11 @@ class AcoAdapter:
             ar = card.css_first(".flexcol[dir='rtl']")
             key = None
             for a in card.css("a[href]"):
-                m = _BOOK_PATH.fullmatch(urlsplit((a.attributes.get("href") or "").strip()).path)
+                try:
+                    path = urlsplit((a.attributes.get("href") or "").strip()).path
+                except ValueError:  # malformed link in untrusted HTML: skip it
+                    continue
+                m = _BOOK_PATH.fullmatch(path)
                 if m:
                     key = m.group(1)
                     break
@@ -349,7 +353,7 @@ class AcoAdapter:
             or parts.fragment
         ):
             raise SourceError("forbidden_host", "not an Arabic Collections Online low-resolution PDF link")
-        cap = min(max_bytes, defaults.BOOK_MAX_BYTES)
+        cap = min(max_bytes, defaults.PDF_MAX_BYTES)
         url = _lo_url(m.group(1))
         try:
             size = int(
@@ -361,8 +365,9 @@ class AcoAdapter:
             )
             with dest.open("rb") as f:
                 head = f.read(5)
-        except SourceError:
-            dest.unlink(missing_ok=True)
+        except SourceError as e:
+            if e.code != "preempted":  # a preempted download keeps its partial file for the Range resume
+                dest.unlink(missing_ok=True)
             raise
         if head != _PDF_MAGIC:
             dest.unlink(missing_ok=True)

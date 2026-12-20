@@ -8,7 +8,7 @@ Status: **implemented (P2b-2, 2026-12-20).** Fixtures are real captures. Live nu
   Open Islamicate Texts Initiative / KITAB project. Unrated. Content type `book`, language `ar` (Persian and other
   rows of the metadata are not indexed). Reading direction `rtl`.
 - Host (`defaults.OPENITI_HOSTS`): `raw.githubusercontent.com` only. Class `raw`: 0.5 req/s, burst 2, concurrency 2.
-- Corpus repository: `github.com/OpenITI/RELEASE` (branch `master`; tags per release; Zenodo
+- Corpus repository: `github.com/OpenITI/RELEASE` (pinned to tag `v2025.1.9` via `defaults.OPENITI_RELEASE_REF`, verified 2026-12-20 that metadata and data answer under the tag; tags per release; Zenodo
   `doi:10.5281/zenodo.3082463`). The per-period repos `OpenITI/0025AH ... 1450AH` carry the same `data/` tree, but
   the RELEASE repo holds every text under one `data/` root, so no period-to-repo mapping is needed.
 
@@ -19,8 +19,8 @@ unavailable robots file means no restrictions. Nothing else is read from `github
 
 | path pattern we request | capability | verdict |
 |---|---|---|
-| `/OpenITI/RELEASE/master/metadata/OpenITI_metadata_2025-1-9.tsv` | catalogue index | allowed (robots 404) |
-| `/OpenITI/RELEASE/master/data/{author}/{book}/{version}[.mARkdown\|.completed\|.inProgress]` | book_file | allowed (robots 404) |
+| `/OpenITI/RELEASE/v2025.1.9/metadata/OpenITI_metadata_2025-1-9.tsv` | catalogue index | allowed (robots 404) |
+| `/OpenITI/RELEASE/v2025.1.9/data/{author}/{book}/{version}[.mARkdown\|.completed\|.inProgress]` | book_file | allowed (robots 404) |
 
 `api.github.com` is not used (not reachable for other repositories from the build sandbox, and not needed).
 
@@ -71,7 +71,7 @@ Do not redistribute converted files commercially.
 
 ## 7. Fixture provenance (`tests/fixtures/sources/openiti/`)
 - `metadata_sample.tsv`: header plus 8 real rows of the 2025-1-9 TSV, captured 2026-12-20 with curl from
-  `https://raw.githubusercontent.com/OpenITI/RELEASE/master/metadata/OpenITI_metadata_2025-1-9.tsv` (6 Arabic
+  `https://raw.githubusercontent.com/OpenITI/RELEASE/v2025.1.9/metadata/OpenITI_metadata_2025-1-9.tsv` (6 Arabic
   rows over 4 books, 1 Persian, 1 OCR row to prove they are skipped).
 - `MajlisFiFadlYawmCarafa.mARkdown`: the whole real text (8,492 bytes, 13 `### |` sections, page markers,
   milestones, `~~` continuations), from `.../data/0378IbnIsmacilWarraq/0378IbnIsmacilWarraq.MajlisFiFadlYawmCarafa/

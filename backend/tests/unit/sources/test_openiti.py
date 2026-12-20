@@ -13,7 +13,7 @@ from oneshelf.sources.openiti.normalize import norm
 from tests.fakes.source_http import FakeResponse, FakeSourceHttp
 
 FX = Path(__file__).resolve().parents[2] / "fixtures" / "sources" / "openiti"
-RAW = "https://raw.githubusercontent.com/OpenITI/RELEASE/master"
+RAW = "https://raw.githubusercontent.com/OpenITI/RELEASE/v2025.1.9"
 META_URL = f"{RAW}/metadata/OpenITI_metadata_2025-1-9.tsv"
 MAJLIS = "0378IbnIsmacilWarraq.MajlisFiFadlYawmCarafa.Shamela0027097-ara1"
 MAJLIS_URL = f"{RAW}/data/0378IbnIsmacilWarraq/0378IbnIsmacilWarraq.MajlisFiFadlYawmCarafa/{MAJLIS}"
@@ -116,7 +116,7 @@ def test_listing_fields(tmp_path: Path) -> None:
     assert item.content_type == "book" and item.languages == ("ar",) and item.original_language == "ar"
     assert (
         item.source_url
-        == f"https://github.com/OpenITI/RELEASE/blob/master/data/0378IbnIsmacilWarraq/0378IbnIsmacilWarraq.MajlisFiFadlYawmCarafa/{MAJLIS}"
+        == f"https://github.com/OpenITI/RELEASE/blob/v2025.1.9/data/0378IbnIsmacilWarraq/0378IbnIsmacilWarraq.MajlisFiFadlYawmCarafa/{MAJLIS}"
     )
     assert item.content_rating is None and item.cover_url is None
 
@@ -156,7 +156,7 @@ def test_book_file_is_the_raw_githubusercontent_url_from_local_path(tmp_path: Pa
 def test_resolve_url(tmp_path: Path) -> None:
     ad, _ = make(tmp_path)
     assert ad.resolve_url(MAJLIS_URL) == MAJLIS
-    assert ad.resolve_url(f"https://github.com/OpenITI/RELEASE/blob/master/data/x/y/{MAJLIS}") == MAJLIS
+    assert ad.resolve_url(f"https://github.com/OpenITI/RELEASE/blob/v2025.1.9/data/x/y/{MAJLIS}") == MAJLIS
     assert ad.resolve_url("https://example.com/" + MAJLIS) is None
     assert ad.resolve_url("not a url") is None
 
@@ -221,8 +221,8 @@ def test_fetch_book_writes_epub_and_refuses_foreign_hosts(tmp_path: Path) -> Non
     assert http.calls[-1].host_classes == ("raw",)
     for bad in (
         "https://example.com/x",
-        "https://raw.githubusercontent.com/evil/RELEASE/master/data/a/b/c",
-        "http://raw.githubusercontent.com/OpenITI/RELEASE/master/data/a/b/c",
+        "https://raw.githubusercontent.com/evil/RELEASE/v2025.1.9/data/a/b/c",
+        "http://raw.githubusercontent.com/OpenITI/RELEASE/v2025.1.9/data/a/b/c",
     ):
         with pytest.raises(SourceError) as e:
             ad.fetch_book(FileRef(bad, "epub"), dest, max_bytes=10**6, ticket=I)
