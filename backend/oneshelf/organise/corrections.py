@@ -21,20 +21,31 @@ from oneshelf.library.catalog_read import effective_direction
 from oneshelf.organise import corrections_repo
 from oneshelf.organise.corrections_repo import CorrectionRow
 
+_ALL = ""  # generation key for invalidate(None); profile ids are never empty
+
 
 class CorrectionStore:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._by_profile: dict[str, dict[str, CorrectionRow]] = {}
+        self._generation: dict[str, int] = {}  # bumped by every invalidate; guards a load racing a write
 
     def for_profile(self, conn: Any, profile_id: str) -> Mapping[str, CorrectionRow]:
         with self._lock:
             hit = self._by_profile.get(profile_id)
-        if hit is not None:
-            return hit
+            if hit is not None:
+                return hit
+            generation = self._generation.get(profile_id, 0)
+            global_gen = self._generation.get(_ALL, 0)
         loaded = {c.work_id: c for c in corrections_repo.list_for_profile(conn, profile_id)}
         with self._lock:
-            return self._by_profile.setdefault(profile_id, loaded)
+            if (
+                self._generation.get(profile_id, 0) == generation
+                and self._generation.get(_ALL, 0) == global_gen
+            ):
+                return self._by_profile.setdefault(profile_id, loaded)
+        # An invalidate ran while we loaded: the rows may predate that write, so do not memoise them.
+        return loaded
 
     def get(self, conn: Any, profile_id: str, work_id: str) -> CorrectionRow | None:
         return self.for_profile(conn, profile_id).get(work_id)
@@ -44,8 +55,10 @@ class CorrectionStore:
         with self._lock:
             if profile_id is None:
                 self._by_profile.clear()
+                self._generation[_ALL] = self._generation.get(_ALL, 0) + 1
             else:
                 self._by_profile.pop(profile_id, None)
+                self._generation[profile_id] = self._generation.get(profile_id, 0) + 1
 
 
 def overlay_summary(summary: WorkSummary, correction: CorrectionRow | None) -> WorkSummary:
