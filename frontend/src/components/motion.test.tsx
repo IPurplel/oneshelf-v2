@@ -49,7 +49,7 @@ describe('motion vocabulary (DESIGN 6.1)', () => {
     const { container } = renderWithProviders(
       <>
         <Skeleton data-testid="sk" />
-        <ProgressLine value={0.5} label="p" />
+        <ProgressLine value={0.5} label="p" animate />
       </>,
     );
     expect(screen.getByTestId('sk').className).toContain('os-breathe');
