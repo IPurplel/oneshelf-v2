@@ -258,6 +258,12 @@ describe.each(languages)('ProgressLine (%s)', (language) => {
     expect(screen.getByRole('progressbar', { name: 'Preparing' })).not.toHaveAttribute('aria-valuenow');
     expect(await axeViolations(container)).toEqual([]);
   });
+  it('does not play the fill animation unless animate is set', () => {
+    const { container, rerender } = renderWithProviders(<ProgressLine value={0.4} label="p" />, { language });
+    expect(container.querySelector('.os-fill')).toBeNull();
+    rerender(<ProgressLine value={0.4} label="p" animate />);
+    expect(container.querySelector('.os-fill')).not.toBeNull();
+  });
   it('clamps out-of-range values', () => {
     renderWithProviders(<ProgressLine value={7} label="x" />, { language });
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');

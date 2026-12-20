@@ -106,6 +106,53 @@ describe('Sheet drag to close', () => {
     expect(y).toBeGreaterThan(-100);
   });
 
+  it('D1: keeps the dragged transform after closing, clears it on reopen', async () => {
+    const { opener, dialog, grab } = await openSheet();
+    fireEvent.pointerDown(grab as HTMLElement, touch(100));
+    clock = 600;
+    fireEvent.pointerMove(grab as HTMLElement, touch(250));
+    fireEvent.pointerUp(grab as HTMLElement, touch(250));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(dialog.style.transform).toBe('translateY(150px)');
+    await userEvent.click(opener);
+    expect(dialog.style.transform).toBe('');
+  });
+
+  it('D2: a pause before lifting is not a flick', async () => {
+    const onClose = vi.fn();
+    const { dialog, grab } = await openSheet(onClose);
+    fireEvent.pointerDown(grab as HTMLElement, touch(100));
+    clock = 20;
+    fireEvent.pointerMove(grab as HTMLElement, touch(160)); // 3 px/ms
+    clock = 400; // held still
+    fireEvent.pointerUp(grab as HTMLElement, touch(160));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(dialog.style.transform).toBe('');
+  });
+
+  it('D3: no header drag where the sheet is a dialog (>= 64rem)', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((q: string) =>
+      ({ matches: q.includes('64rem'), media: q }) as MediaQueryList) as typeof window.matchMedia;
+    try {
+      const { dialog } = await openSheet();
+      const header = screen.getByRole('heading', { name: 'Sheet title' }).parentElement as HTMLElement;
+      fireEvent.pointerDown(header, touch(100));
+      clock = 500;
+      fireEvent.pointerMove(header, touch(300));
+      expect(dialog.style.transform).toBe('');
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  it('has a visible close button in the sheet header (gesture alternative)', async () => {
+    const onClose = vi.fn();
+    await openSheet(onClose);
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('ignores mouse pointers', async () => {
     const { dialog, grab } = await openSheet();
     fireEvent.pointerDown(grab as HTMLElement, { pointerType: 'mouse', pointerId: 1, clientY: 100 });
