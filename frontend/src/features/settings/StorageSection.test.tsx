@@ -184,9 +184,9 @@ describe('Settings screen and storage', () => {
       { method: 'GET', path: '/api/sources', body: { items: [] } },
     ]);
     renderWithProviders(<SettingsScreen />, { language: 'en', session: sessionFor(member) });
-    await screen.findByRole('heading', { name: 'Reading' });
-    expect(screen.queryByRole('heading', { name: 'Storage and backup' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Import files' })).not.toBeInTheDocument();
+    await screen.findByRole('link', { name: /^Reading/ });
+    expect(screen.queryByRole('link', { name: /^Storage and backup/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Import files/ })).not.toBeInTheDocument();
     expect(api.calls.some((c) => c.path.startsWith('/api/storage'))).toBe(false);
   });
 });
