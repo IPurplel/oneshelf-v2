@@ -23,6 +23,11 @@ const DESTINATIONS = [
 
 const NAV_STYLE = { viewTransitionName: 'os-nav' } as const;
 
+/** With View Transitions the root cross-fade is the one entrance (life.css); the fade is only the fallback. */
+function supportsViewTransitions(): boolean {
+  return typeof document !== 'undefined' && 'startViewTransition' in document;
+}
+
 /** Index of the destination the path belongs to, or -1 (e.g. a route outside the five). */
 function activeIndex(pathname: string): number {
   return DESTINATIONS.findIndex(({ to, end }) =>
@@ -30,9 +35,9 @@ function activeIndex(pathname: string): number {
   );
 }
 
-/** Key of the page wrapper: the first two segments, so /settings/a -> /settings/b does not replay the entrance. */
+/** Key of the page wrapper: the first path segment only ('' + 'settings'), so /settings/a -> /settings/b keeps the tree mounted. */
 function pageKey(pathname: string): string {
-  return pathname.split('/').slice(0, 3).join('/');
+  return pathname.split('/').slice(0, 2).join('/');
 }
 
 /** DESIGN §7, §7.1: bottom bar below 640 px, an 80 px rail from 640, a 232 px sidebar from 1024 px. Five destinations, always labelled; Updates carries the unread count. */
@@ -65,7 +70,7 @@ export default function Shell() {
           className="hidden border-e border-border bg-bg lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:gap-6 lg:p-4"
         >
           <p className="px-3 pt-2 text-title-3 font-semibold">{t('shell.brand')}</p>
-          <nav aria-label={t('shell.nav.side')} style={NAV_STYLE} className="relative flex flex-col gap-1">
+          <nav aria-label={t('shell.nav.side')} className="relative flex flex-col gap-1">
             <span
               aria-hidden="true"
               data-nav-indicator="side"
@@ -135,7 +140,7 @@ export default function Shell() {
           tabIndex={-1}
           className="min-w-0 pb-[calc(4rem+env(safe-area-inset-bottom))] outline-none sm:pb-0"
         >
-          <div key={pageKey(pathname)} className="os-enter">
+          <div key={pageKey(pathname)} className={supportsViewTransitions() ? undefined : 'os-enter-fade'}>
             <Outlet />
           </div>
         </main>

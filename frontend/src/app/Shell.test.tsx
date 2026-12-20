@@ -1,5 +1,6 @@
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Link } from 'react-router';
 import { member, mockApi, owner, renderWithProviders, sessionFor } from '../test';
 import { axeViolations } from '../test/axe';
 import Shell from './Shell';
@@ -187,11 +188,14 @@ describe('Shell', () => {
     }
   });
 
-  it('names both navs os-nav so route changes leave them still', () => {
-    mount(member, 'en');
-    for (const nav of screen.getAllByRole('navigation')) {
-      expect(nav.style.viewTransitionName || nav.getAttribute('style')).toContain('os-nav');
-    }
+  it('names the sidebar aside, the rail nav and the bottom bar os-nav (never nested), so route changes leave them still', () => {
+    const { container } = mount(member, 'en');
+    const named = Array.from(container.querySelectorAll<HTMLElement>('[style*="os-nav"]'));
+    expect(named.length).toBe(3);
+    expect(container.querySelector('aside')?.getAttribute('style')).toContain('os-nav');
+    expect(screen.getByRole('navigation', { name: 'Sidebar' }).getAttribute('style') ?? '').not.toContain(
+      'os-nav',
+    );
   });
 
   it('has one indicator per nav, placed on the active item (index 2 of 5)', () => {
@@ -216,9 +220,9 @@ describe('Shell', () => {
     expect(bar.style.transform).toMatch(/calc\(-2/);
   });
 
-  it('wraps the page in an os-enter wrapper', () => {
+  it('wraps the page in a fade-only wrapper when View Transitions are unavailable', () => {
     mount(member, 'en');
-    expect(screen.getByText('shelf page').closest('.os-enter')).not.toBeNull();
+    expect(screen.getByText('shelf page').closest('.os-enter-fade')).not.toBeNull();
   });
 
   it('is RTL with Arabic labels for an Arabic profile', () => {
@@ -241,5 +245,65 @@ describe('Shell', () => {
   it.each(['ar', 'en'] as const)('passes axe (%s)', async (language) => {
     const { container } = mount(owner, language);
     expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe('Shell review fixes', () => {
+  it('A1: no element inside the sidebar aside carries the os-nav transition name', async () => {
+    mockApi([summary(0)]);
+    const { container } = mount(member, 'en');
+    await screen.findAllByRole('link', { name: 'Updates' });
+    const aside = container.querySelector('aside');
+    expect(aside).not.toBeNull();
+    const named = [aside as Element, ...Array.from((aside as Element).querySelectorAll('*'))].filter(
+      (el) => (el as HTMLElement).style.viewTransitionName === 'os-nav',
+    );
+    expect(named.length).toBeLessThanOrEqual(1);
+    const all = Array.from(container.querySelectorAll<HTMLElement>('*')).filter(
+      (el) => el.style.viewTransitionName === 'os-nav',
+    );
+    // aside, rail nav and bottom bar: one per breakpoint, never nested
+    expect(all.some((a) => all.some((b) => a !== b && a.contains(b)))).toBe(false);
+  });
+
+  it('A2: switching a settings section keeps the same page wrapper', async () => {
+    mockApi([summary(0)]);
+    renderWithProviders(<Shell />, {
+      route: '/settings/profile',
+      path: '/',
+      language: 'en',
+      session: sessionFor(owner),
+      routes: [
+        {
+          path: '/settings',
+          element: <Shell />,
+          children: [
+            { path: 'profile', element: <Link to="/settings/reading">go profile</Link> },
+            { path: 'reading', element: <h1>reading</h1> },
+          ],
+        },
+      ],
+    });
+    const main = document.getElementById('main') as HTMLElement;
+    const wrapper = main.firstElementChild;
+    await userEvent.click(await screen.findByText('go profile'));
+    await screen.findByText('reading');
+    expect(main.firstElementChild).toBe(wrapper);
+  });
+
+  it('A4: without View Transitions the wrapper uses the fade-only fallback; with them it has none', async () => {
+    mockApi([summary(0)]);
+    mount(member, 'en');
+    await screen.findAllByRole('link', { name: 'Updates' });
+    expect(document.getElementById('main')?.firstElementChild).toHaveClass('os-enter-fade');
+    document.startViewTransition = (() => ({})) as never;
+    try {
+      document.body.innerHTML = '';
+      mount(member, 'en');
+      await screen.findAllByRole('link', { name: 'Updates' });
+      expect(document.getElementById('main')?.firstElementChild).not.toHaveClass('os-enter-fade');
+    } finally {
+      delete (document as { startViewTransition?: unknown }).startViewTransition;
+    }
   });
 });

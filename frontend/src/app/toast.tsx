@@ -59,7 +59,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-4 bottom-[calc(4rem+env(safe-area-inset-bottom)+var(--space-3))] z-(--layer-toast) flex lg:inset-x-auto lg:start-6 lg:bottom-6"
+        className="pointer-events-none fixed inset-x-4 bottom-[calc(4rem+env(safe-area-inset-bottom)+var(--space-3))] z-(--layer-toast) flex sm:inset-x-auto sm:start-24 sm:bottom-6 lg:start-6"
       >
         {current ? (
           // biome-ignore lint/a11y/noStaticElementInteractions: hover/focus only pauses the timer; the dismiss button is the control

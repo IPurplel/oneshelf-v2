@@ -39,6 +39,15 @@
 }
 
 /*
+ * One entrance per navigation (frontend-design: one orchestrated moment, not a rise on every layer).
+ * With the View Transitions API the root cross-fade below carries the rise, so the Shell wrapper has no class.
+ * .os-enter-fade is the fallback the Shell uses only when document.startViewTransition is unsupported: fade only.
+ */
+.os-enter-fade {
+  animation: os-fade-in var(--dur-route) var(--ease-enter) both;
+}
+
+/*
  * Capped stagger for the items of one row or list [MOT pattern #13 with a cap, MOT §13 #18]: the parent gets
  * .os-stagger, each child sets style="--i: n" (0-based). Items past --stagger-cap appear with the last step, so the
  * whole entrance is at most 8 × 35 ms = 280 ms after the first item.
@@ -50,7 +59,10 @@
 
 /* Press feedback for anything tappable [UX-FB-002, MOT-MICRO]: a small scale on :active. */
 .os-press {
-  transition: transform var(--dur-fast) var(--ease-standard);
+  /* Explicit list: the unlayered rule beats Tailwind's transition-colors, so keep the colour transitions here. */
+  transition-property: transform, color, background-color, border-color, opacity;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-standard);
 }
 .os-press:active:not(:disabled):not([aria-disabled="true"]) {
   transform: scale(var(--press-scale));
@@ -91,13 +103,14 @@
  * Colour from covers (§1: "covers carry the colour"; S-1 allows it). A component sets --cover-tint to three
  * space-separated channels taken from the cover image ("158 63 28"); the band is the page colour with a little of it.
  */
+/* Without --cover-tint (loading, no image, tainted canvas) the band is plain page colour, never black-tinted. */
 .os-tint {
-  background-color: color-mix(
-    in oklab,
-    rgb(var(--cover-tint, 0 0 0) / 100%) var(--tint-strength),
-    var(--color-bg)
-  );
+  background-color: var(--color-bg);
   transition: background-color var(--dur-settle) var(--ease-standard);
+}
+
+.os-tint[style*="--cover-tint"] {
+  background-color: color-mix(in oklab, rgb(var(--cover-tint) / 100%) var(--tint-strength), var(--color-bg));
 }
 
 /*
@@ -131,7 +144,8 @@
     animation: none;
   }
   .os-stagger > *,
-  .os-enter {
+  .os-enter,
+  .os-enter-fade {
     animation-name: os-fade-in;
     animation-duration: var(--feedback-dur);
     animation-delay: 0ms;
