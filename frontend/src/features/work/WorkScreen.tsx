@@ -180,7 +180,7 @@ export default function WorkScreen() {
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[300px_1fr] lg:items-start lg:gap-8">
         <aside className="flex flex-col gap-4 lg:sticky lg:top-6 lg:-m-1 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto lg:p-1">
           <div className="flex gap-4 lg:flex-col">
-            <div className="w-28 shrink-0 lg:w-full">
+            <div className="w-28 shrink-0 lg:w-full" style={{ viewTransitionName: 'os-cover' }}>
               <Cover coverId={track?.cover_id ?? data.cover_id} title={data.title} size="lg" />
             </div>
             <div className="flex min-w-0 flex-col gap-2">

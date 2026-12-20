@@ -71,6 +71,14 @@ describe('WorkScreen', () => {
     expect(paragraph).toHaveAttribute('dir', 'auto');
   });
 
+  it('the header cover always carries the shared view-transition name os-cover', async () => {
+    api();
+    mount('en');
+    await screen.findByRole('heading', { level: 1, name: 'ون بيس' });
+    const named = document.querySelector<HTMLElement>('[style*="os-cover"]');
+    expect(named?.style.viewTransitionName).toBe('os-cover');
+  });
+
   it('shows the header, the source line and the chapters as a table of contents', async () => {
     api();
     mount('en');

@@ -38,4 +38,23 @@ describe('WorkTile', () => {
     renderWithProviders(<WorkTile to="/works/w-1" title="Solo Leveling" coverId={null} newUnits={0} />);
     expect(screen.queryByText(/new chapter/)).not.toBeInTheDocument();
   });
+
+  it('lifts and presses its cover, and names it os-cover only once the tile is opened', async () => {
+    renderWithProviders(<WorkTile to="/works/w-1" title="Solo Leveling" coverId={null} />, {
+      routes: [{ path: '/works/:id', element: <p>work reached</p> }],
+    });
+    const cover = screen.getByRole('img', { name: 'Solo Leveling', hidden: true });
+    expect(cover.className).toContain('os-lift');
+    expect(cover.className).toContain('os-press');
+    const named = () => document.querySelector<HTMLElement>('[style*="os-cover"]');
+    expect(named()).toBeNull();
+    let seen = false;
+    const probe = () => {
+      seen = named() !== null;
+    };
+    document.addEventListener('click', probe);
+    await userEvent.click(screen.getByRole('link', { name: /Solo Leveling/ }));
+    document.removeEventListener('click', probe);
+    expect(seen).toBe(true);
+  });
 });

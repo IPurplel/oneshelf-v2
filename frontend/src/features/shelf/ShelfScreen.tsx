@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { type CSSProperties, useEffect, useId, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../../api/client';
 import { keys } from '../../api/keys';
@@ -154,9 +154,9 @@ export default function ShelfScreen() {
           }
         />
       ) : (
-        <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-x-3 gap-y-5 p-0 lg:grid-cols-[repeat(auto-fill,minmax(152px,1fr))] lg:gap-x-4">
-          {items.map((item) => (
-            <ShelfCell key={item.work.id} item={item} onRemove={() => setRemoving(item)} />
+        <ul className="os-stagger m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-x-3 gap-y-5 p-0 lg:grid-cols-[repeat(auto-fill,minmax(152px,1fr))] lg:gap-x-4">
+          {items.map((item, index) => (
+            <ShelfCell key={item.work.id} item={item} index={index} onRemove={() => setRemoving(item)} />
           ))}
         </ul>
       )}
@@ -166,7 +166,7 @@ export default function ShelfScreen() {
   );
 }
 
-function ShelfCell({ item, onRemove }: { item: ShelfItem; onRemove: () => void }) {
+function ShelfCell({ item, index, onRemove }: { item: ShelfItem; index: number; onRemove: () => void }) {
   const { t } = useT();
   const { patch } = useShelfActions(item.work.id);
   const newUnits = useNewUnits(item.work.id);
@@ -174,7 +174,7 @@ function ShelfCell({ item, onRemove }: { item: ShelfItem; onRemove: () => void }
   const fraction = total > 0 ? read / total : 0;
   const inProgress = read > 0 && read < total && item.entry.completed_at === null;
   return (
-    <li className="relative">
+    <li className="relative" style={{ '--i': index } as CSSProperties}>
       <WorkTile
         to={`/works/${item.work.id}`}
         title={item.work.title}

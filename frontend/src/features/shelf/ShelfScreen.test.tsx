@@ -16,6 +16,17 @@ const mount = (route = '/shelf', language: 'ar' | 'en' = 'en') =>
 const shelf = (items = shelfItems) => ({ method: 'GET' as const, path: '/api/shelf', body: { items } });
 
 describe('ShelfScreen', () => {
+  it('staggers the grid: the list is os-stagger and every cell carries its --i index', async () => {
+    mockApi([shelf()]);
+    mount();
+    await screen.findAllByRole('link', { name: /Vagabond/ });
+    const list = screen.getAllByRole('listitem')[0]?.parentElement;
+    expect(list?.className).toContain('os-stagger');
+    const cells = Array.from(list?.children ?? []) as HTMLElement[];
+    expect(cells.length).toBeGreaterThan(1);
+    for (const [i, cell] of cells.entries()) expect(cell.style.getPropertyValue('--i')).toBe(String(i));
+  });
+
   it('reads view, sort and filter from the URL and sends them', async () => {
     const api = mockApi([shelf()]);
     mount('/shelf?view=favorites&sort=title&q=solo');
