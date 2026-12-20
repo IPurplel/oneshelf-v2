@@ -8,7 +8,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from oneshelf.files import jobs_repo
 from oneshelf.library import catalog_read, catalog_write
+from oneshelf.profiles.models import ProfileRow
 from oneshelf.sources.base import WorkMeta
 from tests.integration.organise.conftest import Library
 
@@ -17,24 +19,31 @@ def _correct(c: TestClient, work_id: str, **body: Any) -> None:
     assert c.put(f"/api/works/{work_id}/correction", json=body).status_code == 200
 
 
+def _queue_download(conn: Any, unit_id: str, profile_id: str) -> None:
+    assert jobs_repo.insert_download(conn, unit_id, profile_id) is not None
+    conn.commit()
+
+
 def _set_track_direction(conn: Any, work_id: str, direction: str) -> None:
     conn.execute("UPDATE tracks SET reading_direction = ? WHERE work_id = ?", (direction, work_id))
     conn.commit()
 
 
 def test_refresh_never_overwrites_a_correction(
-    conn: Any, library: Library, as_alice: Callable[[], TestClient]
+    conn: Any, library: Library, alice: ProfileRow, as_alice: Callable[[], TestClient]
 ) -> None:
     c = as_alice()
     w = library.work
     u = library.units[0]
     assert c.put(f"/api/shelf/{w.id}").status_code == 201
     c.put(f"/api/progress/units/{u.id}", json={"state": "reading", "fraction": 0.2, "locator": None})
+    _queue_download(conn, u.id, alice.id)
     _correct(c, w.id, title="Corrected")
 
     def titles() -> dict[str, str]:
         return {
             "work": c.get(f"/api/works/{w.id}").json()["title"],
+            "downloads": c.get("/api/files/jobs").json()["jobs"][0]["work_title"],  # phase 3 (P5-12)
             "shelf": c.get("/api/shelf").json()["items"][0]["work"]["title"],
             "reader": c.get(f"/api/reader/units/{u.id}").json()["work"]["title"],
             "continue": next(
@@ -54,6 +63,7 @@ def test_refresh_never_overwrites_a_correction(
     assert after["work"] == "Renamed By Source"
     assert after["shelf"] == "Renamed By Source"
     assert after["reader"] == "Renamed By Source"
+    assert after["downloads"] == "Renamed By Source"
 
 
 def test_corrected_direction_reaches_the_reader(library: Library, as_alice: Callable[[], TestClient]) -> None:
@@ -152,3 +162,19 @@ def test_search_listings_are_not_overlaid(library: Library, as_alice: Callable[[
     r = c.get("/api/sources/fake/search", params={"q": library.work.title})
     if r.status_code == 200:
         assert "Corrected Search Title" not in r.text
+
+
+def test_download_jobs_show_each_profiles_own_correction(
+    conn: Any,
+    library: Library,
+    alice: ProfileRow,
+    bob: ProfileRow,
+    as_alice: Callable[[], TestClient],
+    as_bob: Callable[[], TestClient],
+) -> None:
+    """Phase-3 E46 lists a work title per job: the viewer's correction wins (INV-4), another's never shows."""
+    _queue_download(conn, library.units[0].id, alice.id)
+    _queue_download(conn, library.units[1].id, bob.id)
+    _correct(as_alice(), library.work.id, title="Alice's Title")
+    assert {j["work_title"] for j in as_alice().get("/api/files/jobs").json()["jobs"]} == {"Alice's Title"}
+    assert {j["work_title"] for j in as_bob().get("/api/files/jobs").json()["jobs"]} == {library.work.title}

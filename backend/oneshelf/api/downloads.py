@@ -10,7 +10,14 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Request
 
-from oneshelf.api.deps import get_caches, get_conn, get_local_index, get_registry, require_profile
+from oneshelf.api.deps import (
+    get_caches,
+    get_conn,
+    get_corrections,
+    get_local_index,
+    get_registry,
+    require_profile,
+)
 from oneshelf.api.schemas import (
     DownloadRequest,
     DownloadResult,
@@ -132,12 +139,19 @@ def _jobs(
         if me.is_owner
         else {}
     )
+    corrections = get_corrections(request).for_profile(
+        conn, me.id
+    )  # INV-4: the viewer's own titles (phase 5)
     out: list[FileJob] = []
     for row in rows:
         info = infos.get(row.unit_id or "")
         if viewer is not None and info is not None and not viewer.sees(info):
             continue
-        out.append(_schema(row, info, progress.get(row.id), me, names.get(row.requested_by or "")))
+        job = _schema(row, info, progress.get(row.id), me, names.get(row.requested_by or ""))
+        fix = corrections.get(job.work_id) if job.work_id else None
+        if fix is not None and fix.title is not None:
+            job.work_title = fix.title
+        out.append(job)
     return out
 
 
