@@ -4,6 +4,8 @@ export const en = {
   'settingsReading.languages.label': 'Languages you read',
   'settingsReading.primary': 'Primary language: {language}',
   'settingsReading.group.downloads': 'Downloads',
+  'settingsReading.filter.label': 'MangaDex ratings shown',
+  'settingsReading.languages.keepOne': 'Keep at least one language',
 } as const;
 
 export const ar: { [K in keyof typeof en]: string } = {
@@ -11,4 +13,6 @@ export const ar: { [K in keyof typeof en]: string } = {
   'settingsReading.languages.label': 'اللغات التي تقرأ بها',
   'settingsReading.primary': 'اللغة الأساسية: {language}',
   'settingsReading.group.downloads': 'التنزيل',
+  'settingsReading.filter.label': 'تصنيفات MangaDex المعروضة',
+  'settingsReading.languages.keepOne': 'اختر لغة واحدة على الأقل',
 };

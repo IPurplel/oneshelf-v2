@@ -110,38 +110,43 @@ function SourceRow({
   const StatusIcon = STATUS_ICON[source.status];
   return (
     <li className="flex flex-col">
-      <div className="flex min-h-14 items-center justify-between gap-3 py-2">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <h3 className="text-body font-medium">
-            <bdi>{labels.name}</bdi>
-          </h3>
-          <p className="flex items-center gap-1.5 text-small">
-            <StatusIcon aria-hidden="true" size={16} strokeWidth={1.75} className="shrink-0" />
-            <span>{t(`settings.sources.status.${source.status}`)}</span>
-          </p>
-          {source.status_detail ? <p className="text-small text-text-muted">{source.status_detail}</p> : null}
-          <p className="text-caption text-text-muted">
-            <bdi>{labels.attribution}</bdi>
-          </p>
+      <div data-source-header className="relative flex min-h-14 items-center py-2">
+        <div className="flex min-w-0 max-w-md flex-1 items-center gap-3">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <h3 className="text-body font-medium">
+              <bdi>{labels.name}</bdi>
+            </h3>
+            <p className="flex items-center gap-1.5 text-small">
+              <StatusIcon aria-hidden="true" size={16} strokeWidth={1.75} className="shrink-0" />
+              <span>{t(`settings.sources.status.${source.status}`)}</span>
+            </p>
+            {source.status_detail ? (
+              <p className="text-small text-text-muted">{source.status_detail}</p>
+            ) : null}
+            <p className="text-caption text-text-muted">
+              <bdi>{labels.attribution}</bdi>
+            </p>
+          </div>
+          {/* the button's ::after covers the whole header, so the name, status and chevron are one target */}
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={panelId}
+            aria-label={t('settingsSources.toggle', { source: labels.name })}
+            onClick={onToggle}
+            className="os-press inline-flex size-11 shrink-0 items-center justify-center rounded-control text-text transition-colors duration-(--dur-fast) ease-standard after:absolute after:inset-0 hover:bg-surface-sunk"
+          >
+            <ChevronDown
+              aria-hidden="true"
+              size={20}
+              strokeWidth={1.75}
+              className={cx(
+                'transition-transform duration-(--dur-moderate) ease-standard',
+                open && 'rotate-180',
+              )}
+            />
+          </button>
         </div>
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={panelId}
-          aria-label={t('settingsSources.toggle', { source: labels.name })}
-          onClick={onToggle}
-          className="inline-flex size-11 shrink-0 items-center justify-center rounded-control text-text transition-colors duration-(--dur-fast) ease-standard hover:bg-surface-sunk"
-        >
-          <ChevronDown
-            aria-hidden="true"
-            size={20}
-            strokeWidth={1.75}
-            className={cx(
-              'transition-transform duration-(--dur-moderate) ease-standard',
-              open && 'rotate-180',
-            )}
-          />
-        </button>
       </div>
       {patch.isError ? <ErrorState error={patch.error} /> : null}
       {rebuild.isError ? <ErrorState error={rebuild.error} /> : null}

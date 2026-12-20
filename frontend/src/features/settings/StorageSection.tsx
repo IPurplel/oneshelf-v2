@@ -1,17 +1,18 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError } from '../../api/client';
 import type { RootKind, StorageRoot } from '../../api/types';
-import { useToast } from '../../app/toast';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import type { StringKey } from '../../i18n/strings';
-import { cx } from '../../lib/cx';
 import { normalizeDigits } from '../../lib/digits';
 import { useAdoptRoot, useFilesSettings, useSaveFilesSettings, useStorage } from './filesHooks';
 import { SettingGroup, SettingRow } from './SettingRow';
+import { SwitchControl } from './Switch';
+
+const SAVED_MS = 1500;
 
 const MIN_FREE_RANGE = [1, 10_000] as const;
 const ROOT_ORDER: RootKind[] = ['data', 'cache', 'content', 'backup'];
@@ -76,7 +77,7 @@ export function StorageSection() {
                 {used !== null ? (
                   <div aria-hidden="true" className="h-0.5 w-full overflow-hidden bg-progress-track">
                     <div
-                      className="os-fill h-full w-full bg-accent"
+                      className="os-fill h-full w-full bg-text-muted"
                       style={{ transform: `scaleX(${used})` }}
                     />
                   </div>
@@ -150,12 +151,14 @@ function AdoptError({ error }: { error: unknown }) {
 
 function DownloadControls() {
   const { t } = useT();
-  const toast = useToast();
   const settings = useFilesSettings();
   const save = useSaveFilesSettings();
   const fieldId = useId();
   const [draft, setDraft] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   if (settings.isPending) return <Skeleton className="h-24 w-full" />;
   if (settings.isError) return <ErrorState error={settings.error} onRetry={() => settings.refetch()} />;
@@ -174,7 +177,9 @@ function DownloadControls() {
       {
         onSuccess: () => {
           setDraft(null);
-          toast.confirm(t('storage.saved'));
+          clearTimeout(timer.current);
+          setSaved(true);
+          timer.current = setTimeout(() => setSaved(false), SAVED_MS);
         },
       },
     );
@@ -187,30 +192,12 @@ function DownloadControls() {
         description={t('storage.paused.hint')}
         labelId={`${fieldId}-paused`}
       >
-        <button
-          type="button"
-          role="switch"
-          aria-checked={current.downloads_paused}
-          aria-labelledby={`${fieldId}-paused`}
+        <SwitchControl
+          checked={current.downloads_paused}
+          labelledBy={`${fieldId}-paused`}
           disabled={save.isPending}
-          onClick={() => save.mutate({ ...current, downloads_paused: !current.downloads_paused })}
-          className={cx(
-            'relative inline-flex h-7 w-12 shrink-0 items-center rounded-round border border-border-strong p-0.5',
-            'transition-colors duration-(--dur-fast) ease-standard disabled:cursor-not-allowed disabled:opacity-50',
-            current.downloads_paused ? 'bg-text' : 'bg-surface-sunk',
-          )}
-        >
-          <span
-            aria-hidden="true"
-            className={cx(
-              'size-5 rounded-round transition-transform duration-(--dur-fast) ease-standard',
-              current.downloads_paused ? 'bg-bg' : 'bg-border-strong',
-            )}
-            style={{
-              transform: current.downloads_paused ? 'translateX(calc(var(--dir-sign) * 20px))' : undefined,
-            }}
-          />
-        </button>
+          onChange={(paused) => save.mutate({ ...current, downloads_paused: paused })}
+        />
       </SettingRow>
       <SettingRow
         label={<label htmlFor={fieldId}>{t('storage.minFree')}</label>}
@@ -232,7 +219,13 @@ function DownloadControls() {
             onChange={(event) => setDraft(event.target.value)}
             className="min-h-11 w-24 rounded-control border border-border-strong bg-surface-sunk px-3"
           />
-          <Button variant="secondary" loading={save.isPending} onClick={submit}>
+          <Button
+            variant="secondary"
+            loading={save.isPending}
+            success={saved}
+            successLabel={t('storage.saved')}
+            onClick={submit}
+          >
             {t('storage.save')}
           </Button>
         </div>

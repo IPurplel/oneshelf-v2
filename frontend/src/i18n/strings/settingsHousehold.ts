@@ -1,6 +1,6 @@
 // ui-refresh, package U-4: household settings (profiles list, owner PIN row). Arabic first (DESIGN §10).
 export const en = {
-  'settingsHousehold.owner.line': 'Server owner · protected by a PIN',
+  'settingsHousehold.owner.line': 'Server owner, protected by a PIN',
   'settingsHousehold.menu.label': 'Actions for {name}',
   'settingsHousehold.menu.edit': 'Edit profile',
   'settingsHousehold.menu.filter': 'Content settings',
@@ -13,7 +13,7 @@ export const en = {
 } as const;
 
 export const ar: { [K in keyof typeof en]: string } = {
-  'settingsHousehold.owner.line': 'صاحب الخادم · محمي برمز',
+  'settingsHousehold.owner.line': 'صاحب الخادم، محمي برمز',
   'settingsHousehold.menu.label': 'إجراءات {name}',
   'settingsHousehold.menu.edit': 'تعديل الملف',
   'settingsHousehold.menu.filter': 'إعدادات المحتوى',

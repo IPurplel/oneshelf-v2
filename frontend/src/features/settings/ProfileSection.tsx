@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Check } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { api } from '../../api/client';
@@ -47,28 +46,15 @@ export function ProfileSection({ profile }: { profile: Profile }) {
         initial={profile}
         defaultLanguage={lang}
         submitLabel={t('settings.profile.save')}
+        saved={saved}
         loading={update.isPending}
         extra={update.isError ? <ErrorState error={update.error} /> : null}
-        submitAdornment={
-          // the live region stays mounted so the change is announced
-          <span
-            aria-live="polite"
-            className="inline-flex min-h-11 items-center gap-1 text-small text-text-muted"
-          >
-            {saved ? (
-              <>
-                <Check aria-hidden="true" size={16} strokeWidth={2} />
-                {t('settings.saved')}
-              </>
-            ) : null}
-          </span>
-        }
         onSubmit={(values) => update.mutate(values, { onSuccess: showSaved })}
       />
       <SettingGroup>
         <SettingRow label={t('settingsProfile.switch.label')} description={t('settingsProfile.switch.hint')}>
-          <Button variant="quiet" onClick={switchProfile}>
-            {t('settings.profile.switch')}
+          <Button variant="secondary" aria-label={t('settings.profile.switch')} onClick={switchProfile}>
+            {t('settingsProfile.switch.button')}
           </Button>
         </SettingRow>
       </SettingGroup>

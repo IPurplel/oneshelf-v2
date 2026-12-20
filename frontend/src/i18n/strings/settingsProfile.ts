@@ -5,8 +5,9 @@ export const en = {
   'settingsProfile.avatar.sheetTitle': 'Choose an avatar',
   'settingsProfile.avatar.done': 'Done',
   'settingsProfile.language.hint': 'The language of menus and buttons.',
-  'settingsProfile.switch.label': 'Profile picker',
-  'settingsProfile.switch.hint': 'Go back to the list of profiles.',
+  'settingsProfile.switch.label': 'Switch profile',
+  'settingsProfile.switch.hint': 'Someone else reading? Go back to “Who’s reading?”',
+  'settingsProfile.switch.button': 'Switch',
   'settingsProfile.theme.hint': 'Saved in this browser only.',
 } as const;
 
@@ -16,7 +17,8 @@ export const ar: { [K in keyof typeof en]: string } = {
   'settingsProfile.avatar.sheetTitle': 'اختر صورة رمزية',
   'settingsProfile.avatar.done': 'تم',
   'settingsProfile.language.hint': 'لغة القوائم والأزرار.',
-  'settingsProfile.switch.label': 'قائمة الملفات',
-  'settingsProfile.switch.hint': 'ارجع إلى قائمة الملفات.',
+  'settingsProfile.switch.label': 'تبديل الملف',
+  'settingsProfile.switch.hint': 'يقرأ شخص آخر؟ ارجع إلى «مين يقرأ؟»',
+  'settingsProfile.switch.button': 'تبديل',
   'settingsProfile.theme.hint': 'يُحفظ في هذا المتصفح فقط.',
 };

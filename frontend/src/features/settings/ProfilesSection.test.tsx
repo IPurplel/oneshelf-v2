@@ -25,7 +25,7 @@ describe('ProfilesSection', () => {
     mount();
     const rows = await screen.findAllByRole('listitem');
     expect(rows).toHaveLength(2);
-    expect(within(rows[0] as HTMLElement).getByText('Server owner · protected by a PIN')).toBeInTheDocument();
+    expect(within(rows[0] as HTMLElement).getByText('Server owner, protected by a PIN')).toBeInTheDocument();
     await userEvent.click(within(rows[0] as HTMLElement).getByRole('button', { name: /Actions for/ }));
     expect(screen.queryByRole('menuitem', { name: 'Delete profile' })).not.toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Content settings' })).toBeInTheDocument();

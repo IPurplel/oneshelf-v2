@@ -387,3 +387,17 @@ describe('ImportSection', () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 });
+
+describe('ImportSection: copy (F4)', () => {
+  it('labels the file row "Add files" in English', async () => {
+    mockApi(routes());
+    mount();
+    expect(await screen.findByText('Add files')).toBeInTheDocument();
+  });
+
+  it('labels the file row «أضف ملفات» in Arabic', async () => {
+    mockApi(routes());
+    mount('ar');
+    expect(await screen.findByText('أضف ملفات')).toBeInTheDocument();
+  });
+});
