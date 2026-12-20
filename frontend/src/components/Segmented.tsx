@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useId, useRef } from 'react';
+import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useT } from '../i18n';
 import { cx } from '../lib/cx';
 
@@ -26,6 +26,32 @@ export function Segmented<V extends string>({
     0,
     options.findIndex((o) => o.value === value),
   );
+
+  const group = useRef<HTMLDivElement>(null);
+  const thumb = useRef<HTMLSpanElement>(null);
+  const [thumbBox, setThumbBox] = useState<{ x: number; w: number } | null>(null);
+  const [animate, setAnimate] = useState(false);
+
+  // The thumb is one 1 px element behind the segments, moved with translateX and stretched with scaleX (only
+  // transform animates, DESIGN §6). Offsets are relative to the thumb's own unmoved position, so this is the same
+  // in LTR and RTL. jsdom measures 0: no thumb then, and the selected segment keeps a plain fill (see below).
+  useLayoutEffect(() => {
+    const measure = () => {
+      const seg = refs.current[selected];
+      const el = thumb.current;
+      if (!seg || !el || seg.offsetWidth === 0) return;
+      setThumbBox({ x: seg.offsetLeft - el.offsetLeft, w: seg.offsetWidth });
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined' || !group.current) return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(group.current);
+    return () => observer.disconnect();
+  }, [selected]);
+  // switch the slide transition on only after the first placement, so the thumb never flies in on mount
+  useEffect(() => {
+    if (thumbBox) setAnimate(true);
+  }, [thumbBox]);
 
   const move = (from: number, step: number) => {
     const next = (from + step + options.length) % options.length;
@@ -57,10 +83,22 @@ export function Segmented<V extends string>({
         {label}
       </span>
       <div
+        ref={group}
         role="radiogroup"
         aria-labelledby={labelId}
-        className="inline-flex w-fit overflow-hidden rounded-control border border-border-strong"
+        className="inline-flex w-fit relative overflow-hidden rounded-control border border-border-strong"
       >
+        <span
+          ref={thumb}
+          data-segmented-thumb
+          aria-hidden="true"
+          className={cx(
+            'absolute inset-y-0 w-px origin-[0_0] bg-text',
+            animate && 'transition-transform duration-(--dur-moderate) ease-expressive',
+            !thumbBox && 'hidden',
+          )}
+          style={thumbBox ? { transform: `translateX(${thumbBox.x}px) scaleX(${thumbBox.w})` } : undefined}
+        />
         {options.map((option, index) => {
           const checked = index === selected;
           return (
@@ -77,8 +115,11 @@ export function Segmented<V extends string>({
               onClick={() => onChange(option.value)}
               onKeyDown={(event) => onKeyDown(event, index)}
               className={cx(
-                'min-h-11 px-4 text-body transition-colors duration-(--dur-fast) ease-standard',
-                checked ? 'bg-text font-medium text-bg' : 'bg-transparent text-text hover:bg-surface-sunk',
+                'relative min-h-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11 px-4 text-body transition-colors duration-(--dur-fast) ease-standard',
+                // with a measured thumb behind it the selected segment is transparent; the text colour still flips
+                checked
+                  ? cx('font-medium text-bg', thumbBox ? 'bg-transparent' : 'bg-text')
+                  : 'bg-transparent text-text hover:bg-surface-sunk',
               )}
             >
               {option.label}

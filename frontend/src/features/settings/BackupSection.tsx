@@ -1,6 +1,5 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { FilesSettings, UiLanguage } from '../../api/types';
-import { useToast } from '../../app/toast';
 import { Button } from '../../components/Button';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
@@ -8,7 +7,8 @@ import { useT } from '../../i18n';
 import { LOCALE } from '../../i18n/format';
 import { normalizeDigits } from '../../lib/digits';
 import { useBackups, useFilesSettings, useRunBackup, useSaveFilesSettings } from './filesHooks';
-import { Switch } from './Switch';
+import { SettingGroup, SettingRow } from './SettingRow';
+import { SwitchControl } from './Switch';
 
 const TIME = /^(\d{1,2})[:.٫\s]?(\d{2})$/;
 /** "٤:٣٠", "4:30", "4.30" and "0430" are all 04:30; null when it is not a time of day. */
@@ -20,6 +20,7 @@ export const normalizeTime = (input: string): string | null => {
   if (hh > 23 || mm > 59) return null;
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 };
+const SAVED_MS = 1500;
 const DAILY = [1, 60] as const;
 const WEEKLY = [0, 52] as const;
 const inRange = (value: string, [lo, hi]: readonly [number, number]) => {
@@ -46,17 +47,15 @@ export function BackupSection() {
   if (settings.isError) return <ErrorState error={settings.error} onRetry={() => settings.refetch()} />;
   if (backups.isError) return <ErrorState error={backups.error} onRetry={() => backups.refetch()} />;
   return (
-    <div className="flex flex-col gap-5">
-      <h3 className="text-lead font-medium">{t('storage.backup.title')}</h3>
+    <SettingGroup title={t('settingsServer.group.backups')}>
       <BackupSettings current={settings.data} />
       <BackupList />
-    </div>
+    </SettingGroup>
   );
 }
 
 function BackupSettings({ current }: { current: FilesSettings }) {
   const { t } = useT();
-  const toast = useToast();
   const save = useSaveFilesSettings();
   const id = useId();
   const [time, setTime] = useState<string | null>(null);
@@ -64,6 +63,9 @@ function BackupSettings({ current }: { current: FilesSettings }) {
   const [weekly, setWeekly] = useState<string | null>(null);
   const [timeInvalid, setTimeInvalid] = useState(false);
   const [keepInvalid, setKeepInvalid] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   const submit = () => {
     const nextTime = normalizeTime(time ?? current.backup_time);
@@ -80,7 +82,9 @@ function BackupSettings({ current }: { current: FilesSettings }) {
           setTime(null);
           setDaily(null);
           setWeekly(null);
-          toast.confirm(t('storage.saved'));
+          clearTimeout(timer.current);
+          setSaved(true);
+          timer.current = setTimeout(() => setSaved(false), SAVED_MS);
         },
       },
     );
@@ -93,12 +97,19 @@ function BackupSettings({ current }: { current: FilesSettings }) {
     set: (v: string) => void,
     invalid: boolean,
     errorId: string,
+    errorText: string | null,
     inputMode: 'numeric' | 'text' = 'numeric',
   ) => (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={`${id}-${name}`} className="text-small font-medium">
-        {label}
-      </label>
+    <SettingRow
+      label={<label htmlFor={`${id}-${name}`}>{label}</label>}
+      description={
+        invalid && errorText ? (
+          <span id={errorId} className="text-danger">
+            {errorText}
+          </span>
+        ) : undefined
+      }
+    >
       <input
         id={`${id}-${name}`}
         type="text"
@@ -110,59 +121,64 @@ function BackupSettings({ current }: { current: FilesSettings }) {
         onChange={(event) => set(event.target.value)}
         className="min-h-11 w-28 rounded-control border border-border-strong bg-surface-sunk px-3"
       />
-    </div>
+    </SettingRow>
   );
 
   return (
-    <div className="flex flex-col gap-4">
-      <Switch
-        label={t('storage.backup.enabled')}
-        checked={current.backup_enabled}
-        disabled={save.isPending}
-        onChange={(backup_enabled) => save.mutate({ ...current, backup_enabled })}
-      />
-      <div className="flex flex-wrap gap-4">
-        {field(
-          'time',
-          t('storage.backup.time'),
-          time ?? current.backup_time,
-          setTime,
-          timeInvalid,
-          `${id}-time-error`,
-          'text',
-        )}
-        {field(
-          'daily',
-          t('storage.backup.keepDaily'),
-          daily ?? String(current.keep_daily),
-          setDaily,
-          keepInvalid,
-          `${id}-keep-error`,
-        )}
-        {field(
-          'weekly',
-          t('storage.backup.keepWeekly'),
-          weekly ?? String(current.keep_weekly),
-          setWeekly,
-          keepInvalid,
-          `${id}-keep-error`,
-        )}
+    <>
+      <SettingRow label={t('storage.backup.enabled')} labelId={`${id}-enabled`}>
+        <SwitchControl
+          checked={current.backup_enabled}
+          labelledBy={`${id}-enabled`}
+          disabled={save.isPending}
+          onChange={(enabled) => save.mutate({ ...current, backup_enabled: enabled })}
+        />
+      </SettingRow>
+      {field(
+        'time',
+        t('storage.backup.time'),
+        time ?? current.backup_time,
+        setTime,
+        timeInvalid,
+        `${id}-time-error`,
+        t('storage.backup.time.invalid'),
+        'text',
+      )}
+      {field(
+        'daily',
+        t('storage.backup.keepDaily'),
+        daily ?? String(current.keep_daily),
+        setDaily,
+        keepInvalid,
+        `${id}-keep-error`,
+        t('storage.backup.keep.invalid'),
+      )}
+      {field(
+        'weekly',
+        t('storage.backup.keepWeekly'),
+        weekly ?? String(current.keep_weekly),
+        setWeekly,
+        keepInvalid,
+        `${id}-keep-error`,
+        null,
+      )}
+      <div className="py-3">
+        <Button
+          variant="secondary"
+          loading={save.isPending}
+          success={saved}
+          successLabel={t('storage.saved')}
+          onClick={submit}
+        >
+          {t('storage.save')}
+        </Button>
       </div>
-      {timeInvalid ? (
-        <p id={`${id}-time-error`} className="text-small text-danger">
-          {t('storage.backup.time.invalid')}
-        </p>
+      {save.isError ? (
+        <div className="py-3">
+          <ErrorState error={save.error} />
+        </div>
       ) : null}
-      {keepInvalid ? (
-        <p id={`${id}-keep-error`} className="text-small text-danger">
-          {t('storage.backup.keep.invalid')}
-        </p>
-      ) : null}
-      <Button variant="secondary" loading={save.isPending} className="w-fit" onClick={submit}>
-        {t('storage.save')}
-      </Button>
-      {save.isError ? <ErrorState error={save.error} /> : null}
-    </div>
+    </>
   );
 }
 
@@ -175,20 +191,36 @@ function BackupList() {
   if (!list) return null;
   const running = list.running || run.isPending;
   return (
-    <div className="flex flex-col gap-3">
+    <>
       {list.location_state === 'unavailable' ? (
-        <p className="text-small">{t('storage.unavailable.note')}</p>
+        <p className="py-3 text-small">{t('storage.unavailable.note')}</p>
       ) : null}
-      {list.last_error_code ? <p className="text-small text-danger">{t('storage.backup.failed')}</p> : null}
+      {list.last_error_code ? (
+        <p className="py-3 text-small text-danger">{t('storage.backup.failed')}</p>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+        <Button variant="secondary" loading={running} onClick={() => run.mutate()}>
+          {t('storage.backup.now')}
+        </Button>
+        <p role="status" className="text-small text-text-muted">
+          {running
+            ? t('storage.backup.running')
+            : list.next_run_at
+              ? t('storage.backup.next', { time: formatWhen(list.next_run_at) })
+              : ''}
+        </p>
+      </div>
+      {run.isError ? (
+        <div className="py-3">
+          <ErrorState error={run.error} />
+        </div>
+      ) : null}
       {list.items.length === 0 ? (
-        <p className="text-body text-text-muted">{t('storage.backup.empty')}</p>
+        <p className="py-3 text-body text-text-muted">{t('storage.backup.empty')}</p>
       ) : (
-        <ul className="m-0 list-none border-t border-border p-0">
+        <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
           {list.items.map((item) => (
-            <li
-              key={item.name}
-              className="flex items-baseline justify-between gap-3 border-b border-border py-3 text-small"
-            >
+            <li key={item.name} className="flex items-baseline justify-between gap-3 py-3 text-small">
               <span>
                 <bdi>
                   {t('storage.backup.item', {
@@ -204,20 +236,6 @@ function BackupList() {
           ))}
         </ul>
       )}
-      {list.next_run_at ? (
-        <p className="text-small text-text-muted">
-          {t('storage.backup.next', { time: formatWhen(list.next_run_at) })}
-        </p>
-      ) : null}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button variant="secondary" loading={running} onClick={() => run.mutate()}>
-          {t('storage.backup.now')}
-        </Button>
-        <p role="status" className="text-small text-text-muted">
-          {running ? t('storage.backup.running') : ''}
-        </p>
-      </div>
-      {run.isError ? <ErrorState error={run.error} /> : null}
-    </div>
+    </>
   );
 }

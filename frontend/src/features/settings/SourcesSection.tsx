@@ -1,13 +1,16 @@
-import { useId } from 'react';
+import { ChevronDown, CircleAlert, CircleCheck, CircleMinus, Hourglass, type LucideIcon } from 'lucide-react';
+import { useContext, useId, useState } from 'react';
 import type { AccessLevel, SourceInfo } from '../../api/types';
 import { useToast } from '../../app/toast';
 import { Button } from '../../components/Button';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
+import { cx } from '../../lib/cx';
 import { useSources } from '../search/hooks';
 import { useFilesSettings, useSaveFilesSettings } from './filesHooks';
 import { useAllSources, usePatchSource, useRebuildCatalog } from './hooks';
+import { GroupLevelContext, SettingGroup } from './SettingRow';
 import { Switch } from './Switch';
 
 /** The level the source runs at: `settings.access` when offered, a stored `read` (not built) as `catalog` (what the
@@ -27,14 +30,41 @@ export function SourcesSection({ readOnly = false }: { readOnly?: boolean }) {
   if (sources.isError) return <ErrorState error={sources.error} onRetry={() => sources.refetch()} />;
   const items = readOnly ? sources.data.items.filter((s) => s.access_levels.length > 0) : sources.data.items;
   if (readOnly && items.length === 0) return null;
-  return (
-    <ul className="m-0 list-none border-t border-border p-0">
+  return <SourceList items={items} readOnly={readOnly} />;
+}
+
+/** One row open at a time; the owner also gets "n of N working" above the list. */
+function SourceList({ items, readOnly }: { items: SourceInfo[]; readOnly: boolean }) {
+  const { tn } = useT();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const working = items.filter((s) => s.status === 'ok').length;
+  const list = (
+    <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
       {items.map((source) => (
-        <SourceRow key={source.id} source={source} readOnly={readOnly} />
+        <SourceRow
+          key={source.id}
+          source={source}
+          readOnly={readOnly}
+          open={openId === source.id}
+          onToggle={() => setOpenId(openId === source.id ? null : source.id)}
+        />
       ))}
     </ul>
   );
+  if (readOnly) return <div className="border-t border-border">{list}</div>;
+  return (
+    <SettingGroup description={tn('settingsSources.summary', working, { total: items.length })}>
+      {list}
+    </SettingGroup>
+  );
 }
+
+const STATUS_ICON: Record<SourceInfo['status'], LucideIcon> = {
+  ok: CircleCheck,
+  disabled: CircleMinus,
+  catalog_building: Hourglass,
+  unavailable: CircleAlert,
+};
 
 /** The `local` source's name and attribution are the app's own words, so they follow the UI language (DESIGN §7). */
 const useSourceLabels = (source: SourceInfo) => {
@@ -44,7 +74,17 @@ const useSourceLabels = (source: SourceInfo) => {
     : { name: source.name, attribution: source.attribution };
 };
 
-function SourceRow({ source, readOnly }: { source: SourceInfo; readOnly: boolean }) {
+function SourceRow({
+  source,
+  readOnly,
+  open,
+  onToggle,
+}: {
+  source: SourceInfo;
+  readOnly: boolean;
+  open: boolean;
+  onToggle: () => void;
+}) {
   const { t } = useT();
   const toast = useToast();
   const patch = usePatchSource(source.id);
@@ -52,13 +92,15 @@ function SourceRow({ source, readOnly }: { source: SourceInfo; readOnly: boolean
   const saver = source.settings.data_saver === true;
   const level = currentAccess(source);
   const labels = useSourceLabels(source);
+  const panelId = useId();
+  const Heading = useContext(GroupLevelContext) === 2 ? 'h2' : 'h3';
 
   if (readOnly) {
     return (
-      <li className="flex flex-col gap-1 border-b border-border py-4">
-        <h3 className="text-lead font-medium">
+      <li className="flex flex-col gap-1 py-4">
+        <Heading className="text-lead font-medium">
           <bdi>{labels.name}</bdi>
-        </h3>
+        </Heading>
         <p className="text-body">{t(`settings.access.${level}`)}</p>
         <p className="text-small text-text-muted">
           {t(`settings.access.${level}.hint`, { source: source.name })}
@@ -66,57 +108,94 @@ function SourceRow({ source, readOnly }: { source: SourceInfo; readOnly: boolean
       </li>
     );
   }
+  const StatusIcon = STATUS_ICON[source.status];
   return (
-    <li className="flex flex-col gap-2 border-b border-border py-4">
-      <h3 className="text-lead font-medium">
-        <bdi>{labels.name}</bdi>
-      </h3>
-      <Switch
-        label={t('settings.sources.enabled')}
-        accessibleName={`${labels.name}: ${t('settings.sources.enabled')}`}
-        checked={source.enabled}
-        disabled={patch.isPending}
-        onChange={(enabled) => patch.mutate({ enabled })}
-      />
-      <p className="text-small">
-        {t(`settings.sources.status.${source.status}`)}
-        {source.status_detail ? <span className="block text-text-muted">{source.status_detail}</span> : null}
-      </p>
-      <p className="text-caption text-text-muted">
-        <bdi>{labels.attribution}</bdi>
-      </p>
-      {source.access_levels.length > 0 ? (
-        <AccessChoice
-          source={source}
-          level={level}
-          disabled={patch.isPending}
-          onPick={(access) => patch.mutate({ settings: { access } })}
-        />
-      ) : null}
-      <DownloadPolicy source={source} />
-      {source.id === 'mangadex' ? (
-        <Switch
-          label={t('settings.sources.dataSaver')}
-          checked={saver}
-          disabled={patch.isPending}
-          onChange={(value) => patch.mutate({ settings: { data_saver: value } })}
-        />
-      ) : null}
-      {source.id === 'gutenberg' ? (
-        <Button
-          variant="secondary"
-          size="sm"
-          className="w-fit"
-          loading={rebuild.isPending}
-          onClick={() =>
-            rebuild.mutate(undefined, { onSuccess: () => toast.confirm(t('settings.sources.rebuilding')) })
-          }
-        >
-          {t('settings.sources.rebuild')}
-        </Button>
-      ) : null}
+    <li className="flex flex-col">
+      <div data-source-header className="relative flex min-h-14 items-center py-2">
+        <div className="flex min-w-0 max-w-md flex-1 items-center gap-3">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <Heading className="text-body font-medium">
+              <bdi>{labels.name}</bdi>
+            </Heading>
+            <p className="flex items-center gap-1.5 text-small">
+              <StatusIcon aria-hidden="true" size={16} strokeWidth={1.75} className="shrink-0" />
+              <span>{t(`settings.sources.status.${source.status}`)}</span>
+            </p>
+            {source.status_detail ? (
+              <p className="text-small text-text-muted">{source.status_detail}</p>
+            ) : null}
+            <p className="text-caption text-text-muted">
+              <bdi>{labels.attribution}</bdi>
+            </p>
+          </div>
+          {/* the button's ::after covers the whole header, so the name, status and chevron are one target */}
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={panelId}
+            aria-label={t('settingsSources.toggle', { source: labels.name })}
+            onClick={onToggle}
+            className="os-press inline-flex size-11 shrink-0 items-center justify-center rounded-control text-text transition-colors duration-(--dur-fast) ease-standard after:absolute after:inset-0 hover:bg-surface-sunk"
+          >
+            <ChevronDown
+              aria-hidden="true"
+              size={20}
+              strokeWidth={1.75}
+              className={cx(
+                'transition-transform duration-(--dur-moderate) ease-standard',
+                open && 'rotate-180',
+              )}
+            />
+          </button>
+        </div>
+      </div>
       {patch.isError ? <ErrorState error={patch.error} /> : null}
       {rebuild.isError ? <ErrorState error={rebuild.error} /> : null}
+      <div id={panelId} hidden={!open} className="flex flex-col gap-2 pb-4">
+        {open ? (
+          <>
+            <Switch
+              label={t('settings.sources.enabled')}
+              accessibleName={`${labels.name}: ${t('settings.sources.enabled')}`}
+              checked={source.enabled}
+              disabled={patch.isPending}
+              onChange={(enabled) => patch.mutate({ enabled })}
+            />
+            {source.access_levels.length > 0 ? (
+              <AccessChoice
+                source={source}
+                level={level}
+                disabled={patch.isPending}
+                onPick={(access) => patch.mutate({ settings: { access } })}
+              />
+            ) : null}
+            <DownloadPolicy source={source} />
+            {source.id === 'mangadex' ? (
+              <Switch
+                label={t('settings.sources.dataSaver')}
+                checked={saver}
+                disabled={patch.isPending}
+                onChange={(value) => patch.mutate({ settings: { data_saver: value } })}
+              />
+            ) : null}
+            {source.id === 'gutenberg' ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                className="w-fit"
+                loading={rebuild.isPending}
+                onClick={() =>
+                  rebuild.mutate(undefined, {
+                    onSuccess: () => toast.confirm(t('settings.sources.rebuilding')),
+                  })
+                }
+              >
+                {t('settings.sources.rebuild')}
+              </Button>
+            ) : null}
+          </>
+        ) : null}
+      </div>
     </li>
   );
 }

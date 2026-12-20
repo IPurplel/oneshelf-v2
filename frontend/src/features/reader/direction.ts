@@ -29,9 +29,50 @@ const SWIPE_MIN = 48;
 /** dx > 0 is a finger moving left to right. A printed RTL manga turns that way. */
 export function swipeAction(dx: number, dy: number, dir: PagedDirection): 'next' | 'prev' | null {
   if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < Math.abs(dy) * 1.5) return null;
+  return turnForDx(dx, dir);
+}
+
+/** Which way a horizontal movement of `dx` px turns the page; null when it does not move. */
+export function turnForDx(dx: number, dir: PagedDirection): 'next' | 'prev' | null {
+  if (dx === 0) return null;
   const rightward = dx > 0;
   if (dir === 'rtl') return rightward ? 'next' : 'prev';
   return rightward ? 'prev' : 'next';
+}
+
+const DRAG_SLOP = 10;
+const RUBBER_BAND = 0.35;
+const COMMIT_FRACTION = 0.25;
+const COMMIT_VELOCITY = 0.5; // px per ms
+const COMMIT_FLICK_MIN = 24; // a flick still has to travel this far
+
+/** Follow-the-finger drag (DESIGN §7.1): after ~10 px the dominant axis decides; vertical never drags. */
+export function dragIntent(dx: number, dy: number): 'pending' | 'horizontal' | 'vertical' {
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < DRAG_SLOP) return 'pending';
+  return Math.abs(dx) > Math.abs(dy) ? 'horizontal' : 'vertical';
+}
+
+/** Page offset while dragging: up to one screen width, with rubber-band resistance when there is nothing to turn to. */
+export function dragOffset(dx: number, width: number, canTurn: boolean): number {
+  const clamped = Math.max(-width, Math.min(width, dx));
+  return canTurn ? clamped : clamped * RUBBER_BAND;
+}
+
+/** On release: commit past 25 % of the width, or a fast flick; otherwise the page springs back (null). */
+export function releaseAction(
+  dx: number,
+  velocity: number, // px per ms, recent movement
+  width: number,
+  dir: PagedDirection,
+): 'next' | 'prev' | null {
+  const distance = Math.abs(dx);
+  const far = distance > width * COMMIT_FRACTION;
+  // the flick must move the way the finger travelled overall, or a flick back would turn the page
+  const fast =
+    distance >= COMMIT_FLICK_MIN &&
+    Math.abs(velocity) > COMMIT_VELOCITY &&
+    Math.sign(velocity) === Math.sign(dx);
+  return far || fast ? turnForDx(dx, dir) : null;
 }
 
 export function keyAction(key: string, shift: boolean, dir: PagedDirection, mode: ViewMode): KeyResult {

@@ -141,6 +141,9 @@ export interface ProfileSettings {
     line_height: number;
   };
   auto_download: AutoDownloadSettings;
+  /** Discover: the sources this profile's Discover draws from, in order. `null` = every visible source with the
+   * `latest` capability; `[]` = none. Each profile sets its own. */
+  discover_sources: string[] | null;
   /** Read-only here (set by the owner via E42); rejected in PATCH. */
   content_filter: ContentFilter;
 }
@@ -150,6 +153,7 @@ export type ProfileSettingsPatch = {
   reader_pages?: Partial<ProfileSettings['reader_pages']>;
   reader_book?: Partial<ProfileSettings['reader_book']>;
   auto_download?: ProfileSettings['auto_download'];
+  discover_sources?: string[] | null;
 };
 
 export interface SourceInfo {

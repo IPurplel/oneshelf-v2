@@ -202,7 +202,7 @@ describe('ProfilePickerScreen', () => {
     mount('/profiles', 'en', sessionFor(owner));
     expect(await screen.findByRole('link', { name: 'Manage profiles' })).toHaveAttribute(
       'href',
-      '/settings#profiles',
+      '/settings/profiles',
     );
   });
 

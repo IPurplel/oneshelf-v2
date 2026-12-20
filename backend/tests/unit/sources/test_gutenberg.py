@@ -41,7 +41,7 @@ def built(tmp_path: Path) -> tuple[GutenbergAdapter, FakeSourceHttp]:
 def test_info() -> None:
     ad = GutenbergAdapter(http=FakeSourceHttp(), index_dir=Path("/nonexistent-never-created"))
     assert ad.info.id == "gutenberg" and ad.info.rating_scheme is None
-    assert ad.info.capabilities == {"search", "work", "catalog", "book_file"}
+    assert ad.info.capabilities == {"search", "work", "catalog", "book_file", "latest"}
     c = ad.host_classes[0]
     spec = defaults.GUTENBERG_CLASSES["gutenberg"]
     assert (c.name, c.rate_per_s, c.concurrency, c.hosts) == (
@@ -284,3 +284,57 @@ def test_status_follows_transport_error(tmp_path: Path) -> None:
     ad.start_build()
     ad.wait_built(10)
     assert ad.status() == ("unavailable", "tls")
+
+
+def test_latest_is_newest_ebook_number_first_and_text_only(tmp_path: Path) -> None:
+    ad, http = built(tmp_path)
+    calls = len(http.calls)
+    res = ad.latest(1)
+    nums = [int(i.source_key) for i in res.items]
+    assert nums == sorted(nums, reverse=True) and nums[0] == 17989
+    assert 9999 not in nums and 9998 not in nums  # Sound / Image rows are not in the index
+    assert len(http.calls) == calls  # served from the local index, no request
+
+
+def test_latest_pages_with_next_page(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from oneshelf.sources.gutenberg import catalog_index
+
+    monkeypatch.setattr(catalog_index, "PAGE_SIZE", 8)
+    ad, _ = built(tmp_path)
+    p1, p2, p3 = ad.latest(1), ad.latest(2), ad.latest(3)
+    assert len(p1.items) == 8 and p1.next_page == 2
+    assert len(p2.items) == 8 and p2.next_page == 3
+    assert len(p3.items) == 4 and p3.next_page is None
+    keys = [i.source_key for r in (p1, p2, p3) for i in r.items]
+    assert len(set(keys)) == 20 and [int(k) for k in keys] == sorted(map(int, keys), reverse=True)
+
+
+def test_latest_stops_at_max_page(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from oneshelf.sources.gutenberg import catalog_index
+
+    monkeypatch.setattr(catalog_index, "PAGE_SIZE", 1)
+    ad, _ = built(tmp_path)
+    assert ad.latest(defaults.LATEST_MAX_PAGE).next_page is None
+    assert ad.latest(defaults.LATEST_MAX_PAGE - 1).next_page == defaults.LATEST_MAX_PAGE
+
+
+def test_latest_before_build_raises_catalog_building(tmp_path: Path) -> None:
+    gate = threading.Event()
+    body = csv_gz()
+
+    class Slow(FakeSourceHttp):
+        def download(self, url, dest, **kw):  # type: ignore[no-untyped-def]
+            gate.wait(5)
+            return super().download(url, dest, **kw)
+
+    probe = GutenbergAdapter(http=FakeSourceHttp(), index_dir=tmp_path)
+    http = Slow(
+        {("GET", CSV_URL): FakeResponse(body, media_type="application/gzip")}, classes=probe.host_classes
+    )
+    ad = GutenbergAdapter(http=http, index_dir=tmp_path)
+    with pytest.raises(SourceError) as e:
+        ad.latest(1)
+    assert e.value.code == "catalog_building"
+    assert ad.catalog_building
+    gate.set()
+    assert ad.wait_built(10)

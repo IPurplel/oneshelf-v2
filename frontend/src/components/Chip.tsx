@@ -7,6 +7,9 @@ interface ChipProps {
   /** toggle chip (filters, tag pickers): a button with aria-pressed */
   selected?: boolean;
   onToggle?: () => void;
+  /** toggle chip that cannot change now (e.g. the last chosen language): stays focusable, says so via aria-disabled;
+   * the caller still receives the tap and explains why */
+  locked?: boolean;
   /** removable chip (a work's tags): a static label plus a labelled remove button */
   onRemove?: () => void;
   /** accessible name of the remove button, e.g. "Remove tag Isekai" (from the area's strings) */
@@ -15,18 +18,29 @@ interface ChipProps {
 }
 
 const BASE =
-  'inline-flex min-h-11 items-center gap-1 rounded-control text-body transition-colors duration-(--dur-fast) ease-standard';
+  'inline-flex min-h-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11 items-center gap-1 rounded-control text-body transition-colors duration-(--dur-fast) ease-standard';
+const PRESS = 'os-press';
 
 /** Phase-5 component (DESIGN §13): a compact label that toggles or can be removed. Selected = ink fill, never accent. */
-export function Chip({ label, selected = false, onToggle, onRemove, removeLabel, className }: ChipProps) {
+export function Chip({
+  label,
+  selected = false,
+  onToggle,
+  locked = false,
+  onRemove,
+  removeLabel,
+  className,
+}: ChipProps) {
   if (onToggle) {
     return (
       <button
         type="button"
         aria-pressed={selected}
+        {...(locked ? { 'aria-disabled': true } : {})}
         onClick={onToggle}
         className={cx(
           BASE,
+          PRESS,
           'px-3',
           selected
             ? 'bg-text font-medium text-bg'

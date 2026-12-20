@@ -10,6 +10,7 @@ import { useT } from '../../i18n';
 import { errorText } from '../../i18n/errors';
 import type { StringKey } from '../../i18n/strings';
 import { importReasonKey, jobReasonKey, useImportJobs, useLocalWorks } from './importJobs';
+import { SettingGroup, SettingRow } from './SettingRow';
 
 type FileType = 'cbz' | 'epub' | 'pdf';
 const TYPES: FileType[] = ['cbz', 'epub', 'pdf'];
@@ -149,32 +150,33 @@ export function ImportSection() {
   const options = (works.data?.items ?? []).filter((w) => w.source_id === 'local');
 
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-small text-text-muted">{t('import.hint')}</p>
-      <div className="flex flex-wrap items-center gap-3">
-        <input
-          id={inputId}
-          ref={input}
-          type="file"
-          multiple
-          accept=".cbz,.epub,.pdf"
-          aria-label={t('import.input')}
-          onChange={choose}
-          className="sr-only"
-        />
-        <Button variant="secondary" icon={Upload} onClick={() => input.current?.click()}>
-          {t('import.choose')}
-        </Button>
-        {idle > 0 ? (
-          <Button variant="primary" loading={running} onClick={() => void run()}>
-            {t('import.upload')}
+    <SettingGroup title={t('settingsServer.group.import')} description={t('import.hint')}>
+      <SettingRow label={t('settingsServer.import.files')}>
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            id={inputId}
+            ref={input}
+            type="file"
+            multiple
+            accept=".cbz,.epub,.pdf"
+            aria-label={t('import.input')}
+            onChange={choose}
+            className="sr-only"
+          />
+          <Button variant="secondary" icon={Upload} onClick={() => input.current?.click()}>
+            {t('import.choose')}
           </Button>
-        ) : null}
-      </div>
+          {idle > 0 ? (
+            <Button variant="primary" loading={running} onClick={() => void run()}>
+              {t('import.upload')}
+            </Button>
+          ) : null}
+        </div>
+      </SettingRow>
       {entries.length > 0 ? (
-        <ul className="m-0 list-none border-t border-border p-0">
+        <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
           {entries.map((entry) => (
-            <li key={entry.id} className="flex flex-col gap-3 border-b border-border py-4">
+            <li key={entry.id} className="flex flex-col gap-3 py-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-col">
                   <span className="break-words font-medium">
@@ -284,7 +286,7 @@ export function ImportSection() {
           ))}
         </ul>
       ) : null}
-    </div>
+    </SettingGroup>
   );
 }
 

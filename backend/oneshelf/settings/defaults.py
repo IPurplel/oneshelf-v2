@@ -141,7 +141,9 @@ GOVERNOR_MAX_WAIT_S: dict[Priority, float] = {
     Priority.BACKGROUND: 300,
 }
 ROBOTS_TTL_S = 86400
-ROBOTS_FAILURE_RETRY_S = 3600
+ROBOTS_FAILURE_RETRY_S = 3600  # robots.txt refused (401/403/429/other 4xx) or not a text/plain body
+# robots.txt could not be read at all (network or DNS failure, 5xx): try again sooner; nothing is fetched meanwhile
+ROBOTS_UNREACHABLE_RETRY_S = 300
 USER_AGENT = "OneShelf/2.0 (self-hosted personal reader; +https://github.com/IPurplel/oneshelf-v2)"
 ROBOTS_UA_TOKEN = "OneShelf"  # noqa: S105  (a robots.txt user-agent token, not a secret)
 

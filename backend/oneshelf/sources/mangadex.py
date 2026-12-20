@@ -72,7 +72,7 @@ class MangaDexAdapter:
         name="MangaDex",
         kinds=("manga", "manhwa", "manhua", "comic"),
         languages=None,
-        capabilities=frozenset({"search", "work", "catalog", "pages"}),
+        capabilities=frozenset({"search", "work", "catalog", "pages", "latest"}),
         homepage_url="https://mangadex.org/",
         attribution="MangaDex",
         default_settings=defaults.SOURCE_DEFAULT_SETTINGS["mangadex"],
@@ -180,7 +180,22 @@ class MangaDexAdapter:
         return SearchResult(tuple(items), nxt)
 
     def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
-        raise SourceError("capability", "this source has no latest list")
+        """Titles with the most recently uploaded chapters. All four ratings are requested and none dropped here:
+        ``LatestService`` filters per profile after this call and caches per filter."""
+        offset = (page - 1) * SEARCH_PAGE
+        url = (
+            f"{API}/manga?limit={SEARCH_PAGE}&offset={offset}&includes[]=cover_art&includes[]=author"
+            f"&{'&'.join(f'contentRating[]={r}' for r in ALL_RATINGS)}"
+            "&hasAvailableChapters=true&order[latestUploadedChapter]=desc"
+        )
+        data = self._http.get_json(url, priority=ticket if ticket is not None else Priority.INTERACTIVE)
+        try:
+            items = tuple(self._listing(raw) for raw in data["data"])
+            total, limit = int(data.get("total", 0)), int(data.get("limit", SEARCH_PAGE))
+            nxt = page + 1 if offset + limit < total and page < defaults.LATEST_MAX_PAGE else None
+        except (KeyError, TypeError, ValueError, AttributeError) as e:
+            raise _parse_error("latest") from e
+        return SearchResult(items, nxt)
 
     def get_work(self, source_key: str) -> WorkMeta:
         data = self._http.get_json(

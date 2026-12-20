@@ -4,6 +4,7 @@
 import * as annotations from './annotations';
 import * as collections from './collections';
 import * as common from './common';
+import * as discover from './discover';
 import * as downloads from './downloads';
 import * as errors from './errors';
 import * as following from './following';
@@ -15,6 +16,12 @@ import * as profiles from './profiles';
 import * as reader from './reader';
 import * as search from './search';
 import * as settings from './settings';
+import * as settingsHousehold from './settingsHousehold';
+import * as settingsNav from './settingsNav';
+import * as settingsProfile from './settingsProfile';
+import * as settingsReading from './settingsReading';
+import * as settingsServer from './settingsServer';
+import * as settingsSources from './settingsSources';
 import * as shelf from './shelf';
 import * as shell from './shell';
 import * as smart from './smart';
@@ -28,6 +35,7 @@ export const en = {
   ...shell.en,
   ...profiles.en,
   ...home.en,
+  ...discover.en,
   ...search.en,
   ...shelf.en,
   ...follows.en,
@@ -43,6 +51,12 @@ export const en = {
   ...annotations.en,
   ...smart.en,
   ...history.en,
+  ...settingsNav.en,
+  ...settingsProfile.en,
+  ...settingsReading.en,
+  ...settingsHousehold.en,
+  ...settingsSources.en,
+  ...settingsServer.en,
 } as const;
 
 export const ar: { [K in keyof typeof en]: string } = {
@@ -51,6 +65,7 @@ export const ar: { [K in keyof typeof en]: string } = {
   ...shell.ar,
   ...profiles.ar,
   ...home.ar,
+  ...discover.ar,
   ...search.ar,
   ...shelf.ar,
   ...follows.ar,
@@ -66,6 +81,12 @@ export const ar: { [K in keyof typeof en]: string } = {
   ...annotations.ar,
   ...smart.ar,
   ...history.ar,
+  ...settingsNav.ar,
+  ...settingsProfile.ar,
+  ...settingsReading.ar,
+  ...settingsHousehold.ar,
+  ...settingsSources.ar,
+  ...settingsServer.ar,
 };
 
 export type StringKey = keyof typeof en;

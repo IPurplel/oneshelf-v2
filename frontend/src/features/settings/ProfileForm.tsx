@@ -1,10 +1,15 @@
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, type KeyboardEvent, useId, useRef, useState } from 'react';
 import type { Profile, ProfileColor, UiLanguage } from '../../api/types';
+import { Avatar } from '../../components/Avatar';
 import { Button } from '../../components/Button';
+import { Field } from '../../components/Field';
 import { Segmented } from '../../components/Segmented';
+import { Sheet } from '../../components/Sheet';
 import { useT } from '../../i18n';
+import { cx } from '../../lib/cx';
 import { AVATARS } from '../profiles/avatars';
-import { AvatarField, ColorField } from '../profiles/pickers';
+import { AvatarField, COLORS, ColorField } from '../profiles/pickers';
+import { SettingGroup, SettingRow } from './SettingRow';
 
 export interface ProfileValues {
   name: string;
@@ -22,6 +27,79 @@ interface Props {
   extra?: React.ReactNode;
   onCancel?: () => void;
   defaultLanguage: UiLanguage;
+  /** stacked: the setup / dialog look. settings: SettingGroup rows with the avatar in a sheet (My profile). */
+  variant?: 'stacked' | 'settings';
+  /** the submit button shows its inline success state (check + "Saved") while true */
+  saved?: boolean;
+}
+
+const SWATCH: Record<ProfileColor, string> = {
+  forest: 'bg-profile-forest',
+  olive: 'bg-profile-olive',
+  clay: 'bg-profile-clay',
+  sky: 'bg-profile-sky',
+  plum: 'bg-profile-plum',
+  sand: 'bg-profile-sand',
+};
+
+/** Colour radiogroup with a roving tab stop; arrows follow the UI direction. */
+function ColorSwatches({
+  value,
+  onChange,
+  labelId,
+}: {
+  value: ProfileColor;
+  onChange: (value: ProfileColor) => void;
+  labelId: string;
+}) {
+  const { t, dir } = useT();
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const onKeyDown = (event: KeyboardEvent, index: number) => {
+    const sign = dir === 'rtl' ? -1 : 1;
+    const step =
+      event.key === 'ArrowRight'
+        ? sign
+        : event.key === 'ArrowLeft'
+          ? -sign
+          : event.key === 'ArrowDown'
+            ? 1
+            : event.key === 'ArrowUp'
+              ? -1
+              : 0;
+    if (!step) return;
+    event.preventDefault();
+    const next = (index + step + COLORS.length) % COLORS.length;
+    const color = COLORS[next];
+    if (!color) return;
+    onChange(color);
+    refs.current[next]?.focus();
+  };
+  return (
+    <div role="radiogroup" aria-labelledby={labelId} className="flex flex-wrap gap-1">
+      {COLORS.map((c, index) => (
+        // biome-ignore lint/a11y/useSemanticElements: colour swatch radio buttons
+        <button
+          key={c}
+          ref={(el) => {
+            refs.current[index] = el;
+          }}
+          type="button"
+          role="radio"
+          aria-checked={value === c}
+          aria-label={t(`profiles.setup.color.${c}`)}
+          tabIndex={value === c ? 0 : -1}
+          onClick={() => onChange(c)}
+          onKeyDown={(event) => onKeyDown(event, index)}
+          className={cx(
+            'grid size-11 place-items-center rounded-round border-2',
+            value === c ? 'border-text' : 'border-transparent',
+          )}
+        >
+          <span className={cx('size-8 rounded-round', SWATCH[c])} />
+        </button>
+      ))}
+    </div>
+  );
 }
 
 /** Name, avatar, colour, language: the "My profile" form and the owner's add/edit dialog share it. */
@@ -33,9 +111,14 @@ export function ProfileForm({
   extra,
   onCancel,
   defaultLanguage,
+  variant = 'stacked',
+  saved = false,
 }: Props) {
   const { t } = useT();
   const nameId = useId();
+  const colorLabelId = useId();
+  const languageLabelId = useId();
+  const [avatarOpen, setAvatarOpen] = useState(false);
   const [name, setName] = useState(initial?.name ?? '');
   const [avatar, setAvatar] = useState(initial?.avatar ?? AVATARS[0] ?? '');
   const [color, setColor] = useState<ProfileColor>(initial?.color ?? 'forest');
@@ -50,6 +133,85 @@ export function ProfileForm({
     }
     onSubmit({ name: name.trim(), avatar, color, ui_language: language });
   };
+
+  const buttons = (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button
+        type="submit"
+        variant="primary"
+        loading={loading}
+        success={saved}
+        successLabel={t('settings.saved')}
+      >
+        {submitLabel}
+      </Button>
+      {onCancel ? (
+        <Button variant="quiet" onClick={onCancel}>
+          {t('common.cancel')}
+        </Button>
+      ) : null}
+    </div>
+  );
+
+  if (variant === 'settings') {
+    return (
+      <form onSubmit={submit} noValidate className="flex flex-col gap-5">
+        <SettingGroup title={t('settingsProfile.group.identity')}>
+          <div className="py-3">
+            <Field
+              label={t('profiles.setup.name')}
+              value={name}
+              maxLength={40}
+              error={missing && !name.trim() ? t('profiles.setup.name.required') : null}
+              onChange={(v) => {
+                setName(v);
+                setMissing(false);
+              }}
+            />
+          </div>
+          <SettingRow label={t('profiles.setup.avatar')}>
+            <div className="flex items-center gap-3">
+              <Avatar profile={{ avatar, color }} size="md" />
+              <Button variant="secondary" onClick={() => setAvatarOpen(true)}>
+                {t('settingsProfile.avatar.change')}
+              </Button>
+            </div>
+          </SettingRow>
+          <SettingRow label={t('profiles.setup.color')} labelId={colorLabelId}>
+            <ColorSwatches value={color} onChange={setColor} labelId={colorLabelId} />
+          </SettingRow>
+          <SettingRow
+            label={t('profiles.setup.language')}
+            labelId={languageLabelId}
+            description={t('settingsProfile.language.hint')}
+          >
+            <Segmented<UiLanguage>
+              label={t('profiles.setup.language')}
+              className="[&>span:first-child]:sr-only"
+              value={language}
+              onChange={setLanguage}
+              options={[
+                { value: 'ar', label: 'العربية' },
+                { value: 'en', label: 'English' },
+              ]}
+            />
+          </SettingRow>
+        </SettingGroup>
+        {extra}
+        {buttons}
+        <Sheet
+          open={avatarOpen}
+          onClose={() => setAvatarOpen(false)}
+          title={t('settingsProfile.avatar.sheetTitle')}
+        >
+          <AvatarField value={avatar} color={color} onChange={setAvatar} />
+          <Button variant="primary" className="w-fit" onClick={() => setAvatarOpen(false)}>
+            {t('settingsProfile.avatar.done')}
+          </Button>
+        </Sheet>
+      </form>
+    );
+  }
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-5">
@@ -87,16 +249,7 @@ export function ProfileForm({
         ]}
       />
       {extra}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" loading={loading}>
-          {submitLabel}
-        </Button>
-        {onCancel ? (
-          <Button variant="quiet" onClick={onCancel}>
-            {t('common.cancel')}
-          </Button>
-        ) : null}
-      </div>
+      {buttons}
     </form>
   );
 }

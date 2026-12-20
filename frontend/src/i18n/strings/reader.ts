@@ -2,6 +2,10 @@
 export const en = {
   'reader.back': 'Back to the work',
   'reader.controls.show': 'Show controls',
+  'reader.hint.prev': 'Previous',
+  'reader.hint.menu': 'Menu',
+  'reader.hint.next': 'Next',
+  'reader.hint.dismiss': 'Got it',
   'reader.settings.open': 'Reading settings',
   'reader.settings.title': 'Reading settings',
   'reader.chapter': 'Ch. {number}',
@@ -75,6 +79,10 @@ export const en = {
 export const ar: { [K in keyof typeof en]: string } = {
   'reader.back': 'العودة إلى العمل',
   'reader.controls.show': 'إظهار الأزرار',
+  'reader.hint.prev': 'السابق',
+  'reader.hint.menu': 'القائمة',
+  'reader.hint.next': 'التالي',
+  'reader.hint.dismiss': 'فهمت',
   'reader.settings.open': 'إعدادات القراءة',
   'reader.settings.title': 'إعدادات القراءة',
   'reader.chapter': 'الفصل {number}',
