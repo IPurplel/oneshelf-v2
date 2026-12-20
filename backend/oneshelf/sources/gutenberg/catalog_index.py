@@ -218,3 +218,18 @@ class CatalogIndex:
         finally:
             db.close()
         return rows[:PAGE_SIZE], len(rows) > PAGE_SIZE
+
+    def latest(self, page: int) -> tuple[list[BookRow], bool]:
+        """Newest first = highest ebook number; same fetch-one-extra paging as ``search``."""
+        db = self._connect()
+        try:
+            rows = [
+                _row(r)
+                for r in db.execute(
+                    "SELECT * FROM books ORDER BY num DESC LIMIT ? OFFSET ?",
+                    (PAGE_SIZE + 1, (page - 1) * PAGE_SIZE),
+                ).fetchall()
+            ]
+        finally:
+            db.close()
+        return rows[:PAGE_SIZE], len(rows) > PAGE_SIZE

@@ -1,6 +1,6 @@
 """Gutenberg adapter. Never Gutendex (its robots.txt disallows /books/). ARCHITECTURE 7.3.
 
-search/work/catalog are answered from the local FTS5 index (no request); only ``book_file`` (the book's OPDS
+search/work/catalog/latest are answered from the local FTS5 index (no request); only ``book_file`` (the book's OPDS
 entry), ``fetch_book`` and ``fetch_cover`` touch the network, all on the one ``gutenberg`` host class.
 """
 
@@ -81,7 +81,7 @@ class GutenbergAdapter:
         name="Project Gutenberg",
         kinds=("book",),
         languages=None,
-        capabilities=frozenset({"search", "work", "catalog", "book_file"}),
+        capabilities=frozenset({"search", "work", "catalog", "book_file", "latest"}),
         homepage_url="https://www.gutenberg.org/",
         attribution="Project Gutenberg",
         default_settings=defaults.SOURCE_DEFAULT_SETTINGS["gutenberg"],
@@ -167,7 +167,10 @@ class GutenbergAdapter:
         return row
 
     def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
-        raise SourceError("capability", "this source has no latest list")
+        self._index.ensure()
+        rows, more = self._index.latest(page)
+        more = more and page < defaults.LATEST_MAX_PAGE
+        return SearchResult(tuple(_listing(r) for r in rows), page + 1 if more else None)
 
     def get_work(self, source_key: str) -> WorkMeta:
         lst = _listing(self._row(source_key))

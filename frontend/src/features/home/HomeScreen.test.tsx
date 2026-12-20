@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { member, mockApi, owner, problem, renderWithProviders, sessionFor } from '../../test';
 import { axeViolations } from '../../test/axe';
+import { settingsBody } from '../settings/settings.fixtures';
 import { continueItems, listing, shelfItems, sources } from '../shelf/testdata';
 import { resetWarmed } from '../work/prefetch';
 import HomeScreen from './HomeScreen';
@@ -31,6 +32,7 @@ const latestPage = (items = ['ون بيس', 'قاتل الشياطين', 'هجو
 });
 const routes = (extra: object[] = [], list = sources) => [
   { method: 'GET' as const, path: '/api/sources', body: { items: list } },
+  { method: 'GET' as const, path: '/api/me/settings', body: settingsBody({ discover_sources: null }) },
   { method: 'GET' as const, path: '/api/progress/continue', body: { items: continueItems } },
   { method: 'GET' as const, path: '/api/shelf', body: { items: shelfItems } },
   { method: 'GET' as const, path: /\/api\/reader\/units\/.+/, body: { unit: { id: 'x' } } },
@@ -90,6 +92,7 @@ describe('HomeScreen', () => {
   it('shows the empty state with a Search action', async () => {
     mockApi([
       { method: 'GET', path: '/api/sources', body: { items: sources } },
+      { method: 'GET', path: '/api/me/settings', body: settingsBody({ discover_sources: null }) },
       { method: 'GET', path: '/api/progress/continue', body: { items: [] } },
       { method: 'GET', path: '/api/shelf', body: { items: [] } },
     ]);
@@ -104,6 +107,7 @@ describe('HomeScreen', () => {
   it('shows an error with retry, in Arabic', async () => {
     mockApi([
       { method: 'GET', path: '/api/sources', body: { items: sources } },
+      { method: 'GET', path: '/api/me/settings', body: settingsBody({ discover_sources: null }) },
       { method: 'GET', path: '/api/progress/continue', status: 500, body: problem('INTERNAL', 500) },
       { method: 'GET', path: '/api/shelf', body: { items: [] } },
     ]);
@@ -281,5 +285,59 @@ describe('HomeScreen', () => {
     mount();
     expect((await screen.findAllByText('2 new chapters')).length).toBeGreaterThan(0);
     expect(api.calls.filter((c) => c.path === '/api/follows/summary')).toHaveLength(1);
+  });
+  describe('Discover sources', () => {
+    const both = sources.map((s) =>
+      s.id === '3asq' || s.id === 'mangadex'
+        ? { ...s, capabilities: [...s.capabilities, 'latest' as const] }
+        : s,
+    );
+    const latestFor = (id: string) => ({
+      method: 'GET' as const,
+      path: `/api/sources/${id}/latest`,
+      body: { ...latestPage(), source_id: id },
+    });
+    const withChoice = (discover_sources: string[] | null) => [
+      { method: 'GET' as const, path: '/api/me/settings', body: settingsBody({ discover_sources }) },
+      latestFor('3asq'),
+      latestFor('mangadex'),
+    ];
+
+    it('null shows a row for every source with latest', async () => {
+      mockApi([...withChoice(null), ...routes([], both)]);
+      mount('en');
+      expect(await screen.findByRole('region', { name: 'New on ⁨العاشق⁩' })).toBeInTheDocument();
+      expect(await screen.findByRole('region', { name: /New on .*MangaDex/ })).toBeInTheDocument();
+    });
+
+    it('rows follow the chosen sources, in the chosen order, and no others', async () => {
+      const api = mockApi([...withChoice(['mangadex']), ...routes([], both)]);
+      mount('en');
+      expect(await screen.findByRole('region', { name: /New on .*MangaDex/ })).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'New on ⁨العاشق⁩' })).not.toBeInTheDocument();
+      expect(api.calls.some((c) => c.path === '/api/sources/3asq/latest')).toBe(false);
+    });
+
+    it('keeps the chosen order', async () => {
+      mockApi([...withChoice(['mangadex', '3asq']), ...routes([], both)]);
+      mount('en');
+      await screen.findByRole('region', { name: 'New on ⁨العاشق⁩' });
+      const names = screen.getAllByRole('heading', { name: /^New on/ }).map((h) => h.textContent);
+      expect(names.map((n) => n?.replace(/[\u2066-\u2069]/g, ''))).toEqual([
+        'New on MangaDex',
+        'New on العاشق',
+      ]);
+    });
+
+    it('links to Discover, and each row to its own source there', async () => {
+      mockApi([...withChoice(['3asq']), ...routes([], both)]);
+      mount('en');
+      expect(await screen.findByRole('link', { name: 'Discover more' })).toHaveAttribute('href', '/discover');
+      const row = await screen.findByRole('region', { name: 'New on ⁨العاشق⁩' });
+      expect(within(row).getByRole('link', { name: /See all new on/ })).toHaveAttribute(
+        'href',
+        '/discover?source=3asq',
+      );
+    });
   });
 });

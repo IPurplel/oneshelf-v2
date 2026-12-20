@@ -28,6 +28,7 @@ site is marked **not verified** and is carried in section 8 for the home-server 
 | Path pattern | Verdict | Capability |
 |---|---|---|
 | `/manga`, `/manga/{id}`, `/manga/{id}/feed` | not verified | search, work, catalogue |
+| `/manga?order[latestUploadedChapter]=desc&hasAvailableChapters=true` (no title) | not verified (same `/manga` path as search) | latest (E43) |
 | `/at-home/server/{chapter}` | not verified | pages |
 | `/covers/...` on uploads | not verified | covers |
 | node image paths | not verified | pages |
@@ -51,6 +52,10 @@ site is marked **not verified** and is carried in section 8 for the home-server 
 All four capabilities below are implemented and tested against synthetic fixtures only. **Nothing was
 opened live.**
 - search: `/manga?title=...&includes[]=cover_art&includes[]=author&contentRating[]=...`, 20 per page.
+- latest (E43): `/manga?limit=20&offset=...&includes[]=cover_art&includes[]=author&contentRating[]=` (all four)
+  `&hasAvailableChapters=true&order[latestUploadedChapter]=desc`, 20 per page, `api` class, no language filter;
+  `LatestService` filters per profile afterwards. Paging stops at `defaults.LATEST_MAX_PAGE`. Live behaviour of
+  `latestUploadedChapter` ordering: not verified.
 - work: `/manga/{id}`.
 - catalogue (feed): `/manga/{id}/feed`, 500 per page, all four content ratings plus `includeExternalUrl=1`
   so the stored catalogue is complete and the filter is applied on read. Whether the feed honours or
@@ -64,7 +69,7 @@ opened live.**
 ## 6. Fixture provenance
 All files under `backend/tests/fixtures/sources/mangadex/` are **synthetic**, hand-written to the response
 shape captured by v1 on 2026-09-18 (field names and nesting only; titles and ids are invented):
-`search_p1.json`, `search_p3.json`, `work.json`, `feed_p1.json`, `feed_p2.json`, `feed_p3.json`,
+`search_p1.json`, `search_p3.json`, `latest_p1.json` (synthetic: one item of each of the four ratings, total 45), `work.json`, `feed_p1.json`, `feed_p2.json`, `feed_p3.json`,
 `at-home_a.json`, `at-home_b.json`, `at-home_newhash.json`, `at-home_uploads.json`.
 `http/robots_challenge.html` is the bot-challenge page received from the cloud container.
 

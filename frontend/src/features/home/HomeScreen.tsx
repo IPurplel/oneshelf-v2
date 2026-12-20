@@ -10,12 +10,12 @@ import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
+import { useDiscoverSources } from '../discover/hooks';
 import { useNewUnitsLookup } from '../follows/NewBadge';
-import { useSources } from '../search/hooks';
 import { Pending } from '../shelf/Pending';
 import { WorkTile } from '../shelf/WorkTile';
 import { warmUnit } from '../work/prefetch';
-import { LatestRow, latestSources } from './LatestRow';
+import { LatestRow } from './LatestRow';
 
 /** The unit a Continue card opens: the saved one, or the next one once it is read. */
 const target = (item: ContinueItem): string | null =>
@@ -37,7 +37,7 @@ export default function HomeScreen() {
       api.get<ShelfList>('/api/shelf', { query: { view: 'all', sort: 'recent' }, signal }),
   });
 
-  const sources = useSources();
+  const discover = useDiscoverSources();
   const first = cont.data?.items[0];
   const firstTarget = first ? target(first) : null;
   useEffect(() => {
@@ -138,9 +138,13 @@ export default function HomeScreen() {
         <ErrorState error={recent.error} onRetry={() => recent.refetch()} />
       ) : null}
 
-      {latestSources(sources.data?.items ?? []).map((source) => (
+      {discover.chosen.map((source) => (
         <LatestRow key={source.id} source={source} />
       ))}
+
+      <Link to="/discover" className="w-fit text-small">
+        {t('discover.more')}
+      </Link>
     </div>
   );
 }

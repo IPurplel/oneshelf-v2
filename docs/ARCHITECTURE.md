@@ -633,7 +633,7 @@ SQL or hostnames in responses `[API-ERROR-007]`.
 | `POST /api/profiles` · `PATCH/DELETE /api/profiles/{id}` | owner | manage profiles (owner cannot be deleted) |
 | `GET/PUT /api/profiles/{id}/content-filter` | owner | read/set a profile's MangaDex content filter (§4.5) |
 | `GET/PUT/DELETE /api/session` | any | current profile (or the profile awaiting its PIN); choose profile (`pin` required for the owner); back to picker |
-| `GET/PATCH /api/me` · `GET/PATCH /api/me/settings` | profile | own name/avatar/colour/language; own preferences (content filter visible, not writable) |
+| `GET/PATCH /api/me` · `GET/PATCH /api/me/settings` | profile | own name/avatar/colour/language; own preferences (content filter visible, not writable); `discover_sources` = ordered source ids for this profile's Discover (null = every visible source with `latest`, `[]` = none; ids unique, registered, `latest`-capable, not hidden, else 422) |
 | `PUT /api/me/pin` | owner | change the owner PIN (needs the current PIN) |
 | `GET /api/sources` · `PATCH /api/sources/{id}` | profile · owner | list sources (with `access_levels`, §7.4); enable/configure (E19; `settings.access` for WEBTOON/Tapas, §7.4) |
 | `GET /api/sources/{id}/search?q=&page=` | profile | one source's search page, filtered by the caller's content filter; a pasted work URL of that source resolves to that one work; repeated queries are served from a 10-minute in-memory cache |

@@ -53,7 +53,7 @@ def make(
 def test_info_and_host_classes() -> None:
     ad, _, _ = make()
     assert ad.info.id == "mangadex" and ad.info.rating_scheme == "mangadex"
-    assert ad.info.capabilities == {"search", "work", "catalog", "pages"}
+    assert ad.info.capabilities == {"search", "work", "catalog", "pages", "latest"}
     assert ad.info.default_settings == {"data_saver": False}
     got = {c.name: c for c in ad.host_classes}
     for name, spec in defaults.MANGADEX_CLASSES.items():
@@ -140,6 +140,59 @@ def test_search_encodes_query_and_pages() -> None:
 def test_search_last_page_cap() -> None:
     ad, _, _ = make({("GET", search_url("x", 50, langs="")): fx("search_p1.json")})
     assert ad.search("x", 50, languages=[]).next_page is None  # page < 50 required
+
+
+def latest_url(page: int = 1) -> str:
+    return (
+        f"{API}/manga?limit=20&offset={(page - 1) * 20}&includes[]=cover_art&includes[]=author&{ALL4}"
+        "&hasAvailableChapters=true&order[latestUploadedChapter]=desc"
+    )
+
+
+def test_latest_requests_exact_url_and_maps_every_rating() -> None:
+    ad, http, _ = make({("GET", latest_url()): fx("latest_p1.json")})
+    res = ad.latest(1)
+    assert http.calls[0].url == latest_url()
+    assert http.calls[0].priority == Priority.INTERACTIVE and http.calls[0].host_classes == ("api",)
+    assert [i.title for i in res.items] == [
+        "Latest Safe",
+        "Latest Suggestive",
+        "Latest Erotica",
+        "Latest Pornographic",
+    ]
+    assert [i.content_rating for i in res.items] == ["safe", "suggestive", "erotica", "pornographic"]
+    assert res.items[1].content_type == "manhwa" and res.items[3].content_type == "manhua"
+    assert res.items[0].creator == "Latest Author 1"
+    assert res.items[0].cover_url and res.items[0].cover_url.endswith("/latest1.jpg.512.jpg")
+
+
+def test_latest_pages_and_next_page() -> None:
+    ad, http, _ = make({("GET", latest_url(2)): fx("latest_p1.json")})
+    res = ad.latest(2)
+    assert http.calls[0].url.startswith(f"{API}/manga?limit=20&offset=20&")
+    assert res.next_page == 3  # offset 20 + limit 20 < total 45
+
+
+def test_latest_last_page_by_total_and_by_cap() -> None:
+    ad, _, _ = make({("GET", latest_url(3)): fx("latest_p1.json")})
+    assert ad.latest(3).next_page is None  # 40 + 20 >= 45
+    last = defaults.LATEST_MAX_PAGE
+    ad2, _, _ = make({("GET", latest_url(last)): fx("latest_p1.json")})
+    assert ad2.latest(last).next_page is None  # total would allow more; page cap wins
+
+
+def test_latest_uses_the_callers_ticket() -> None:
+    ad, http, _ = make({("GET", latest_url()): fx("latest_p1.json")})
+    t = Ticket(Priority.BACKGROUND)
+    ad.latest(1, ticket=t)
+    assert http.calls[0].priority == Priority.BACKGROUND
+
+
+def test_latest_parse_error() -> None:
+    ad, _, _ = make({("GET", latest_url()): FakeResponse.json({"data": [{"id": "x"}], "total": 1})})
+    with pytest.raises(SourceError) as e:
+        ad.latest(1)
+    assert e.value.code == "parse_error"
 
 
 def test_get_work() -> None:
