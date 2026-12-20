@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { api } from '../../api/client';
 import { keys } from '../../api/keys';
-import type { Listing, SearchPage, SourceInfo } from '../../api/types';
+import type { Listing, ResolveRequest, SearchPage, SourceInfo } from '../../api/types';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
@@ -17,6 +18,13 @@ export const LATEST_ROW_LIMIT = 20;
 /** Sources that get a "New on …" row: the capability is declared, the owner left it on and it is working. */
 export const latestSources = (sources: SourceInfo[]): SourceInfo[] =>
   sources.filter((s) => s.enabled && s.status === 'ok' && s.capabilities.includes('latest'));
+
+/** The E22 body that opens a listing (shared with Discover). */
+export const toResolveRequest = (listing: Listing): ResolveRequest => ({
+  source_id: listing.source_id,
+  source_key: listing.source_key,
+  ...(listing.languages[0] ? { language: listing.languages[0] } : {}),
+});
 
 const SHELF_MIN = 152; // px: `minmax(152px, 1fr)` of the Home and shelf grids at lg (HomeScreen.tsx, ShelfScreen.tsx)
 const SHELF_GAP = 16; // px: `lg:gap-4`
@@ -64,12 +72,7 @@ export function LatestRow({ source }: { source: SourceInfo }) {
   const rowRef = useRef<HTMLUListElement>(null);
   const tileWidth = useShelfTileWidth(rowRef, latest.isSuccess);
 
-  const open = (listing: Listing) =>
-    resolve.mutate({
-      source_id: listing.source_id,
-      source_key: listing.source_key,
-      ...(listing.languages[0] ? { language: listing.languages[0] } : {}),
-    });
+  const open = (listing: Listing) => resolve.mutate(toResolveRequest(listing));
 
   const items = (latest.data?.items ?? []).slice(0, LATEST_ROW_LIMIT);
   if (latest.isSuccess && items.length === 0) return null;
@@ -80,6 +83,14 @@ export function LatestRow({ source }: { source: SourceInfo }) {
         id={headingId}
         title={t('home.latest.title', { source: source.name })}
         {...(latest.isSuccess ? { count: items.length } : {})}
+        action={
+          <Link
+            to={`/discover?source=${encodeURIComponent(source.id)}`}
+            aria-label={t('discover.seeAll.label', { source: source.name })}
+          >
+            {t('discover.seeAll')}
+          </Link>
+        }
       />
       {children}
     </section>

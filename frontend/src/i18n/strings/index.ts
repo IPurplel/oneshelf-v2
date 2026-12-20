@@ -4,6 +4,7 @@
 import * as annotations from './annotations';
 import * as collections from './collections';
 import * as common from './common';
+import * as discover from './discover';
 import * as downloads from './downloads';
 import * as errors from './errors';
 import * as following from './following';
@@ -34,6 +35,7 @@ export const en = {
   ...shell.en,
   ...profiles.en,
   ...home.en,
+  ...discover.en,
   ...search.en,
   ...shelf.en,
   ...follows.en,
@@ -63,6 +65,7 @@ export const ar: { [K in keyof typeof en]: string } = {
   ...shell.ar,
   ...profiles.ar,
   ...home.ar,
+  ...discover.ar,
   ...search.ar,
   ...shelf.ar,
   ...follows.ar,

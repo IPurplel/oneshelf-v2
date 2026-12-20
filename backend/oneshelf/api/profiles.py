@@ -187,8 +187,9 @@ def patch_my_settings(
     patch: Annotated[dict[str, Any], Body()],
     me: ProfileRow = Depends(require_profile),
     conn: LazyConnection = Depends(get_conn),
+    registry: SourceRegistry = Depends(get_registry),
 ) -> ProfileSettings:
-    return service.patch_settings(conn, me, patch)
+    return service.patch_settings(conn, registry, me, patch)
 
 
 # ---- E40-E42 --------------------------------------------------------------------------------
