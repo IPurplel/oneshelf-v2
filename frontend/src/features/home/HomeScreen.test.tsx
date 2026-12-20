@@ -65,6 +65,39 @@ describe('HomeScreen', () => {
     expect(within(second).getByText('Up next')).toBeInTheDocument();
   });
 
+  it('the first item leads: one primary button opens the reader at the saved unit', async () => {
+    mockApi(routes());
+    renderWithProviders(<HomeScreen />, {
+      route: '/',
+      path: '/',
+      language: 'en',
+      session: sessionFor(member),
+      routes: [{ path: '/read/:id', element: <p>reader reached</p> }],
+    });
+    const cta = await screen.findByRole('button', { name: 'Continue: Ch. 1089' });
+    expect(screen.getAllByRole('button', { name: /^Continue/ })).toHaveLength(1);
+    expect(screen.getByText('42% read', { selector: 'bdi' })).toBeInTheDocument();
+    await userEvent.click(cta);
+    expect(await screen.findByText('reader reached')).toBeInTheDocument();
+  });
+
+  it('says the same in Arabic and offers the next chapter for a finished lead', async () => {
+    mockApi([
+      { method: 'GET', path: '/api/progress/continue', body: { items: [continueItems[1]] } },
+      ...routes(),
+    ]);
+    mount('ar');
+    expect(await screen.findByRole('button', { name: 'ابدأ الفصل التالي' })).toBeInTheDocument();
+  });
+
+  it('section headers carry the count', async () => {
+    mockApi(routes());
+    mount('en');
+    const head = (await screen.findByRole('heading', { name: 'Continue reading' }))
+      .parentElement as HTMLElement;
+    await vi.waitFor(() => expect(head).toHaveTextContent('3'));
+  });
+
   it('warms exactly one unit: the first card’s target', async () => {
     const api = mockApi(routes());
     mount('en');
