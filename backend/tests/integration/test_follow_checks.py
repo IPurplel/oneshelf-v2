@@ -1,5 +1,5 @@
 """Follow checks end to end on a real database (P4-4): follow -> grow 3 -> run_due -> one batch, one
-notification per follower, with the real ``detect`` (P4-3), ``notify_release`` (P4-5) and the INV-1 trust hook
+notification per follower, with the real ``detect`` (P4-3), ``fan_out`` (P4-5) and the INV-1 trust hook
 (P4-1). A collapsing or re-keyed catalogue is held and never produces a release."""
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from oneshelf.follows.checker import FollowChecker
 from oneshelf.follows.detect import detect
 from oneshelf.follows.scheduler import FollowScheduler
 from oneshelf.library import catalog_trust, catalog_write
-from oneshelf.notifications.service import notify_release
+from oneshelf.notifications.service import fan_out
 from oneshelf.sources.registry_core import SimpleRegistry
 from tests import factories
 from tests.fakes.follows import FakeClock, RecordingPublisher, RecordingReleaseSink
@@ -50,7 +50,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str,
         SimpleRegistry([adapter]),
         publisher=pub,
         sink=RecordingReleaseSink(),
-        notify=notify_release,
+        fan_out_fn=fan_out,
         detect_fn=detect,
         rng=random.Random(1),
     )
