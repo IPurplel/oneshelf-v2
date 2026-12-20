@@ -77,6 +77,10 @@ export function ReadingSettings({ isOwner }: { isOwner: boolean }) {
         <Link to="/downloads" className="w-fit text-body">
           {t('downloads.link')}
         </Link>
+        {/* O-24: the Following list is also reached from Settings, not only from Updates */}
+        <Link to="/following" className="w-fit text-body">
+          {t('following.title')}
+        </Link>
       </div>
 
       <div className="flex flex-col gap-1">

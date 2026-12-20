@@ -29,6 +29,16 @@ describe('Toast with an action (phase 4: unfollow undo)', () => {
     expect(screen.queryByText('Unfollowed')).not.toBeInTheDocument();
   });
 
+  it('gives the action a 44 px target on phones (DESIGN §12; sm is desktop-only)', async () => {
+    renderWithProviders(
+      <ToastProvider>
+        <Trigger onUndo={() => {}} />
+      </ToastProvider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'go' }));
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveClass('min-h-11');
+  });
+
   it('stays longer than a plain confirmation so the action can be reached', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

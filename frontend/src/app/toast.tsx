@@ -85,7 +85,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             {current.action ? (
               <Button
                 variant="quiet"
-                size="sm"
                 onClick={() => {
                   const run = current.action?.onClick;
                   dismiss();
