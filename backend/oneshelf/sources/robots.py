@@ -79,7 +79,8 @@ class RobotsGate:
                     self._entries[origin] = entry
         if entry.rules is None:
             if entry.code == "unavailable":
-                raise SourceError("unavailable", f"robots.txt unreachable: {entry.reason}")
+                wait = max(0.0, entry.expires - self._clock())
+                raise SourceError("unavailable", f"robots.txt unreachable: {entry.reason}", retry_after=wait)
             raise SourceError("robots_disallowed", f"robots.txt unreadable: {entry.reason}")
         target = url.raw_path.decode()
         if not entry.rules.can_fetch(f"{origin}{target}", self._ua):
@@ -98,6 +99,10 @@ class RobotsGate:
         try:
             resp, final = self._fetch(httpx.URL(f"{origin}/robots.txt"), ticket)
         except SourceError as e:
+            if (
+                e.code == "rate_limited"
+            ):  # our own queue timed out; not the site's answer, so nothing is cached
+                raise
             if e.code == "forbidden_host":  # egress policy: an off-allowlist redirect or a non-public address
                 return self._fail(origin, f"{e.code}: {e.detail}")
             return self._unreachable(origin, f"{e.code}: {e.detail}")

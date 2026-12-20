@@ -181,3 +181,33 @@ def test_crawl_delay_spaces_real_requests_ten_seconds_apart(tmp_path: Path) -> N
     first = r.clock.t
     r.http.get_text("https://api.mangadex.org/x", priority=T, accept="text/plain")
     assert r.clock.t - first >= 10.0 - 1e-6
+
+
+def test_cached_unreachable_error_carries_retry_after(tmp_path: Path) -> None:
+    r = rig(tmp_path, httpx.Response(503))
+    with pytest.raises(SourceError):
+        r.robots.check(httpx.URL("https://api.mangadex.org/x"), T)
+    r.clock.t += 100
+    with pytest.raises(SourceError) as ei:
+        r.robots.check(httpx.URL("https://api.mangadex.org/x"), T)
+    assert ei.value.code == "unavailable"
+    assert ei.value.retry_after == pytest.approx(defaults.ROBOTS_UNREACHABLE_RETRY_S - 100)
+
+
+def test_rate_limited_robots_fetch_is_not_cached(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # A local queue timeout (governor) is not the site's answer: re-raise it, do not lock the origin.
+    r = rig(tmp_path, "User-agent: *\nDisallow:\n")
+    calls = {"n": 0}
+    real = r.robots._fetch
+
+    def flaky(url: httpx.URL, ticket: Ticket) -> object:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise SourceError("rate_limited", "slot wait", retry_after=7.0)
+        return real(url, ticket)
+
+    monkeypatch.setattr(r.robots, "_fetch", flaky)
+    with pytest.raises(SourceError) as ei:
+        r.robots.check(httpx.URL("https://api.mangadex.org/x"), T)
+    assert (ei.value.code, ei.value.retry_after) == ("rate_limited", 7.0)
+    assert allowed(r, "https://api.mangadex.org/x")  # next call fetches again
