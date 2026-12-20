@@ -7,8 +7,9 @@ import pytest
 from oneshelf.db.connection import connect, transaction
 from oneshelf.db.migrate import migrate, schema_version
 from tests import factories
+from tests.unit.db.test_migration_0006 import drop_organise
 
-LATEST = 3
+LATEST = 6  # 0004 (phase 3) and 0005 (phase 4) arrive when those branches merge first
 PIN_HASH = "scrypt$15$8$1$salt$hash"
 
 
@@ -166,6 +167,7 @@ def test_0002_turns_legacy_reader_defaults_into_auto_and_keeps_explicit_choices(
     conn.execute(
         "INSERT INTO profile_settings VALUES ('p1','reader_book','{\"theme\":\"dark\"}',?)", (now(),)
     )
+    drop_organise(conn)  # phase 5 (0006) first, then
     conn.execute("DROP TABLE track_preferences")  # back to a version-1 database
     conn.execute("DELETE FROM schema_migrations WHERE version >= 2")
     conn.commit()
