@@ -14,6 +14,7 @@ from oneshelf.files.local_index import LocalIndex
 from oneshelf.files.types import ContentStore, StagedFile, StorageFull, StorageUnavailable
 from oneshelf.settings import defaults
 from tests import factories
+from tests.unit.files.conftest import track
 from tests.unit.files.test_storage import Env, build_env
 
 
@@ -268,4 +269,4 @@ def test_recover_waits_for_a_commit_in_flight(stack: Stack) -> None:
 def _fresh(stack: Stack):  # type: ignore[no-untyped-def]
     from oneshelf.db.connection import connect
 
-    return connect(stack.env.config.db_path)
+    return track(connect(stack.env.config.db_path))

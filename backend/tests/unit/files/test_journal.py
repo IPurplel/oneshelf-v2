@@ -14,6 +14,7 @@ from oneshelf.files import jobs_repo
 from oneshelf.files.journal import SimulatedCrash
 from oneshelf.settings import defaults
 from tests import factories
+from tests.unit.files.conftest import track
 from tests.unit.files.test_content import Stack, make_stack, make_unit_ids, stage
 from tests.unit.files.test_storage import build_env
 
@@ -27,7 +28,7 @@ def stack(tmp_path: Path) -> Iterator[Stack]:
 
 def restart(old: Stack) -> tuple[Stack, sqlite3.Connection]:
     """A new process over the same disks: fresh roots, index, store, connection."""
-    conn = connect(old.env.config.db_path)
+    conn = track(connect(old.env.config.db_path))
     new_env = type(old.env)(old.env.config, conn, old.env.root)
     return make_stack(new_env), conn
 

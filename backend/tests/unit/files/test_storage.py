@@ -19,6 +19,7 @@ from oneshelf.files.storage import AdoptRefused, StorageRoots
 from oneshelf.files.types import LocalFile
 from oneshelf.settings import defaults
 from tests import factories
+from tests.unit.files.conftest import track
 
 
 @dataclass
@@ -34,7 +35,7 @@ class Env:
 def build_env(tmp_path: Path) -> Env:
     config = Config(data_dir=tmp_path / "data", content_dir_override=tmp_path / "disk3" / "content")
     migrate(config.db_path, config.snapshots_dir)
-    return Env(config, connect(config.db_path), tmp_path)
+    return Env(config, track(connect(config.db_path)), tmp_path)
 
 
 @pytest.fixture

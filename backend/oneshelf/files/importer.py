@@ -255,7 +255,7 @@ def _prepare_pdf(
     cover: bytes | None = None
     try:
         info = renderer.info(
-            path
+            path, priority=Priority.BACKGROUND
         )  # the sandboxed worker: encrypted, malformed and too long files are refused here
         if info.page_count < 1:
             raise ImportRefused("invalid_pdf")
