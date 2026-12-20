@@ -94,10 +94,12 @@ def list_page(
                 stored_after = (batch[-1].started_at, batch[-1].id)
         candidates += [s for s in batch if s.id not in pending]
         merged = [s for s in _sorted(candidates) if visible(s.work_id)]
-        if len(merged) > limit or stored_done:
-            out = merged
+        # unfetched stored rows sort after the last fetched one, so only entries up to it are final
+        last = stored_after
+        final = merged if stored_done or last is None else [s for s in merged if not _after(s, last)]
+        if len(final) > limit or stored_done:
+            out = final
             break
-        # a stored row beyond the merge window could still sort before the pending ones: keep fetching
     page, more = out[:limit], len(out) > limit
     return schemas.HistoryPage(
         items=_entries(conn, store, profile_id, page),
@@ -146,14 +148,12 @@ def clear(conn: Any, sink: HistorySink, profile_id: str, work_id: str | None) ->
 
 
 def delete_one(conn: Any, sink: HistorySink, profile_id: str, session_id: str) -> None:
-    pending = next((s for s in sink.snapshot(profile_id) if s.id == session_id), None)
-    stored = history_repo.get(conn, profile_id, session_id)
-    if pending is None and stored is None:
+    pending = any(s.id == session_id for s in sink.snapshot(profile_id))
+    if not pending and history_repo.get(conn, profile_id, session_id) is None:
         raise ApiError(404, "NOT_FOUND", "history entry not found")
-    if pending is not None:
-        sink.forget(
-            profile_id, pending.work_id
-        )  # the seam forgets by work: also drops its other pending sessions
+    sink.forget_session(
+        profile_id, session_id
+    )  # first: the open session is dropped, a running flush skips it
     with transaction(conn):
         history_repo.delete_by_id(conn, profile_id, session_id)
 
@@ -210,8 +210,10 @@ def get_settings(conn: Any, profile_id: str) -> schemas.HistorySettings:
 
 def put_settings(conn: Any, sink: HistorySink, profile_id: str, enabled: bool) -> schemas.HistorySettings:
     was = history_repo.history_enabled(conn, profile_id)
-    if was and not enabled:
-        sink.forget(profile_id)  # pending sessions are dropped; stored rows stay until the user clears them
     with transaction(conn):
         history_repo.set_history_enabled(conn, profile_id, enabled)
+    if was != enabled:
+        # after the commit, on pause and on resume: pending sessions (and any noted while paused) are dropped;
+        # stored rows stay until the user clears them
+        sink.forget(profile_id)
     return schemas.HistorySettings(enabled=enabled)

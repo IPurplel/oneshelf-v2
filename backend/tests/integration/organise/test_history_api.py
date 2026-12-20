@@ -239,3 +239,99 @@ def test_unknown_tz_is_422(as_alice: Callable[[], TestClient]) -> None:
 
 def test_history_needs_a_profile(client: TestClient) -> None:
     assert client.get("/api/history").status_code in (401, 409)
+
+
+def _put_notes(rec: Recorder, alice: ProfileRow, library: Library, *times: str) -> None:
+    for unit, t in zip(library.units, times, strict=False):
+        rec.note(ProgressNote(alice.id, unit.id, library.work.id, "read", 1.0, t))
+
+
+def test_deleted_entry_is_not_written_again_api(
+    rec: Recorder, conn: Any, alice: ProfileRow, library: Library, as_alice: Callable[[], TestClient]
+) -> None:
+    c = as_alice()
+    unit = library.units[0].id
+    rec.note(ProgressNote(alice.id, unit, library.work.id, "partial", 0.1, "2026-12-20T10:00:00.000Z"))
+    rec.note(ProgressNote(alice.id, unit, library.work.id, "partial", 0.2, "2026-12-20T10:01:00.000Z"))
+    rec.flush()
+    (entry,) = c.get("/api/history").json()["items"]
+    assert c.delete(f"/api/history/{entry['id']}").status_code == 204
+    rec.note(ProgressNote(alice.id, unit, library.work.id, "partial", 0.3, "2026-12-20T10:02:00.000Z"))
+    rec.flush()
+    assert c.get("/api/history").json()["items"] == []
+    assert count(conn, "reading_history") == 0
+
+
+def test_removing_one_pending_entry_keeps_the_others(
+    rec: Recorder, alice: ProfileRow, library: Library, as_alice: Callable[[], TestClient]
+) -> None:
+    c = as_alice()
+    _put_notes(rec, alice, library, "2026-12-20T10:00:00.000Z", "2026-12-20T10:05:00.000Z")
+    items = c.get("/api/history").json()["items"]
+    gone = next(e for e in items if e["unit"]["id"] == library.units[0].id)
+    keep = next(e for e in items if e["unit"]["id"] == library.units[1].id)
+    assert c.delete(f"/api/history/{gone['id']}").status_code == 204
+    rec.flush()
+    assert [e["id"] for e in c.get("/api/history").json()["items"]] == [keep["id"]]
+
+
+def test_reading_while_paused_is_not_recorded_after_resume(
+    rec: Recorder, conn: Any, alice: ProfileRow, library: Library, as_alice: Callable[[], TestClient]
+) -> None:
+    c = as_alice()
+    assert c.put("/api/history/settings", json={"enabled": False}).status_code == 200
+    _put_notes(rec, alice, library, D1, "2026-12-20T10:05:00.000Z")
+    assert c.put("/api/history/settings", json={"enabled": True}).status_code == 200
+    rec.flush()
+    assert count(conn, "reading_history") == 0
+
+
+def test_pause_forgets_after_the_setting_commits(
+    app: FastAPI,
+    rec: Recorder,
+    config: Any,
+    alice: ProfileRow,
+    as_alice: Callable[[], TestClient],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from oneshelf.db.connection import connect
+
+    c = as_alice()
+    seen: list[bool] = []
+    real = rec.forget
+
+    def spy(profile_id: str, work_id: str | None = None) -> None:
+        other = connect(config.db_path)
+        try:
+            seen.append(history_repo.history_enabled(other, profile_id))
+        finally:
+            other.close()
+        real(profile_id, work_id)
+
+    monkeypatch.setattr(rec, "forget", spy)
+    assert c.put("/api/history/settings", json={"enabled": False}).status_code == 200
+    assert seen == [False]  # the setting was already committed when the recorder forgot
+
+
+def test_paging_never_skips_a_stored_entry_behind_invisible_rows(
+    rec: Recorder, conn: Any, alice: ProfileRow, library: Library, as_alice: Callable[[], TestClient]
+) -> None:
+    c = as_alice()
+    stored(conn, alice.id, "s1", library, "2026-12-20T10:50:00.000Z")
+    stored(conn, alice.id, "s2", library, "2026-12-20T10:40:00.000Z", work=library.hidden)
+    stored(conn, alice.id, "s3", library, "2026-12-20T10:30:00.000Z", work=library.hidden)
+    stored(conn, alice.id, "s4", library, "2026-12-20T10:20:00.000Z")
+    _put_notes(rec, alice, library, "2026-12-20T10:10:00.000Z", "2026-12-20T10:05:00.000Z")
+    ids: list[str] = []
+    before: str | None = None
+    while True:
+        params: dict[str, Any] = {"limit": 2}
+        if before:
+            params["before"] = before
+        body = c.get("/api/history", params=params).json()
+        ids += [e["id"] for e in body["items"]]
+        before = body["next_before"]
+        if before is None:
+            break
+    assert ids[:2] == ["s1", "s4"]
+    assert len(ids) == 4
