@@ -13,6 +13,7 @@ import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
+import { useNewUnits } from '../follows/useFollowSummary';
 import { useShelfActions } from './hooks';
 import { ItemMenu } from './ItemMenu';
 import { Pending } from './Pending';
@@ -166,6 +167,7 @@ export default function ShelfScreen() {
 function ShelfCell({ item, onRemove }: { item: ShelfItem; onRemove: () => void }) {
   const { t } = useT();
   const { patch } = useShelfActions(item.work.id);
+  const newUnits = useNewUnits(item.work.id);
   const { read_units: read, total_units: total } = item.progress;
   const fraction = total > 0 ? read / total : 0;
   const inProgress = read > 0 && read < total && item.entry.completed_at === null;
@@ -176,6 +178,7 @@ function ShelfCell({ item, onRemove }: { item: ShelfItem; onRemove: () => void }
         title={item.work.title}
         coverId={item.work.cover_id}
         ribbon={inProgress}
+        newUnits={newUnits}
         fraction={fraction}
         progressLabel={t('shelf.progress', { read, total })}
         caption={item.work.creator ? <bdi>{item.work.creator}</bdi> : undefined}

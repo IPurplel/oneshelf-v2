@@ -10,6 +10,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
+import { useNewUnitsLookup } from '../follows/NewBadge';
 import { useSources } from '../search/hooks';
 import { Pending } from '../shelf/Pending';
 import { WorkTile } from '../shelf/WorkTile';
@@ -22,6 +23,7 @@ const target = (item: ContinueItem): string | null =>
 
 export default function HomeScreen() {
   const { t, formatPercent } = useT();
+  const newUnits = useNewUnitsLookup();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const profile = useSession().data?.profile;
@@ -84,6 +86,7 @@ export default function HomeScreen() {
                     title={item.work.title}
                     coverId={item.work.cover_id}
                     ribbon={item.state === 'partial'}
+                    newUnits={newUnits(item.work.id)}
                     fraction={item.state === 'read' ? null : item.fraction}
                     progressLabel={t('home.continue.percent', { percent: formatPercent(item.fraction ?? 0) })}
                     caption={
@@ -121,6 +124,7 @@ export default function HomeScreen() {
                   to={`/works/${item.work.id}`}
                   title={item.work.title}
                   coverId={item.work.cover_id}
+                  newUnits={newUnits(item.work.id)}
                   caption={item.work.creator ? <bdi>{item.work.creator}</bdi> : undefined}
                 />
               </li>

@@ -104,4 +104,19 @@ describe('ShelfScreen', () => {
     expect(await axeViolations(container)).toEqual([]);
     if (language === 'ar') expect(screen.getByRole('heading', { name: 'رفّي' })).toBeInTheDocument();
   });
+
+  it('badges followed works from one summary request for the whole shelf', async () => {
+    const api = mockApi([
+      shelf(),
+      {
+        method: 'GET',
+        path: '/api/follows/summary',
+        body: { unread: 3, works: [{ work_id: 'w-vg', new_units: 3 }] },
+      },
+    ]);
+    mount();
+    expect(await screen.findByText('3 new chapters')).toBeInTheDocument();
+    expect(screen.getAllByText(/new chapter/)).toHaveLength(1);
+    expect(api.calls.filter((c) => c.path === '/api/follows/summary')).toHaveLength(1);
+  });
 });
