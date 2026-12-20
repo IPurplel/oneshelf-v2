@@ -1,8 +1,36 @@
 // The Updates inbox (phase 4: P4-0 skeleton; P4-8 owns this file).
 export const en = {
   'updates.title': 'Updates',
+  'updates.following': 'Following',
+  'updates.markAll': 'Mark all as read',
+  'updates.more': 'More',
+  'updates.today': 'Today',
+  'updates.yesterday': 'Yesterday',
+  'updates.unread': 'Unread',
+  'updates.row.prefix': 'Ch.',
+  'updates.row.count.one': '{n} new chapter',
+  'updates.row.count.two': '{n} new chapters',
+  'updates.row.count.few': '{n} new chapters',
+  'updates.row.count.many': '{n} new chapters',
+  'updates.row.count.other': '{n} new chapters',
+  'updates.empty': 'No updates yet. Follow a work to hear about its new chapters.',
+  'updates.empty.action': 'Following',
 } as const;
 
 export const ar: { [K in keyof typeof en]: string } = {
   'updates.title': 'التحديثات',
+  'updates.following': 'المتابَعة',
+  'updates.markAll': 'تعليم الكل كمقروء',
+  'updates.more': 'المزيد',
+  'updates.today': 'اليوم',
+  'updates.yesterday': 'أمس',
+  'updates.unread': 'غير مقروء',
+  'updates.row.prefix': 'الفصل',
+  'updates.row.count.one': 'فصل جديد واحد',
+  'updates.row.count.two': 'فصلان جديدان',
+  'updates.row.count.few': '{n} فصول جديدة',
+  'updates.row.count.many': '{n} فصلًا جديدًا',
+  'updates.row.count.other': '{n} فصل جديد',
+  'updates.empty': 'لا تحديثات بعد. تابع عملًا لتعرف بفصوله الجديدة.',
+  'updates.empty.action': 'المتابَعة',
 };
