@@ -1,7 +1,7 @@
 // /dev/design: every component in every state, in both languages and themes. Dev builds only (routes.tsx);
 // this is the screenshot source for the DESIGN.md §14 review. ?lang=ar|en&theme=light|dark picks the variant.
 import { ChevronRight, Search, Settings } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import type { ErrorCode, ProfileColor, UiLanguage } from '../../api/types';
@@ -72,6 +72,14 @@ const COPY = {
     fieldNote: 'ملاحظة',
     fieldError: 'تستخدم هذا الاسم من قبل. اختر اسمًا مختلفًا.',
     highlight: 'تمييز في نص القراءة',
+    motion: 'الحركة (§6.1)',
+    motionPress: 'ضغط',
+    motionLift: 'رفع الغلاف',
+    motionPop: 'نقرة نجاح',
+    motionBreathe: 'هيكل يتنفس',
+    motionFill: 'امتلاء التقدّم',
+    motionTint: 'لون الغلاف',
+    motionTitle: 'برسيرك',
   },
   en: {
     title: 'Design system',
@@ -123,6 +131,14 @@ const COPY = {
     fieldNote: 'Note',
     fieldError: 'You already use this name. Choose a different one.',
     highlight: 'A highlight in reading text',
+    motion: 'Motion (§6.1)',
+    motionPress: 'Press',
+    motionLift: 'Cover lift',
+    motionPop: 'Success bump',
+    motionBreathe: 'Breathing skeleton',
+    motionFill: 'Progress fill',
+    motionTint: 'Cover tint',
+    motionTitle: 'Berserk',
   },
 } as const;
 
@@ -348,6 +364,30 @@ function Page({
           <ProgressLine value={0.4} label={c.progress} />
           <ProgressLine value={1} label={c.progress} />
           <ProgressLine value={null} label={c.preparing} />
+        </div>
+      </Section>
+
+      <Section title={c.motion}>
+        <Row>
+          <Button className="os-press">{c.motionPress}</Button>
+          <div className="w-28 os-lift">
+            <Cover coverId={null} title={c.motionTitle} size="lg" />
+          </div>
+          <span className="os-pop inline-flex size-11 items-center justify-center rounded-control bg-surface-sunk text-accent">
+            <Search aria-hidden="true" size={20} />
+          </span>
+          <Skeleton className="os-breathe aspect-[2/3] w-28" />
+        </Row>
+        <div className="flex max-w-md flex-col gap-4">
+          <div className="h-1 bg-surface-sunk">
+            <div className="os-fill h-1 w-2/5 bg-accent" />
+          </div>
+          <div
+            className="os-tint rounded-control p-4 text-body"
+            style={{ '--cover-tint': '158 63 28' } as CSSProperties}
+          >
+            {c.motionTint}: <bdi>{c.motionTitle}</bdi>
+          </div>
         </div>
       </Section>
 

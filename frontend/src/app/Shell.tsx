@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Bell, House, Library, Search, Settings } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { api } from '../api/client';
 import { useSession } from '../api/session';
 import { Avatar } from '../components/Avatar';
@@ -20,9 +20,26 @@ const DESTINATIONS = [
   { to: '/settings', key: 'shell.nav.settings', icon: Settings, end: false },
 ] as const;
 
+const NAV_STYLE = { viewTransitionName: 'os-nav' } as const;
+
+/** Index of the destination the path belongs to, or -1 (e.g. a route outside the five). */
+function activeIndex(pathname: string): number {
+  return DESTINATIONS.findIndex(({ to, end }) =>
+    end ? pathname === to : pathname === to || pathname.startsWith(`${to}/`),
+  );
+}
+
+/** Key of the page wrapper: the first two segments, so /settings/a -> /settings/b does not replay the entrance. */
+function pageKey(pathname: string): string {
+  return pathname.split('/').slice(0, 3).join('/');
+}
+
 /** DESIGN §7: bottom bar below 1024 px, a 232 px sidebar from there. Five destinations, always labelled; Updates carries the unread count. */
 export default function Shell() {
-  const { t, tn } = useT();
+  const { t, tn, dir } = useT();
+  const { pathname } = useLocation();
+  const active = activeIndex(pathname);
+  const sign = dir === 'rtl' ? '-' : '';
   const profile = useSession().data?.profile ?? null;
   const unread = useFollowSummary().data?.unread ?? 0;
   const label = (to: string, key: StringKey) =>
@@ -39,14 +56,24 @@ export default function Shell() {
         {t('common.skipToContent')}
       </a>
       <div className="lg:grid lg:min-h-dvh lg:grid-cols-[232px_1fr]">
-        <aside className="hidden border-e border-border bg-bg lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:gap-6 lg:p-4">
+        <aside
+          style={NAV_STYLE}
+          className="hidden border-e border-border bg-bg lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:gap-6 lg:p-4"
+        >
           <p className="px-3 pt-2 text-title-3 font-semibold">{t('shell.brand')}</p>
-          <nav aria-label={t('shell.nav.side')} className="flex flex-col gap-1">
+          <nav aria-label={t('shell.nav.side')} style={NAV_STYLE} className="relative flex flex-col gap-1">
+            <span
+              aria-hidden="true"
+              data-nav-indicator="side"
+              style={{ transform: `translateY(calc(${active} * 3rem))`, opacity: active < 0 ? 0 : 1 }}
+              className="pointer-events-none absolute start-0 top-0 h-11 w-0.5 bg-accent transition-transform duration-(--dur-moderate) ease-expressive"
+            />
             {DESTINATIONS.map(({ to, key, icon: Icon, end }) => (
               <NavLink
                 key={to}
                 to={to}
                 end={end}
+                viewTransition
                 aria-label={label(to, key)}
                 className={({ isActive }) =>
                   cx(
@@ -69,18 +96,30 @@ export default function Shell() {
           tabIndex={-1}
           className="min-w-0 pb-[calc(4rem+env(safe-area-inset-bottom))] outline-none lg:pb-0"
         >
-          <Outlet />
+          <div key={pageKey(pathname)} className="os-enter">
+            <Outlet />
+          </div>
         </main>
       </div>
       <nav
         aria-label={t('shell.nav.label')}
+        style={NAV_STYLE}
         className="fixed inset-x-0 bottom-0 z-(--layer-nav) flex h-[calc(4rem+env(safe-area-inset-bottom))] border-t border-border bg-bg pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
+        <span
+          aria-hidden="true"
+          data-nav-indicator="bar"
+          style={{ transform: `translateX(calc(${sign}${active} * 100%))`, opacity: active < 0 ? 0 : 1 }}
+          className="pointer-events-none absolute start-0 top-0 flex h-0.5 w-1/5 transition-transform duration-(--dur-moderate) ease-expressive"
+        >
+          <span className="mx-4 flex-1 bg-accent" />
+        </span>
         {DESTINATIONS.map(({ to, key, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
             end={end}
+            viewTransition
             aria-label={label(to, key)}
             className={({ isActive }) =>
               cx(
@@ -89,11 +128,8 @@ export default function Shell() {
               )
             }
           >
-            {({ isActive }) => (
+            {() => (
               <>
-                {isActive ? (
-                  <span aria-hidden="true" className="absolute inset-x-4 top-0 h-0.5 bg-accent" />
-                ) : null}
                 <span className="relative inline-flex">
                   <Icon aria-hidden="true" size={20} strokeWidth={1.75} />
                   {to === '/updates' ? (
