@@ -115,7 +115,7 @@ export function Segmented<V extends string>({
               onClick={() => onChange(option.value)}
               onKeyDown={(event) => onKeyDown(event, index)}
               className={cx(
-                'relative min-h-11 px-4 text-body transition-colors duration-(--dur-fast) ease-standard',
+                'relative min-h-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11 px-4 text-body transition-colors duration-(--dur-fast) ease-standard',
                 // with a measured thumb behind it the selected segment is transparent; the text colour still flips
                 checked
                   ? cx('font-medium text-bg', thumbBox ? 'bg-transparent' : 'bg-text')

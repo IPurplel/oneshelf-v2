@@ -15,7 +15,7 @@ interface ChipProps {
 }
 
 const BASE =
-  'inline-flex min-h-11 items-center gap-1 rounded-control text-body transition-colors duration-(--dur-fast) ease-standard';
+  'inline-flex min-h-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11 items-center gap-1 rounded-control text-body transition-colors duration-(--dur-fast) ease-standard';
 const PRESS = 'os-press';
 
 /** Phase-5 component (DESIGN §13): a compact label that toggles or can be removed. Selected = ink fill, never accent. */
