@@ -1,20 +1,14 @@
+import { Badge } from '../../components/Badge';
 import { useT } from '../../i18n';
-import { cx } from '../../lib/cx';
 import { useFollowSummary } from './useFollowSummary';
 
-/** "{n} new chapters": the accent token only, flat, no glow (DESIGN §2). Renders nothing at 0. */
+/** The short "{n} new" tile badge (the full phrase is the caller's accessible text). Renders nothing at 0. */
 export function NewBadge({ count, className }: { count: number; className?: string }) {
   const { tn } = useT();
-  if (count <= 0) return null;
   return (
-    <span
-      className={cx(
-        'block max-w-full truncate rounded-control bg-accent px-2 py-1 text-caption font-medium text-on-accent',
-        className,
-      )}
-    >
-      {tn('follows.badge.new', count)}
-    </span>
+    <Badge tone="new" count={count} className={className}>
+      {tn('follows.badge.short', count)}
+    </Badge>
   );
 }
 

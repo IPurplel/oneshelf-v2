@@ -2,6 +2,11 @@
 export const en = {
   'follows.action.follow': 'Follow',
   'follows.action.following': 'Following',
+  'follows.badge.short.one': '{n} new',
+  'follows.badge.short.two': '{n} new',
+  'follows.badge.short.few': '{n} new',
+  'follows.badge.short.many': '{n} new',
+  'follows.badge.short.other': '{n} new',
   'follows.badge.new.one': '{n} new chapter',
   'follows.badge.new.two': '{n} new chapters',
   'follows.badge.new.few': '{n} new chapters',
@@ -21,6 +26,11 @@ export const en = {
 export const ar: { [K in keyof typeof en]: string } = {
   'follows.action.follow': 'متابعة',
   'follows.action.following': 'تتابعه',
+  'follows.badge.short.one': 'فصل جديد',
+  'follows.badge.short.two': 'فصلان جديدان',
+  'follows.badge.short.few': '{n} جديدة',
+  'follows.badge.short.many': '{n} جديدًا',
+  'follows.badge.short.other': '{n} جديد',
   'follows.badge.new.one': 'فصل جديد',
   'follows.badge.new.two': 'فصلان جديدان',
   'follows.badge.new.few': '{n} فصول جديدة',
