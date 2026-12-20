@@ -35,6 +35,11 @@ class StubDetect:
     def __init__(self) -> None:
         self.calls = 0
         self.script: DetectResult | None = None
+        self.known: set[str] = set()
+
+    def _units(self, conn: Any, track_id: str) -> list[str]:
+        rows = conn.execute("SELECT id FROM units WHERE track_id = ? ORDER BY source_order", (track_id,))
+        return [r["id"] for r in rows]
 
     def __call__(self, conn: Any, track_id: str, *, now_iso: str) -> DetectResult:
         self.calls += 1
@@ -44,11 +49,9 @@ class StubDetect:
         assert w is not None
         if w.baseline_at is None:
             watch_repo.set_baseline(conn, track_id, now_iso, now=now_iso)
+            self.known = set(self._units(conn, track_id))
             return DetectResult(track_id, "baseline")
-        ids = [
-            r["id"]
-            for r in conn.execute("SELECT id FROM units WHERE track_id = ? ORDER BY source_order", (track_id,))
-        ]
+        ids = [u for u in self._units(conn, track_id) if u not in self.known]
         batch = watch_repo.insert_batch(conn, track_id, ids, detected_at=now_iso)
         return DetectResult(track_id, "new", batch) if batch else DetectResult(track_id, "none")
 
