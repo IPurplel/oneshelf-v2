@@ -14,7 +14,7 @@ from oneshelf.core import clock
 from oneshelf.core.diskcache import CachedFile
 from oneshelf.core.ids import new_id
 from oneshelf.core.text import normalize_key
-from oneshelf.library import catalog_read
+from oneshelf.library import catalog_read, catalog_trust
 from oneshelf.library.catalog_read import TrackRow, WorkRow
 from oneshelf.sources.base import CatalogResult, UnitMeta, WorkMeta
 
@@ -200,6 +200,16 @@ def upsert_batch(
 
 
 def apply_catalog(conn: Any, track_id: str, result: CatalogResult, *, fetched_at: str) -> ApplyStats:
+    assessment = catalog_trust.assess(conn, track_id, result, fetched_at=fetched_at)
+    # INV-1: a suspicious (collapsed or disjoint) listing is applied as if it had stopped early: new keys are
+    # added, nothing is marked missing, nothing is renumbered, until a second agreeing check confirms it.
+    early = result.stopped_early or assessment.verdict == "hold"
+    stats = _apply(conn, track_id, result, fetched_at=fetched_at, early=early)
+    catalog_trust.record(conn, track_id, assessment, fetched_at=fetched_at)
+    return stats
+
+
+def _apply(conn: Any, track_id: str, result: CatalogResult, *, fetched_at: str, early: bool) -> ApplyStats:
     stored = {
         r["source_key"]: float(r["source_order"])
         for r in conn.execute(
@@ -207,7 +217,7 @@ def apply_catalog(conn: Any, track_id: str, result: CatalogResult, *, fetched_at
         ).fetchall()
     }
     present = {m.source_key for m in result.units}
-    if result.stopped_early:
+    if early:
         base = max((o for o in stored.values() if o >= 0), default=-1.0)
         nxt = base + 1.0
         sql = _UPSERT.format(order_rule="1")
@@ -229,7 +239,7 @@ def apply_catalog(conn: Any, track_id: str, result: CatalogResult, *, fetched_at
             (track_id, *present),
         )
     missing = 0
-    if result.complete and not result.stopped_early:
+    if result.complete and not early:
         cur = conn.execute(
             "UPDATE units SET missing_since = ? WHERE track_id = ? AND missing_since IS NULL AND last_seen_at < ?",
             (fetched_at, track_id, fetched_at),
@@ -244,7 +254,7 @@ def apply_catalog(conn: Any, track_id: str, result: CatalogResult, *, fetched_at
             conn.execute(
                 "UPDATE units SET source_order = ? WHERE id = ?", (float(len(result.units) + rank), row["id"])
             )
-    if result.stopped_early:
+    if early:
         conn.execute(
             "UPDATE tracks SET catalog_fetched_at = ?, updated_at = ? WHERE id = ?",
             (fetched_at, clock.now_iso(), track_id),
