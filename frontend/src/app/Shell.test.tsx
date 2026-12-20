@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { member, mockApi, owner, renderWithProviders, sessionFor } from '../test';
 import { axeViolations } from '../test/axe';
@@ -27,7 +27,7 @@ describe('Shell updates destination', () => {
     mockApi([summary(3)]);
     mount(member, 'en');
     const links = await screen.findAllByRole('link', { name: 'Updates, 3 unread' });
-    expect(links.length).toBe(2);
+    expect(links.length).toBe(3);
     for (const link of links) expect(link).toHaveAttribute('href', '/updates');
     expect(screen.getAllByText('3').length).toBeGreaterThan(0);
   });
@@ -36,21 +36,21 @@ describe('Shell updates destination', () => {
     const api = mockApi([summary(0)]);
     mount(member, 'en');
     await vi.waitFor(() => expect(api.calls.some((c) => c.path === '/api/follows/summary')).toBe(true));
-    expect(screen.getAllByRole('link', { name: 'Updates' }).length).toBe(2);
+    expect(screen.getAllByRole('link', { name: 'Updates' }).length).toBe(3);
     expect(screen.queryByText('0')).toBeNull();
   });
 
   it('caps the visible count at 99+ but keeps the real count in the name', async () => {
     mockApi([summary(120)]);
     mount(member, 'en');
-    expect((await screen.findAllByText('99+')).length).toBe(2);
-    expect(screen.getAllByRole('link', { name: 'Updates, 120 unread' }).length).toBe(2);
+    expect((await screen.findAllByText('99+')).length).toBe(3);
+    expect(screen.getAllByRole('link', { name: 'Updates, 120 unread' }).length).toBe(3);
   });
 
   it('is RTL with an Arabic plural name', async () => {
     mockApi([summary(3)]);
     mount(member, 'ar');
-    expect((await screen.findAllByRole('link', { name: 'التحديثات، 3 تحديثات غير مقروءة' })).length).toBe(2);
+    expect((await screen.findAllByRole('link', { name: 'التحديثات، 3 تحديثات غير مقروءة' })).length).toBe(3);
     expect(document.documentElement.dir).toBe('rtl');
   });
 
@@ -58,14 +58,14 @@ describe('Shell updates destination', () => {
     mockApi([summary(137)]);
     mount(member, 'ar');
     const chips = await screen.findAllByText('99+');
-    expect(chips.length).toBe(2);
+    expect(chips.length).toBe(3);
     for (const chip of chips) expect(chip).toHaveAttribute('dir', 'ltr');
   });
 
   it('the Arabic accessible name says تحديثات', async () => {
     mockApi([summary(1)]);
     mount(member, 'ar');
-    expect((await screen.findAllByRole('link', { name: 'التحديثات، تحديث واحد غير مقروء' })).length).toBe(2);
+    expect((await screen.findAllByRole('link', { name: 'التحديثات، تحديث واحد غير مقروء' })).length).toBe(3);
   });
 
   it('opens the event stream once for the profile and closes it on unmount', () => {
@@ -88,6 +88,79 @@ describe('Shell updates destination', () => {
     view.unmount();
     expect(instances[0]?.closed).toBe(true);
     vi.unstubAllGlobals();
+  });
+});
+
+describe('Shell tablet rail', () => {
+  it('has a rail nav at inline-start with five labelled destinations and the profile menu', () => {
+    mount(member, 'en');
+    const rail = screen.getByRole('navigation', { name: 'Navigation rail' });
+    const aside = rail.parentElement as HTMLElement;
+    expect(aside.className).toContain('sm:flex');
+    expect(aside.className).toContain('lg:hidden');
+    expect(aside.className).toContain('sm:w-20');
+    const links = within(rail).getAllByRole('link');
+    expect(links.map((l) => l.textContent)).toEqual(['Home', 'Search', 'My shelf', 'Updates', 'Settings']);
+    for (const l of links) expect(l.className).toContain('min-h-14');
+    expect(within(aside).getAllByRole('button', { name: /Profile menu/ }).length).toBe(1);
+    expect(rail).toHaveStyle({ viewTransitionName: 'os-nav' });
+  });
+
+  it('the phone bar is shown only below 640 px and main has no bar padding from there', () => {
+    mount(member, 'en');
+    expect(screen.getByRole('navigation', { name: 'Main' }).className).toContain('sm:hidden');
+    expect(screen.getByRole('main').className).toContain('sm:pb-0');
+  });
+
+  it('opens the same profile menu from the rail', async () => {
+    mount(member, 'en');
+    const rail = screen.getByRole('navigation', { name: 'Navigation rail' }).parentElement as HTMLElement;
+    const buttons = within(rail).getAllByRole('button', { name: 'Profile menu for Omar' });
+    await userEvent.click(buttons[0] as HTMLElement);
+    expect(screen.getByRole('menuitem', { name: 'Switch profile' })).toBeInTheDocument();
+  });
+});
+
+describe('Shell phone bar on scroll', () => {
+  const page = (y: number) => {
+    Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
+    window.dispatchEvent(new Event('scroll'));
+  };
+  beforeEach(() => {
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      cb(0);
+      return 1;
+    });
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true });
+    Object.defineProperty(document.documentElement, 'scrollHeight', { value: 4000, configurable: true });
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const bar = () => screen.getByRole('navigation', { name: 'Main' });
+
+  it('is shown at first', () => {
+    mount(member, 'en');
+    expect(bar()).toHaveAttribute('data-hidden', 'false');
+  });
+
+  it('steps aside on scroll down and returns on scroll up', () => {
+    mount(member, 'en');
+    act(() => page(300));
+    expect(bar()).toHaveAttribute('data-hidden', 'true');
+    expect(bar().style.transform).toBe('translateY(100%)');
+    act(() => page(250));
+    expect(bar()).toHaveAttribute('data-hidden', 'false');
+    expect(bar().style.transform).toBe('');
+  });
+
+  it('comes back when focus moves into it', async () => {
+    mount(member, 'en');
+    act(() => page(300));
+    expect(bar()).toHaveAttribute('data-hidden', 'true');
+    act(() => within(bar()).getByRole('link', { name: 'Search' }).focus());
+    expect(bar()).toHaveAttribute('data-hidden', 'false');
+    act(() => (document.activeElement as HTMLElement).blur());
+    expect(bar()).toHaveAttribute('data-hidden', 'true');
   });
 });
 
@@ -124,12 +197,15 @@ describe('Shell', () => {
   it('has one indicator per nav, placed on the active item (index 2 of 5)', () => {
     mount(member, 'en');
     const marks = document.querySelectorAll('[data-nav-indicator]');
-    expect(marks.length).toBe(2);
+    expect(marks.length).toBe(3);
     expect((document.querySelector('[data-nav-indicator="side"]') as HTMLElement).style.transform).toBe(
       'translateY(calc(6rem))',
     );
     expect((document.querySelector('[data-nav-indicator="bar"]') as HTMLElement).style.transform).toMatch(
       /translateX\(calc\(2/,
+    );
+    expect((document.querySelector('[data-nav-indicator="rail"]') as HTMLElement).style.transform).toBe(
+      'translateY(calc(8rem))',
     );
     expect(document.querySelector('nav a [data-nav-indicator]')).toBeNull();
   });
@@ -155,7 +231,7 @@ describe('Shell', () => {
     const api = mockApi([{ method: 'DELETE', path: '/api/session', status: 204 }]);
     const view = mount(member, 'en');
     view.queryClient.setQueryData(['shelf'], 'x');
-    await userEvent.click(screen.getByRole('button', { name: 'Profile menu for Omar' }));
+    await userEvent.click(screen.getAllByRole('button', { name: 'Profile menu for Omar' })[0] as HTMLElement);
     await userEvent.click(screen.getByRole('menuitem', { name: 'Switch profile' }));
     await screen.findByText('picker reached');
     expect(api.calls.some((c) => c.method === 'DELETE' && c.path === '/api/session')).toBe(true);
