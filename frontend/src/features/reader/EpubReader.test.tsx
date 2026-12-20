@@ -3,8 +3,15 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderWithProviders } from '../../test';
 import { axeViolations } from '../../test/axe';
+import { annotationServer } from '../annotations/testSupport';
 import ReaderRoute from './ReaderRoute';
-import { context, manifest, progress, readerRoutes, settings } from './readerFixtures';
+import { readerRoutes as baseRoutes, context, manifest, progress, settings } from './readerFixtures';
+
+/** Reader routes plus the (empty) annotation endpoints the reader asks for once the first page shows. */
+const readerRoutes = (opts: Parameters<typeof baseRoutes>[0]) => [
+  ...baseRoutes(opts),
+  ...annotationServer('u1').routes,
+];
 
 const epubCtx = () => context({ kind: 'epub', page_source: null, prev_unit_id: null, next_unit_id: null });
 

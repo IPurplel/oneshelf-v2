@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { useParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import type { ReaderContext } from '../../api/types';
 import { useT } from '../../i18n';
+import { parseAt } from '../annotations/anchors';
 import { ChromeAnchor } from './ChromeControls';
 import { EpubReader } from './EpubReader';
 import { PagesReader } from './PagesReader';
@@ -33,9 +34,12 @@ const safeUrl = (url: string | null): string | null => (url && /^https?:\/\//i.t
 
 function ReaderByKind({ ctx }: { ctx: ReaderContext }) {
   const { t } = useT();
+  // `?at=` (an encoded locator) opens at a bookmark.
+  const [search] = useSearchParams();
+  const at = parseAt(search.get('at'));
   const backTo = `/works/${ctx.work.id}`;
-  if (ctx.kind === 'pages') return <PagesReader ctx={ctx} />;
-  if (ctx.kind === 'epub') return <EpubReader ctx={ctx} />;
+  if (ctx.kind === 'pages') return <PagesReader ctx={ctx} at={at} />;
+  if (ctx.kind === 'epub') return <EpubReader ctx={ctx} at={at} />;
   const external = ctx.kind === 'external' ? safeUrl(ctx.unit.external_url) : null;
   return (
     <ReaderFrame backTo={backTo}>

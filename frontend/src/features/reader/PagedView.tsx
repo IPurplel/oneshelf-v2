@@ -19,6 +19,10 @@ interface PagedViewProps {
   /** aspect to reserve when the server did not give one: the last known page's */
   fallbackAspect: number;
   onNatural: (index: number, aspect: number) => void;
+  /** pointer drawing is on: swipes and taps must not turn the page */
+  drawing?: boolean;
+  /** annotation layer drawn over the displayed image (phase 5) */
+  renderOverlay?: (index: number, aspect: number) => ReactNode;
 }
 
 const DOUBLE_TAP_MS = 300;
@@ -37,6 +41,8 @@ export function PagedView({
   endCard,
   fallbackAspect,
   onNatural,
+  drawing = false,
+  renderOverlay,
 }: PagedViewProps) {
   const { t, formatNumber } = useT();
   const stage = useRef<HTMLDivElement>(null);
@@ -44,6 +50,7 @@ export function PagedView({
   const swiped = useRef(false);
   const lastMiddle = useRef<{ t: number; x: number; y: number } | null>(null);
   const [zoom, setZoom] = useState<{ fx: number; fy: number } | null>(null);
+  const [naturalAspect, setNaturalAspect] = useState<{ index: number; aspect: number } | null>(null);
   const atEnd = index >= pages.length;
   const page = pages[index];
 
@@ -63,6 +70,7 @@ export function PagedView({
   const pinchZoomed = () => (window.visualViewport?.scale ?? 1) > 1.01;
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (drawing) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     down.current = { x: event.clientX, y: event.clientY };
   };
@@ -80,7 +88,7 @@ export function PagedView({
   };
 
   const onClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (swiped.current) return;
+    if (drawing || swiped.current) return;
     if ((event.target as HTMLElement).closest('button, a, input, [role="dialog"]')) return;
     if (pinchZoomed()) return;
     const rect = event.currentTarget.getBoundingClientRect();
@@ -150,11 +158,19 @@ export function PagedView({
             aspect={fit === 'height' && !zoom ? null : (page.aspect ?? fallbackAspect)}
             className={fit === 'original' && !zoom ? '[&>img]:size-auto [&>img]:max-w-none' : undefined}
             onSettled={(ok, natural) => {
-              if (natural && natural.height > 0) onNatural(index, natural.width / natural.height);
+              if (natural && natural.height > 0) {
+                onNatural(index, natural.width / natural.height);
+                setNaturalAspect({ index, aspect: natural.width / natural.height });
+              }
               onSettled(index, ok);
             }}
             onRetry={() => onRetry(index)}
-          />
+          >
+            {renderOverlay?.(
+              index,
+              naturalAspect?.index === index ? naturalAspect.aspect : (page.aspect ?? fallbackAspect),
+            )}
+          </PageImage>
         </div>
       ) : null}
     </div>

@@ -4,9 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { api } from '../../api/client';
 import { keys } from '../../api/keys';
-import type { PageList, ProfileSettings, Progress, ReaderContext } from '../../api/types';
+import type { Locator, PageList, ProfileSettings, Progress, ReaderContext } from '../../api/types';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
+import { AnnotationsSheet } from '../annotations/AnnotationsSheet';
+import type { Region } from '../annotations/anchors';
+import { useAnnotationMutations, useUnitAnnotations } from '../annotations/annotationsApi';
+import { AnnotationsButton, BookmarkToggle } from '../annotations/ReaderButtons';
+import { RegionLayer } from '../annotations/RegionLayer';
 import { ChromeIconButton, ChromeIconLink } from './ChromeControls';
 import { ConflictDialog } from './ConflictDialog';
 import { type FitMode, keyAction, pagedDirection, resolveFit, resolveMode } from './direction';
@@ -31,6 +36,7 @@ import { useReaderSettings } from './useReaderSettings';
 type Pages = ProfileSettings['reader_pages'];
 const DEFAULT_PAGES: Pages = { mode: 'auto', direction: 'auto', fit: 'auto' };
 const FALLBACK_ASPECT = 2 / 3;
+const NONE: never[] = [];
 
 function restoredIndex(progress: Progress | null | undefined, count: number): number {
   const locator = progress?.locator;
@@ -39,7 +45,7 @@ function restoredIndex(progress: Progress | null | undefined, count: number): nu
 }
 
 /** Pages (manga, comics, PDF pages): loads E30, polls while a PDF is `preparing`, then shows the viewer. */
-export function PagesReader({ ctx }: { ctx: ReaderContext }) {
+export function PagesReader({ ctx, at = null }: { ctx: ReaderContext; at?: Locator | null }) {
   const unitId = ctx.unit.id;
   const backTo = `/works/${ctx.work.id}`;
   const settings = useReaderSettings();
@@ -58,6 +64,7 @@ export function PagesReader({ ctx }: { ctx: ReaderContext }) {
   return (
     <PagesViewer
       ctx={ctx}
+      at={at}
       list={pages.data}
       stored={settings.settings?.reader_pages}
       patch={settings.patch}
@@ -68,13 +75,14 @@ export function PagesReader({ ctx }: { ctx: ReaderContext }) {
 
 interface ViewerProps {
   ctx: ReaderContext;
+  at: Locator | null;
   list: PageList;
   stored: Pages | undefined;
   patch: ReturnType<typeof useReaderSettings>['patch'];
   sync: ReturnType<typeof useProgressSync>;
 }
 
-function PagesViewer({ ctx, list, stored, patch, sync }: ViewerProps) {
+function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
   const { t, dir: uiDir, formatNumber } = useT();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -90,7 +98,9 @@ function PagesViewer({ ctx, list, stored, patch, sync }: ViewerProps) {
   const fit: FitMode = resolveFit(local.fit ?? base.fit, { pdf, wide });
   const layoutDir = mode === 'strip' ? uiDir : pagedDir;
 
-  const [index, setIndex] = useState(() => restoredIndex(sync.initial, count));
+  // `?at=` opens at a bookmark; it wins over the saved position, which is then left alone until the reader moves.
+  const atIndex = at?.type === 'pages' ? Math.min(Math.max(0, at.page_index), Math.max(0, count - 1)) : null;
+  const [index, setIndex] = useState(() => atIndex ?? restoredIndex(sync.initial, count));
   const [stripStart, setStripStart] = useState(index);
   const [stripKey, setStripKey] = useState(0);
   const [endReached, setEndReached] = useState(false);
@@ -98,14 +108,19 @@ function PagesViewer({ ctx, list, stored, patch, sync }: ViewerProps) {
   const [firstShown, setFirstShown] = useState(false);
   const [firstMs, setFirstMs] = useState<number | null>(null);
   const [marked, setMarked] = useState(false);
+  const [annOpen, setAnnOpen] = useState(false);
+  const [drawing, setDrawing] = useState(false);
+  const [notice, setNotice] = useState('');
 
   const pageUrls = useMemo(() => list.pages.map((p) => p.url), [list]);
   const preloader = usePagePreloader(pageUrls, Math.min(index, count - 1));
-  const chrome = useChrome(settingsOpen);
+  const chrome = useChrome(settingsOpen || annOpen);
+  const drawingRef = useRef(drawing);
+  drawingRef.current = drawing;
   const indexRef = useRef(index);
   indexRef.current = index;
   const userMoved = useRef(false);
-  const restored = useRef(sync.initial !== undefined);
+  const restored = useRef(sync.initial !== undefined || atIndex !== null);
   const measured = useRef(new Map<number, number>());
   const lastAspect = useRef(FALLBACK_ASPECT);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -213,6 +228,10 @@ function PagesViewer({ ctx, list, stored, patch, sync }: ViewerProps) {
         else void document.documentElement.requestFullscreen?.();
         return;
       }
+      if (event.key === 'Escape' && drawingRef.current) {
+        setDrawing(false);
+        return;
+      }
       if ((event.key === ' ' || event.key === 'Enter') && target?.closest('button, a')) return;
       const action = keyAction(event.key, event.shiftKey, pagedDir, mode);
       if (!action) return;
@@ -274,6 +293,42 @@ function PagesViewer({ ctx, list, stored, patch, sync }: ViewerProps) {
     t('reader.page.announce', { n: formatNumber(current + 1), total: formatNumber(count) }),
   );
 
+  // Bookmarks and highlights load only after the first page is on screen (P-6).
+  const annotations = useUnitAnnotations(ctx.unit.id, firstShown);
+  const mutations = useAnnotationMutations();
+  const bookmarks = annotations.data?.bookmarks ?? NONE;
+  const highlights = annotations.data?.highlights ?? NONE;
+  const here = bookmarks.find((b) => b.locator.type === 'pages' && b.locator.page_index === current);
+  const bookmarkBusy = mutations.createBookmark.isPending || mutations.deleteBookmark.isPending;
+  const toggleBookmark = () => {
+    if (bookmarkBusy) return;
+    if (here) {
+      mutations.deleteBookmark.mutate(here, {
+        onSuccess: () => setNotice(t('annotations.announce.bookmarkRemoved')),
+      });
+    } else {
+      mutations.createBookmark.mutate(
+        { unitId: ctx.unit.id, locator: { type: 'pages', page_index: current, page_count: count } },
+        { onSuccess: () => setNotice(t('annotations.announce.bookmarkAdded')) },
+      );
+    }
+  };
+  const addRegion = (region: Region) =>
+    mutations.createHighlight.mutate(
+      {
+        unitId: ctx.unit.id,
+        anchor: { type: 'page_region', page_index: current, page_count: count, ...region },
+      },
+      { onSuccess: () => setNotice(t('annotations.announce.highlightAdded')) },
+    );
+  const regionsOf = (i: number) =>
+    highlights.flatMap((h) =>
+      h.anchor.type === 'page_region' && h.anchor.page_index === i ? [h.anchor] : [],
+    );
+  const overlayFor = (i: number, aspect: number, drawingHere: boolean) => (
+    <RegionLayer regions={regionsOf(i)} aspect={aspect} drawing={drawingHere} onDraw={addRegion} />
+  );
+
   const nextLabel = nextCtx.data ? unitLabel(nextCtx.data.unit, t) : null;
   const endCard = (
     <EndCard
@@ -326,6 +381,8 @@ function PagesViewer({ ctx, list, stored, patch, sync }: ViewerProps) {
             endCard={endCard}
             fallbackAspect={lastAspect.current}
             onNatural={onNatural}
+            drawing={drawing}
+            renderOverlay={(i, aspect) => overlayFor(i, aspect, drawing)}
           />
         ) : (
           <StripView
@@ -346,6 +403,7 @@ function PagesViewer({ ctx, list, stored, patch, sync }: ViewerProps) {
             endCard={endReached ? endCard : null}
             measured={measured}
             dir={uiDir}
+            renderOverlay={(i, aspect) => overlayFor(i, aspect, false)}
           />
         )}
       </div>
@@ -356,6 +414,8 @@ function PagesViewer({ ctx, list, stored, patch, sync }: ViewerProps) {
           <bdi className="font-read">{ctx.work.title}</bdi>
           {chapterLabel ? <span className="text-reader-chrome-muted"> · {chapterLabel}</span> : null}
         </p>
+        <BookmarkToggle set={here !== undefined} busy={bookmarkBusy} onToggle={toggleBookmark} />
+        <AnnotationsButton onClick={() => setAnnOpen(true)} />
         <ChromeIconButton
           label={t('reader.settings.open')}
           icon={Settings}
@@ -396,6 +456,14 @@ function PagesViewer({ ctx, list, stored, patch, sync }: ViewerProps) {
       <div role="status" aria-live="polite" className="sr-only">
         {announce}
       </div>
+      <div role="status" aria-live="polite" className="sr-only">
+        {notice}
+      </div>
+      {drawing ? (
+        <p className="pointer-events-none absolute inset-x-0 bottom-16 z-(--layer-reader-chrome) mx-auto w-fit max-w-[90%] rounded-control bg-reader-chrome-bg/94 px-3 py-2 text-small text-reader-chrome-text">
+          {t('annotations.page.drawing')}
+        </p>
+      ) : null}
       {debugEnabled() && firstMs !== null ? (
         <p
           className={cx(
@@ -413,6 +481,19 @@ function PagesViewer({ ctx, list, stored, patch, sync }: ViewerProps) {
         direction={local.direction ?? base.direction}
         fit={local.fit ?? base.fit}
         onChange={changeSettings}
+      />
+      <AnnotationsSheet
+        open={annOpen}
+        onClose={() => setAnnOpen(false)}
+        bookmarks={bookmarks}
+        highlights={highlights}
+        mutations={mutations}
+        onJump={({ locator }) => {
+          if (locator.type === 'pages') jump(Math.min(locator.page_index, count - 1));
+        }}
+        onHighlightPage={() => addRegion({ x: 0, y: 0, w: 1, h: 1 })}
+        drawing={drawing}
+        onToggleDraw={mode === 'paged' ? () => setDrawing((d) => !d) : undefined}
       />
       <ConflictDialog
         server={firstShown ? sync.conflict : null}

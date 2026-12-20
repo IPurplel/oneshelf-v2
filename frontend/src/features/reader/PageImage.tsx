@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
 import { ChromeButton } from './ChromeControls';
@@ -16,6 +16,8 @@ interface PageImageProps {
   onSettled: (ok: boolean, natural?: { width: number; height: number }) => void;
   onRetry: () => void;
   className?: string;
+  /** drawn over the image inside the same box (annotation layers) */
+  children?: ReactNode;
 }
 
 /** One page: the image, or an inline "try again" when it failed, never a blank (DESIGN §9, plan P5). */
@@ -28,6 +30,7 @@ export function PageImage({
   onSettled,
   onRetry,
   className,
+  children,
 }: PageImageProps) {
   const { t } = useT();
   const [failed, setFailed] = useState(false);
@@ -56,6 +59,7 @@ export function PageImage({
           }}
         />
       ) : null}
+      {src && !failed ? children : null}
       {failed ? (
         <div className="absolute inset-0 flex min-h-40 flex-col items-center justify-center gap-3 p-4 text-center text-reader-chrome-text">
           <p className="text-body">{t('reader.page.failed')}</p>
