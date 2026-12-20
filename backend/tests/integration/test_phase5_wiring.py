@@ -48,9 +48,9 @@ def test_every_phase5_router_module_exists_and_is_mounted(app: FastAPI, client: 
     for name in ROUTERS:
         module = importlib.import_module(f"oneshelf.api.{name}")
         assert module.router is not None
-    # an empty router answers 404 problem JSON for its prefix until its package lands
+    # mounted: without setup/session the route answers a problem, never 5xx
     r = client.get("/api/collections")
-    assert r.status_code in (200, 401, 404)
+    assert r.status_code in (200, 401, 404, 409)
 
 
 def test_progress_put_and_mark_note_history(
