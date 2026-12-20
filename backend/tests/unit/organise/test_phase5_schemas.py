@@ -155,3 +155,16 @@ def test_book_manifest_names_the_sanitizer_version_for_text_anchors() -> None:
     m = schemas.BookManifest(unit_id="u", title="t", direction="rtl", spine=[], toc=[])
     assert m.sanitizer_version == defaults.SANITIZER_VERSION
     assert m.model_dump()["sanitizer_version"] == defaults.SANITIZER_VERSION
+
+
+def test_smart_query_lists_are_unique_and_bounded() -> None:
+    for field, value in (("content_types", "manga"), ("states", "unread")):
+        with pytest.raises(ValidationError):
+            schemas.SmartQuery.model_validate({field: [value] * 40000})
+        with pytest.raises(ValidationError):
+            schemas.SmartQuery.model_validate({field: [value, value]})
+    every_type = list(schemas.ContentType.__args__)  # type: ignore[attr-defined]
+    every_state = list(schemas.SmartState.__args__)  # type: ignore[attr-defined]
+    q = schemas.SmartQuery.model_validate({"content_types": every_type, "states": every_state})
+    assert len(q.content_types) == defaults.SMART_QUERY_MAX_CONTENT_TYPES
+    assert len(q.states) == defaults.SMART_QUERY_MAX_STATES

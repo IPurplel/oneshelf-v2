@@ -1039,6 +1039,16 @@ class SmartQuery(_Strict):
     def _ids(cls, v: list[str]) -> list[str]:
         return _unique_ids(v, max_items=defaults.SMART_QUERY_MAX_IDS)
 
+    @field_validator("states")
+    @classmethod
+    def _states(cls, v: list[SmartState]) -> list[SmartState]:
+        return _unique_ids(v, max_items=defaults.SMART_QUERY_MAX_STATES)  # type: ignore[arg-type,return-value]
+
+    @field_validator("content_types")
+    @classmethod
+    def _content_types(cls, v: list[ContentType]) -> list[ContentType]:
+        return _unique_ids(v, max_items=defaults.SMART_QUERY_MAX_CONTENT_TYPES)  # type: ignore[arg-type,return-value]
+
 
 class SmartShelf(_Model):
     id: Id
