@@ -274,12 +274,12 @@ General: one language at a time — the active profile's UI language; never side
 language the source gives, isolated with `<bdi>`. Logical CSS only [DS-PATTERN-015, UX-PERS-002].
 
 **Navigation shell** [UX-NAV-001, UX-NAV-006, UX-NAV-013]
-- Phone/tablet: bottom bar, 5 destinations always labelled (الرئيسية · بحث · رفّي · التحديثات · الإعدادات / Home ·
-  Search · My shelf · Updates · Settings; «التحديثات» since phase 4, O-24, Lucide `Bell` with the `count` Badge at the
+- Phone/tablet: bottom bar, 6 destinations always labelled (الرئيسية · بحث · اكتشف · رفّي · التحديثات · الإعدادات / Home ·
+  Search · Discover (Lucide `Compass`, since the Discover slice) · My shelf · Updates · Settings; «التحديثات» since phase 4, O-24, Lucide `Bell` with the `count` Badge at the
   icon's inline-end top corner), 64 px + `env(safe-area-inset-bottom)`, solid `--color-bg` with a top hairline, active item in
   accent text with a 2 px accent rule above it. No floating action button.
 - Desktop: a 232 px sidebar on the inline-start side: the wordmark (text "OneShelf" in Plex 600 — the Arabic
-  name is an open owner decision, §15), the five destinations (the Updates count Badge at the row's inline end), and the profile (avatar + name, opens the menu with
+  name is an open owner decision, §15), the six destinations (the Updates count Badge at the row's inline end), and the profile (avatar + name, opens the menu with
   "Switch profile / تبديل الملف") at the bottom. Content area starts with the screen title (`--text-title-2`,
   start-aligned), no top app bar.
 - Skip link ("تخطَّ إلى المحتوى" / "Skip to content") and landmarks on every screen.
@@ -463,7 +463,7 @@ inline-start, control at inline-end).
 Touch is the main way this app is used (phone in bed, tablet on the sofa), so every control is designed for a
 thumb first [UX-NAV-006, UX-A11Y-006, UX-A11Y-012].
 - **Tablet portrait (640–1023 px) gets a navigation rail**, not the phone's bottom bar: an 80 px column at
-  inline-start with the five destinations as icon + label stacked (labels always visible), the same sliding accent
+  inline-start with the six destinations as icon + label stacked (labels always visible), the same sliding accent
   indicator, the profile avatar at the bottom; content gets the full height. Phones (< 640) keep the bottom bar.
 - **The phone bottom bar steps aside while you scroll down** a long list and comes back on any scroll up, on
   reaching the end, or on focus inside it (MOT pattern #40; transform only; never on screens shorter than two

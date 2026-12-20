@@ -93,7 +93,7 @@ describe('Shell updates destination', () => {
 });
 
 describe('Shell tablet rail', () => {
-  it('has a rail nav at inline-start with five labelled destinations and the profile menu', () => {
+  it('has a rail nav at inline-start with six labelled destinations, Discover after Search, and the profile menu', () => {
     mount(member, 'en');
     const rail = screen.getByRole('navigation', { name: 'Navigation rail' });
     const aside = rail.parentElement as HTMLElement;
@@ -101,10 +101,24 @@ describe('Shell tablet rail', () => {
     expect(aside.className).toContain('lg:hidden');
     expect(aside.className).toContain('sm:w-20');
     const links = within(rail).getAllByRole('link');
-    expect(links.map((l) => l.textContent)).toEqual(['Home', 'Search', 'My shelf', 'Updates', 'Settings']);
+    expect(links.map((l) => l.textContent)).toEqual([
+      'Home',
+      'Search',
+      'Discover',
+      'My shelf',
+      'Updates',
+      'Settings',
+    ]);
     for (const l of links) expect(l.className).toContain('min-h-14');
     expect(within(aside).getAllByRole('button', { name: /Profile menu/ }).length).toBe(1);
     expect(rail).toHaveStyle({ viewTransitionName: 'os-nav' });
+  });
+
+  it('the phone bar indicator is one sixth wide, one slot per destination', () => {
+    mount(member, 'en');
+    expect((document.querySelector('[data-nav-indicator="bar"]') as HTMLElement).className).toContain(
+      'w-1/6',
+    );
   });
 
   it('the phone bar is shown only below 640 px and main has no bar padding from there', () => {
@@ -166,11 +180,11 @@ describe('Shell phone bar on scroll', () => {
 });
 
 describe('Shell', () => {
-  it('has the five destinations, a skip link and landmarks', () => {
+  it('has the six destinations, a skip link and landmarks', () => {
     mount(member, 'en');
     const nav = screen.getAllByRole('navigation');
     expect(nav.length).toBeGreaterThan(0);
-    for (const name of ['Home', 'Search', 'My shelf', 'Updates', 'Settings']) {
+    for (const name of ['Home', 'Search', 'Discover', 'My shelf', 'Updates', 'Settings']) {
       expect(screen.getAllByRole('link', { name }).length).toBeGreaterThan(0);
     }
     expect(screen.getByRole('link', { name: 'Skip to content' })).toHaveAttribute('href', '#main');
@@ -198,18 +212,18 @@ describe('Shell', () => {
     );
   });
 
-  it('has one indicator per nav, placed on the active item (index 2 of 5)', () => {
+  it('has one indicator per nav, placed on the active item (index 3 of 6)', () => {
     mount(member, 'en');
     const marks = document.querySelectorAll('[data-nav-indicator]');
     expect(marks.length).toBe(3);
     expect((document.querySelector('[data-nav-indicator="side"]') as HTMLElement).style.transform).toBe(
-      'translateY(calc(6rem))',
+      'translateY(calc(9rem))',
     );
     expect((document.querySelector('[data-nav-indicator="bar"]') as HTMLElement).style.transform).toMatch(
-      /translateX\(calc\(2/,
+      /translateX\(calc\(3/,
     );
     expect((document.querySelector('[data-nav-indicator="rail"]') as HTMLElement).style.transform).toBe(
-      'translateY(calc(8rem))',
+      'translateY(calc(12rem))',
     );
     expect(document.querySelector('nav a [data-nav-indicator]')).toBeNull();
   });
@@ -217,7 +231,7 @@ describe('Shell', () => {
   it('flips the phone indicator direction in RTL', () => {
     mount(member, 'ar');
     const bar = document.querySelector('[data-nav-indicator="bar"]') as HTMLElement;
-    expect(bar.style.transform).toMatch(/calc\(-2/);
+    expect(bar.style.transform).toMatch(/calc\(-3/);
   });
 
   it('wraps the page in a fade-only wrapper when View Transitions are unavailable', () => {

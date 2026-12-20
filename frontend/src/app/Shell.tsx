@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, House, Library, Search, Settings } from 'lucide-react';
+import { Bell, Compass, House, Library, Search, Settings } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { api } from '../api/client';
@@ -16,6 +16,7 @@ import { useScrollDirection } from './useScrollDirection';
 const DESTINATIONS = [
   { to: '/', key: 'shell.nav.home', icon: House, end: true },
   { to: '/search', key: 'shell.nav.search', icon: Search, end: false },
+  { to: '/discover', key: 'shell.nav.discover', icon: Compass, end: false },
   { to: '/shelf', key: 'shell.nav.shelf', icon: Library, end: false },
   { to: '/updates', key: 'shell.nav.updates', icon: Bell, end: false },
   { to: '/settings', key: 'shell.nav.settings', icon: Settings, end: false },
@@ -40,7 +41,7 @@ function pageKey(pathname: string): string {
   return pathname.split('/').slice(0, 2).join('/');
 }
 
-/** DESIGN §7, §7.1: bottom bar below 640 px, an 80 px rail from 640, a 232 px sidebar from 1024 px. Five destinations, always labelled; Updates carries the unread count. */
+/** DESIGN §7, §7.1: bottom bar below 640 px, an 80 px rail from 640, a 232 px sidebar from 1024 px. Six destinations, always labelled; Updates carries the unread count. */
 export default function Shell() {
   const { t, tn, dir } = useT();
   const { pathname } = useLocation();
@@ -159,7 +160,7 @@ export default function Shell() {
           aria-hidden="true"
           data-nav-indicator="bar"
           style={{ transform: `translateX(calc(${sign}${active} * 100%))`, opacity: active < 0 ? 0 : 1 }}
-          className="pointer-events-none absolute start-0 top-0 flex h-0.5 w-1/5 transition-transform duration-(--dur-moderate) ease-expressive"
+          className="pointer-events-none absolute start-0 top-0 flex h-0.5 w-1/6 transition-transform duration-(--dur-moderate) ease-expressive"
         >
           <span className="mx-4 flex-1 bg-accent" />
         </span>
