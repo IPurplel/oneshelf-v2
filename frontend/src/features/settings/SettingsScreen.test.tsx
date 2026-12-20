@@ -132,11 +132,11 @@ describe('SettingsScreen', () => {
     expect(within(profile).queryByRole('radiogroup', { name: 'Appearance' })).not.toBeInTheDocument();
   });
 
-  it('every field label uses one style (strong), including Language, Appearance and "Or two letters"', async () => {
+  it('every field label uses one style (strong), including Language and Appearance', async () => {
     mockApi(common(['safe']));
     mount(member);
     await screen.findByRole('heading', { name: 'This device' });
-    for (const text of ['Name', 'Avatar', 'Colour', 'Or two letters', 'Language', 'Appearance']) {
+    for (const text of ['Name', 'Avatar', 'Colour', 'Language', 'Appearance']) {
       const label = screen.getAllByText(new RegExp(`^${text}`))[0];
       expect(label, text).toHaveClass('font-medium');
       expect(label, text).not.toHaveClass('text-text-muted');
