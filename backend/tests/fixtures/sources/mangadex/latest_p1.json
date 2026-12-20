@@ -1,0 +1,153 @@
+{
+ "result": "ok",
+ "response": "collection",
+ "limit": 20,
+ "offset": 0,
+ "total": 45,
+ "data": [
+  {
+   "id": "7e1a0000-0000-4000-8000-000000000001",
+   "type": "manga",
+   "attributes": {
+    "title": {
+     "en": "Latest Safe"
+    },
+    "altTitles": [],
+    "description": {
+     "en": "Synthetic."
+    },
+    "originalLanguage": "ja",
+    "contentRating": "safe",
+    "availableTranslatedLanguages": [
+     "en"
+    ],
+    "year": 2026,
+    "status": "ongoing"
+   },
+   "relationships": [
+    {
+     "id": "c-7e1a1",
+     "type": "cover_art",
+     "attributes": {
+      "fileName": "latest1.jpg"
+     }
+    },
+    {
+     "id": "a-L1",
+     "type": "author",
+     "attributes": {
+      "name": "Latest Author 1"
+     }
+    }
+   ]
+  },
+  {
+   "id": "7e1a0000-0000-4000-8000-000000000002",
+   "type": "manga",
+   "attributes": {
+    "title": {
+     "en": "Latest Suggestive"
+    },
+    "altTitles": [],
+    "description": {
+     "en": "Synthetic."
+    },
+    "originalLanguage": "ko",
+    "contentRating": "suggestive",
+    "availableTranslatedLanguages": [
+     "en"
+    ],
+    "year": 2026,
+    "status": "ongoing"
+   },
+   "relationships": [
+    {
+     "id": "c-7e1a2",
+     "type": "cover_art",
+     "attributes": {
+      "fileName": "latest2.jpg"
+     }
+    },
+    {
+     "id": "a-L2",
+     "type": "author",
+     "attributes": {
+      "name": "Latest Author 2"
+     }
+    }
+   ]
+  },
+  {
+   "id": "7e1a0000-0000-4000-8000-000000000003",
+   "type": "manga",
+   "attributes": {
+    "title": {
+     "en": "Latest Erotica"
+    },
+    "altTitles": [],
+    "description": {
+     "en": "Synthetic."
+    },
+    "originalLanguage": "ja",
+    "contentRating": "erotica",
+    "availableTranslatedLanguages": [
+     "en"
+    ],
+    "year": 2026,
+    "status": "ongoing"
+   },
+   "relationships": [
+    {
+     "id": "c-7e1a3",
+     "type": "cover_art",
+     "attributes": {
+      "fileName": "latest3.jpg"
+     }
+    },
+    {
+     "id": "a-L3",
+     "type": "author",
+     "attributes": {
+      "name": "Latest Author 3"
+     }
+    }
+   ]
+  },
+  {
+   "id": "7e1a0000-0000-4000-8000-000000000004",
+   "type": "manga",
+   "attributes": {
+    "title": {
+     "en": "Latest Pornographic"
+    },
+    "altTitles": [],
+    "description": {
+     "en": "Synthetic."
+    },
+    "originalLanguage": "zh",
+    "contentRating": "pornographic",
+    "availableTranslatedLanguages": [
+     "en"
+    ],
+    "year": 2026,
+    "status": "ongoing"
+   },
+   "relationships": [
+    {
+     "id": "c-7e1a4",
+     "type": "cover_art",
+     "attributes": {
+      "fileName": "latest4.jpg"
+     }
+    },
+    {
+     "id": "a-L4",
+     "type": "author",
+     "attributes": {
+      "name": "Latest Author 4"
+     }
+    }
+   ]
+  }
+ ]
+}
