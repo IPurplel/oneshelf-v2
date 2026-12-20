@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { api } from '../../api/client';
 import type { FollowItem } from '../../api/types';
 import { ToastProvider } from '../../app/toast';
 import { type MockRoute, member, mockApi as rawMockApi, renderWithProviders, sessionFor } from '../../test';
@@ -150,11 +151,80 @@ describe('FollowingScreen', () => {
     await vi.waitFor(() =>
       expect(screen.queryByRole('listitem', { name: 'Vagabond' })).not.toBeInTheDocument(),
     );
-    expect(screen.getByText('No longer following')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    const goneRow = screen.getByRole('listitem', { name: 'No longer following Vagabond' });
+    await userEvent.click(within(goneRow).getByRole('button', { name: 'Undo' }));
     expect(await screen.findByRole('listitem', { name: 'Vagabond' })).toBeInTheDocument();
     const order = api.calls.filter((c) => c.method !== 'GET').map((c) => `${c.method} ${c.path}`);
     expect(order).toEqual(['DELETE /api/follows/t-vg', 'POST /api/follows/t-vg/restore']);
+  });
+
+  it('unfollowed row stays with Undo until undo_until, then disappears', async () => {
+    let removed = false;
+    mockApi([
+      {
+        method: 'GET',
+        path: '/api/follows',
+        handler: () => ({ body: { items: removed ? rows.slice(1) : rows } }),
+      },
+    ]);
+    // api.del discards the body today; hand the screen the E63 answer a body-returning client will give.
+    vi.spyOn(api, 'del').mockImplementation(async () => {
+      removed = true;
+      return { track_id: 't-vg', undo_until: new Date(Date.now() + 600).toISOString() } as never;
+    });
+    mount();
+    await screen.findByText('Checked 3 hours ago');
+    await openMenu('Vagabond');
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Unfollow' }));
+    const row = await screen.findByRole('listitem', { name: 'No longer following Vagabond' });
+    expect(within(row).getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+    await vi.waitFor(() => expect(row).not.toBeInTheDocument(), { timeout: 2000 });
+  });
+
+  it('a failed undo says so on the row and keeps it', async () => {
+    let removed = false;
+    mockApi([
+      {
+        method: 'GET',
+        path: '/api/follows',
+        handler: () => ({ body: { items: removed ? rows.slice(1) : rows } }),
+      },
+      {
+        method: 'DELETE',
+        path: '/api/follows/t-vg',
+        handler: () => {
+          removed = true;
+          return { status: 204 };
+        },
+      },
+      {
+        method: 'POST',
+        path: '/api/follows/t-vg/restore',
+        status: 500,
+        body: { code: 'INTERNAL', status: 500 },
+      },
+    ]);
+    mount();
+    await screen.findByText('Checked 3 hours ago');
+    await openMenu('Vagabond');
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Unfollow' }));
+    const row = await screen.findByRole('listitem', { name: 'No longer following Vagabond' });
+    await userEvent.click(within(row).getByRole('button', { name: 'Undo' }));
+    expect(await within(row).findByRole('alert')).toBeInTheDocument();
+    expect(row).toBeInTheDocument();
+  });
+
+  it('a failed notify toggle shows an inline error on that row', async () => {
+    mockApi([
+      list(rows),
+      { method: 'PUT', path: '/api/follows/t-vg', status: 500, body: { code: 'INTERNAL', status: 500 } },
+    ]);
+    mount();
+    await screen.findByText('Checked 3 hours ago');
+    await openMenu('Vagabond');
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Turn notifications off' }));
+    expect(await within(rowOf('Vagabond')).findByRole('alert')).toBeInTheDocument();
+    expect(within(rowOf('الأيام')).queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('check now says "Checked recently" when throttled', async () => {
