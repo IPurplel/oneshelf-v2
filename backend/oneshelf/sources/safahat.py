@@ -49,6 +49,9 @@ _COVER_PATH = re.compile(r"^/covers/[A-Za-z0-9_/.-]+\.(?:jpe?g|png|webp)$", re.I
 _EPUB_PATH = re.compile(r"^/books/([0-9]{1,20})\.epub$")
 _INVISIBLE = re.compile("[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
 _SEP = "، "
+_MAX_REMEMBERED = (
+    512  # per-adapter memory is bounded like WEBTOON (phase-2 LATER 3); the oldest entry is dropped
+)
 
 
 def _clean(s: str) -> str:
@@ -105,8 +108,8 @@ class SafahatAdapter:
         self._http = http
         self._clock = clock
         self._down: tuple[str, float] | None = None
-        self._no_file: set[str] = set()
-        self._ref_book: dict[str, str] = {}
+        self._no_file: dict[str, None] = {}  # book ids whose file was not an EPUB; oldest dropped
+        self._ref_book: dict[str, str] = {}  # file URL -> book id; oldest dropped
         self.book_progress: Callable[[int, int | None], None] | None = None
 
     # ---- plumbing --------------------------------------------------------------------------
@@ -257,7 +260,7 @@ class SafahatAdapter:
         progress: Callable[[Sequence[UnitMeta]], bool] | None = None,
     ) -> CatalogResult:
         book_id = _check_id(source_key)
-        self._no_file.discard(book_id)  # a catalogue refresh re-checks the page
+        self._no_file.pop(book_id, None)  # a catalogue refresh re-checks the page
         url = _book_url(book_id)
         doc = self._page(url, ticket or Priority.INTERACTIVE)
         link = self._epub_link(doc, url, book_id) if self._book_files else None
@@ -272,17 +275,29 @@ class SafahatAdapter:
             progress((unit,))
         return CatalogResult((unit,), complete=True)
 
-    def book_file(self, unit_key: str) -> FileRef:
+    def _remember_ref(self, link: str, book_id: str) -> None:
+        self._ref_book.pop(link, None)
+        if len(self._ref_book) >= _MAX_REMEMBERED:
+            self._ref_book.pop(next(iter(self._ref_book)))
+        self._ref_book[link] = book_id
+
+    def _remember_no_file(self, book_id: str) -> None:
+        self._no_file.pop(book_id, None)
+        if len(self._no_file) >= _MAX_REMEMBERED:
+            self._no_file.pop(next(iter(self._no_file)))
+        self._no_file[book_id] = None
+
+    def book_file(self, unit_key: str, *, ticket: Ticket | None = None) -> FileRef:
         if not self._book_files:
             raise SourceError("capability", "Safahat book files are not enabled")
         book_id = _check_id(unit_key)
         if book_id in self._no_file:
             raise SourceError("capability", "this book's file was not an EPUB")
         url = _book_url(book_id)
-        link = self._epub_link(self._page(url, Priority.INTERACTIVE), url, book_id)
+        link = self._epub_link(self._page(url, ticket or Priority.INTERACTIVE), url, book_id)
         if link is None:
             raise SourceError("capability", "no EPUB link on this book page")
-        self._ref_book[link] = book_id
+        self._remember_ref(link, book_id)
         return FileRef(url=link, format="epub")
 
     def fetch_book(self, ref: FileRef, dest: Path, *, max_bytes: int, ticket: Ticket) -> int:
@@ -309,7 +324,7 @@ class SafahatAdapter:
             dest.unlink(missing_ok=True)
             book = self._ref_book.get(ref.url)
             if book is not None:
-                self._no_file.add(book)
+                self._remember_no_file(book)
             raise SourceError("unavailable", "not an EPUB")
         return size
 

@@ -261,3 +261,31 @@ def test_transport_failure_marks_down_then_recovers():
     now[0] = 1000.0
     a.search("a", 1, languages=[])
     assert a.status() == ("ok", None)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/ebooks/arthur-conan-doyle/the-adventures-of-sherlock-holmes",
+        "/ebooks/arthur-conan-doyle/the-adventures-of-sherlock-holmes/downloads/",
+        "/ebooks/arthur-conan-doyle/the-adventures-of-sherlock-holmes/downloads/x.kepub",
+        "/ebooks/arthur-conan-doyle/the-adventures-of-sherlock-holmes/downloads/../../../opds",
+        "/ebooks/a/b/text/single-page",
+        "/feeds/opds/all",
+        "/images/covers/a.epub",
+        "/ebooks/a/b/downloads/x.epub/extra",
+        "/ebooks/downloads/x.epub",
+        "/downloads/x.epub",
+    ],
+)
+def test_fetch_book_refuses_other_paths(tmp_path, path):
+    a, http = make({("GET", BASE + path): FakeResponse(body=epub_bytes(), media_type="application/epub+zip")})
+    with pytest.raises(SourceError) as e:
+        a.fetch_book(
+            FileRef(BASE + path, "epub"),
+            tmp_path / "b",
+            max_bytes=defaults.BOOK_MAX_BYTES,
+            ticket=Ticket(Priority.VIEW),
+        )
+    assert e.value.code == "forbidden_host"
+    assert http.calls == [] and not (tmp_path / "b").exists()

@@ -339,6 +339,22 @@ Toggles are real switches with labels at inline-start and the control at inline-
 show name, status in words ("يعمل" / "Working", "الموقع يمنع الوصول الآلي" / "The site blocks automated access",
 "لا يمكن الوصول إليه من هذا الخادم" / "Not reachable from this server") and the attribution line.
 
+**Downloads** ("التنزيلات" / "Downloads", `/downloads`, phase 3) — single column, max 720 px, reached from Settings and
+from the work page when the profile has jobs. Two sections with `--text-title-3` headings, "جارٍ" / "Active" and
+"انتهى" / "Finished", each a hairline-separated list (no cards, no shadows): work title in the reading face, chapter
+label, source name, state in words (never colour alone), a 2 px progress line under a running row, quiet "إلغاء" /
+"Cancel" and "إعادة المحاولة" / "Retry" buttons. A job that waits says why in one muted line (source asked us to slow
+down, paused while reading, disk not connected, no space). The owner also sees each requester's name; a paused queue
+shows one line with a "استئناف" / "Resume" button. Empty state: one sentence, no illustration.
+
+**Storage & backup** (Settings section for the owner, "التخزين والنسخ الاحتياطي" / "Storage and backup", phase 3) —
+one row per storage root (database, cache, saved files, backups): name, state in words, free and total space in
+`<bdi>` with Western digits. An unavailable root explains "القرص غير متصل؛ لم يُحذف شيء" / "Disk not connected;
+nothing was deleted" and offers "اعتماد هذا القرص" / "Use this disk" behind a confirmation dialog. Below: the pause
+switch, the minimum-free-space field, the backup switch, time and retention fields, the backups list (date, size,
+checked or not) and one secondary button "نسخ احتياطي الآن" / "Back up now". Toggles follow §7 Settings (label at
+inline-start, control at inline-end).
+
 **Phase 5 — Organise** (plan `docs/plan/phase-5.md`; components `Chip` and `Field` from §13)
 - *Shelf area*: under the screen title of Shelf, Collections, a smart shelf and History, the same text tabs as the
   shelf views — الرف · المجموعات · السجل / Shelf · Collections · History (`ShelfSectionNav`). The shell's four

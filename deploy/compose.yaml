@@ -23,6 +23,9 @@ services:
     environment:
       ONESHELF_DATA_DIR: /data
       ONESHELF_CACHE_DIR: /cache
+      ONESHELF_CONTENT_DIR: /content
+      ONESHELF_BACKUP_DIR: /backup
+      TZ: ${TZ:-UTC}                  # the nightly backup time (04:30) is server local time
       # RAM cache for opened pages and chapters (MiB). Default 2048 = 2 GiB; the server has 64 GB, so 8192 is fine.
       # ONESHELF_RAM_CACHE_MIB: "2048"
     volumes:
@@ -32,7 +35,11 @@ services:
       # Disk cache of pages and books: many small files, disposable. Put this on the SECOND 500 GB disk so cache
       # churn never queues behind the database's fsyncs. Leave ONESHELF_CACHE_HOST_DIR unset to share the first disk.
       - ${ONESHELF_CACHE_HOST_DIR:-./cache}:/cache
-      # The 1 TB disk is for permanent downloads in phase 3 (a /content mount); nothing uses it in phase 1.
+      # Permanent downloads and imports (phase 3): the 1 TB disk. Each root carries a marker file; if this disk is
+      # not mounted the library shows its local files as "unavailable" and nothing is deleted (ARCHITECTURE 8.4).
+      - ${ONESHELF_CONTENT_HOST_DIR:-./content}:/content
+      # Nightly database backups: keep them on a different disk from the database (default: next to /content).
+      - ${ONESHELF_BACKUP_HOST_DIR:-./backup}:/backup
     # No memory limit on purpose: the RAM cache lives inside the process. If you set one, it must be at least
     # ONESHELF_RAM_CACHE_MIB + 1 GiB (2 GiB cache -> 3 GiB), or the kernel will kill the server under load:
     # mem_limit: 3g

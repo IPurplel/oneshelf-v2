@@ -31,6 +31,14 @@ export const keys = {
   reader: (unitId: string) => ['reader', unitId] as const,
   pages: (unitId: string) => ['reader', unitId, 'pages'] as const,
   book: (unitId: string) => ['reader', unitId, 'book'] as const,
+  // phase 3 (phase-3 plan §4.6). `scope` is the E46 query: active or finished jobs (members see their own, the owner all).
+  files: {
+    all: ['files'] as const,
+    jobs: (scope: 'active' | 'finished') => ['files', 'jobs', scope] as const,
+  },
+  storage: ['files', 'storage'] as const,
+  filesSettings: ['files', 'settings'] as const,
+  backups: ['files', 'backups'] as const,
   // ---- phase 5: Organise (docs/plan/phase-5.md §4.4; invalidation rules there) ----
   collections: {
     all: ['collections'] as const,

@@ -145,7 +145,12 @@ oneshelf-v2/
 │   │   │                         prefetch.py (what to warm), verify.py (off-path full decode), epub.py,
 │   │   │                         navigation.py, books.py, pdf_types.py (renderer contract), pdf.py +
 │   │   │                         pdf_worker.py (sandboxed PDF page rendering)
-│   │   └── progress/             repo.py, service.py
+│   │   ├── progress/             repo.py, service.py
+│   │   └── files/                (phase 3, §8.7) types.py (contracts, ContentStore protocol), local_index.py,
+│   │                             content_repo.py, jobs_repo.py, household_repo.py, cbz.py, paths.py,
+│   │                             auto_download.py, storage.py (roots), journal.py, content.py (ContentStore),
+│   │                             eligibility.py, downloads.py (engine), importer.py, backup.py, scheduler.py;
+│   │                             sources/local.py is the "My files" adapter
 │   ├── scripts/                  smoke.py, bench_open.py (live open-time measurement), soak_rss.py
 │   └── tests/                    conftest.py, factories.py, fakes/ (FakeSourceHttp), unit/, integration/,
 │                                 fixtures/ (sources/<id>/, images/, epub/, pdf/), live/
@@ -156,7 +161,7 @@ oneshelf-v2/
 │       ├── api/                  client.ts (fetch + ApiError), types.ts (contracts), keys.ts (query keys)
 │       ├── i18n/                 I18nProvider, useT, strings/<area>.ts (en + ar), format.ts
 │       ├── components/           small shared primitives (Button, Spinner, ErrorState, Cover…)
-│       ├── features/             profiles/, home/, search/, shelf/, work/, settings/, reader/
+│       ├── features/             profiles/, home/, search/, shelf/, work/, settings/, reader/, downloads/
 │       ├── styles/               tokens.css (all design tokens, docs/DESIGN.md §13), fonts.css, base.css,
 │       │                         tokens.test.ts (contrast + completeness)
 │       └── test/                 renderWithProviders, mockApi
@@ -169,7 +174,7 @@ oneshelf-v2/
 may *read* another module's table through its own repo query (joins are fine) but only the owning module
 *writes* it: `profiles` → profiles (incl. `pin_hash`), sessions, profile_settings (incl. the content
 filter); `library` → works, tracks, units, covers, shelf_entries; `progress` → reading_state; `sources` →
-sources (and the Gutenberg index file). Cache namespaces have one writer each, in both tiers (the RAM tier is
+sources (and the Gutenberg index file). `files` → local_files, file_ops, file_jobs, storage_roots, household_settings. Cache namespaces have one writer each, in both tiers (the RAM tier is
 written only through the owning namespace's `DiskCache`, §8.4): `reader` → pages (source images and
 PDF pages rendered by `reader/pdf.py`), descriptors, books (EPUB and PDF files), book_html (+ RAM-only
 `book_res`); `library` → covers. Cross-module calls go through the public functions
@@ -335,6 +340,10 @@ Tailscale (device-level identity) first; passkey sessions only if the owner late
   the filter decides which *works* a profile sees, not which chapters exist.
 
 ---
+
+**Known gap (phase-2 LATER 2, restated for phase 3).** E28 cover reads carry no profile check, so a cover of a
+hidden work can be fetched by id; ids are unguessable and covers are display-only (INV-28). Phase 3 does not change
+this; the new file routes (E46, E52, E53) do apply the filter.
 
 ## 5. Data model
 
@@ -564,9 +573,20 @@ like any published migration. PIN lockout counters are deliberately *not* tables
 4. Shared rows (works/tracks/units/covers) are created by any profile's normal actions; they are deleted
    only by owner actions in later phases (never as a side effect of a profile action).
 
+### 5.5 Phase-3 schema (`0004_files.sql`; the SQL file is the contract)
+
+Five new tables, all owned by `files/`: `storage_roots` (root id per kind, the adoption record), `local_files` (one
+row per unit stored as a file; `rel_path` is relative to the content root, `sha256`, `page_count`, `meta_json`
+holding the CBZ member names, `origin` download or import), `file_ops` (the commit journal, §8.7), `file_jobs`
+(download and import jobs; `requested_by` is `ON DELETE SET NULL`; partial unique index `file_jobs_one_active`
+allows one active download per unit), `household_settings` (key/value, owner-written, E55). `local_files`,
+`file_jobs` and `file_ops` are **shared** tables (not per profile); a member's view of `file_jobs` is always
+filtered with `requested_by = ?` and by the content filter of the unit's work (P-1, P-9). The scoping test
+(`tests/unit/test_profile_scoping.py`) classifies them explicitly.
+
 ---
 
-## 6. API (phase 1)
+## 6. API (phase 1; phase 3 adds E46–E56 below)
 
 Conventions: JSON over `/api`, snake_case fields, resource nouns `[API-REST-001/002]`, deliberate status
 codes `[API-REST-006]`, additive-only evolution `[API-EVOL-001]`. Lists are small in phase 1 and return
@@ -620,6 +640,18 @@ highlights (`/api/units/{id}/annotations`, `/api/works/{id}/annotations`, `/api/
 
 `GET /api/profiles`, `/api/session`, `/api/setup`, `/api/health`, `/api/ready` are the only routes that work
 without a selected (and, for the owner, PIN-unlocked) profile.
+
+**Phase 3 (E46–E56; behaviour in `docs/plan/phase-3.md` §4.5).** E28/E29/E30 gain `Unit.local`, `Track.local_units`,
+`ReaderContext.local`; E19 sources gain `SourceInfo.downloads` (`allowed` | `off` | `never`); `ProfileSettings` gains
+`auto_download.next_units` (0..3, default 0). New routes: E46 `GET /api/files/jobs?scope=active|finished` (profile;
+members own jobs) · E47 `POST /api/files/downloads` (profile) · E48 `POST /api/files/jobs/{id}/cancel` and E49
+`.../retry` (requester or owner; another member's job is 404) · E50 `GET /api/storage` · E51 `POST
+/api/storage/{kind}/adopt` · E52 `DELETE /api/files/units/{unit_id}` · E53 `DELETE /api/files/works/{work_id}` ·
+E54 `PUT /api/files/imports` (raw body) · E55 `GET/PUT /api/settings/files` · E56 `GET/POST /api/backups` (all owner).
+New problem codes: `STORAGE_UNAVAILABLE` (503), `STORAGE_FULL` (507), `NOT_DOWNLOADABLE` (409), `IMPORT_INVALID` (422,
+extra field `reason`), `IMPORT_TOO_LARGE` (413); the source error `preempted` maps to 503 `SOURCE_UNAVAILABLE` and
+never reaches a client as such (a preempted job waits). In P3-0 the routers are empty; each route arrives with the
+package named in the plan.
 
 ---
 
@@ -1125,6 +1157,16 @@ works, just with more contention. **Future improvement, not a requirement:** a s
 120–256 GB) for `/data` and the cache directory would cut disk-tier latency to ~1 ms and remove the fsync
 cost; the design needs no change for it — only the mount points move.
 
+**Roots (phase 3).** The server has four storage roots: `data` (database), `cache` (disk cache tier), `content`
+(permanent files, the 1 TB disk) and `backup`. Each holds a marker file `{root_id, kind, install_id}`; the database
+remembers the ids (`storage_roots`). `ok` means the marker matches; `unavailable` means the database knows the
+root but the marker is missing (an unmounted disk shows an empty mount point): nothing is written there, its local
+files are unavailable and never deleted (INV-18); `unadopted` means a new, empty folder. Config:
+`ONESHELF_CONTENT_DIR` (default `{DATA_DIR}/content`) and `ONESHELF_BACKUP_DIR` (default
+`{content_dir}/.oneshelf/backups`). A permanent file is never read through the cache tiers' eviction rules: the
+local index (§8.7) answers "is this unit a file" from memory, and a disk read of a local file is the same cost as a
+disk-tier cache hit.
+
 ### 8.5 Progress sync across devices
 
 The server is the source of truth `[LIB-FEATURE-002]`. Each `(profile, unit)` row has a `revision` that
@@ -1179,7 +1221,69 @@ Gutenberg index build) is using the same disk, and well under 50 ms when the OS 
 files. That is why S-2/S-3 are defined on the RAM tier and why the disk layout above separates the database,
 the cache and bulk content onto different spindles.
 
+### 8.7 Files: permanent downloads, imports and backups (phase 3)
+
+Reading never creates a permanent file (INV-7); a download is an explicit job. Contracts and acceptance tests:
+`docs/plan/phase-3.md`; this section records the architecture.
+
+- **What is downloadable.** Only a unit the requesting profile can already open as `pages` or `epub`
+  (`reader.service.classify_unit`, network-free), through the source adapter and `SourceHttp` at
+  `Priority.BACKGROUND`. WEBTOON and Tapas are never downloadable (`DOWNLOADS_NEVER`); Noor Book is off unless the
+  owner turns it on (O-16). `household_repo.download_policy` is the single answer; it appears as
+  `SourceInfo.downloads`.
+- **Preemption.** A BACKGROUND ticket may be created `preemptible=True`. `SourceHttp.download` checks
+  `Governor.better_waiting` between chunks; when a lower-priority-value (more urgent) request is blocked on the same
+  host's concurrency slot, the download stops with the source error `preempted`, keeps the partial file and a
+  `{dest}.validator` sidecar (strong ETag or Last-Modified), and resumes later with `Range` and `If-Range` (206
+  appends, 200 restarts, no validator restarts). The page on screen therefore never waits behind a download
+  (P-6, INV-26). `Ticket.preemptible` is false once the ticket has been raised.
+- **Storage format.** CBZ for pages (`ZIP_STORED`, `ComicInfo.xml` first, members `0001.jpg`…), the original file for
+  EPUB and PDF. Imported CBZ files are inspected with the hostile-archive refusals in `files/cbz.py::inspect_cbz`
+  (bad magic, entry and page caps, unsafe or duplicate names, encryption, symlinks, nested archives, size, ratio over
+  64 KiB entries, no images). Members are read by name; nothing is extracted to a path taken from an archive (P-11).
+- **Commit journal (`file_ops`).** A file appears only through add/delete operations written before the rename and
+  completed after it; startup recovery (only when the content root is `ok`) finishes or rolls back each operation
+  idempotently and reports stray files without deleting them (INV-16, INV-17, INV-18). Details: plan §4.3.
+- **Local index.** `LocalIndex` is an in-memory dict loaded at startup (`content_repo.list_local_files`; page names
+  decoded lazily so 20 000 rows load in under `TARGET_LOCAL_INDEX_LOAD_MS`). `usable(unit_id)` returns `None` unless
+  the content root is `ok`; readers prefer it before any cache or network (INV-11) and a hit touches no database
+  (P-7).
+- **Jobs.** `file_jobs` carries download and import jobs; progress (pages, bytes) is in memory and merged into E46,
+  the database is written only on state changes. A member sees and cancels only their own jobs; the owner sees all.
+  Auto-download (`auto_download.notify_progress`, called after a progress commit; off by default, INV-8) queues the
+  next N eligible units for that profile.
+- **Source "My files".** `sources/local.py` registers `local` (name «ملفاتي · My files»); imported and downloaded
+  works are readable through the reader, not through source search. No host class, no network.
+- **Backups.** A nightly online SQLite backup (`sqlite3.Connection.backup` in small steps so the HDD is not stalled)
+  to the backup root, sessions removed from the copy, retention daily/weekly from E55; a missed run starts shortly
+  after startup. Backups hold the database only, never content files.
+- **Owner decisions O-16…O-20** ship with the recommended defaults, *decided 2026-12-19, provisional* (§15.2).
+
 ---
+
+#### Import failure reasons (E54 `reason`, E46 `error_reason`)
+
+One token set serves both places. E54 answers 422 `IMPORT_INVALID` with `reason` for what it can see while the body
+streams; the `ImportWorker` stores the reason of everything else on the job, and E46 returns it as
+`FileJob.error_reason` (with `error_code: "IMPORT_INVALID"`; it is kept in `file_jobs.import_json` as `reason`, no
+migration). Unknown tokens must render as a generic sentence.
+
+- Immediate and worker: `type_mismatch` (extension, declared type and magic bytes disagree), `incomplete_upload`,
+  `too_large`.
+- Worker, any format: `missing_upload`, `crashed` (the validator itself crashed), `not_a_local_work` (E54 `work_id`
+  no longer a local work), `commit_failed` (with `error_code: "INTERNAL"`).
+- CBZ: `bad_magic`, `bad_zip`, `bad_page`, `no_images`, `missing_pages`, `unreadable`, `unsafe_name`, `duplicate_name`,
+  `symlink`, `nested_archive`, `encrypted`, `member_too_large`, `missing_member`, `ratio` (compression bomb),
+  `too_many_entries`, `too_many_pages`.
+- EPUB: `invalid_epub`, `encrypted`, `drm`.
+- PDF: `invalid_pdf`, `encrypted`, `too_many_pages`.
+
+A client that disconnects mid-upload is not an error: the job ends `cancelled` with no `error_code`, and the request
+is answered 499 (nobody reads it). E49 retry of an import is 404 by design (the bytes are gone). E22/E20 for the
+`local` source accepts an empty `q` and then lists every local work (title order), for "add to an existing work".
+`FileJob.unit_number`, `unit_volume` and `unit_title` carry the unit's own fields (the screen formats them like the
+work page); `unit_label` stays for compatibility.
+
 
 ## 9. Frontend
 
@@ -1241,7 +1345,12 @@ Carried from v1 REFERENCE §20, numbering kept (INV-n). Each gets a guarding tes
 - **Phase 2:** no new invariants; every new source passes the phase-1 egress/robots/budget suites.
 - **Phase 3:** INV-8 auto-download off by default · INV-11 local content readable without source or network ·
   INV-16 an incomplete download never appears complete · INV-17 crash during commit recovers idempotently ·
-  INV-18 unmounted storage is not deletion.
+  INV-18 unmounted storage is not deletion. Guarding tests: INV-8 `test_auto_download_setting.py` (P3-0, default
+  off), `test_auto_download.py` (P3-2); INV-10 `test_delete_files_keeps_shelf_and_progress` (P3-1); INV-11
+  `test_local_unit_falls_back_when_root_unavailable` and `test_local_*` reader tests (P3-3); INV-16/17/18
+  `test_journal_*`, `test_unmounted_content_root_is_unavailable_not_deleted` (P3-1), `test_local_index.py::
+  test_usable_is_none_when_root_not_ok` (P3-0). Contract tests added by P3-0: `test_migration_0004.py`,
+  `test_http_resume.py`, `test_governor_better_waiting.py`, `test_cbz.py`, `test_phase3_contracts.py`.
 - **Phase 4:** INV-9 following never auto-downloads · INV-22 notifications never change reading state.
 - **Phase 5:** INV-4 source refresh never overwrites user corrections · INV-23 clearing history deletes
   nothing else.
@@ -1324,14 +1433,15 @@ browser receives only sanitized XHTML or validated images.
 - **Volumes** (all disks are HDDs, owner answer O-2; layout rationale in §8.4): `/data` (database,
   snapshots, Gutenberg index, and by default the caches) on one 500 GB disk; recommended: the other 500 GB
   disk mounted as `/cache` with `ONESHELF_CACHE_DIR=/cache`, so cache-file churn does not queue behind the
-  database's fsyncs `[PERF-DISK-007, ARCH-SELFHOST-011]`; the 1 TB disk is the home of `/content` when
-  permanent downloads arrive in phase 3. Mount options: `relatime` (default) or `noatime` `[PERF-DISK-011]`.
+  database's fsyncs `[PERF-DISK-007, ARCH-SELFHOST-011]`; the 1 TB disk is `/content` (permanent downloads, imports, and by default `/content/.oneshelf/backups`; override
+  the backup location with `ONESHELF_BACKUP_DIR`, e.g. a separate `/backup` mount). Mount options: `relatime` (default) or `noatime` `[PERF-DISK-011]`.
 - **Memory**: the RAM tier (`ONESHELF_RAM_CACHE_MIB`, default 2048) lives in the app process; no container
   memory limit by default; if one is set it must be ≥ the RAM cap + 1 GiB `[PERF-MEM-009]`.
 - **Config** (`ONESHELF_*`): `DATA_DIR`, `CACHE_DIR` (default `{DATA_DIR}/cache`), `RAM_CACHE_MIB`
   (default 2048; `0` disables the RAM tier), `BIND`, `PORT`, `TRUSTED_NETWORKS`, `ALLOWED_HOSTS`,
   `FAKE_SOURCES`, `WEB_DIR`, `LOG_LEVEL`, `HTTP_TRUST_ENV` (proxy from environment; default off),
-  `PDF_RENDER_WORKERS` (default 2). `NOORBOOK_TRANSPORT` exists only if O-7 is decided in favour of the
+  `PDF_RENDER_WORKERS` (default 2), `CONTENT_DIR` (default `{DATA_DIR}/content`), `BACKUP_DIR` (default
+  `{CONTENT_DIR}/.oneshelf/backups`). `NOORBOOK_TRANSPORT` exists only if O-7 is decided in favour of the
   ECH-only transport (values `plain` default, `ech`); there is no setting that enables impersonation or a
   browser. There is deliberately **no** PIN setting (§4.4).
 - **Dependencies added for phase 1 sources**: `pypdfium2` (PDF rendering, wheels, no system packages),
@@ -1474,10 +1584,23 @@ V-1 WEBTOON robots, image hosts, episode-API lock flags, age gate (P2-1) · V-2 
 `export.arxiv.org` and `arxiv.org` robots, one API query, one PDF (P2-4) · V-5 Standard Ebooks search paging and
 the EPUB link form (P2-5) · V-6 3asq `/manga/page/{p}/?m_orderby=latest` allowed by robots (P2-6).
 
-### 15.2 Phase-5 owner decisions (provisional, 2026-12-20; `docs/plan/phase-5.md` §2)
+### 15.2 Phase-3 owner decisions (decided 2026-12-19 for the recommended defaults, provisional; the owner may change them)
+
+Details and the reasons: `docs/plan/phase-3.md` §2. O-16…O-20 below are decided 2026-12-19 as the recommended
+defaults, provisional until the owner says otherwise. Contracts for phase 3 (module `files/`, migration `0004`,
+E46–E56, a new §8.7 "Files") are written into this document by the plan's P3-0.
+
+| # | Question | Recommended default |
+|---|---|---|
+| O-16 | Which sources may be downloaded permanently | MangaDex, Gutenberg, 3asq, Safahat (when its book files are enabled), arXiv, Standard Ebooks: yes · Noor Book: no (v1 rights `reader_cache_only`; owner may enable) · WEBTOON, Tapas: never (terms, not a setting) |
+| O-17 | Who may queue downloads | every profile, only for units it can already open; members see/cancel only their own jobs; only the owner deletes files |
+| O-18 | Who may import CBZ/EPUB/PDF files | owner only; imports appear under the source "ملفاتي · My files", hideable per profile (O-8) |
+| O-19 | Nightly backup location, time, retention | `/backup` on the 1 TB disk (default `/content/.oneshelf/backups`), 04:30 server time, 7 daily + 4 weekly, database only, sessions removed from the copy |
+| O-20 | Auto-download while reading; free-space floor | per profile, off by default (INV-8), next 1–3 chapters; downloads pause below 20 GiB free on the content disk |
+
+### 15.4 Phase-5 owner decisions (provisional, 2026-12-20; `docs/plan/phase-5.md` §2)
 
 O-28 corrections are per profile · O-29 reading history on by default, per-profile pause and clear, kept until
 cleared · O-30 one highlight style, no colours · O-31 one plain-text note per work, revision CAS · O-32 smart
 shelves filter the profile's own library only · O-33 adding to a collection does not shelve the work. Schema:
 `0006_organise.sql` (ten per-profile tables, §5.4 rules); never run it on a database before phases 3 and 4 merged.
-

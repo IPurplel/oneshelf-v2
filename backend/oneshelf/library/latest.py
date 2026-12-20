@@ -36,7 +36,7 @@ class LatestService:
         cached = catalog.latest_cache.get(key)
         if cached is not None:
             return cached
-        res = adapter.latest(page)
+        res = catalog.latest_flight.do(f"{source_id}:{page}", lambda: adapter.latest(page))
         items = [i for i in res.items if rating_allowed(i.content_rating, allowed)]
         out = schemas.SearchPage(
             source_id=source_id,

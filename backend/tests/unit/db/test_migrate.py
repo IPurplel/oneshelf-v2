@@ -7,9 +7,10 @@ import pytest
 from oneshelf.db.connection import connect, transaction
 from oneshelf.db.migrate import migrate, schema_version
 from tests import factories
+from tests.unit.db.migration_versions import latest_version
 from tests.unit.db.test_migration_0006 import drop_organise
 
-LATEST = 6  # 0004 (phase 3) and 0005 (phase 4) arrive when those branches merge first
+LATEST = latest_version()  # 0004 (phase 3), 0005 (phase 4) and 0006 (phase 5) merge in any order
 PIN_HASH = "scrypt$15$8$1$salt$hash"
 
 
@@ -169,6 +170,8 @@ def test_0002_turns_legacy_reader_defaults_into_auto_and_keeps_explicit_choices(
     )
     drop_organise(conn)  # phase 5 (0006) first, then
     conn.execute("DROP TABLE track_preferences")  # back to a version-1 database
+    for table in ("household_settings", "file_jobs", "file_ops", "local_files", "storage_roots"):
+        conn.execute(f"DROP TABLE {table}")  # the 0004 tables (file_jobs and local_files reference units)
     conn.execute("DELETE FROM schema_migrations WHERE version >= 2")
     conn.commit()
     conn.close()

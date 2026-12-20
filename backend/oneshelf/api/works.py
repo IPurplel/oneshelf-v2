@@ -6,15 +6,23 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Response
 
 from oneshelf.api import schemas
-from oneshelf.api.deps import get_conn, get_corrections, get_fetcher, require_profile
+from oneshelf.api.deps import get_conn, get_corrections, get_fetcher, get_local_index, require_profile
 from oneshelf.db.connection import LazyConnection
+from oneshelf.files.local_index import LocalIndex
 from oneshelf.library.catalog import CatalogService, get_catalog_service
 from oneshelf.organise import corrections_service
 from oneshelf.organise.corrections import CorrectionStore
 from oneshelf.profiles.models import ProfileRow
 from oneshelf.reader.fetcher import ReaderFetcher
+from oneshelf.reader.local import local_state, track_local_units
 
 router = APIRouter()
+
+
+def _with_local(out: schemas.UnitList, index: LocalIndex) -> schemas.UnitList:
+    for u in out.units:
+        u.local = local_state(index, u.id)
+    return out
 
 
 @router.post("/works/resolve", response_model=schemas.ResolveResponse)
@@ -38,8 +46,11 @@ def work_detail(
     catalog: CatalogService = Depends(get_catalog_service),
     conn: LazyConnection = Depends(get_conn),
     corrections: CorrectionStore = Depends(get_corrections),
+    index: LocalIndex = Depends(get_local_index),
 ) -> schemas.WorkDetail:
     detail = catalog.work_detail(conn, profile.id, work_id)
+    for t in detail.tracks:
+        t.local_units = track_local_units(conn, index, t.id)  # memory only (INV-11)
     return corrections_service.overlay_work_detail(conn, corrections, profile.id, detail)  # E96 overlay
 
 
@@ -61,8 +72,10 @@ def add_track(
     profile: ProfileRow = Depends(require_profile),
     catalog: CatalogService = Depends(get_catalog_service),
     conn: LazyConnection = Depends(get_conn),
+    index: LocalIndex = Depends(get_local_index),
 ) -> schemas.Track:
     track, created = catalog.add_track(conn, profile.id, work_id, body)
+    track.local_units = track_local_units(conn, index, track.id)
     if created:
         response.status_code = 201
     return track
@@ -74,8 +87,9 @@ def units(
     profile: ProfileRow = Depends(require_profile),
     catalog: CatalogService = Depends(get_catalog_service),
     conn: LazyConnection = Depends(get_conn),
+    index: LocalIndex = Depends(get_local_index),
 ) -> schemas.UnitList:
-    return catalog.units(conn, profile.id, track_id)
+    return _with_local(catalog.units(conn, profile.id, track_id), index)
 
 
 @router.post("/tracks/{track_id}/refresh", response_model=schemas.UnitList)
@@ -84,8 +98,9 @@ def refresh(
     profile: ProfileRow = Depends(require_profile),
     catalog: CatalogService = Depends(get_catalog_service),
     conn: LazyConnection = Depends(get_conn),
+    index: LocalIndex = Depends(get_local_index),
 ) -> schemas.UnitList:
-    return catalog.units(conn, profile.id, track_id, force=True)
+    return _with_local(catalog.units(conn, profile.id, track_id, force=True), index)
 
 
 @router.get("/tracks/{track_id}/preferences", response_model=schemas.TrackPreferences)

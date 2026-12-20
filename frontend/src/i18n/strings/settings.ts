@@ -77,6 +77,20 @@ export const en = {
   'settings.access.terms':
     '{source}’s terms restrict automated reading, so “Read in OneShelf” is not offered for it.',
   'settings.access.readonly': 'The owner of the server chooses how these sources open.',
+  'settings.section.import': 'Import files',
+  'settings.sources.downloads': 'Allow downloads',
+  'settings.sources.downloads.never':
+    'Downloads are never available for this source: its terms do not allow keeping copies.',
+  'settings.sources.downloads.error': "Couldn't save the download setting.",
+  'settings.sources.local.name': 'My files',
+  'settings.sources.local.attribution': 'Imported files',
+  'settings.reading.autoDownload': 'Download the next chapters automatically',
+  'settings.reading.autoDownload.hint':
+    'While you read, the next chapters are saved on the server. Sources that do not allow downloads are skipped.',
+  'settings.reading.autoDownload.0': 'Off',
+  'settings.reading.autoDownload.1': '1 chapter',
+  'settings.reading.autoDownload.2': '2 chapters',
+  'settings.reading.autoDownload.3': '3 chapters',
 } as const;
 
 export const ar: { [K in keyof typeof en]: string } = {
@@ -156,4 +170,17 @@ export const ar: { [K in keyof typeof en]: string } = {
   'settings.access.terms':
     'شروط {source} تقيّد القراءة الآلية، لذلك لا يتوفر خيار «القراءة داخل OneShelf» له.',
   'settings.access.readonly': 'صاحب الخادم هو من يحدّد طريقة فتح هذه المصادر.',
+  'settings.section.import': 'استيراد ملفات',
+  'settings.sources.downloads': 'السماح بالتنزيل',
+  'settings.sources.downloads.never': 'التنزيل غير متاح لهذا المصدر: شروطه لا تسمح بحفظ نسخ.',
+  'settings.sources.downloads.error': 'تعذّر حفظ إعداد التنزيل.',
+  'settings.sources.local.name': 'ملفاتي',
+  'settings.sources.local.attribution': 'ملفات مستوردة',
+  'settings.reading.autoDownload': 'تنزيل الفصول التالية تلقائيًا',
+  'settings.reading.autoDownload.hint':
+    'أثناء القراءة تُحفظ الفصول التالية على الخادم. تُتخطى المصادر التي لا تسمح بالتنزيل.',
+  'settings.reading.autoDownload.0': 'متوقف',
+  'settings.reading.autoDownload.1': 'فصل واحد',
+  'settings.reading.autoDownload.2': 'فصلان',
+  'settings.reading.autoDownload.3': '3 فصول',
 };

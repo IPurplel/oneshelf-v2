@@ -358,3 +358,25 @@ def test_no_adapter_sets_user_agent_or_cookie():
     src = (Path(__file__).resolve().parents[3] / "oneshelf" / "sources" / "tapas.py").read_text().lower()
     for bad in ("user-agent", "cookie", "sec-", "impersonate", "httpx", "curl_cffi"):
         assert bad not in src
+
+
+# ---- bounded memory (phase-2 LATER 3) ----------------------------------------------------------
+def test_remembered_sets_are_bounded():
+    from oneshelf.sources import tapas
+
+    a, _ = make("read")
+    for i in range(tapas._MAX_REMEMBERED * 2):
+        a._remember_locked(str(10_000 + i))
+        a._remember_signed(str(10_000 + i), {"/c/x.jpg": "https://x/y"})
+    assert len(a._locked) <= tapas._MAX_REMEMBERED and len(a._signed) <= tapas._MAX_REMEMBERED
+    newest = str(10_000 + tapas._MAX_REMEMBERED * 2 - 1)
+    assert newest in a._locked and newest in a._signed  # the newest are kept, the oldest dropped
+    assert "10000" not in a._locked and "10000" not in a._signed
+
+
+def test_a_locked_episode_stays_unfetchable_while_remembered():
+    a, http = make("read", {**catalog_routes("episodes-locked.json")})
+    a.list_units(KEY, "en")
+    with pytest.raises(SourceError):
+        a.page_descriptor("3478", ticket=Ticket(Priority.VIEW))
+    assert not any("/episode/" in c.url for c in http.calls)

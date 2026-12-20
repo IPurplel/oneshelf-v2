@@ -4,6 +4,7 @@
 import * as annotations from './annotations';
 import * as collections from './collections';
 import * as common from './common';
+import * as downloads from './downloads';
 import * as errors from './errors';
 import * as history from './history';
 import * as home from './home';
@@ -15,6 +16,7 @@ import * as settings from './settings';
 import * as shelf from './shelf';
 import * as shell from './shell';
 import * as smart from './smart';
+import * as storage from './storage';
 import * as work from './work';
 
 export const en = {
@@ -28,6 +30,8 @@ export const en = {
   ...work.en,
   ...settings.en,
   ...reader.en,
+  ...downloads.en,
+  ...storage.en,
   ...collections.en,
   ...organise.en,
   ...annotations.en,
@@ -46,6 +50,8 @@ export const ar: { [K in keyof typeof en]: string } = {
   ...work.ar,
   ...settings.ar,
   ...reader.ar,
+  ...downloads.ar,
+  ...storage.ar,
   ...collections.ar,
   ...organise.ar,
   ...annotations.ar,

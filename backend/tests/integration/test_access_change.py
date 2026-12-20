@@ -172,3 +172,20 @@ def test_mark_source_stale_touches_only_that_sources_tracks(conn: Any) -> None:
         r["id"]: r["catalog_fetched_at"] for r in conn.execute("SELECT id, catalog_fetched_at FROM tracks")
     }
     assert rows[mine.id] is None and rows[other.id] == "2026-01-01T00:00:00.000Z"
+
+
+def test_an_access_change_clears_the_readers_unit_memo(
+    client: TestClient, fake: FakeAdapter, owner: ProfileRow, member: ProfileRow, as_profile: AsProfile
+) -> None:
+    """Phase-2 LATER 6: E19 clears ``fetcher.unit_memo`` itself, not only when the later refresh finishes."""
+    as_profile(client, member)
+    track_id = client.post(
+        "/api/works/resolve", json={"source_id": "fake", "source_key": "fake-manga", "language": "en"}
+    ).json()["track_id"]
+    unit = next(u for u in list_units(client, track_id) if u["availability"] == "available")
+    assert client.get(f"/api/reader/units/{unit['id']}").status_code == 200
+    memo = client.app.state.fetcher.unit_memo  # type: ignore[attr-defined]
+    assert memo._data, "the reader context was memoised"  # noqa: SLF001
+    as_profile(client, owner, pin_verified_at=clock.now_iso())
+    assert client.patch("/api/sources/fake", json={"settings": {"access": "catalog"}}).status_code == 200
+    assert not memo._data  # noqa: SLF001

@@ -17,6 +17,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, field_validator
 
 from oneshelf.api.schemas import (
+    AutoDownloadSettings,
     ContentFilter,
     HiddenSources,
     PinChange,
@@ -239,13 +240,14 @@ def delete_profile(conn: Any, sessions: SessionStore, profile_id: str) -> None:
 
 # ---- settings -------------------------------------------------------------------------------
 class _Stored(BaseModel):
-    """The three per-profile settings a profile may change (content_filter is owner-only)."""
+    """The per-profile settings a profile may change (content_filter is owner-only)."""
 
     model_config = ConfigDict(extra="forbid")
 
     content_languages: list[str] = Field(min_length=1, max_length=10)
     reader_pages: ReaderPagesSettings
     reader_book: ReaderBookSettings
+    auto_download: AutoDownloadSettings
 
     @field_validator("content_languages")
     @classmethod
@@ -255,7 +257,7 @@ class _Stored(BaseModel):
         return list(dict.fromkeys(v))
 
 
-_PATCHABLE = ("content_languages", "reader_pages", "reader_book")
+_PATCHABLE = ("content_languages", "reader_pages", "reader_book", "auto_download")
 
 
 def _stored_defaults(ui_language: str) -> dict[str, Any]:
@@ -263,6 +265,7 @@ def _stored_defaults(ui_language: str) -> dict[str, Any]:
         "content_languages": list(defaults.PROFILE_CONTENT_LANGUAGES_BY_UI[ui_language]),
         "reader_pages": deepcopy(defaults.PROFILE_SETTINGS_DEFAULTS["reader_pages"]),
         "reader_book": deepcopy(defaults.PROFILE_SETTINGS_DEFAULTS["reader_book"]),
+        "auto_download": deepcopy(defaults.PROFILE_SETTINGS_DEFAULTS["auto_download"]),
     }
 
 

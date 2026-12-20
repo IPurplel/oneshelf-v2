@@ -108,3 +108,7 @@ the verdict is overhead after the download <= 1 s per run. Then `--cached` (S-3)
 - **O-13** (owner, after V-3). **O-8** (owner).
 - **V-3** (P2-3 step 0): `downloads.hindawi.org/robots.txt`; cookie-less GET of one `.epub`; search URL form and
   pager; the cover URL pattern.
+
+## 9. Downloads (phase 3)
+
+Allowed (O-16) only when the book files are enabled (`SAFAHAT_BOOK_FILES_ENABLED`, V-3); otherwise there is nothing readable to download. Policy lives in `settings/defaults.py` (`SOURCE_DOWNLOADS_DEFAULT`, `DOWNLOADS_NEVER`), decided 2026-12-19, provisional.

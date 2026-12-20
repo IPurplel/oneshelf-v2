@@ -88,3 +88,41 @@ def test_session_repo_never_selects_the_hash_value() -> None:
     for s in sql_literals((ROOT / "profiles/session_repo.py").read_text()):
         for m in re.finditer(r"pin_hash", s):
             assert s[m.start() :].startswith("pin_hash IS NOT NULL"), s
+
+
+# ---- phase 3 (0004_files): classification of the new tables -------------------------------------------
+SHARED_WITH_REQUESTER = {"file_jobs"}  # household-wide queue; member queries filter requested_by (P-1)
+HOUSEHOLD_TABLES = {"storage_roots", "local_files", "file_ops", "household_settings"}
+
+
+def _tables_with_columns() -> dict[str, str]:
+    out: dict[str, str] = {}
+    for sql in sorted((ROOT / "db" / "migrations").glob("*.sql")):
+        for m in re.finditer(r"CREATE TABLE (\w+)\s*\((.*?)\n\)", sql.read_text(), re.S | re.I):
+            out[m.group(1)] = m.group(2)
+    return out
+
+
+def test_every_table_with_a_profile_id_is_covered_by_the_scoping_scan() -> None:
+    per_profile = {t for t, body in _tables_with_columns().items() if re.search(r"\bprofile_id\b", body)}
+    named = {t for t in per_profile if PER_PROFILE.search(t)}
+    from tests.unit.test_profile_scoping_phase5 import PHASE5_PER_PROFILE  # phase 5's own scan (plan 0.1)
+
+    named |= {t for t in per_profile if PHASE5_PER_PROFILE.fullmatch(t)}
+    assert per_profile - named <= {"sessions"}, (
+        f"add {per_profile - named} to PER_PROFILE"
+    )  # sessions: own repo
+
+
+def test_the_phase3_tables_are_classified_and_none_is_per_profile() -> None:
+    tables = _tables_with_columns()
+    assert set(tables) >= (SHARED_WITH_REQUESTER | HOUSEHOLD_TABLES)
+    for t in SHARED_WITH_REQUESTER | HOUSEHOLD_TABLES:
+        assert not re.search(r"\bprofile_id\b", tables[t]), t
+    assert re.search(r"\brequested_by\b", tables["file_jobs"])
+
+
+def test_member_job_queries_filter_by_requester() -> None:
+    stmts = [s for s in sql_literals((ROOT / "files" / "jobs_repo.py").read_text()) if "file_jobs" in s]
+    member_lists = [s for s in stmts if "requested_by = ?" in s]
+    assert member_lists, "jobs_repo must have a requester-filtered listing"

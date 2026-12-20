@@ -15,6 +15,7 @@ import pytest
 
 from oneshelf.db.connection import connect
 from oneshelf.db.migrate import MIGRATIONS_DIR, migrate
+from tests.unit.db.migration_versions import latest_version
 
 NOW = "2026-01-01T00:00:00.000Z"
 LATER = "2026-01-02T00:00:00.000Z"
@@ -273,7 +274,7 @@ def test_applies_on_a_phase_2_database(tmp_path: Path) -> None:
     drop_organise(c)
     c.commit()
     c.close()
-    assert migrate(db, snaps) == 6
+    assert migrate(db, snaps) == latest_version()
     c = connect(db)
     for table in PHASE5_TABLES:
         assert c.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0  # noqa: S608

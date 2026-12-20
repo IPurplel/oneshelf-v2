@@ -154,3 +154,40 @@ def test_book_download_is_taken_from_the_preparing_progress() -> None:
     polls = [(0.0, 10, 100), (0.2, 100, 100), (0.4, 100, 100)]
     assert bench_open.download_done_at(polls) == pytest.approx(0.2)
     assert bench_open.download_done_at([(0.0, 5, None)]) is None
+
+
+def test_local_verdict_ram_needs_every_run_fast_and_local() -> None:
+    ok = bench_open.local_verdict(
+        [(0.05, "ram"), (0.1, "local")], target_ms=150, tiers=bench_open.LOCAL_TIERS_RAM, p95=False
+    )
+    assert ok.ok
+    v = bench_open.local_verdict(
+        [(0.05, "ram"), (0.2, "ram"), (0.05, "disk")],
+        target_ms=150,
+        tiers=bench_open.LOCAL_TIERS_RAM,
+        p95=False,
+    )
+    assert not v.ok and any("run 2" in r for r in v.reasons) and any("'disk'" in r for r in v.reasons)
+
+
+def test_local_verdict_disk_uses_p95_and_refuses_ram_hits() -> None:
+    runs = [(0.1, "local")] * 19 + [(0.9, "local")]  # one slow run in 20 is the 95th percentile's edge
+    assert bench_open.local_verdict(runs, target_ms=400, tiers=bench_open.LOCAL_TIERS_DISK, p95=True).ok
+    slow = [(0.1, "local")] * 10 + [(0.9, "local")] * 2
+    assert not bench_open.local_verdict(slow, target_ms=400, tiers=bench_open.LOCAL_TIERS_DISK, p95=True).ok
+    ram = bench_open.local_verdict(
+        [(0.01, "ram")], target_ms=400, tiers=bench_open.LOCAL_TIERS_DISK, p95=True
+    )
+    assert not ram.ok  # a cold-RAM run must come from the file, not RAM
+
+
+def test_overlap_verdict_needs_the_side_load_to_run_during_most_opens() -> None:
+    assert bench_open.overlap_verdict([True, True, False], what="the download").ok
+    v = bench_open.overlap_verdict([True, False, False, False], what="the backup")
+    assert not v.ok and "backup" in v.reasons[0]
+    assert not bench_open.overlap_verdict([], what="the download").ok
+
+
+def test_the_phase3_targets_are_the_plan_numbers() -> None:
+    assert (defaults.TARGET_LOCAL_RAM_OPEN_MS, defaults.TARGET_LOCAL_DISK_OPEN_MS) == (150, 400)
+    assert defaults.TARGET_LOCAL_EPUB_FIRST_OPEN_MS == 1000
