@@ -242,11 +242,12 @@ General: one language at a time — the active profile's UI language; never side
 language the source gives, isolated with `<bdi>`. Logical CSS only [DS-PATTERN-015, UX-PERS-002].
 
 **Navigation shell** [UX-NAV-001, UX-NAV-006, UX-NAV-013]
-- Phone/tablet: bottom bar, 4 destinations always labelled (الرئيسية · بحث · رفّي · الإعدادات / Home · Search ·
-  My shelf · Settings), 64 px + `env(safe-area-inset-bottom)`, solid `--color-bg` with a top hairline, active item in
+- Phone/tablet: bottom bar, 5 destinations always labelled (الرئيسية · بحث · رفّي · التحديثات · الإعدادات / Home ·
+  Search · My shelf · Updates · Settings; «التحديثات» since phase 4, O-24, Lucide `Bell` with the `count` Badge at the
+  icon's inline-end top corner), 64 px + `env(safe-area-inset-bottom)`, solid `--color-bg` with a top hairline, active item in
   accent text with a 2 px accent rule above it. No floating action button.
 - Desktop: a 232 px sidebar on the inline-start side: the wordmark (text "OneShelf" in Plex 600 — the Arabic
-  name is an open owner decision, §15), the four destinations, and the profile (avatar + name, opens the menu with
+  name is an open owner decision, §15), the five destinations (the Updates count Badge at the row's inline end), and the profile (avatar + name, opens the menu with
   "Switch profile / تبديل الملف") at the bottom. Content area starts with the screen title (`--text-title-2`,
   start-aligned), no top app bar.
 - Skip link ("تخطَّ إلى المحتوى" / "Skip to content") and landmarks on every screen.
@@ -313,7 +314,30 @@ inside `<bdi dir="ltr">`; the 3×4 keypad (1–9, then empty · 0 · backspace) 
 - Grid of covers, `minmax(104px, 1fr)` on phones (3 columns at 390 px), `minmax(152px, 1fr)` on desktop; cover
   2 px radius + hairline, no shadow; title below in the reading face (2 lines); a 2 px progress line under the
   cover; the bookmark ribbon when in progress. Long-press / right-click / a "⋯" icon button opens the row menu
-  (keyboard reachable) [UX-CM-004].
+  (keyboard reachable) [UX-CM-004]. A followed work with new chapters carries the `new` Badge ("12 جديد" / "12 new")
+  on its cover (phase 4); the same tile on Home shows it too.
+
+**Updates** ("التحديثات" / "Updates", `/updates`, phase 4) — the notification inbox [UX-FB-010]. Single column, max
+880 px, start-aligned; the header row holds the title and a quiet link "المتابَعة" / "Following". Notifications are
+grouped by local day under `--text-title-3` headings ("اليوم" · "أمس" · "17 ديسمبر 2026", Western digits), each a
+hairline-separated row: cover (56 × 80 px), the work title in the reading face, one line of what arrived ("3 فصول
+جديدة" with the first chapter numbers in `<bdi>`, "…" when cut) and the time at inline-end. Unread is bold + a small
+dot + the word "غير مقروء" / "Unread" (never the dot alone, S-14). A tap opens the work and marks that row read; a
+quiet "تعليم الكل كمقروء" / "Mark all read" sits in the header. "المزيد" / "More" loads the next page. Empty state:
+one sentence and one action (no illustration).
+
+**Following** ("المتابَعة" / "Following", `/following`, phase 4) — reached from the Updates header and from Settings,
+not from the nav (O-24). Same column as Updates. One hairline row per followed track: cover, title, "{source} ·
+{language}" in `<bdi>`, and the check state as one quiet line in words ("آخر فحص قبل 3 ساعات", "بانتظار الفحص الأول",
+"القائمة تبدو ناقصة — نتحقق", "تعذّر الفحص"). A '⋯' `Menu` per row: notifications on/off, "افحص الآن" / "Check now",
+"إلغاء المتابعة" / "Unfollow". An unfollowed row stays as an "تراجع" / "Undo" row until the undo window ends; the toast
+offers the same Undo (its button is 44 px on phones).
+
+**Work page, follow panel** (phase 4) — under the header actions, one secondary button per followable track: "متابعة"
+/ "Follow"; when following it reads "تتابعه" / "Following" and opens a `Menu` (notifications on/off; "تنزيل الفصول
+الجديدة" / "Download new chapters" only when the household allows downloads of that source, INV-9; unfollow with
+Undo). Nothing renders for a work that cannot be followed (O-22). New chapters are listed in the main column above
+the chapter list ("3 فصول جديدة" with links that open the reader).
 
 **Reader** — full screen, no shell (§11 for ergonomics).
 - Chrome hidden by default after the first page shows; tap the middle zone, press `m`/Enter, or move the mouse to
