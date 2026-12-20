@@ -102,13 +102,13 @@ describe('PagedView follow-the-finger drag (DESIGN §7.1)', () => {
     expect(slide.style.transform).toBe('translateX(35px)');
   });
 
-  it('does not turn past the end card', () => {
+  it('a touch swipe on the end card asks for the next chapter (DESIGN §11)', () => {
     const { stage, onAction } = setup({ index: 5 });
     fireEvent.pointerDown(stage, { ...touch, clientX: 800, clientY: 300 });
     now += 300;
     fireEvent.pointerMove(stage, { ...touch, clientX: 300, clientY: 300 });
     fireEvent.pointerUp(stage, { ...touch, clientX: 300, clientY: 300 });
-    expect(onAction).not.toHaveBeenCalled();
+    expect(onAction).toHaveBeenCalledWith('next');
   });
 
   it('follows the work direction on commit (RTL: rightward is next)', () => {

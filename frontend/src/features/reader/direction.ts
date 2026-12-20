@@ -67,7 +67,11 @@ export function releaseAction(
 ): 'next' | 'prev' | null {
   const distance = Math.abs(dx);
   const far = distance > width * COMMIT_FRACTION;
-  const fast = distance >= COMMIT_FLICK_MIN && Math.abs(velocity) > COMMIT_VELOCITY;
+  // the flick must move the way the finger travelled overall, or a flick back would turn the page
+  const fast =
+    distance >= COMMIT_FLICK_MIN &&
+    Math.abs(velocity) > COMMIT_VELOCITY &&
+    Math.sign(velocity) === Math.sign(dx);
   return far || fast ? turnForDx(dx, dir) : null;
 }
 

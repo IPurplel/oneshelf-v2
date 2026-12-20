@@ -131,7 +131,12 @@ describe('touch drag (DESIGN §7.1)', () => {
     expect(releaseAction(110, 0.1, 400, 'ltr')).toBe('prev');
   });
   it('releaseAction commits a fast flick (> 0.5 px/ms) even when short', () => {
-    expect(releaseAction(-60, 0.75, 400, 'ltr')).toBe('next');
+    expect(releaseAction(-60, -0.75, 400, 'ltr')).toBe('next');
+    expect(releaseAction(60, 0.75, 400, 'rtl')).toBe('next');
+  });
+  it('releaseAction ignores a fast flick back against the drag (velocity sign must match dx)', () => {
+    expect(releaseAction(-30, 0.9, 400, 'ltr')).toBeNull();
+    expect(releaseAction(30, -0.9, 400, 'rtl')).toBeNull();
   });
   it('releaseAction springs back when short and slow, or a near-motionless flick', () => {
     expect(releaseAction(-60, 0.15, 400, 'ltr')).toBeNull();

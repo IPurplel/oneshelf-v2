@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../test';
 import { WorkTile } from './WorkTile';
@@ -48,13 +48,25 @@ describe('WorkTile', () => {
     expect(cover.className).toContain('os-press');
     const named = () => document.querySelector<HTMLElement>('[style*="os-cover"]');
     expect(named()).toBeNull();
-    let seen = false;
-    const probe = () => {
-      seen = named() !== null;
-    };
-    document.addEventListener('click', probe);
     await userEvent.click(screen.getByRole('link', { name: /Solo Leveling/ }));
-    document.removeEventListener('click', probe);
-    expect(seen).toBe(true);
+    expect(screen.getByText('work reached')).toBeInTheDocument();
+  });
+
+  it('does not name the cover for a modified click (new tab), and clears the name after navigating', async () => {
+    renderWithProviders(
+      <>
+        <WorkTile to="/works/w-1" title="Solo Leveling" coverId={null} />
+        <WorkTile to="/" title="Other" coverId={null} />
+      </>,
+      { routes: [{ path: '/works/:id', element: <p>work reached</p> }] },
+    );
+    const named = () => document.querySelectorAll('[style*="os-cover"]').length;
+    fireEvent.click(screen.getByRole('link', { name: /Solo Leveling/ }), { ctrlKey: true });
+    expect(named()).toBe(0);
+    fireEvent.click(screen.getByRole('link', { name: /Other/ }), { button: 1 });
+    expect(named()).toBe(0);
+    fireEvent.click(screen.getByRole('link', { name: /Other/ }));
+    expect(named()).toBe(1); // a plain click names exactly one cover (the page stays mounted: same-route link)
+    await waitFor(() => expect(named()).toBe(0), { timeout: 1500 });
   });
 });
