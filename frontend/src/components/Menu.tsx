@@ -58,6 +58,8 @@ export function Menu({ label, items, trigger, widthClass = 'w-56' }: MenuProps):
   useEffect(() => {
     if (!open) return;
     entries()[0]?.focus();
+    // inside a scrolling column (the work page's sticky aside) the panel could open past its edge, clipped
+    root.current?.querySelector('[role="menu"]')?.scrollIntoView?.({ block: 'nearest' });
     const onDown = (event: MouseEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };

@@ -55,6 +55,21 @@ describe('Menu', () => {
     expect(screen.getByRole('button', { name: 'after' })).toHaveFocus();
   });
 
+  it('scrolls the whole open panel into view inside a scrolling column (sticky work-page aside)', async () => {
+    const seen: Element[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element, arg?: boolean | ScrollIntoViewOptions) {
+      if (typeof arg === 'object' && arg.block === 'nearest') seen.push(this);
+    };
+    try {
+      mount(base());
+      await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+      expect(seen).toContain(screen.getByRole('menu'));
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
   it('ArrowDown on the trigger opens the menu', async () => {
     const user = userEvent.setup();
     mount(base());
