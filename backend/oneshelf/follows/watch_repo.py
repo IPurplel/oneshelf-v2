@@ -138,3 +138,14 @@ def drop_orphans(conn: Any) -> int:
         " AND f.profile_id IS NOT NULL)"
     )
     return max(cur.rowcount, 0)
+
+
+def candidate_units(conn: Any, track_id: str, baseline_at: str) -> list[str]:
+    """Units first seen after ``baseline_at``, still listed, never released, in reading order."""
+    rows = conn.execute(
+        "SELECT u.id FROM units u WHERE u.track_id = ? AND u.first_seen_at > ? AND u.missing_since IS NULL"
+        " AND NOT EXISTS (SELECT 1 FROM release_units r WHERE r.unit_id = u.id)"
+        " ORDER BY u.source_order, u.id",
+        (track_id, baseline_at),
+    ).fetchall()
+    return [r["id"] for r in rows]
