@@ -51,14 +51,33 @@ describe('ProfileSection (settings layout)', () => {
     expect(radios[after]).toHaveFocus();
   });
 
-  it('saving shows an inline Saved state in a polite live region, then clears it', async () => {
+  it('saving shows the Button success state (check + Saved, live region inside the button), then clears it', async () => {
     mockApi([{ method: 'PATCH', path: '/api/me', body: member }]);
     mount();
-    const live = document.querySelector('[aria-live="polite"]') as HTMLElement;
+    const button = screen.getByRole('button', { name: 'Save changes' });
+    const live = button.querySelector('[aria-live="polite"]') as HTMLElement;
     expect(live).toBeInTheDocument();
     expect(live).toBeEmptyDOMElement();
-    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await userEvent.click(button);
     await vi.waitFor(() => expect(live).toHaveTextContent('Saved'));
+    // no second, hand-rolled live span beside the button
+    expect(document.querySelectorAll('[aria-live="polite"]')).toHaveLength(1);
     await vi.waitFor(() => expect(live).toBeEmptyDOMElement(), { timeout: 3000 });
+  });
+
+  it('the switch-profile row is named for the action, not the screen', async () => {
+    mockApi([]);
+    mount('ar');
+    expect(screen.getByText('تبديل الملف')).toBeInTheDocument();
+    expect(screen.queryByText('قائمة الملفات')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'تبديل الملف' })).toHaveTextContent('تبديل');
+  });
+
+  it('the English switch row says Switch profile with a short Switch button', async () => {
+    mockApi([]);
+    mount();
+    expect(screen.queryByText('Profile picker')).not.toBeInTheDocument();
+    const button = screen.getByRole('button', { name: 'Switch profile' });
+    expect(button).toHaveTextContent(/^Switch$/);
   });
 });

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Chip } from '../../components/Chip';
 import { ErrorState } from '../../components/ErrorState';
 import { Segmented } from '../../components/Segmented';
@@ -18,6 +19,7 @@ export function ReadingSettings({ isOwner }: { isOwner: boolean }) {
   const settings = useMeSettings();
   const profiles = useProfilesList();
   const update = useUpdateSettings();
+  const [hint, setHint] = useState(false);
   const owner = profiles.data?.items.find((p) => p.is_owner);
 
   const names = new Intl.DisplayNames([lang], { type: 'language' });
@@ -36,7 +38,12 @@ export function ReadingSettings({ isOwner }: { isOwner: boolean }) {
 
   const toggle = (tag: string) => {
     const next = chosen.includes(tag) ? chosen.filter((l) => l !== tag) : [...chosen, tag];
-    if (next.length === 0 || next.length > MAX_LANGUAGES) return;
+    if (next.length === 0) {
+      setHint(true);
+      return;
+    }
+    if (next.length > MAX_LANGUAGES) return;
+    setHint(false);
     update.mutate({ content_languages: next });
   };
 
@@ -66,6 +73,9 @@ export function ReadingSettings({ isOwner }: { isOwner: boolean }) {
             <p className="text-small text-text-muted">
               {t('settingsReading.primary', { language: languageName(chosen[0] ?? 'ar') })}
             </p>
+            <p aria-live="polite" className="min-h-5 text-small text-text-muted">
+              {hint ? t('settingsReading.languages.keepOne') : ''}
+            </p>
             {update.isError ? <ErrorState error={update.error} /> : null}
           </fieldset>
         </SettingRow>
@@ -79,6 +89,7 @@ export function ReadingSettings({ isOwner }: { isOwner: boolean }) {
         >
           <Segmented<AutoValue>
             label={t('settings.reading.autoDownload')}
+            className="[&>span:first-child]:sr-only"
             value={String(settings.data.auto_download.next_units) as AutoValue}
             onChange={(value) =>
               update.mutate({ auto_download: { next_units: Number(value) as 0 | 1 | 2 | 3 } })
@@ -91,18 +102,17 @@ export function ReadingSettings({ isOwner }: { isOwner: boolean }) {
         </SettingRow>
       </SettingGroup>
 
-      <SettingGroup title={t('settings.filter.title')}>
+      <SettingGroup
+        title={t('settings.filter.title')}
+        description={
+          isOwner ? t('settings.filter.self') : t('settings.filter.readonly', { owner: owner?.name ?? '' })
+        }
+      >
         <SettingRow
-          label={
-            isOwner ? t('settings.filter.self') : t('settings.filter.readonly', { owner: owner?.name ?? '' })
-          }
-        />
-        <SettingRow
-          label={t('settings.filter.allowed', {
-            ratings: RATINGS.filter((r) => settings.data.content_filter.mangadex.includes(r))
-              .map((r) => t(`settings.rating.${r}`))
-              .join(lang === 'ar' ? '، ' : ', '),
-          })}
+          label={t('settingsReading.filter.label')}
+          description={RATINGS.filter((r) => settings.data.content_filter.mangadex.includes(r))
+            .map((r) => t(`settings.rating.${r}`))
+            .join(lang === 'ar' ? '، ' : ', ')}
         />
       </SettingGroup>
     </div>

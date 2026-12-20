@@ -65,6 +65,8 @@ describe('ChangePinSection', () => {
     await userEvent.type(screen.getByLabelText('أعد كتابة الرمز الجديد'), next);
     await userEvent.click(screen.getByRole('button', { name: 'غيّر الرمز' }));
     expect(await screen.findByText('غُيّر الرمز')).toBeInTheDocument();
+    // the confirmation lives inside the Change button, in the same muted style as every save
+    expect(screen.getByText('غُيّر الرمز').closest('button')).not.toBeNull();
     expect(api.calls[0]?.body).toEqual({ current_pin: current, new_pin: next });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('الرمز الحالي')).not.toBeInTheDocument();

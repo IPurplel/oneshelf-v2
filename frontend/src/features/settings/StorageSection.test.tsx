@@ -36,7 +36,7 @@ describe('StorageSection', () => {
     mockApi(routes(unavailable));
     mount();
     expect(await screen.findByRole('heading', { name: 'Disks' })).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Safety' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Download limits' })).toBeInTheDocument();
     const rows = screen.getAllByRole('listitem');
     expect(rows[0]?.querySelector('.os-fill')).not.toBeNull();
     expect(rows[2]?.querySelector('.os-fill')).toBeNull();
@@ -199,5 +199,45 @@ describe('Settings screen and storage', () => {
     expect(screen.queryByRole('link', { name: /^Storage and backup/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Import files/ })).not.toBeInTheDocument();
     expect(api.calls.some((c) => c.path.startsWith('/api/storage'))).toBe(false);
+  });
+});
+
+describe('StorageSection: ui-refresh review fixes', () => {
+  it('usage bars use the muted fill, never the accent (F2)', async () => {
+    mockApi(routes());
+    mount();
+    const fills = await screen.findAllByRole('listitem');
+    const bar = fills[0]?.querySelector('.os-fill') as HTMLElement;
+    expect(bar.className).toContain('bg-text-muted');
+    expect(bar.className).not.toContain('bg-accent');
+  });
+
+  it('saving the free-space floor confirms inline on the Save button, with no toast (F1)', async () => {
+    mockApi([...routes(), { method: 'PUT', path: '/api/settings/files', handler: ({ body }) => ({ body }) }]);
+    mount();
+    const field = await screen.findByLabelText('Keep free on the saved-files disk (GB)');
+    await userEvent.clear(field);
+    await userEvent.type(field, '50');
+    const button = screen.getByRole('button', { name: 'Save' });
+    await userEvent.click(button);
+    await vi.waitFor(() => expect(button.querySelector('[aria-live="polite"]')).toHaveTextContent('Saved'));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('the pause switch is the shared SwitchControl, named by the row label (D5)', async () => {
+    mockApi(routes());
+    mount();
+    const sw = await screen.findByRole('switch', { name: 'Pause downloads' });
+    expect(sw).toHaveClass('os-press');
+    expect(sw).toHaveClass('min-h-11');
+  });
+
+  it('calls the group Download limits in both languages (F4)', async () => {
+    mockApi(routes());
+    const { unmount } = mount();
+    expect(await screen.findByRole('heading', { name: 'Download limits' })).toBeInTheDocument();
+    unmount();
+    mount('ar');
+    expect(await screen.findByRole('heading', { name: 'حدود التنزيل' })).toBeInTheDocument();
   });
 });

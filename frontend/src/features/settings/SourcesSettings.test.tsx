@@ -260,3 +260,23 @@ describe('Sources: the local source', () => {
     expect(screen.queryByText(/ملفاتي/)).not.toBeInTheDocument();
   });
 });
+
+describe('Sources: ui-refresh review fixes', () => {
+  it('the disclosure button sits in the same header as the name, in a bounded line (F5)', async () => {
+    mockApi(base());
+    mount();
+    const button = await screen.findByRole('button', { name: 'Settings for WEBTOON' });
+    const heading = screen.getByRole('heading', { name: 'WEBTOON' });
+    const header = button.closest('[data-source-header]') as HTMLElement;
+    expect(header).not.toBeNull();
+    expect(header).toContainElement(heading);
+    expect(header.className).toContain('relative');
+    expect(header.firstElementChild?.className).toContain('max-w-');
+  });
+
+  it('writes the Arabic summary verb first with the right plural', async () => {
+    mockApi(base([...sources.slice(0, 1), webtoon]));
+    mount(owner, 'ar');
+    expect(await screen.findByText('يعمل مصدران من 2')).toBeInTheDocument();
+  });
+});

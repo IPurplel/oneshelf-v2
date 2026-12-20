@@ -10,11 +10,11 @@ export const en = {
 } as const;
 
 export const ar: { [K in keyof typeof en]: string } = {
-  'settingsSources.summary.zero': 'لا مصدر يعمل من أصل {total}',
-  'settingsSources.summary.one': 'مصدر واحد من {total} يعمل',
-  'settingsSources.summary.two': 'مصدران من {total} يعملان',
-  'settingsSources.summary.few': '{n} من {total} مصادر تعمل',
-  'settingsSources.summary.many': '{n} من {total} مصدرًا تعمل',
-  'settingsSources.summary.other': '{n} من {total} مصدر تعمل',
+  'settingsSources.summary.zero': 'لا يعمل أي مصدر من {total}',
+  'settingsSources.summary.one': 'يعمل مصدر واحد من {total}',
+  'settingsSources.summary.two': 'يعمل مصدران من {total}',
+  'settingsSources.summary.few': 'تعمل {n} مصادر من {total}',
+  'settingsSources.summary.many': 'تعمل {n} مصدرًا من {total}',
+  'settingsSources.summary.other': 'يعمل {n} مصدر من {total}',
   'settingsSources.toggle': 'إعدادات {source}',
 };

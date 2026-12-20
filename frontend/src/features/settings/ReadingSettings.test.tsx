@@ -120,7 +120,7 @@ describe('ReadingSettings: content settings', () => {
     mockApi(routes());
     mount();
     expect(await screen.findByText(/sets the content settings for this profile/)).toBeInTheDocument();
-    expect(screen.getByText(/Shown from MangaDex/)).toBeInTheDocument();
+    expect(screen.getByText('MangaDex ratings shown')).toBeInTheDocument();
   });
 
   it('tells the owner where the filter is set', async () => {
@@ -134,5 +134,47 @@ describe('ReadingSettings: content settings', () => {
     mount();
     await screen.findAllByRole('radio');
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+});
+
+describe('ReadingSettings: ui-refresh review fixes', () => {
+  it('names the auto-download row once: the Segmented label is visually hidden (F3)', async () => {
+    mockApi(routes());
+    mount();
+    const group = await screen.findByRole('radiogroup', { name: 'Download the next chapters automatically' });
+    expect(group.parentElement?.className).toContain('first-child]:sr-only');
+  });
+
+  it('labels the filter row with the ratings as its description (F3)', async () => {
+    mockApi(routes());
+    mount();
+    expect(await screen.findByText('MangaDex ratings shown')).toBeInTheDocument();
+    expect(screen.queryByText(/^Shown from MangaDex/)).not.toBeInTheDocument();
+  });
+
+  it('tapping the only language keeps it and says so in a polite live region (F7)', async () => {
+    mockApi([
+      { method: 'GET', path: '/api/me/settings', body: settingsBody({ content_languages: ['ar'] }) },
+      { method: 'GET', path: '/api/profiles', body: { items: [owner, member] } },
+      { method: 'GET', path: '/api/sources', body: { items: sources } },
+    ]);
+    mount();
+    const arabic = await screen.findByRole('button', { name: 'Arabic' });
+    const live = document.querySelector('p[aria-live="polite"]') as HTMLElement;
+    expect(live).toBeEmptyDOMElement();
+    await userEvent.click(arabic);
+    expect(live).toHaveTextContent('Keep at least one language');
+  });
+
+  it('says it in Arabic', async () => {
+    mockApi([
+      { method: 'GET', path: '/api/me/settings', body: settingsBody({ content_languages: ['ar'] }) },
+      { method: 'GET', path: '/api/profiles', body: { items: [owner, member] } },
+      { method: 'GET', path: '/api/sources', body: { items: sources } },
+    ]);
+    mount(member, 'ar');
+    const chip = await screen.findByRole('button', { name: 'العربية' });
+    await userEvent.click(chip);
+    expect(document.querySelector('p[aria-live="polite"]')).toHaveTextContent('اختر لغة واحدة على الأقل');
   });
 });

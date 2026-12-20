@@ -29,8 +29,8 @@ interface Props {
   defaultLanguage: UiLanguage;
   /** stacked: the setup / dialog look. settings: SettingGroup rows with the avatar in a sheet (My profile). */
   variant?: 'stacked' | 'settings';
-  /** shown beside the submit button (settings variant: the inline "Saved" state) */
-  submitAdornment?: React.ReactNode;
+  /** the submit button shows its inline success state (check + "Saved") while true */
+  saved?: boolean;
 }
 
 const SWATCH: Record<ProfileColor, string> = {
@@ -112,7 +112,7 @@ export function ProfileForm({
   onCancel,
   defaultLanguage,
   variant = 'stacked',
-  submitAdornment,
+  saved = false,
 }: Props) {
   const { t } = useT();
   const nameId = useId();
@@ -136,10 +136,15 @@ export function ProfileForm({
 
   const buttons = (
     <div className="flex flex-wrap items-center gap-2">
-      <Button type="submit" variant="primary" loading={loading}>
+      <Button
+        type="submit"
+        variant="primary"
+        loading={loading}
+        success={saved}
+        successLabel={t('settings.saved')}
+      >
         {submitLabel}
       </Button>
-      {submitAdornment}
       {onCancel ? (
         <Button variant="quiet" onClick={onCancel}>
           {t('common.cancel')}

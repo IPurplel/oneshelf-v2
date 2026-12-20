@@ -1,4 +1,3 @@
-import { Check } from 'lucide-react';
 import { type FormEvent, useEffect, useId, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { Button } from '../../components/Button';
@@ -41,7 +40,7 @@ function Field({
   );
 }
 
-const SUCCESS_MS = 5000;
+const SUCCESS_MS = 1500;
 
 type PinBody = { current_pin: string; new_pin: string };
 
@@ -165,19 +164,14 @@ export function ChangePinSection() {
   return (
     <>
       <SettingRow label={t('settingsHousehold.pin.row')}>
-        <div className="flex flex-wrap items-center gap-3">
-          <span aria-live="polite" className="flex items-center gap-1 text-small text-success">
-            {done ? (
-              <>
-                <Check aria-hidden="true" size={20} strokeWidth={1.75} />
-                {t('settingsHousehold.pin.changed')}
-              </>
-            ) : null}
-          </span>
-          <Button variant="secondary" onClick={() => setOpen(true)}>
-            {t('settingsHousehold.pin.change')}
-          </Button>
-        </div>
+        <Button
+          variant="secondary"
+          success={done}
+          successLabel={t('settingsHousehold.pin.changed')}
+          onClick={() => setOpen(true)}
+        >
+          {t('settingsHousehold.pin.change')}
+        </Button>
       </SettingRow>
       <Dialog open={open} onClose={close} title={t('settings.pin.title')}>
         {open ? (

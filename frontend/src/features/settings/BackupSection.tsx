@@ -1,15 +1,14 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { FilesSettings, UiLanguage } from '../../api/types';
-import { useToast } from '../../app/toast';
 import { Button } from '../../components/Button';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { LOCALE } from '../../i18n/format';
-import { cx } from '../../lib/cx';
 import { normalizeDigits } from '../../lib/digits';
 import { useBackups, useFilesSettings, useRunBackup, useSaveFilesSettings } from './filesHooks';
 import { SettingGroup, SettingRow } from './SettingRow';
+import { SwitchControl } from './Switch';
 
 const TIME = /^(\d{1,2})[:.٫\s]?(\d{2})$/;
 /** "٤:٣٠", "4:30", "4.30" and "0430" are all 04:30; null when it is not a time of day. */
@@ -21,6 +20,7 @@ export const normalizeTime = (input: string): string | null => {
   if (hh > 23 || mm > 59) return null;
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 };
+const SAVED_MS = 1500;
 const DAILY = [1, 60] as const;
 const WEEKLY = [0, 52] as const;
 const inRange = (value: string, [lo, hi]: readonly [number, number]) => {
@@ -56,7 +56,6 @@ export function BackupSection() {
 
 function BackupSettings({ current }: { current: FilesSettings }) {
   const { t } = useT();
-  const toast = useToast();
   const save = useSaveFilesSettings();
   const id = useId();
   const [time, setTime] = useState<string | null>(null);
@@ -64,6 +63,9 @@ function BackupSettings({ current }: { current: FilesSettings }) {
   const [weekly, setWeekly] = useState<string | null>(null);
   const [timeInvalid, setTimeInvalid] = useState(false);
   const [keepInvalid, setKeepInvalid] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   const submit = () => {
     const nextTime = normalizeTime(time ?? current.backup_time);
@@ -80,7 +82,9 @@ function BackupSettings({ current }: { current: FilesSettings }) {
           setTime(null);
           setDaily(null);
           setWeekly(null);
-          toast.confirm(t('storage.saved'));
+          clearTimeout(timer.current);
+          setSaved(true);
+          timer.current = setTimeout(() => setSaved(false), SAVED_MS);
         },
       },
     );
@@ -123,30 +127,12 @@ function BackupSettings({ current }: { current: FilesSettings }) {
   return (
     <>
       <SettingRow label={t('storage.backup.enabled')} labelId={`${id}-enabled`}>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={current.backup_enabled}
-          aria-labelledby={`${id}-enabled`}
+        <SwitchControl
+          checked={current.backup_enabled}
+          labelledBy={`${id}-enabled`}
           disabled={save.isPending}
-          onClick={() => save.mutate({ ...current, backup_enabled: !current.backup_enabled })}
-          className={cx(
-            'relative inline-flex h-7 w-12 shrink-0 items-center rounded-round border border-border-strong p-0.5',
-            'transition-colors duration-(--dur-fast) ease-standard disabled:cursor-not-allowed disabled:opacity-50',
-            current.backup_enabled ? 'bg-text' : 'bg-surface-sunk',
-          )}
-        >
-          <span
-            aria-hidden="true"
-            className={cx(
-              'size-5 rounded-round transition-transform duration-(--dur-fast) ease-standard',
-              current.backup_enabled ? 'bg-bg' : 'bg-border-strong',
-            )}
-            style={{
-              transform: current.backup_enabled ? 'translateX(calc(var(--dir-sign) * 20px))' : undefined,
-            }}
-          />
-        </button>
+          onChange={(enabled) => save.mutate({ ...current, backup_enabled: enabled })}
+        />
       </SettingRow>
       {field(
         'time',
@@ -176,11 +162,17 @@ function BackupSettings({ current }: { current: FilesSettings }) {
         `${id}-keep-error`,
         null,
       )}
-      <SettingRow label={t('storage.save')}>
-        <Button variant="secondary" loading={save.isPending} onClick={submit}>
+      <div className="py-3">
+        <Button
+          variant="secondary"
+          loading={save.isPending}
+          success={saved}
+          successLabel={t('storage.saved')}
+          onClick={submit}
+        >
           {t('storage.save')}
         </Button>
-      </SettingRow>
+      </div>
       {save.isError ? (
         <div className="py-3">
           <ErrorState error={save.error} />
@@ -206,21 +198,18 @@ function BackupList() {
       {list.last_error_code ? (
         <p className="py-3 text-small text-danger">{t('storage.backup.failed')}</p>
       ) : null}
-      <SettingRow
-        label={t('storage.backup.now')}
-        description={
-          list.next_run_at ? t('storage.backup.next', { time: formatWhen(list.next_run_at) }) : undefined
-        }
-      >
-        <div className="flex flex-wrap items-center gap-3">
-          <p role="status" className="text-small text-text-muted">
-            {running ? t('storage.backup.running') : ''}
-          </p>
-          <Button variant="secondary" loading={running} onClick={() => run.mutate()}>
-            {t('storage.backup.now')}
-          </Button>
-        </div>
-      </SettingRow>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+        <Button variant="secondary" loading={running} onClick={() => run.mutate()}>
+          {t('storage.backup.now')}
+        </Button>
+        <p role="status" className="text-small text-text-muted">
+          {running
+            ? t('storage.backup.running')
+            : list.next_run_at
+              ? t('storage.backup.next', { time: formatWhen(list.next_run_at) })
+              : ''}
+        </p>
+      </div>
       {run.isError ? (
         <div className="py-3">
           <ErrorState error={run.error} />
