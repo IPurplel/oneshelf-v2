@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { Link } from 'react-router';
 import { Cover } from '../../components/Cover';
 import { ProgressLine } from '../../components/ProgressLine';
@@ -41,13 +41,22 @@ export function WorkTile({
   action,
 }: WorkTileProps) {
   const { tn } = useT();
+  const coverRef = useRef<HTMLSpanElement>(null);
+  // The shared cover (DESIGN §6.1): named only while this tile is being opened, so the grid never has two.
+  const nameCover = () => {
+    if (coverRef.current) coverRef.current.style.viewTransitionName = 'os-cover';
+  };
   const tileClass = 'flex min-w-0 flex-col gap-2 text-text no-underline';
   const body = (
     <>
       <span className="flex flex-col">
         <span className="relative block">
-          <span aria-hidden="true" className="block">
-            {coverId ? <Cover coverId={coverId} title={title} size="lg" /> : <TitleCover title={title} />}
+          <span ref={coverRef} aria-hidden="true" className="block">
+            {coverId ? (
+              <Cover coverId={coverId} title={title} size="lg" className="os-lift os-press" />
+            ) : (
+              <TitleCover title={title} />
+            )}
             {ribbon ? <span className="absolute end-2 top-0 h-4 w-1.5 bg-accent" /> : null}
           </span>
           {newUnits ? (
@@ -70,7 +79,7 @@ export function WorkTile({
   return (
     <div className={cx('relative flex min-w-0 flex-col gap-2', className)}>
       {to ? (
-        <Link to={to} className={tileClass}>
+        <Link to={to} viewTransition onClick={nameCover} className={tileClass}>
           {body}
         </Link>
       ) : (
@@ -90,7 +99,7 @@ function TitleCover({ title }: { title: string }) {
     <div
       role="img"
       aria-label={title}
-      className="flex aspect-[2/3] w-full flex-col gap-3 overflow-hidden rounded-cover border border-border-strong bg-surface-sunk p-3 text-start"
+      className="os-lift os-press flex aspect-[2/3] w-full flex-col gap-3 overflow-hidden rounded-cover border border-border-strong bg-surface-sunk p-3 text-start"
     >
       <span aria-hidden="true" className="line-clamp-5 font-read text-lead font-semibold text-text">
         <bdi>{title}</bdi>
