@@ -72,6 +72,40 @@ describe('CollectionScreen', () => {
     );
   });
 
+  it('stops offering Add to shelf once the work is on the shelf', async () => {
+    let added = false;
+    const api = mockApi([
+      {
+        method: 'GET',
+        path: '/api/collections/c-1',
+        handler: () => {
+          const d = collectionDetail();
+          return {
+            body: {
+              ...d,
+              items: d.items.map((i) => (i.work.id === 'w-vg' ? { ...i, on_shelf: added } : i)),
+            },
+          };
+        },
+      },
+      {
+        method: 'PUT',
+        path: '/api/shelf/w-vg',
+        handler: () => {
+          added = true;
+          return { body: {} };
+        },
+      },
+    ]);
+    mount();
+    await screen.findByRole('link', { name: /Vagabond/ });
+    await userEvent.click(screen.getByRole('button', { name: 'Options for Vagabond' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Add to shelf' }));
+    await waitFor(() => expect(api.calls.filter((c) => c.method === 'GET').length).toBe(2));
+    await userEvent.click(await screen.findByRole('button', { name: 'Options for Vagabond' }));
+    expect(screen.queryByRole('menuitem', { name: 'Add to shelf' })).not.toBeInTheDocument();
+  });
+
   it('refetches on EDIT_CONFLICT while reordering', async () => {
     const api = mockApi([
       detail(),

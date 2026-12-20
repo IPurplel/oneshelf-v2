@@ -40,6 +40,14 @@ describe('CollectionsScreen', () => {
     );
   });
 
+  it('says there are no works for an empty collection, in Arabic too', async () => {
+    mockApi([list(), smart]);
+    mount('ar');
+    const rows = await screen.findAllByRole('listitem');
+    expect(within(rows[2] as HTMLElement).getByText('لا أعمال')).toBeInTheDocument();
+    expect(within(rows[2] as HTMLElement).queryByText(/^0 /)).not.toBeInTheDocument();
+  });
+
   it('shows a sentence and an action when there are none', async () => {
     mockApi([list([]), smart]);
     mount();

@@ -125,7 +125,8 @@ export function useSmartMutations() {
   const order = useMutation({
     mutationFn: (ids: string[]) =>
       api.put<SmartShelfList>('/api/smart-shelves/order', { smart_shelf_ids: ids }),
-    onSuccess: done,
+    // also on EDIT_CONFLICT: refetch the list (as collections do)
+    onSettled: done,
   });
   return { create, patch, remove, order };
 }

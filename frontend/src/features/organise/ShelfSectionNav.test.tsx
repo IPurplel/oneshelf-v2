@@ -22,3 +22,15 @@ describe.each(['ar', 'en'] as const)('ShelfSectionNav (%s)', (language) => {
     expect(await axeViolations(container)).toEqual([]);
   });
 });
+
+describe('ShelfSectionNav on a smart shelf', () => {
+  it('marks Collections as current', () => {
+    renderWithProviders(<ShelfSectionNav />, {
+      language: 'en',
+      route: '/shelf/smart/s-1',
+      path: '/shelf/smart/:id',
+    });
+    expect(screen.getByRole('link', { name: 'Collections' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Shelf' })).not.toHaveAttribute('aria-current');
+  });
+});
