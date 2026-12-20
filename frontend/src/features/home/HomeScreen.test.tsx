@@ -135,6 +135,27 @@ describe('HomeScreen', () => {
     expect(within(lead).getAllByText('الأيام')).toHaveLength(1);
   });
 
+  it('a Continue tile spaces its chapter from the percent and drops a chapter that repeats the title', async () => {
+    const book = {
+      ...(continueItems[2] as object),
+      work: { ...(continueItems[2] as { work: object }).work, title: 'الأيام' },
+      unit: { id: 'u-ay-1', track_id: 't-ay', title: 'الأيام', number: null },
+    };
+    mockApi([
+      {
+        method: 'GET',
+        path: '/api/progress/continue',
+        body: { items: [continueItems[1], continueItems[0], book] },
+      },
+      ...routes(),
+    ]);
+    const { container } = mount('en');
+    await screen.findAllByText('ون بيس');
+    const captions = [...container.querySelectorAll('li .text-caption')].map((c) => c.textContent);
+    expect(captions).toContain('Ch. 1089 42%');
+    expect(captions).toContain('18%');
+  });
+
   it('Home meta carries no middle dot (B2)', async () => {
     mockApi(routes());
     const { container } = mount('en');

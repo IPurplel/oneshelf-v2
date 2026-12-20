@@ -100,7 +100,9 @@ export default function HomeScreen() {
                   const to = target(item) ?? `/works/${item.work.id}`;
                   const chapter = item.unit.number
                     ? t('home.continue.chapter', { chapter: item.unit.number })
-                    : (item.unit.title ?? '');
+                    : item.unit.title && item.unit.title !== item.work.title
+                      ? item.unit.title
+                      : '';
                   return (
                     <li
                       key={item.work.id}
@@ -127,7 +129,7 @@ export default function HomeScreen() {
                             <>
                               <bdi>{chapter}</bdi>
                               {item.fraction !== null ? (
-                                <bdi className="ms-2">{formatPercent(item.fraction)}</bdi>
+                                <bdi>{`${chapter ? ' ' : ''}${formatPercent(item.fraction)}`}</bdi>
                               ) : null}
                             </>
                           )

@@ -152,6 +152,17 @@ describe('ReadingSettings: ui-refresh review fixes', () => {
     expect(screen.queryByText(/^Shown from MangaDex/)).not.toBeInTheDocument();
   });
 
+  it('the only chosen language is marked aria-disabled; others stay enabled (F7)', async () => {
+    mockApi([
+      { method: 'GET', path: '/api/me/settings', body: settingsBody({ content_languages: ['ar'] }) },
+      { method: 'GET', path: '/api/profiles', body: { items: [owner, member] } },
+      { method: 'GET', path: '/api/sources', body: { items: sources } },
+    ]);
+    mount();
+    expect(await screen.findByRole('button', { name: 'Arabic' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'English' })).not.toHaveAttribute('aria-disabled');
+  });
+
   it('tapping the only language keeps it and says so in a polite live region (F7)', async () => {
     mockApi([
       { method: 'GET', path: '/api/me/settings', body: settingsBody({ content_languages: ['ar'] }) },

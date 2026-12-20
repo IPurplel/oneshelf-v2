@@ -66,6 +66,7 @@ export function ReadingSettings({ isOwner }: { isOwner: boolean }) {
                   key={tag}
                   label={languageName(tag)}
                   selected={chosen.includes(tag)}
+                  locked={chosen.length === 1 && chosen[0] === tag}
                   onToggle={() => toggle(tag)}
                 />
               ))}
