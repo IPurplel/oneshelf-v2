@@ -9,11 +9,13 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 
 from oneshelf.api import schemas
-from oneshelf.api.deps import get_conn, get_history, get_registry, require_profile
+from oneshelf.api.deps import get_conn, get_corrections, get_history, get_registry, require_profile
 from oneshelf.core.errors import ApiError, problem_response
 from oneshelf.db.connection import LazyConnection
 from oneshelf.history.types import HistorySink, ProgressNote
 from oneshelf.library import shelf_repo
+from oneshelf.organise import corrections_service
+from oneshelf.organise.corrections import CorrectionStore
 from oneshelf.profiles import settings_repo
 from oneshelf.profiles.models import ProfileRow
 from oneshelf.progress import repo as progress_repo
@@ -100,11 +102,13 @@ def continue_list(
     conn: Conn,
     profile: Profile,
     registry: Annotated[SourceRegistry, Depends(get_registry)],
+    corrections: Annotated[CorrectionStore, Depends(get_corrections)],
     limit: Annotated[int, Query(ge=1, le=50)] = defaults.CONTINUE_LIMIT,
 ) -> schemas.ContinueList:
     # 'mangadex' is the only rating scheme in phase 1: every non-NULL works.content_rating belongs to it
     allowed = settings_repo.allowed_ratings(conn, profile.id, "mangadex")
     hidden = settings_repo.get_hidden_sources(conn, profile.id)  # O-8
+    items = service.continue_items(conn, profile.id, limit, allowed=allowed, hidden=hidden)
     return schemas.ContinueList(
-        items=service.continue_items(conn, profile.id, limit, allowed=allowed, hidden=hidden)
+        items=corrections_service.overlay_continue(conn, corrections, profile.id, items)
     )
