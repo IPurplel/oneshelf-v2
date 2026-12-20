@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Cover } from '../../components/Cover';
 import { ProgressLine } from '../../components/ProgressLine';
+import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
 import { NewBadge } from '../follows/NewBadge';
 
@@ -39,6 +40,7 @@ export function WorkTile({
   className,
   action,
 }: WorkTileProps) {
+  const { tn } = useT();
   const tileClass = 'flex min-w-0 flex-col gap-2 text-text no-underline';
   const body = (
     <>
@@ -61,6 +63,7 @@ export function WorkTile({
       <span className="line-clamp-2 font-read text-body font-medium">
         <bdi>{title}</bdi>
       </span>
+      {newUnits ? <span className="sr-only">{tn('follows.badge.new', newUnits)}</span> : null}
       {caption ? <span className="text-caption text-text-muted">{caption}</span> : null}
     </>
   );

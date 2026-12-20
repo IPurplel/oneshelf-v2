@@ -50,8 +50,22 @@ describe('Shell updates destination', () => {
   it('is RTL with an Arabic plural name', async () => {
     mockApi([summary(3)]);
     mount(member, 'ar');
-    expect((await screen.findAllByRole('link', { name: 'التحديثات، 3 غير مقروءة' })).length).toBe(2);
+    expect((await screen.findAllByRole('link', { name: 'التحديثات، 3 تحديثات غير مقروءة' })).length).toBe(2);
     expect(document.documentElement.dir).toBe('rtl');
+  });
+
+  it('the 99+ count is LTR in an Arabic UI', async () => {
+    mockApi([summary(137)]);
+    mount(member, 'ar');
+    const chips = await screen.findAllByText('99+');
+    expect(chips.length).toBe(2);
+    for (const chip of chips) expect(chip).toHaveAttribute('dir', 'ltr');
+  });
+
+  it('the Arabic accessible name says تحديثات', async () => {
+    mockApi([summary(1)]);
+    mount(member, 'ar');
+    expect((await screen.findAllByRole('link', { name: 'التحديثات، تحديث واحد غير مقروء' })).length).toBe(2);
   });
 
   it('opens the event stream once for the profile and closes it on unmount', () => {
