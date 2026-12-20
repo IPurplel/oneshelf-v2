@@ -36,7 +36,12 @@ def test_refresh_never_overwrites_a_correction(
     w = library.work
     u = library.units[0]
     assert c.put(f"/api/shelf/{w.id}").status_code == 201
-    c.put(f"/api/progress/units/{u.id}", json={"state": "reading", "fraction": 0.2, "locator": None})
+    progress = {
+        "base_revision": 0,
+        "locator": {"type": "pages", "page_index": 1, "page_count": 6},
+        "fraction": 0.2,
+    }
+    assert c.put(f"/api/progress/units/{u.id}", json=progress | {"client_id": "t"}).status_code == 200
     _queue_download(conn, u.id, alice.id)
     _correct(c, w.id, title="Corrected")
 
@@ -52,7 +57,7 @@ def test_refresh_never_overwrites_a_correction(
         }
 
     before = titles()
-    assert set(before.values()) <= {"Corrected", "(none)"}, before
+    assert set(before.values()) == {"Corrected"}, before  # the continue row too
     # a source refresh renames the work (as catalog.resolve / refresh does)
     meta = WorkMeta(source_key="k", title="Renamed By Source", content_type="manga")  # type: ignore[call-arg]
     catalog_write.update_work_from_meta(conn, w.id, meta)
@@ -64,6 +69,7 @@ def test_refresh_never_overwrites_a_correction(
     assert after["shelf"] == "Renamed By Source"
     assert after["reader"] == "Renamed By Source"
     assert after["downloads"] == "Renamed By Source"
+    assert after["continue"] == "Renamed By Source"
 
 
 def test_corrected_direction_reaches_the_reader(library: Library, as_alice: Callable[[], TestClient]) -> None:
