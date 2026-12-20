@@ -218,6 +218,26 @@ def test_sweep_purges_expired_unfollows_and_orphan_watches(env: Env) -> None:
     assert other
 
 
+def test_sweep_prunes_old_notifications_of_a_quiet_profile(env: Env) -> None:
+    from oneshelf.notifications import notifications_repo
+
+    work = factories.make_work(env.conn)
+    track = factories.make_track(env.conn, work.id)
+    now = env.clock.now()
+    for key, age_days in (("old", defaults.NOTIFICATIONS_KEEP_DAYS + 5), ("fresh", 1)):
+        notifications_repo.insert(
+            env.conn, env.profile, id=f"n-{key}", dedupe_key=key, work_id=work.id, track_id=track.id,
+            batch_id=None, unit_ids=[], unit_count=1, created_at=clock.to_iso(now - timedelta(days=age_days)),
+        )  # fmt: skip
+    env.scheduler(RecordingChecker()).sweep()
+    left = [r["dedupe_key"] for r in env.conn.execute("SELECT dedupe_key FROM notifications")]
+    assert left == ["fresh"]
+
+
+def test_stop_join_uses_the_default(env: Env) -> None:
+    assert defaults.FOLLOW_SCHEDULER_STOP_JOIN_S == 5.0
+
+
 def test_idle_tick_is_one_select(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
     env.add_track("fake", due=clock.to_iso(env.clock.now() + timedelta(hours=5)))
     statements: list[str] = []

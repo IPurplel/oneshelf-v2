@@ -33,7 +33,6 @@ log = logging.getLogger("oneshelf.follows.checker")
 
 CheckKind = Literal["full", "incremental"]
 
-REFRESH_RETRY_S = 60  # a user's refresh of the same track is running: look again shortly
 _SKIP_CODES = frozenset({"robots_disallowed", "capability", "disabled", "forbidden_host"})
 
 
@@ -48,8 +47,8 @@ class CheckOutcome:
 
 
 class FollowChecker:
-    """Fetch (BACKGROUND ticket) -> apply through ``library.catalog_write`` -> ``detect`` -> ``notify_release`` ->
-    ReleaseSink -> events. ``notify`` and ``detect_fn`` are injectable for tests."""
+    """Fetch (BACKGROUND ticket) -> apply through ``library.catalog_write`` -> ``detect`` -> ``fan_out`` (same
+    transaction) -> ReleaseSink -> events. ``fan_out_fn`` and ``detect_fn`` are injectable for tests."""
 
     def __init__(
         self,
@@ -58,7 +57,7 @@ class FollowChecker:
         *,
         publisher: EventPublisher,
         sink: ReleaseSink,
-        notify: Callable[..., Any] | None = None,
+        fan_out_fn: Callable[..., Any] | None = None,
         detect_fn: Callable[..., Any] | None = None,
         is_refreshing: Callable[[str], bool] = lambda _track_id: False,
         rng: random.Random | None = None,
@@ -67,7 +66,7 @@ class FollowChecker:
         self._registry = registry
         self._publisher = publisher
         self._sink = sink
-        self._notify = notify
+        self._fan_out = fan_out_fn
         self._detect = detect_fn
         self._is_refreshing = is_refreshing
         self._rng = rng or random.Random()  # noqa: S311  (jitter, not security)
@@ -103,7 +102,7 @@ class FollowChecker:
                 watch_repo.set_next_check(
                     conn,
                     track_id,
-                    clock.to_iso(now + timedelta(seconds=REFRESH_RETRY_S)),
+                    clock.to_iso(now + timedelta(seconds=defaults.FOLLOW_REFRESH_RETRY_S)),
                     now=clock.to_iso(now),
                 )
             return CheckOutcome(track_id, "skipped", kind)
@@ -199,6 +198,13 @@ class FollowChecker:
                     full=full and not fetched.stopped_early,
                     now=now_iso,
                 )
+                # fan-out inside the same transaction (DB-TXN-001): a failure rolls the batch back too, so the
+                # next check releases and notifies again, exactly once
+                fan = (
+                    (self._fan_out or _default_fan_out())(conn, dr.batch)
+                    if dr.batch and result == "new"
+                    else None
+                )
         except Exception:
             log.exception("follow check: applying track %s failed", track_id)
             return self._record_error(conn, watch, kind, now, "parse_error", None)
@@ -206,12 +212,16 @@ class FollowChecker:
         batch = dr.batch if result == "new" else None
         new_units = len(batch.unit_ids) if batch is not None else 0
         releases: list[ProfileRelease] = []
-        if batch is not None:
-            notify = self._notify or _default_notify()
+        if fan is not None:
+            releases = list(fan.releases)
             try:
-                releases = list(notify(conn, batch, publisher=self._publisher))
+                from oneshelf.notifications.service import publish_notified
+
+                publish_notified(conn, fan.notified, self._publisher)  # after the commit
             except Exception:
-                log.exception("follow check: notifying batch %s failed", batch.id)
+                log.exception(
+                    "follow check: publishing notifications for batch %s failed", batch.id if batch else "?"
+                )
         self._publish_state(conn, watch, new_release=batch is not None)
         wanted = [r for r in releases if r.download_new]
         if wanted:
@@ -245,10 +255,10 @@ def _default_detect() -> Callable[..., Any]:
     return detect
 
 
-def _default_notify() -> Callable[..., Any]:
-    from oneshelf.notifications.service import notify_release
+def _default_fan_out() -> Callable[..., Any]:
+    from oneshelf.notifications.service import fan_out
 
-    return notify_release
+    return fan_out
 
 
 __all__ = ["CheckKind", "CheckOutcome", "FollowChecker"]
