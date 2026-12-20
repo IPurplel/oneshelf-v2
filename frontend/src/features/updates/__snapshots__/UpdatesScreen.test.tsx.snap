@@ -38,10 +38,10 @@ exports[`UpdatesScreen > Arabic row: RTL plural, Western digits, isolated number
     <span
       class="text-caption font-normal text-text-muted"
     >
-      الفصل
+      الفصول
        
       <bdi>
-        326, 327, 328
+        326، 327، 328
       </bdi>
     </span>
   </span>
