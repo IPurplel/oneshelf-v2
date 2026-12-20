@@ -178,10 +178,22 @@ Pn replaces its body (keeping names and signatures).
 | P5-6 | `oneshelf/organise/{smart_repo,smart}.py`; `api/smart_shelves.py`; `tests/unit/organise/test_smart*.py`; `tests/integration/organise/test_smart_shelves_api.py` |
 | P5-7 | `src/features/collections/**` (incl. the two stubs); `src/i18n/strings/collections.ts`; `docs/design-review/phase-5/collections-*` |
 | P5-8 | `src/features/organise/**` **except** `ShelfSectionNav.tsx` (+ its test); `src/i18n/strings/organise.ts` (keep the `shelfNav.*` keys as they are); `docs/design-review/phase-5/{work,note}-*` |
-| P5-9 | `src/features/annotations/**`; `src/features/reader/{ReaderChrome,EpubReader,PageImage,PagedView,StripView,ReaderRoute,ReaderFrame,reader.css}.tsx/.css` and their tests; `src/i18n/strings/annotations.ts`; `docs/design-review/phase-5/reader-*` |
+| P5-9 | `src/features/annotations/**`; `src/features/reader/{ReaderChrome,EpubReader,PagesReader,PageImage,PagedView,StripView,ReaderRoute,ReaderFrame,reader.css}.tsx/.css` (`PagesReader.tsx` ratified by the lead, review L2) and their tests; `src/i18n/strings/annotations.ts`; `docs/design-review/phase-5/reader-*` |
 | P5-10 | `src/features/smart/**`; `src/i18n/strings/smart.ts`; `docs/design-review/phase-5/smart-*` |
 | P5-11 | `src/features/history/**`; `src/i18n/strings/history.ts`; `docs/design-review/phase-5/history-*` |
-| P5-12 | `tests/integration/organise/test_{guard_404,exit,inv23}.py`; `src/test/mockApi.ts` (phase-5 ambient routes, if any screen needs them); `docs/design-review/phase-5/README.md`; `docs/ARCHITECTURE.md` (§6 rows, §10 status); `docs/DESIGN.md` (fixes found in review); conflict resolution when rebasing on phases 3 and 4 |
+| P5-12 | `tests/integration/organise/test_{guard_404,exit,inv23}.py` and their helper `seed.py`; `tests/unit/db/migration_versions.py` (newest migration on disk, so 0005 needs no test edit); `src/test/mockApi.ts` (phase-5 ambient routes, if any screen needs them); `docs/design-review/phase-5/README.md`; `docs/ARCHITECTURE.md` (§6 rows, §10 status); `docs/DESIGN.md` (fixes found in review); conflict resolution when rebasing on phases 3 and 4 |
+
+
+**Ratified at P5-12 (2026-12-20).** The ownership above held through P5-1…P5-11 and the fix round (F5B-1…3,
+F5F-1…4), with these lead-approved exceptions: P5-9 also edited `PagesReader.tsx` (L2); F5F-3 took
+`ShelfSectionNav.tsx` (+ test) from P5-0 for S15; F5B-1/2/3 changed the P5-0 contract files named in the backend
+review's fix-round table. P5-12, as the integrator of the phase-3 merge, also edited: `api/downloads.py` (E46 titles
+through the viewer's correction, review LATER 11), `tests/unit/test_profile_scoping.py` (the phase-3 table scan
+counts the phase-5 scan), `tests/unit/db/test_migrat{e,ion_0003,ion_0004,ion_0006}.py` (newest migration instead of a
+fixed number) and `tests/integration/organise/test_corrections_overlay.py` (downloads in the refresh test).
+Lead decisions taken in review: tags are «الوسوم»; on phones the work page's Organise section collapses to one
+summary row (L1); a smart-shelf `tags_*`/`collections_any` filter whose ids are all gone matches nothing (backend
+LATER 1); tag rename/delete UI is deferred (L3).
 
 ---
 
@@ -571,15 +583,16 @@ filter choices. **Skills & references:** as P5-7 plus FEAT-ORG-002, LIB-FEATURE-
 **Owns:** see §3. **Skills & references:** verification-before-completion, requesting-code-review ·
 API-REST-003, DB-CONSTR-005.
 
-- [ ] 1. Rebase `phase-5` on `main` once phases 3 and 4 are merged; resolve the §4.8 overlaps; run both suites.
-- [ ] 2. `test_guard_404.py`: table-driven over every E80–E99 route with Bob's session and Alice's ids → 404 and
+- [x] 1. Rebase `phase-5` on `main` once phases 3 and 4 are merged; resolve the §4.8 overlaps; run both suites.
+  (Done for phase 3 as a merge, not a rebase, on 2026-12-20; phase 4 follows the same way.)
+- [x] 2. `test_guard_404.py`: table-driven over every E80–E99 route with Bob's session and Alice's ids → 404 and
   no row changed (compare a dump of the ten tables before/after).
-- [ ] 3. `test_inv23.py`: `test_clearing_history_deletes_nothing_else` — fill every phase-5 table, progress and
+- [x] 3. `test_inv23.py`: `test_clearing_history_deletes_nothing_else` — fill every phase-5 table, progress and
   shelf for Alice and Bob; Alice clears history (all, then by work); only Alice's `reading_history` rows change.
-- [ ] 4. `test_exit.py`: `test_two_profiles_organise_the_same_work_independently` (§0.2 item 1).
-- [ ] 5. Design review (DESIGN §14) of every phase-5 screen: 390×844 and 1440×900, Arabic/light and English/dark,
+- [x] 4. `test_exit.py`: `test_two_profiles_organise_the_same_work_independently` (§0.2 item 1).
+- [x] 5. Design review (DESIGN §14) of every phase-5 screen: 390×844 and 1440×900, Arabic/light and English/dark,
   reader also sepia with an RTL and an LTR work; `docs/design-review/phase-5/README.md` with the S-1…S-18 answers.
-- [ ] 6. Docs: ARCHITECTURE §6 rows final, §10 marks INV-4/INV-23 guarded with test names; ROADMAP status.
+- [x] 6. Docs: ARCHITECTURE §6 rows final, §10 marks INV-4/INV-23 guarded with test names; ROADMAP status.
 
 ---
 

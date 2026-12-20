@@ -156,6 +156,15 @@ filters.
 **Exit:** two profiles organise the same work differently without seeing each other's data; clearing
 history deletes nothing else (INV-23).
 
+**Exit status (P5-12, 2026-12-20):** done on branch `phase-5` (merged with phase 3; phase 4 still to merge).
+Two profiles organise the same work independently (`test_exit.py`); every phase-5 id route answers 404 to another
+profile's ids and changes nothing (`test_guard_404.py`); clearing history deletes nothing else (`test_inv23.py`,
+INV-23); corrections survive a refresh everywhere a work title is shown, including the phase-3 downloads list
+(INV-4). Every screen exists in Arabic and English and passed the DESIGN §14 review
+(`docs/design-review/phase-5/README.md`). Owner decisions O-28…O-33 ship on the provisional defaults (ARCHITECTURE
+§15.4). Deferred: tag rename/delete UI (E86 exists), smart-shelf counts without one evaluation per shelf, the
+remaining LATER items in `docs/reviews/phase-5-*.md`.
+
 ## Phase 6 — Work identity, Discover, comments
 
 **Scope:** manual merge/split of works across sources (never automatic, INV-3) with a review screen;

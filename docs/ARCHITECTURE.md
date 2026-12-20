@@ -637,6 +637,12 @@ highlights (`/api/units/{id}/annotations`, `/api/works/{id}/annotations`, `/api/
 (`/api/works/{id}/correction`, overlaid on E13/E23/E29/E39 — INV-4), smart shelves (`/api/smart-shelves`,
 `/order`, `/{id}`, `/{id}/items`, `/preview`). New error codes `EDIT_CONFLICT`, `NAME_TAKEN`, `LIMIT_REACHED`
 (409). Reading history is recorded in memory from progress writes and flushed in the background (P-7).
+Final at the phase-5 exit (P5-12): every route above that takes an id answers 404 `NOT_FOUND` to another
+profile's id or to a work/unit the profile may not see, and writes nothing (`test_guard_404.py`, table-driven over
+the routers, with a check that every new id route joins the table); an order (`/collections/order`,
+`/smart-shelves/order`) naming another profile's ids is 409 `EDIT_CONFLICT`; a smart query whose tag/collection
+ids are all unknown to the profile matches nothing. Work titles shown in phase-3 lists follow the viewer's
+correction too (E46 `FileJob.work_title`); search listings (E21, E43) stay the source's data.
 
 `GET /api/profiles`, `/api/session`, `/api/setup`, `/api/health`, `/api/ready` are the only routes that work
 without a selected (and, for the owner, PIN-unlocked) profile.
@@ -1353,7 +1359,15 @@ Carried from v1 REFERENCE §20, numbering kept (INV-n). Each gets a guarding tes
   `test_http_resume.py`, `test_governor_better_waiting.py`, `test_cbz.py`, `test_phase3_contracts.py`.
 - **Phase 4:** INV-9 following never auto-downloads · INV-22 notifications never change reading state.
 - **Phase 5:** INV-4 source refresh never overwrites user corrections · INV-23 clearing history deletes
-  nothing else.
+  nothing else. Guarding tests: INV-4 `test_corrections_overlay.py::test_refresh_never_overwrites_a_correction`
+  (work, shelf, reader, continue row and the phase-3 downloads list), `test_download_jobs_show_each_profiles_own_
+  correction`, `test_corrections_contract.py`; INV-23 `test_migration_0006.py::test_clearing_history_touches_no_
+  other_table` (P5-0), `test_history_api.py::test_clearing_history_keeps_progress_and_everything_else` and
+  `test_recorder.py::test_clear_during_flush_leaves_nothing` (P5-4), `test_inv23.py::test_clearing_history_
+  deletes_nothing_else` (P5-12: every phase-5 table, shelf, progress and settings filled for two profiles). P-1
+  for phase 5: `test_guard_404.py::test_every_phase5_endpoint_answers_404_for_another_profiles_ids`,
+  `test_profile_scoping_phase5.py`; the ROADMAP exit: `test_exit.py::test_two_profiles_organise_the_same_work_
+  independently`.
 - **Phase 6–7:** INV-27 search results are grouped works · INV-19 backups hold no tokens/secrets · INV-20
   export never modifies the library · INV-21 "download missing then export" needs explicit consent.
 - Replaced: INV-13 (community adapters run no code) → only first-party adapters in this repo; INV-30 (remote
