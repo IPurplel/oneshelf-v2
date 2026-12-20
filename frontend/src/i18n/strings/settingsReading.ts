@@ -1,8 +1,14 @@
 // ui-refresh, package U-3: new strings for this settings area (Arabic written first, DESIGN §10).
 export const en = {
-  'settingsReading.placeholderKey': '',
+  'settingsReading.group.languages': 'Reading languages',
+  'settingsReading.languages.label': 'Languages you read',
+  'settingsReading.primary': 'Primary language: {language}',
+  'settingsReading.group.downloads': 'Downloads',
 } as const;
 
 export const ar: { [K in keyof typeof en]: string } = {
-  'settingsReading.placeholderKey': '',
+  'settingsReading.group.languages': 'لغات القراءة',
+  'settingsReading.languages.label': 'اللغات التي تقرأ بها',
+  'settingsReading.primary': 'اللغة الأساسية: {language}',
+  'settingsReading.group.downloads': 'التنزيل',
 };
