@@ -349,7 +349,7 @@ ACO_CLASSES: dict[str, dict[str, object]] = {
     "files": {"hosts": ("mc.dlib.nyu.edu",), "rate_per_s": 0.2, "burst": 1, "concurrency": 1},
 }
 
-# ---- phase 2c sources (docs/plan/phase-2c.md). Each block is owned by its package (P2c-1/2/3). Caps. ----
+# ---- phase 2c sources (docs/plan/phase-2c.md). Each block is owned by its package. Caps. ----
 # >>> P2c-1 peppercarrot
 PEPPERCARROT_HOSTS = ("www.peppercarrot.com",)  # pages, listing and images all live on this one host
 # No published rate limit and no robots Crawl-delay (ledger peppercarrot.md); budgets are our own modest choice.
@@ -361,18 +361,6 @@ PEPPERCARROT_CLASSES: dict[str, dict[str, object]] = {
 PEPPERCARROT_LANGS = ("ar", "en")
 # <<< P2c-1 peppercarrot
 # <<< P2c-1 peppercarrot
-# >>> P2c-2 aldiwan
-ALDIWAN_HOSTS = ("www.aldiwan.net",)
-ALDIWAN_CLASSES: dict[str, dict[str, object]] = {
-    "site": {"rate_per_s": 1 / 3, "burst": 1, "concurrency": 1},  # robots Crawl-delay: 3
-}
-# <<< P2c-2 aldiwan
-# >>> P2c-3 rawiya
-RAWIYA_HOSTS = ("rawiyaih.com",)
-RAWIYA_CLASSES: dict[str, dict[str, object]] = {
-    "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 2},
-}
-# <<< P2c-3 rawiya
 
 # Source access levels (WEBTOON, Tapas): link = paste a URL and open on the source; catalog = also list the
 # episodes (each opens on the source); read = also show free episodes' images in OneShelf.
@@ -390,8 +378,6 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "openiti": {},
     "aco": {},
     "peppercarrot": {},
-    "aldiwan": {},
-    "rawiya": {},
     "webtoon": {"access": "link"},
     "tapas": {"access": "link"},
     "fake": {},
@@ -404,8 +390,6 @@ SOURCE_ORDER = (
     "aco",
     "openiti",
     "archive",
-    "rawiya",
-    "aldiwan",
     "peppercarrot",
     "gutenberg",
     "standardebooks",
@@ -466,8 +450,6 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "openiti": True,  # CC BY-NC-SA 4.0, household non-commercial use
     "aco": True,  # public domain
     "peppercarrot": True,  # CC BY 4.0
-    "aldiwan": True,  # classical (public-domain) poetry only
-    "rawiya": False,  # author-posted, rights stay with the authors: read in OneShelf, no permanent copy
     "local": False,
     "fake": True,
 }

@@ -32,3 +32,14 @@ also owned). Nothing else in contracts.
   reading, copying or caching, or the site needs login/JS to read, STOP and report (no code). Otherwise: work =
   novel, unit = chapter (`/read/N` or as found), `fetch_book` builds a one-chapter RTL EPUB from the inline text;
   never follow external links (MediaFire etc.). Downloads default off (rights stay with authors).
+
+## 3. Outcome (2026-12-20)
+- **P2c-1 Pepper&Carrot:** shipped (`ar`, `en`; robots allows `/0_sources/`, covers avoid the disallowed `/cache/`).
+- **P2c-2 Al Diwan:** built on branch `p2c-aldiwan` but **not wired in**. Its Terms of Service §9 forbid intensive
+  crawling, data extraction and copying the database without written permission, and §5/§7 say an old text is not
+  automatically free of rights. On-demand reading inside OneShelf is the owner's decision (or the site's written
+  permission); until then the source is absent.
+- **P2c-3 Rawiya:** not built. Its publishing guidelines (`/guidelines`, updated 2026-10-16) say authors keep all
+  rights and grant the platform permission to show a work "to readers here only" («هنا فقط»), and the footer says all
+  rights reserved; later chapters load client-side. That does not allow showing the chapters in another app, so
+  the owner's condition ("only if its terms allow") is not met. See `docs/source-ledger/rawiya.md`.

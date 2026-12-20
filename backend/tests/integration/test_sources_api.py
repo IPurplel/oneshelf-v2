@@ -67,8 +67,6 @@ def test_rated_only_for_mangadex_and_fake(tmp_path: Path) -> None:
         "openiti": False,
         "aco": False,
         "peppercarrot": False,
-        "aldiwan": False,
-        "rawiya": False,
         "local": False,
         "fake": True,
     }

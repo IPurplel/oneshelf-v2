@@ -305,8 +305,6 @@ _CAPS: dict[str, dict[str, dict[str, object]]] = {
     "openiti": defaults.OPENITI_CLASSES,
     "aco": defaults.ACO_CLASSES,
     "peppercarrot": defaults.PEPPERCARROT_CLASSES,
-    "aldiwan": defaults.ALDIWAN_CLASSES,
-    "rawiya": defaults.RAWIYA_CLASSES,
     "local": {},  # phase 3: imported files, no network, no host classes
 }
 

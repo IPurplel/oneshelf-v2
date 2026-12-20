@@ -49,8 +49,6 @@ def test_phase3_defaults_match_the_plan() -> None:
         "openiti": True,
         "aco": True,
         "peppercarrot": True,
-        "aldiwan": True,
-        "rawiya": False,
         "local": False,
         "fake": True,
     }

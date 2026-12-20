@@ -13,7 +13,6 @@ from oneshelf.config import Config
 from oneshelf.files.local_index import LocalIndex
 from oneshelf.settings import defaults
 from oneshelf.sources.aco import AcoAdapter
-from oneshelf.sources.aldiwan import AldiwanAdapter
 from oneshelf.sources.archive import ArchiveAdapter
 from oneshelf.sources.arxiv import ArxivAdapter
 from oneshelf.sources.base import HostClass, SourceAdapter, SourceRegistry
@@ -26,7 +25,6 @@ from oneshelf.sources.mangadex import MangaDexAdapter
 from oneshelf.sources.noorbook import NoorBookAdapter
 from oneshelf.sources.openiti import OpenItiAdapter
 from oneshelf.sources.peppercarrot import PepperCarrotAdapter
-from oneshelf.sources.rawiya import RawiyaAdapter
 from oneshelf.sources.registry_core import SimpleRegistry
 from oneshelf.sources.safahat import SafahatAdapter
 from oneshelf.sources.standardebooks import StandardEbooksAdapter
@@ -83,8 +81,6 @@ def build_registry(
         ),
         "aco": _bound(AcoAdapter(), "aco", config, defaults.ACO_HOSTS),
         "peppercarrot": _bound(PepperCarrotAdapter(), "peppercarrot", config, defaults.PEPPERCARROT_HOSTS),
-        "aldiwan": _bound(AldiwanAdapter(), "aldiwan", config, defaults.ALDIWAN_HOSTS),
-        "rawiya": _bound(RawiyaAdapter(), "rawiya", config, defaults.RAWIYA_HOSTS),
         "webtoon": _bound(WebtoonAdapter(), "webtoon", config, defaults.WEBTOON_HOSTS),
         "tapas": _bound(TapasAdapter(), "tapas", config, defaults.TAPAS_HOSTS),
         "mangadex": MangaDexAdapter(config),
