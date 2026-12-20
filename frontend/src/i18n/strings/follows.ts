@@ -10,6 +10,12 @@ export const en = {
   'follows.toast.followed': 'You will be told about new chapters',
   'follows.toast.unfollowed': 'No longer following',
   'follows.toast.undo': 'Undo',
+  'follows.panel.title': 'New chapters',
+  'follows.menu.notify': 'Notifications',
+  'follows.menu.download': 'Download new chapters',
+  'follows.menu.unfollow': 'Unfollow',
+  'follows.menu.label': 'Following options',
+  'follows.new.unit': 'New chapter',
 } as const;
 
 export const ar: { [K in keyof typeof en]: string } = {
@@ -23,4 +29,10 @@ export const ar: { [K in keyof typeof en]: string } = {
   'follows.toast.followed': 'سنخبرك بالفصول الجديدة',
   'follows.toast.unfollowed': 'أُلغيت المتابعة',
   'follows.toast.undo': 'تراجع',
+  'follows.panel.title': 'الفصول الجديدة',
+  'follows.menu.notify': 'الإشعارات',
+  'follows.menu.download': 'تنزيل الفصول الجديدة',
+  'follows.menu.unfollow': 'إلغاء المتابعة',
+  'follows.menu.label': 'خيارات المتابعة',
+  'follows.new.unit': 'فصل جديد',
 };
