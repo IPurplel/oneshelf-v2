@@ -114,6 +114,37 @@ describe('Shell', () => {
     }
   });
 
+  it('names both navs os-nav so route changes leave them still', () => {
+    mount(member, 'en');
+    for (const nav of screen.getAllByRole('navigation')) {
+      expect(nav.style.viewTransitionName || nav.getAttribute('style')).toContain('os-nav');
+    }
+  });
+
+  it('has one indicator per nav, placed on the active item (index 2 of 5)', () => {
+    mount(member, 'en');
+    const marks = document.querySelectorAll('[data-nav-indicator]');
+    expect(marks.length).toBe(2);
+    expect((document.querySelector('[data-nav-indicator="side"]') as HTMLElement).style.transform).toBe(
+      'translateY(calc(6rem))',
+    );
+    expect((document.querySelector('[data-nav-indicator="bar"]') as HTMLElement).style.transform).toMatch(
+      /translateX\(calc\(2/,
+    );
+    expect(document.querySelector('nav a [data-nav-indicator]')).toBeNull();
+  });
+
+  it('flips the phone indicator direction in RTL', () => {
+    mount(member, 'ar');
+    const bar = document.querySelector('[data-nav-indicator="bar"]') as HTMLElement;
+    expect(bar.style.transform).toMatch(/calc\(-2/);
+  });
+
+  it('wraps the page in an os-enter wrapper', () => {
+    mount(member, 'en');
+    expect(screen.getByText('shelf page').closest('.os-enter')).not.toBeNull();
+  });
+
   it('is RTL with Arabic labels for an Arabic profile', () => {
     mount(owner, 'ar');
     expect(document.documentElement.dir).toBe('rtl');
