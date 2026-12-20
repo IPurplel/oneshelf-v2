@@ -32,6 +32,8 @@ export const routes: RouteObject[] = [
       { path: 'shelf', lazy: page(() => import('../features/shelf/ShelfScreen')) },
       { path: 'works/:workId', lazy: page(() => import('../features/work/WorkScreen')) },
       { path: 'settings', lazy: page(() => import('../features/settings/SettingsScreen')) },
+      { path: 'updates', lazy: page(() => import('../features/updates/UpdatesScreen')) },
+      { path: 'following', lazy: page(() => import('../features/following/FollowingScreen')) },
     ],
   },
   { path: '/read/:unitId', lazy: guarded(() => import('../features/reader/ReaderRoute')) },

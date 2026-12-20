@@ -1,6 +1,8 @@
 // Merges every area file. Each area exports `en` and an `ar` typed against it.
 import * as common from './common';
 import * as errors from './errors';
+import * as following from './following';
+import * as follows from './follows';
 import * as home from './home';
 import * as profiles from './profiles';
 import * as reader from './reader';
@@ -8,6 +10,7 @@ import * as search from './search';
 import * as settings from './settings';
 import * as shelf from './shelf';
 import * as shell from './shell';
+import * as updates from './updates';
 import * as work from './work';
 
 export const en = {
@@ -18,6 +21,9 @@ export const en = {
   ...home.en,
   ...search.en,
   ...shelf.en,
+  ...follows.en,
+  ...following.en,
+  ...updates.en,
   ...work.en,
   ...settings.en,
   ...reader.en,
@@ -31,6 +37,9 @@ export const ar: { [K in keyof typeof en]: string } = {
   ...home.ar,
   ...search.ar,
   ...shelf.ar,
+  ...follows.ar,
+  ...following.ar,
+  ...updates.ar,
   ...work.ar,
   ...settings.ar,
   ...reader.ar,

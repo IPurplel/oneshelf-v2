@@ -31,4 +31,17 @@ export const keys = {
   reader: (unitId: string) => ['reader', unitId] as const,
   pages: (unitId: string) => ['reader', unitId, 'pages'] as const,
   book: (unitId: string) => ['reader', unitId, 'book'] as const,
+  // phase 4 (docs/plan/phase-4.md §4.5). Invalidate `follows.all` after E62/E63/E64/E69 and on every live event
+  // of type follow/units/notification/resync; `notifications.all` after E66 and on notification/
+  // notifications_read/resync. E66 also changes `follows.summary` (it sits under `follows.all`).
+  follows: {
+    all: ['follows'] as const,
+    list: ['follows', 'list'] as const,
+    summary: ['follows', 'summary'] as const,
+    work: (workId: string) => ['follows', 'work', workId] as const,
+  },
+  notifications: {
+    all: ['notifications'] as const,
+    list: ['notifications', 'list'] as const,
+  },
 };
