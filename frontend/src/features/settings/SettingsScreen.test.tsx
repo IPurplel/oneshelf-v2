@@ -175,10 +175,13 @@ describe('SettingsScreen', () => {
     ) as HTMLElement;
     const rows = await within(section).findAllByRole('listitem');
     expect(rows).toHaveLength(2);
-    for (const row of rows)
-      expect(within(row).getByRole('button', { name: /Content filter/ })).toBeInTheDocument();
-    expect(within(rows[0] as HTMLElement).getByText('Owner')).toBeInTheDocument();
-    expect(within(rows[0] as HTMLElement).queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
+    for (const row of rows) {
+      await userEvent.click(within(row).getByRole('button', { name: /Actions for/ }));
+      expect(screen.getByRole('menuitem', { name: 'Content settings' })).toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Delete profile' }) === null).toBe(row === rows[0]);
+      await userEvent.keyboard('{Escape}');
+    }
+    expect(within(rows[0] as HTMLElement).getByText('Server owner · protected by a PIN')).toBeInTheDocument();
   });
 
   it('delete asks first and says what is deleted', async () => {
@@ -187,7 +190,8 @@ describe('SettingsScreen', () => {
       { method: 'DELETE', path: `/api/profiles/${member.id}`, status: 204 },
     ]);
     mount();
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete Omar' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Omar' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete profile' }));
     const dialog = await screen.findByRole('dialog');
     expect(
       within(dialog).getByText('Their shelf and progress are deleted. Books and downloads stay.'),
@@ -203,7 +207,7 @@ describe('SettingsScreen', () => {
       { method: 'POST', path: '/api/profiles', status: 201, body: { ...member, id: 'p-new', name: 'Lina' } },
     ]);
     mount();
-    await userEvent.click(await screen.findByRole('button', { name: 'Add a profile' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'New profile' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText('Name'), 'Lina');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create profile' }));
@@ -298,7 +302,8 @@ describe('SettingsScreen', () => {
       { method: 'GET', path: `/api/profiles/${member.id}/hidden-sources`, body: { source_ids: [] } },
     ]);
     mount();
-    await userEvent.click(await screen.findByRole('button', { name: 'Sources: Omar' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Omar' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Hidden sources' }));
     const dialog = await screen.findByRole('dialog', { name: 'Sources for Omar' });
     expect(await within(dialog).findAllByRole('checkbox')).toHaveLength(sources.length);
   });
