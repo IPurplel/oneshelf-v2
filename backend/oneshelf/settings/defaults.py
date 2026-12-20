@@ -353,9 +353,11 @@ SMART_SHELVES_MAX = 50
 SMART_SHELF_NAME_MAX_CHARS = 60
 SMART_QUERY_MAX_IDS = 20  # ids per list in a SmartQuery
 SMART_QUERY_TEXT_MAX_CHARS = 100
+SMART_QUERY_MAX_STATES = 3  # literal values of SmartState
+SMART_QUERY_MAX_CONTENT_TYPES = 9  # literal values of ContentType
 SMART_SHELF_ITEMS_MAX = 500  # one evaluation answers at most this many works (truncated = true beyond)
 # reading history (batched in memory, flushed in the background: never a database write per page or per PUT)
-HISTORY_ENABLED_DEFAULT = True  # profile setting `history` = {"enabled": bool}
+HISTORY_ENABLED_DEFAULT = True  # profile setting `history_enabled` (a bare JSON bool)
 HISTORY_FLUSH_INTERVAL_S = 60  # one background transaction per flush (and at shutdown)
 HISTORY_SESSION_GAP_S = 900  # a pause longer than this between two notes starts a new session
 HISTORY_ACTIVE_GAP_CAP_S = 180  # at most this much of the time between two notes counts as reading
