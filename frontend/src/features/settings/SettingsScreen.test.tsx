@@ -4,6 +4,7 @@ import { member, mockApi, owner, problem, renderWithProviders, sessionFor } from
 import { axeViolations } from '../../test/axe';
 import { sources } from '../shelf/testdata';
 import { backupList, filesSettings, storageStatus } from './files.fixtures';
+import { SettingGroup, SettingRow } from './SettingRow';
 import SettingsScreen from './SettingsScreen';
 import { settingsBody, webtoon } from './settings.fixtures';
 
@@ -133,7 +134,7 @@ describe('Settings hub', () => {
     mockApi(ownerRoutes);
     const view = mount();
     await userEvent.click(await screen.findByRole('link', { name: /^Reading/ }));
-    expect(await screen.findByRole('heading', { level: 2, name: 'Reading' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Reading' })).toBeInTheDocument();
     expect(here(view).pathname).toBe('/settings/reading');
     await userEvent.click(screen.getByRole('link', { name: 'Settings' }));
     expect(here(view).pathname).toBe('/settings');
@@ -417,5 +418,62 @@ describe('Settings sections', () => {
     await userEvent.click(toggles[0] as HTMLElement);
     await screen.findAllByRole('switch');
     expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe('Settings layout fixes (review E1-E3)', () => {
+  it('E1: a row keeps its control beside the label at every width; stack drops it under', () => {
+    const { container } = renderWithProviders(
+      <SettingGroup title="G">
+        <SettingRow label="Switch row">
+          <button type="button">on</button>
+        </SettingRow>
+        <SettingRow label="Wide row" stack>
+          <input aria-label="wide" />
+        </SettingRow>
+      </SettingGroup>,
+    );
+    const rows = container.querySelectorAll('[data-setting-row]');
+    expect(rows[0]?.className).toContain('flex-row');
+    expect(rows[0]?.className).not.toContain('flex-col');
+    expect(rows[0]?.className).not.toMatch(/(^|\s)sm:/);
+    expect(rows[1]?.className).toContain('flex-col');
+    expect(container.querySelector('section')?.className).toContain('@container');
+  });
+
+  it('E2: the desktop two-pane block starts at the inline-start edge, not centred', async () => {
+    useDesktop();
+    mockApi(ownerRoutes);
+    const { container } = mount(owner, 'en', '/settings/reading');
+    await screen.findByRole('heading', { name: 'Reading' });
+    const grid = container.querySelector('[class*="grid-cols"]');
+    expect(grid?.className).not.toContain('mx-auto');
+  });
+
+  it('E3: a phone section page has the section title as h1, groups as h2', async () => {
+    mockApi(ownerRoutes);
+    const { container } = mount(owner, 'en', '/settings/reading');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Reading' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Reading languages' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('E3: on desktop the section title is h2 under the h1 Settings and groups are h3', async () => {
+    useDesktop();
+    mockApi(ownerRoutes);
+    mount(owner, 'en', '/settings/reading');
+    expect(await screen.findByRole('heading', { level: 2, name: 'Reading' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 3, name: 'Reading languages' })).toBeInTheDocument();
+  });
+
+  it('summaries use a comma, not a middle dot', async () => {
+    mockApi(ownerRoutes);
+    mount();
+    const link = await screen.findByRole('link', { name: /^My profile/ });
+    await vi.waitFor(() => expect(link.textContent).toMatch(/,/));
+    for (const a of screen.getByRole('navigation', { name: 'Settings sections' }).querySelectorAll('a'))
+      expect(a.textContent).not.toContain('·');
   });
 });

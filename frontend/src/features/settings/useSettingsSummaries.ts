@@ -39,13 +39,13 @@ export function useSettingsSummaries(isOwner: boolean): Summaries {
   };
 
   const out: Summaries = {};
-  if (profile) out.profile = [profile.name, languageName(profile.ui_language)].join(' · ');
+  if (profile) out.profile = [profile.name, languageName(profile.ui_language)].join(t('settingsNav.sep'));
   out.appearance = t(`settings.profile.theme.${theme}`);
   if (settings) {
     const parts = [settings.content_languages.map(languageName).join(t('settingsNav.sep'))];
     const ahead = settings.auto_download.next_units;
     if (ahead > 0) parts.push(tn('settingsNav.summary.ahead', ahead));
-    out.reading = parts.join(' · ');
+    out.reading = parts.join(t('settingsNav.sep'));
   }
   if (isOwner && profiles) out.profiles = tn('settingsNav.summary.profiles', profiles.items.length);
   if (sources) {
