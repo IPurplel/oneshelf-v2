@@ -8,6 +8,7 @@ from oneshelf.config import Config
 from oneshelf.settings import defaults
 from oneshelf.sources.governor import check_caps, ungoverned_probes
 from oneshelf.sources.registry import build_registry
+from oneshelf.sources.registry_core import StubAdapter
 
 NEW = ("aco", "openiti", "archive")
 
@@ -16,6 +17,7 @@ def test_registry_registers_the_three_phase2b_sources(tmp_path: Path) -> None:
     reg = build_registry(Config(data_dir=tmp_path))
     for sid in NEW:
         assert sid in reg.ids()
+        assert not isinstance(reg.get(sid), StubAdapter), sid  # every package shipped a real adapter
         info = reg.info(sid)
         assert info.id == sid
         assert info.kinds == ("book",)

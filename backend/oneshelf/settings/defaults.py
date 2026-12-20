@@ -424,6 +424,9 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "safahat": True,
     "arxiv": True,
     "standardebooks": True,
+    "archive": True,  # open licence or public-domain mark only (ARCHIVE_LICENSE_PATTERNS)
+    "openiti": True,  # CC BY-NC-SA 4.0, household non-commercial use
+    "aco": True,  # public domain
     "local": False,
     "fake": True,
 }

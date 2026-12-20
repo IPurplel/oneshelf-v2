@@ -75,7 +75,9 @@ def build_registry(
         ),
         "arxiv": _bound(ArxivAdapter(), "arxiv", config, defaults.ARXIV_HOSTS),
         "archive": _bound(ArchiveAdapter(), "archive", config, defaults.ARCHIVE_HOSTS),
-        "openiti": _bound(OpenItiAdapter(), "openiti", config, defaults.OPENITI_HOSTS),
+        "openiti": _bound(
+            OpenItiAdapter(data_dir=config.sources_dir), "openiti", config, defaults.OPENITI_HOSTS
+        ),
         "aco": _bound(AcoAdapter(), "aco", config, defaults.ACO_HOSTS),
         "webtoon": _bound(WebtoonAdapter(), "webtoon", config, defaults.WEBTOON_HOSTS),
         "tapas": _bound(TapasAdapter(), "tapas", config, defaults.TAPAS_HOSTS),
