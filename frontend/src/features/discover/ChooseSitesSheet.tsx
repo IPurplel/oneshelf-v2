@@ -23,7 +23,9 @@ export function ChooseSitesSheet({ open, onClose, available, chosenIds }: Props)
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset the draft each time the sheet opens
   useEffect(() => {
     if (!open) return;
-    setDraft(chosenIds ?? available.map((s) => s.id));
+    // only sites the sheet shows: a saved id the owner has since hidden or turned off could never be unticked
+    const shown = available.map((s) => s.id);
+    setDraft((chosenIds ?? shown).filter((id) => shown.includes(id)));
     save.reset();
   }, [open]);
 

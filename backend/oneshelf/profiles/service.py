@@ -282,6 +282,10 @@ def _merged(profile: ProfileRow, stored: dict[str, Any]) -> dict[str, Any]:
 
 def effective_settings(conn: Any, profile: ProfileRow) -> ProfileSettings:
     merged = _merged(profile, repo.get_settings(conn, profile.id))
+    if merged.get("discover_sources"):
+        # a source the owner hid after the profile chose it is left out, so it is neither shown nor re-sent
+        hidden = settings_repo.get_hidden_sources(conn, profile.id)
+        merged["discover_sources"] = [s for s in merged["discover_sources"] if s not in hidden]
     return ProfileSettings(**merged, content_filter=settings_repo.get_content_filter(conn, profile.id))
 
 

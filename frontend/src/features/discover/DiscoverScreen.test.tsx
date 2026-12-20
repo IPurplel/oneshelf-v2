@@ -208,6 +208,26 @@ describe('DiscoverScreen', () => {
     );
   });
 
+  it('saving leaves out a saved site that is no longer offered', async () => {
+    const api = mockApi(
+      routesFor(
+        ['gone', '3asq'],
+        [
+          latest('3asq', 1, page('3asq', 1, ['ون بيس'], null)),
+          { method: 'PATCH', path: '/api/me/settings', body: settings(['3asq']) },
+        ],
+      ),
+    );
+    mount();
+    await screen.findByRole('button', { name: /ون بيس/ });
+    await userEvent.click(screen.getByRole('button', { name: 'Choose sites' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Choose sites' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(api.calls.find((c) => c.method === 'PATCH')?.body).toEqual({ discover_sources: ['3asq'] }),
+    );
+  });
+
   it('“Use all sites” saves null', async () => {
     const api = mockApi(
       routesFor(

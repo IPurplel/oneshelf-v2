@@ -91,3 +91,14 @@ def test_one_profile_does_not_change_another(
     client.patch(URL, json={"discover_sources": []})
     as_profile(client, a)
     assert client.get(URL).json()["discover_sources"] == ["fake"]
+
+
+def test_get_leaves_out_a_source_hidden_after_it_was_chosen(
+    me: TestClient, conn: Any, member: ProfileRow
+) -> None:
+    assert me.patch(URL, json={"discover_sources": ["fake", "tapas"]}).status_code == 200
+    with conn:
+        repo.put_settings(conn, member.id, {"hidden_sources": {"source_ids": ["fake"]}})
+    assert me.get(URL).json()["discover_sources"] == ["tapas"]
+    # and the profile can save again without the hidden id blocking it
+    assert me.patch(URL, json={"discover_sources": ["tapas"]}).status_code == 200
