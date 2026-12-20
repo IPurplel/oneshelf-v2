@@ -2,6 +2,7 @@ import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router';
 import type { Profile } from '../../api/types';
 import { useT } from '../../i18n';
+import { GroupLevelContext } from './SettingRow';
 import { SettingsIndex } from './SettingsIndex';
 import { SECTIONS, type SectionId, type SettingsSection } from './sections';
 import { useSettingsSummaries } from './useSettingsSummaries';
@@ -42,21 +43,27 @@ export function SettingsLayout({ profile, isOwner, visible, sectionId, desktop }
           {t('settingsNav.back')}
         </Link>
       )}
-      <h2 id="settings-section-h" className="text-title-2 font-semibold">
-        {t(open.titleKey)}
-      </h2>
+      {desktop ? (
+        <h2 id="settings-section-h" className="text-title-2 font-semibold">
+          {t(open.titleKey)}
+        </h2>
+      ) : (
+        <h1 id="settings-section-h" className="text-title-2 font-semibold">
+          {t(open.titleKey)}
+        </h1>
+      )}
       {open.render({ profile, isOwner, readonlyNote: t('settings.access.readonly') })}
     </section>
   ) : null;
 
   if (desktop) {
     return (
-      <div className="mx-auto grid w-full max-w-250 grid-cols-[264px_minmax(0,640px)] items-start gap-10 px-5 py-7">
+      <div className="grid w-full max-w-250 grid-cols-[264px_minmax(0,640px)] items-start gap-10 px-5 py-7 lg:px-6">
         <div className="flex flex-col gap-5">
           <h1 className="text-title-2 font-semibold">{t('settingsNav.title')}</h1>
           {index}
         </div>
-        {pane}
+        <GroupLevelContext.Provider value={3}>{pane}</GroupLevelContext.Provider>
       </div>
     );
   }
