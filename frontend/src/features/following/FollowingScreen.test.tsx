@@ -55,6 +55,7 @@ const rows: FollowItem[] = [
     check_state: 'error',
     notify: false,
     download_new: true,
+    download_allowed: true,
   }),
 ];
 
@@ -108,6 +109,16 @@ describe('FollowingScreen', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Turn notifications on' }));
     const put = api.calls.find((c) => c.method === 'PUT');
     expect(put?.body).toEqual({ notify: true, download_new: true });
+  });
+
+  it('drops a download opt-in the household no longer allows (E62 would answer 422)', async () => {
+    const stale = item({ download_new: true, download_allowed: false });
+    const api = mockApi([list([stale]), { method: 'PUT', path: '/api/follows/t-vg', body: stale }]);
+    mount();
+    await screen.findByText('Checked 3 hours ago');
+    await openMenu('Vagabond');
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Turn notifications off' }));
+    expect(api.calls.find((c) => c.method === 'PUT')?.body).toEqual({ notify: false, download_new: false });
   });
 
   it('turning notifications off sends notify false', async () => {

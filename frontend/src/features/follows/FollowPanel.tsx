@@ -90,7 +90,9 @@ function FollowControl({
   const toggle = (patch: { notify?: boolean; download_new?: boolean }) => {
     if (!following) return;
     clearErrors();
-    actions.write.mutate({ notify: following.notify, download_new: following.download_new, ...patch });
+    // a stale opt-in the household no longer allows is dropped: E62 refuses it with 422 (INV-9)
+    const downloadNew = following.download_new && following.download_allowed;
+    actions.write.mutate({ notify: following.notify, download_new: downloadNew, ...patch });
   };
 
   const error = failed ? <ErrorState error={failed} /> : null;

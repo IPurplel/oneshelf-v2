@@ -80,6 +80,22 @@ describe('FollowPanel', () => {
     }
   });
 
+  it('drops a download opt-in the household no longer allows when notifications change', async () => {
+    const stale = item({ download_new: true, download_allowed: false });
+    const put = { method: 'PUT' as const, path: '/api/follows/t1', body: stale };
+    const { calls, restore } = mockApi([sourcesRoute, follows([track({ following: stale })]), put]);
+    try {
+      mount();
+      await userEvent.click(await screen.findByRole('button', { name: /Following/ }));
+      await userEvent.click(screen.getByRole('menuitemcheckbox', { name: /notifications/i }));
+      await waitFor(() =>
+        expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ notify: false, download_new: false }),
+      );
+    } finally {
+      restore();
+    }
+  });
+
   it('shows the download switch when allowed and PUTs the explicit opt-in', async () => {
     const put = { method: 'PUT' as const, path: '/api/follows/t1', body: item() };
     const { calls, restore } = mockApi([

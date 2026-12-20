@@ -173,7 +173,8 @@ function FollowRows({
           onToggleNotify={() =>
             write.mutate({
               trackId: item.track_id,
-              body: { notify: !item.notify, download_new: item.download_new },
+              // a stale opt-in the household no longer allows is dropped: E62 refuses it with 422 (INV-9)
+              body: { notify: !item.notify, download_new: item.download_new && item.download_allowed },
             })
           }
           onCheck={() => check.mutate(item.track_id)}
