@@ -3,12 +3,13 @@ shutdown, so app.py itself changes by two lines (the phase-3 rebase touches the 
 
 State on ``app.state``: ``events`` (EventPublisher: the EventBus once P4-6 exists, else NullPublisher),
 ``release_sink`` (NullReleaseSink until the phase-3 wiring, docs/plan/phase-4.md §6), ``follow_scheduler``
-(FollowScheduler once P4-4 exists, else None). Routers read them through the getters below.
+(the FollowScheduler). Routers read them through the getters below.
 """
 
 from __future__ import annotations
 
 import logging
+import random
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -36,15 +37,15 @@ def start(app: FastAPI, config: Config, registry: SourceRegistry) -> None:
     sink: ReleaseSink = NullReleaseSink()
     app.state.events = publisher
     app.state.release_sink = sink
-    scheduler: FollowScheduler | None
-    try:
-        scheduler = FollowScheduler(
-            config.db_path, registry, publisher=publisher, sink=sink, is_refreshing=_is_refreshing(app)
-        )
-        scheduler.start()
-    except NotImplementedError:  # P4-4 not merged yet
-        log.debug("follow scheduler not implemented yet")
-        scheduler = None
+    scheduler = FollowScheduler(
+        config.db_path,
+        registry,
+        publisher=publisher,
+        sink=sink,
+        is_refreshing=_is_refreshing(app),
+        rng=random.Random(),  # noqa: S311  (check jitter, not security)
+    )
+    scheduler.start()  # the first tick comes after FOLLOW_SCHEDULER_START_DELAY_S
     app.state.follow_scheduler = scheduler
 
 
