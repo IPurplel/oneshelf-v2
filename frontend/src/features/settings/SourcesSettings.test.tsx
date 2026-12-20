@@ -20,10 +20,77 @@ const mount = (profile = owner, language: 'ar' | 'en' = 'en') =>
     session: sessionFor(profile),
   });
 
+/** Controls live behind a per-row disclosure: open the row of `name` first. */
+const open = async (name: string) => {
+  await userEvent.click(await screen.findByRole('button', { name: new RegExp(`^Settings for \\W*${name}`) }));
+};
+
+describe('Sources: summary and disclosure', () => {
+  it('says how many sources work, out of all of them', async () => {
+    mockApi(base([...sources, { ...webtoon, status: 'unavailable' }, tapas]));
+    mount();
+    const total = sources.length + 2;
+    const working = sources.filter((s) => s.status === 'ok').length + 1;
+    expect(await screen.findByText(`${working} of ${total} sources working`)).toBeInTheDocument();
+  });
+
+  it('starts collapsed: no control is rendered until a row is opened', async () => {
+    mockApi(base());
+    mount();
+    const button = await screen.findByRole('button', { name: 'Settings for WEBTOON' });
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    await userEvent.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(document.getElementById(button.getAttribute('aria-controls') as string)).toBeVisible();
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
+  });
+
+  it('keeps one row open at a time and closes with a second press', async () => {
+    mockApi(base());
+    mount();
+    await open('WEBTOON');
+    await open('Tapas');
+    expect(screen.getByRole('button', { name: 'Settings for WEBTOON' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(screen.getAllByRole('radio')).toHaveLength(2); // only Tapas's
+    await userEvent.click(screen.getByRole('button', { name: 'Settings for Tapas' }));
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  });
+
+  it('shows the status in words on the collapsed row', async () => {
+    mockApi(base());
+    mount();
+    const row = (await screen.findByRole('heading', { name: 'MangaDex' })).closest('li') as HTMLElement;
+    expect(within(row).getByText('Working')).toBeInTheDocument();
+  });
+
+  it('opens with the keyboard', async () => {
+    mockApi(base());
+    mount();
+    const button = await screen.findByRole('button', { name: 'Settings for WEBTOON' });
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('a member gets no summary and no disclosure', async () => {
+    mockApi(base());
+    mount(member);
+    await screen.findByText('WEBTOON');
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByText(/sources working/)).not.toBeInTheDocument();
+  });
+});
+
 describe('Sources: access level', () => {
   it('lists sources with the owner’s own hidden ones included (include_hidden=true)', async () => {
     const api = mockApi(base());
     mount();
+    await open('WEBTOON');
     await screen.findByRole('group', { name: 'WEBTOON: how it opens' });
     expect(api.calls.find((c) => c.path === '/api/sources')?.url.searchParams.get('include_hidden')).toBe(
       'true',
@@ -33,6 +100,7 @@ describe('Sources: access level', () => {
   it('offers only the built levels, with one sentence each, and says why reading is not offered', async () => {
     mockApi(base());
     mount();
+    await open('WEBTOON');
     const group = await screen.findByRole('group', { name: 'WEBTOON: how it opens' });
     expect(within(group).getByRole('radio', { name: /Link only/ })).not.toBeChecked();
     expect(within(group).getByRole('radio', { name: /Chapter list/ })).toBeChecked();
@@ -40,7 +108,7 @@ describe('Sources: access level', () => {
     expect(within(group).getAllByRole('radio')).toHaveLength(2);
     expect(within(group).getAllByText(/./, { selector: '[data-level-hint]' })).toHaveLength(2);
     expect(within(group).getByText(/terms restrict automated reading/)).toBeInTheDocument();
-    expect(screen.getAllByRole('group', { name: /how it opens/ })).toHaveLength(2); // WEBTOON and Tapas only
+    expect(screen.getAllByRole('button', { name: /^Settings for / }).length).toBe(list.length); // one row each
   });
 
   it('owner changes WEBTOON access and E19 is called with settings.access', async () => {
@@ -55,6 +123,7 @@ describe('Sources: access level', () => {
       },
     ]);
     mount();
+    await open('WEBTOON');
     const group = await screen.findByRole('group', { name: 'WEBTOON: how it opens' });
     await userEvent.click(within(group).getByRole('radio', { name: /Link only/ }));
     await vi.waitFor(() => expect(api.calls.some((c) => c.method === 'PATCH')).toBe(true));
@@ -70,6 +139,7 @@ describe('Sources: access level', () => {
     ]);
     const view = mount();
     const spy = vi.spyOn(view.queryClient, 'invalidateQueries');
+    await open('WEBTOON');
     const group = await screen.findByRole('group', { name: 'WEBTOON: how it opens' });
     await userEvent.click(within(group).getByRole('radio', { name: /Link only/ }));
     await vi.waitFor(() =>
@@ -82,6 +152,7 @@ describe('Sources: access level', () => {
   it('a stored `read` shows as the chapter list while reading is not built', async () => {
     mockApi(base([...sources, { ...webtoon, settings: { access: 'read' } }, tapas]));
     mount();
+    await open('WEBTOON');
     const group = await screen.findByRole('group', { name: 'WEBTOON: how it opens' });
     expect(within(group).getByRole('radio', { name: /Link only/ })).not.toBeChecked();
     expect(within(group).getByRole('radio', { name: /Chapter list/ })).toBeChecked();
@@ -100,6 +171,11 @@ describe('Sources: access level', () => {
   it.each(['ar', 'en'] as const)('passes axe (%s)', async (language) => {
     mockApi(base());
     const { container } = mount(owner, language);
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: language === 'en' ? /^Settings for \W*WEBTOON/ : /^إعدادات\s*\W*WEBTOON/,
+      }),
+    );
     await screen.findAllByRole('radio');
     expect(await axeViolations(container)).toEqual([]);
   });
@@ -118,6 +194,7 @@ describe('Sources: download policy (O-16)', () => {
     ]);
     mount();
     const row = (await screen.findByRole('heading', { name: 'MangaDex' })).closest('li') as HTMLElement;
+    await open('MangaDex');
     const toggle = await within(row).findByRole('switch', { name: 'MangaDex: Allow downloads' });
     expect(toggle).toBeChecked();
     await userEvent.click(toggle);
@@ -134,6 +211,7 @@ describe('Sources: download policy (O-16)', () => {
     ]);
     mount();
     const row = (await screen.findByText('نور بوك')).closest('li') as HTMLElement;
+    await open('نور بوك');
     const toggle = await within(row).findByRole('switch', { name: 'نور بوك: Allow downloads' });
     expect(toggle).not.toBeChecked();
     await userEvent.click(toggle);
@@ -147,6 +225,7 @@ describe('Sources: download policy (O-16)', () => {
     mockApi(base(withPolicy));
     mount();
     const row = (await screen.findByRole('heading', { name: 'WEBTOON' })).closest('li') as HTMLElement;
+    await open('WEBTOON');
     expect(within(row).queryByRole('switch', { name: /Allow downloads/ })).not.toBeInTheDocument();
     expect(within(row).getByText(/Downloads are never available for this source/)).toBeInTheDocument();
   });
