@@ -1,8 +1,21 @@
 import { ChevronLeft, ChevronRight, List, Settings } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { keys } from '../../api/keys';
-import type { BookManifest, Locator, ProfileSettings, Progress, ReaderContext } from '../../api/types';
+import type {
+  BookManifest,
+  EpubTextAnchor,
+  Locator,
+  ProfileSettings,
+  Progress,
+  ReaderContext,
+} from '../../api/types';
 import { Sheet } from '../../components/Sheet';
+import { AnnotationsSheet } from '../annotations/AnnotationsSheet';
+import { anchorFromRange, applyHighlights } from '../annotations/anchors';
+import { useAnnotationMutations, useUnitAnnotations } from '../annotations/annotationsApi';
+import { EPUB_BOOKMARK_TOLERANCE } from '../annotations/constants';
+import { AnnotationsButton, BookmarkToggle } from '../annotations/ReaderButtons';
+import { NoteSheet, SelectionBar } from '../annotations/SelectionBar';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
 import { ChromeIconButton, ChromeIconLink } from './ChromeControls';
@@ -41,7 +54,7 @@ function restoredLocator(progress: Progress | null | undefined) {
   return locator;
 }
 
-export function EpubReader({ ctx }: { ctx: ReaderContext }) {
+export function EpubReader({ ctx, at = null }: { ctx: ReaderContext; at?: Locator | null }) {
   const unitId = ctx.unit.id;
   const backTo = `/works/${ctx.work.id}`;
   const settings = useReaderSettings();
@@ -58,6 +71,7 @@ export function EpubReader({ ctx }: { ctx: ReaderContext }) {
   return (
     <EpubViewer
       ctx={ctx}
+      at={at}
       manifest={book.data}
       stored={settings.settings?.reader_book}
       patch={settings.patch}
@@ -68,13 +82,14 @@ export function EpubReader({ ctx }: { ctx: ReaderContext }) {
 
 interface ViewerProps {
   ctx: ReaderContext;
+  at: Locator | null;
   manifest: BookManifest;
   stored: Book | undefined;
   patch: ReturnType<typeof useReaderSettings>['patch'];
   sync: ReturnType<typeof useProgressSync>;
 }
 
-function EpubViewer({ ctx, manifest, stored, patch, sync }: ViewerProps) {
+function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
   const { t, formatNumber } = useT();
   const count = manifest.spine.length;
   const backTo = `/works/${ctx.work.id}`;
@@ -83,33 +98,46 @@ function EpubViewer({ ctx, manifest, stored, patch, sync }: ViewerProps) {
 
   const [local, setLocal] = useState<Partial<Book>>({});
   const book: Book = { ...DEFAULT_BOOK, ...stored, ...local };
+  // `?at=` opens at a bookmark; it wins over the saved position.
+  const atLocator = at?.type === 'epub' ? at : null;
   const [spine, setSpine] = useState(() =>
-    clampIndex(restoredLocator(sync.initial)?.spine_index ?? 0, count),
+    clampIndex(atLocator?.spine_index ?? restoredLocator(sync.initial)?.spine_index ?? 0, count),
   );
+  const [progression, setProgression] = useState(
+    () => Math.round((atLocator?.progression ?? restoredLocator(sync.initial)?.progression ?? 0) * 100) / 100,
+  );
+  const [annOpen, setAnnOpen] = useState(false);
+  const [noteFor, setNoteFor] = useState<EpubTextAnchor | null>(null);
+  const [selected, setSelected] = useState<{ anchor: EpubTextAnchor; top: number } | null>(null);
+  const [docVersion, setDocVersion] = useState(0);
+  const [unplaced, setUnplaced] = useState<ReadonlySet<string>>(new Set());
+  const [notice, setNotice] = useState('');
+  const pendingHighlight = useRef<string | null>(null);
   const [tocOpen, setTocOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [firstShown, setFirstShown] = useState(false);
-  const chrome = useChrome(tocOpen || settingsOpen);
+  const chrome = useChrome(tocOpen || settingsOpen || annOpen || noteFor !== null);
 
   const frame = useRef<HTMLIFrameElement>(null);
   const wrapper = useRef<HTMLDivElement>(null);
   const docRef = useRef<Document | null>(null);
-  const restored = useRef(sync.initial !== undefined);
+  const restored = useRef(sync.initial !== undefined || atLocator !== null);
   const userMoved = useRef(false);
   const quiet = useRef(true);
   const spineRef = useRef(spine);
   spineRef.current = spine;
   const target = useRef<{ progression: number; fragment: string | null }>({
-    progression: restoredLocator(sync.initial)?.progression ?? 0,
+    progression: atLocator?.progression ?? restoredLocator(sync.initial)?.progression ?? 0,
     fragment: null,
   });
   const { save } = sync;
 
   const writeProgress = useCallback(
-    (spineIndex: number, progression: number) => {
-      const last = spineIndex >= count - 1 && progression >= 0.98;
-      const locator: Locator = { type: 'epub', spine_index: spineIndex, progression, spine_count: count };
-      save(locator, last ? 1 : fractionOf(spineIndex, progression, count), last ? 'read' : 'partial');
+    (spineIndex: number, at_: number) => {
+      const last = spineIndex >= count - 1 && at_ >= 0.98;
+      const locator: Locator = { type: 'epub', spine_index: spineIndex, progression: at_, spine_count: count };
+      setProgression(Math.round(at_ * 100) / 100);
+      save(locator, last ? 1 : fractionOf(spineIndex, at_, count), last ? 'read' : 'partial');
     },
     [count, save],
   );
@@ -167,6 +195,127 @@ function EpubViewer({ ctx, manifest, stored, patch, sync }: ViewerProps) {
     [count, writeProgress],
   );
 
+  const scrollToMark = useCallback((id: string): boolean => {
+    const doc = docRef.current;
+    const mark = doc?.querySelector(`mark[data-os-highlight="${id}"]`);
+    const el = doc?.scrollingElement;
+    if (!doc || !mark || !el) return false;
+    mark.scrollIntoView({ block: 'center' });
+    target.current = {
+      progression: progressionOf(el.scrollTop, el.scrollHeight, doc.documentElement.clientHeight),
+      fragment: null,
+    };
+    return true;
+  }, []);
+
+  const goToLocator = useCallback(
+    (locator: Extract<Locator, { type: 'epub' }>, highlightId?: string) => {
+      const next = clampIndex(locator.spine_index, count);
+      userMoved.current = true;
+      target.current = { progression: locator.progression, fragment: null };
+      if (next === spineRef.current) {
+        const doc = docRef.current;
+        const el = doc?.scrollingElement;
+        if (highlightId && scrollToMark(highlightId)) return;
+        if (doc && el)
+          el.scrollTop = scrollTopFor(locator.progression, el.scrollHeight, doc.documentElement.clientHeight);
+        return;
+      }
+      pendingHighlight.current = highlightId ?? null;
+      setSpine(next);
+      writeProgress(next, locator.progression);
+    },
+    [count, writeProgress, scrollToMark],
+  );
+
+  // Bookmarks and highlights load only after the first page is on screen (P-6).
+  const annotations = useUnitAnnotations(ctx.unit.id, firstShown);
+  const mutations = useAnnotationMutations();
+  const bookmarks = annotations.data?.bookmarks ?? [];
+  const highlights = annotations.data?.highlights ?? [];
+  const here = bookmarks.find(
+    (b) =>
+      b.locator.type === 'epub' &&
+      b.locator.spine_index === spine &&
+      Math.abs(b.locator.progression - progression) <= EPUB_BOOKMARK_TOLERANCE,
+  );
+  const bookmarkBusy = mutations.createBookmark.isPending || mutations.deleteBookmark.isPending;
+  const toggleBookmark = () => {
+    if (bookmarkBusy) return;
+    if (here) {
+      mutations.deleteBookmark.mutate(here, {
+        onSuccess: () => setNotice(t('annotations.announce.bookmarkRemoved')),
+      });
+      return;
+    }
+    mutations.createBookmark.mutate(
+      {
+        unitId: ctx.unit.id,
+        locator: { type: 'epub', spine_index: spine, progression, spine_count: count },
+      },
+      { onSuccess: () => setNotice(t('annotations.announce.bookmarkAdded')) },
+    );
+  };
+
+  const sanitizerVersion = manifest.sanitizer_version;
+  const spineHighlights = useMemo(
+    () =>
+      highlights.flatMap((h) =>
+        h.anchor.type === 'epub_text' && h.anchor.spine_index === spine
+          ? [{ id: h.id, anchor: h.anchor }]
+          : [],
+      ),
+    [highlights, spine],
+  );
+
+  // Draw this section's highlights as <mark>s (re-anchoring by quote when offsets no longer match).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: docVersion marks a freshly loaded frame; the theme colours are read from the wrapper
+  useEffect(() => {
+    const doc = docRef.current;
+    const host = wrapper.current;
+    if (!doc || !host || !firstShown) return;
+    const own = getComputedStyle(host);
+    let style = doc.getElementById('os-highlights');
+    if (!style) {
+      style = doc.createElement('style');
+      style.id = 'os-highlights';
+      (doc.head ?? doc.documentElement).appendChild(style);
+    }
+    style.textContent = `mark[data-os-highlight]{background:${own.getPropertyValue('--color-reading-highlight').trim()};color:inherit;text-decoration:underline;text-decoration-color:${own.getPropertyValue('--color-reading-muted').trim()};text-decoration-thickness:1px;text-underline-offset:3px}`;
+    const placed = applyHighlights(doc, spineHighlights, sanitizerVersion);
+    setUnplaced(new Set([...placed].filter(([, v]) => v === 'unplaced').map(([id]) => id)));
+    if (pendingHighlight.current && scrollToMark(pendingHighlight.current)) pendingHighlight.current = null;
+  }, [spineHighlights, docVersion, firstShown, sanitizerVersion, book.theme, scrollToMark]);
+
+  const checkSelection = useCallback(() => {
+    const doc = docRef.current;
+    const selection = doc?.getSelection();
+    if (!doc || !selection || selection.rangeCount === 0 || selection.isCollapsed) {
+      setSelected(null);
+      return;
+    }
+    const range = selection.getRangeAt(0);
+    const anchor = anchorFromRange(doc, range, spineRef.current, count, sanitizerVersion);
+    if (!anchor) {
+      setSelected(null);
+      return;
+    }
+    const rect = range.getBoundingClientRect?.();
+    const frameTop = frame.current?.getBoundingClientRect().top ?? 0;
+    const above = frameTop + (rect?.top ?? 0) - 56;
+    const top = above < 60 ? frameTop + (rect?.bottom ?? 0) + 12 : above;
+    setSelected({ anchor, top: Math.max(60, top) });
+  }, [count, sanitizerVersion]);
+
+  const addHighlight = (anchor: EpubTextAnchor, note: string | null) => {
+    mutations.createHighlight.mutate(
+      { unitId: ctx.unit.id, anchor, note },
+      { onSuccess: () => setNotice(t('annotations.announce.highlightAdded')) },
+    );
+    docRef.current?.getSelection()?.removeAllRanges();
+    setSelected(null);
+  };
+
   const step = useCallback(
     (direction: 'next' | 'prev') => goToSpine(spineRef.current + (direction === 'next' ? 1 : -1)),
     [goToSpine],
@@ -202,6 +351,11 @@ function EpubViewer({ ctx, manifest, stored, patch, sync }: ViewerProps) {
     if (manifest.language) doc.documentElement.lang = manifest.language;
     applyStyle();
     setFirstShown(true);
+    setSelected(null);
+    setDocVersion((v) => v + 1);
+    doc.addEventListener('selectionchange', checkSelection);
+    doc.addEventListener('mouseup', checkSelection);
+    doc.addEventListener('keyup', checkSelection);
 
     for (const el of Array.from(doc.querySelectorAll<HTMLElement>('[data-href]'))) {
       const copy = doc.createElement('button');
@@ -245,6 +399,7 @@ function EpubViewer({ ctx, manifest, stored, patch, sync }: ViewerProps) {
           frameId = 0;
           const el = scroller();
           userMoved.current = true;
+          checkSelection();
           writeProgress(
             spineRef.current,
             progressionOf(el.scrollTop, el.scrollHeight, doc.documentElement.clientHeight),
@@ -327,6 +482,8 @@ function EpubViewer({ ctx, manifest, stored, patch, sync }: ViewerProps) {
         <p className="min-w-0 flex-1 truncate text-body">
           <bdi className="font-read">{ctx.work.title}</bdi>
         </p>
+        <BookmarkToggle set={here !== undefined} busy={bookmarkBusy} onToggle={toggleBookmark} />
+        <AnnotationsButton onClick={() => setAnnOpen(true)} />
         <ChromeIconButton
           label={t('reader.settings.open')}
           icon={Settings}
@@ -355,6 +512,35 @@ function EpubViewer({ ctx, manifest, stored, patch, sync }: ViewerProps) {
         </div>
       </BottomBar>
 
+      {selected ? (
+        <SelectionBar
+          top={selected.top}
+          onHighlight={() => addHighlight(selected.anchor, null)}
+          onHighlightWithNote={() => setNoteFor(selected.anchor)}
+        />
+      ) : null}
+      <div role="status" aria-live="polite" className="sr-only">
+        {notice}
+      </div>
+      <NoteSheet
+        open={noteFor !== null}
+        onClose={() => setNoteFor(null)}
+        onSave={(note) => {
+          if (noteFor) addHighlight(noteFor, note);
+          setNoteFor(null);
+        }}
+      />
+      <AnnotationsSheet
+        open={annOpen}
+        onClose={() => setAnnOpen(false)}
+        bookmarks={bookmarks}
+        highlights={highlights}
+        mutations={mutations}
+        unplaced={unplaced}
+        onJump={({ locator, highlightId }) => {
+          if (locator.type === 'epub') goToLocator(locator, highlightId);
+        }}
+      />
       <Sheet open={tocOpen} onClose={() => setTocOpen(false)} title={t('reader.epub.toc')}>
         {manifest.toc.length === 0 ? (
           <p className="text-body text-text-muted">{t('reader.epub.tocEmpty')}</p>
