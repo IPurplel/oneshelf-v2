@@ -100,7 +100,6 @@ export function Menu({ label, items, trigger, widthClass = 'w-56' }: MenuProps):
     <div ref={root} className="relative">
       {trigger(triggerProps)}
       {open ? (
-        // biome-ignore lint/a11y/useSemanticElements: ARIA menu pattern, keys handled on the container
         <div
           role="menu"
           aria-label={label}
@@ -113,6 +112,7 @@ export function Menu({ label, items, trigger, widthClass = 'w-56' }: MenuProps):
           {items.map((item) => {
             const checkbox = item.checked !== undefined;
             return (
+              // biome-ignore lint/a11y/useAriaPropsSupportedByRole: role is menuitemcheckbox whenever aria-checked is set
               <button
                 key={item.key}
                 type="button"
