@@ -17,11 +17,12 @@ import pytest
 from oneshelf.core import clock
 from oneshelf.db.connection import connect
 from oneshelf.db.migrate import migrate
-from oneshelf.follows import follows_repo, scheduler as scheduler_mod, watch_repo
+from oneshelf.events.types import NullPublisher
+from oneshelf.follows import follows_repo, watch_repo
+from oneshelf.follows import scheduler as scheduler_mod
 from oneshelf.follows.checker import CheckOutcome
 from oneshelf.follows.scheduler import FollowScheduler
 from oneshelf.follows.types import NullReleaseSink
-from oneshelf.events.types import NullPublisher
 from oneshelf.settings import defaults
 from oneshelf.sources.registry_core import SimpleRegistry
 from tests import factories
@@ -101,7 +102,7 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Env]:
     migrate(path, tmp_path / "snaps")
     conn = connect(path)
     fc = FakeClock(START).install(monkeypatch)
-    registry = SimpleRegistry([_adapter("fake"), _adapter("fake2"), _adapter("fake3")])
+    registry = SimpleRegistry([_adapter("fake")])  # the stub checker never reads it
     p = factories.make_profile(conn, name="A")
     yield Env(path, conn, fc, registry, p.id)
     conn.close()
@@ -149,8 +150,8 @@ def test_full_when_baseline_missing_trust_suspicious_or_full_check_is_old(env: E
         env.conn.execute("UPDATE track_watch SET last_full_at = ? WHERE track_id = ?", (last_full, t))
     env.conn.execute(
         "INSERT INTO catalog_trust(track_id, state, reason, lost_hash, lost_count, known_count, suspicious_since,"
-        " last_suspicious_at) VALUES (?, 'suspicious', 'collapse', 'h', 5, 100, ?, ?)",
-        (suspicious, now, now),
+        " last_suspicious_at, updated_at) VALUES (?, 'suspicious', 'collapse', 'h', 5, 100, ?, ?, ?)",
+        (suspicious, now, now, now),
     )
     ck = RecordingChecker()
     ck.source_of = dict.fromkeys((no_base, suspicious, stale, fresh), "fake")
@@ -229,7 +230,11 @@ def test_idle_tick_is_one_select(env: Env, monkeypatch: pytest.MonkeyPatch) -> N
 
     monkeypatch.setattr(scheduler_mod, "connect", traced)
     assert env.scheduler(RecordingChecker()).run_due() == 0  # F-6
-    sql = [s for s in statements if s.lstrip().upper().startswith(("SELECT", "INSERT", "UPDATE", "DELETE", "BEGIN"))]
+    sql = [
+        s
+        for s in statements
+        if s.lstrip().upper().startswith(("SELECT", "INSERT", "UPDATE", "DELETE", "BEGIN"))
+    ]
     assert len(sql) == 1 and sql[0].lstrip().upper().startswith("SELECT")
 
 

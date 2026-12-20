@@ -101,7 +101,10 @@ class FollowChecker:
         if self._is_refreshing(track_id):
             with transaction(conn):
                 watch_repo.set_next_check(
-                    conn, track_id, clock.to_iso(now + timedelta(seconds=REFRESH_RETRY_S)), now=clock.to_iso(now)
+                    conn,
+                    track_id,
+                    clock.to_iso(now + timedelta(seconds=REFRESH_RETRY_S)),
+                    now=clock.to_iso(now),
                 )
             return CheckOutcome(track_id, "skipped", kind)
 
@@ -121,7 +124,7 @@ class FollowChecker:
                 track.source_key,
                 track.language,
                 ticket=Ticket(Priority.BACKGROUND),
-                progress=progress,  # type: ignore[arg-type]
+                progress=progress,
             )
         except SourceError as e:
             if e.code in _SKIP_CODES:
@@ -154,7 +157,9 @@ class FollowChecker:
         self, conn: Any, watch: WatchRow, kind: CheckKind, now: Any, code: str, retry_after: float | None
     ) -> CheckOutcome:
         failures = watch.failures + 1
-        next_at = self._normal_next(now) if code == "not_found" else self._backoff_next(now, failures, retry_after)
+        next_at = (
+            self._normal_next(now) if code == "not_found" else self._backoff_next(now, failures, retry_after)
+        )
         with transaction(conn):
             watch_repo.record_check(
                 conn,

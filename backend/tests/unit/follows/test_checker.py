@@ -291,7 +291,9 @@ def test_disabled_source_is_skipped_without_a_request(env: Env) -> None:
     assert env.adapter.calls == []
 
 
-def test_non_followable_source_is_skipped_without_a_request(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_non_followable_source_is_skipped_without_a_request(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(defaults, "FOLLOW_EXCLUDED_SOURCES", ("fake",))
     out = env.checker().check(env.track_id, full=True)
     assert out.result == "skipped"
@@ -310,7 +312,13 @@ def test_sink_gets_only_download_new_releases(env: Env) -> None:
 
 def test_sink_not_called_when_nobody_opted_in(env: Env) -> None:
     follows_repo.upsert(
-        env.conn, env.profiles[0], env.track_id, env.work_id, notify=True, download_new=False, now=clock.now_iso()
+        env.conn,
+        env.profiles[0],
+        env.track_id,
+        env.work_id,
+        notify=True,
+        download_new=False,
+        now=clock.now_iso(),
     )
     env.checker().check(env.track_id, full=True)
     env.adapter.grow(KEY, 2)
