@@ -57,6 +57,15 @@ const mount = (profile = owner, language: 'ar' | 'en' = 'en', route = '/settings
     session: sessionFor(profile),
     routes: [{ path: '/profiles', element: <p>picker reached</p> }],
   });
+/** Controls live behind a per-source disclosure ("Settings for <source>"): open the row first. */
+const openSource = async (name: string) => {
+  await userEvent.click(await screen.findByRole('button', { name: new RegExp(`^Settings for \\W*${name}`) }));
+};
+/** A profile's actions live in its '⋯' menu. */
+const chooseAction = async (profileName: string, item: string) => {
+  await userEvent.click(await screen.findByRole('button', { name: `Actions for ${profileName}` }));
+  await userEvent.click(screen.getByRole('menuitem', { name: item }));
+};
 const here = (view: ReturnType<typeof mount>) => view.router.state.location;
 
 describe('Settings hub', () => {
@@ -99,6 +108,14 @@ describe('Settings hub', () => {
       expect(screen.queryByRole('link', { name: new RegExp(`^${name}`) })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Downloads' })).toHaveAttribute('href', '/downloads');
     expect(screen.getByRole('link', { name: 'Following' })).toHaveAttribute('href', '/following');
+  });
+
+  it('a member sees none of the owner-only section links', async () => {
+    mockApi(common(['safe']));
+    mount(member);
+    const nav = await screen.findByRole('navigation', { name: 'Settings sections' });
+    for (const href of ['/settings/profiles', '/settings/security', '/settings/storage', '/settings/import'])
+      expect(nav.querySelector(`a[href="${href}"]`)).toBeNull();
   });
 
   it('shows a member Sources, read-only, when a source offers a choice', async () => {
@@ -219,6 +236,17 @@ describe('Settings sections', () => {
     );
   });
 
+  it('profile fields have visible labels above them (S-15)', async () => {
+    mockApi(common(['safe']));
+    mount(member, 'en', '/settings/profile');
+    const input = await screen.findByLabelText('Name');
+    const label = screen.getAllByText('Name').find((el) => el.tagName === 'LABEL') as HTMLElement;
+    expect(label).toBeVisible();
+    expect(label.getAttribute('for')).toBe(input.id);
+    expect(input).not.toHaveAttribute('placeholder', 'Name');
+    expect(label.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('shows a taken name inline', async () => {
     mockApi([
       ...common(['safe']),
@@ -260,7 +288,9 @@ describe('Settings sections', () => {
       },
     ]);
     mount(member, 'en', '/settings/reading');
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'French' }));
+    const french = await screen.findByRole('button', { name: 'French' });
+    expect(french).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(french);
     await vi.waitFor(() => expect(a.calls.some((c) => c.method === 'PATCH')).toBe(true));
     expect(a.calls.find((c) => c.method === 'PATCH')?.body).toEqual({
       content_languages: ['ar', 'en', 'fr'],
@@ -273,10 +303,14 @@ describe('Settings sections', () => {
     const main = await screen.findByRole('region', { name: 'Profiles' });
     const rows = await within(main).findAllByRole('listitem');
     expect(rows).toHaveLength(2);
-    for (const row of rows)
-      expect(within(row).getByRole('button', { name: /Content filter/ })).toBeInTheDocument();
-    expect(within(rows[0] as HTMLElement).getByText('Owner')).toBeInTheDocument();
-    expect(within(rows[0] as HTMLElement).queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
+    for (const row of rows) {
+      await userEvent.click(within(row).getByRole('button', { name: /Actions for/ }));
+      expect(screen.getByRole('menuitem', { name: 'Content settings' })).toBeInTheDocument();
+      if (row === rows[0])
+        expect(screen.queryByRole('menuitem', { name: 'Delete profile' })).not.toBeInTheDocument();
+      await userEvent.keyboard('{Escape}');
+    }
+    expect(within(rows[0] as HTMLElement).getByText('Server owner · protected by a PIN')).toBeInTheDocument();
   });
 
   it('delete asks first and says what is deleted', async () => {
@@ -285,7 +319,7 @@ describe('Settings sections', () => {
       { method: 'DELETE', path: `/api/profiles/${member.id}`, status: 204 },
     ]);
     mount(owner, 'en', '/settings/profiles');
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete Omar' }));
+    await chooseAction('Omar', 'Delete profile');
     const dialog = await screen.findByRole('dialog');
     expect(
       within(dialog).getByText('Their shelf and progress are deleted. Books and downloads stay.'),
@@ -301,7 +335,7 @@ describe('Settings sections', () => {
       { method: 'POST', path: '/api/profiles', status: 201, body: { ...member, id: 'p-new', name: 'Lina' } },
     ]);
     mount(owner, 'en', '/settings/profiles');
-    await userEvent.click(await screen.findByRole('button', { name: 'Add a profile' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'New profile' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText('Name'), 'Lina');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create profile' }));
@@ -319,10 +353,8 @@ describe('Settings sections', () => {
       },
     ]);
     mount(owner, 'en', '/settings/sources');
-    const row = (await screen.findByRole('heading', { name: 'Project Gutenberg' })).closest(
-      'li',
-    ) as HTMLElement;
-    await userEvent.click(within(row).getByRole('switch', { name: 'Project Gutenberg: Enabled' }));
+    await openSource('Project Gutenberg');
+    await userEvent.click(await screen.findByRole('switch', { name: 'Project Gutenberg: Enabled' }));
     await vi.waitFor(() => expect(a.calls.some((c) => c.method === 'PATCH')).toBe(true));
     expect(a.calls.find((c) => c.method === 'PATCH')?.body).toEqual({ enabled: false });
   });
@@ -353,13 +385,15 @@ describe('Settings sections', () => {
     mount(owner, 'en', '/settings/sources');
     expect(await screen.findByText('Not reachable from this server')).toBeInTheDocument();
     expect(screen.getByText('The site blocks automated access')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('switch', { name: 'Data saver: smaller page images' }));
+    await openSource('MangaDex');
+    await userEvent.click(await screen.findByRole('switch', { name: 'Data saver: smaller page images' }));
     await vi.waitFor(() =>
       expect(a.calls.find((c) => c.path === '/api/sources/mangadex')?.body).toEqual({
         settings: { data_saver: true },
       }),
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Rebuild the catalogue' }));
+    await openSource('Project Gutenberg');
+    await userEvent.click(await screen.findByRole('button', { name: 'Rebuild the catalogue' }));
     await vi.waitFor(() => expect(a.calls.some((c) => c.path.endsWith('/catalog/rebuild'))).toBe(true));
   });
 
@@ -369,7 +403,7 @@ describe('Settings sections', () => {
       { method: 'GET', path: `/api/profiles/${member.id}/hidden-sources`, body: { source_ids: [] } },
     ]);
     mount(owner, 'en', '/settings/profiles');
-    await userEvent.click(await screen.findByRole('button', { name: 'Sources: Omar' }));
+    await chooseAction('Omar', 'Hidden sources');
     const dialog = await screen.findByRole('dialog', { name: 'Sources for Omar' });
     expect(await within(dialog).findAllByRole('checkbox')).toHaveLength(sources.length);
   });
@@ -377,6 +411,10 @@ describe('Settings sections', () => {
   it.each(['ar', 'en'] as const)('renders the owner Sources page in %s and passes axe', async (language) => {
     mockApi(ownerRoutes);
     const { container } = mount(owner, language, '/settings/sources');
+    await screen.findByRole('heading', { name: 'Project Gutenberg' });
+    // the disclosure label is translated, so open the first row by its aria-expanded state
+    const toggles = container.querySelectorAll('button[aria-expanded="false"][aria-controls]');
+    await userEvent.click(toggles[0] as HTMLElement);
     await screen.findAllByRole('switch');
     expect(await axeViolations(container)).toEqual([]);
   });
