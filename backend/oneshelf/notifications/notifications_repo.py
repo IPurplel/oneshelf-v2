@@ -70,7 +70,14 @@ def insert(
 def _visible(allowed: frozenset[str] | None, hidden: frozenset[str]) -> tuple[str, list[Any]]:
     rating, rargs = rating_sql(allowed, "w")
     vis, vargs = hidden_sources_sql(hidden, "w")
-    return f"{rating} AND {vis}", [*rargs, *vargs]
+    sql = f"{rating} AND {vis}"
+    args = [*rargs, *vargs]
+    if (
+        hidden
+    ):  # O-8: a release on a hidden track source stays out even when the work has another visible track
+        sql += f" AND t.source_id NOT IN ({','.join('?' for _ in hidden)})"
+        args += sorted(hidden)
+    return sql, args
 
 
 def page(
@@ -116,6 +123,18 @@ def page(
     ]
 
 
+def unit_previews(conn: Any, ids: Sequence[str]) -> list[tuple[str, str | None, str | None]]:
+    """``(unit_id, number, title)`` of the given units in reading order (the E65 preview)."""
+    if not ids:
+        return []
+    marks = ",".join("?" for _ in ids)
+    rows = conn.execute(
+        f"SELECT id, number, title FROM units WHERE id IN ({marks}) ORDER BY source_order, id",  # noqa: S608
+        tuple(ids),
+    ).fetchall()
+    return [(r["id"], r["number"], r["title"]) for r in rows]
+
+
 def mark_read_ids(conn: Any, profile_id: str, ids: Sequence[str], *, now: str) -> int:
     if not ids:
         return 0
@@ -148,6 +167,7 @@ def unread_count(
     vis, vargs = _visible(allowed, hidden)
     r = conn.execute(
         "SELECT count(*) AS n FROM notifications n JOIN works w ON w.id = n.work_id"  # noqa: S608
+        " JOIN tracks t ON t.id = n.track_id"
         f" WHERE n.profile_id = ? AND n.read_at IS NULL AND {vis}",
         (profile_id, *vargs),
     ).fetchone()
@@ -170,7 +190,7 @@ def unread_summary(
     vis, vargs = _visible(allowed, hidden)
     rows = conn.execute(
         "SELECT n.work_id, count(*) AS notes, sum(n.unit_count) AS units"  # noqa: S608
-        " FROM notifications n JOIN works w ON w.id = n.work_id"
+        " FROM notifications n JOIN works w ON w.id = n.work_id JOIN tracks t ON t.id = n.track_id"
         f" WHERE n.profile_id = ? AND n.read_at IS NULL AND {vis} GROUP BY n.work_id ORDER BY n.work_id",
         (profile_id, *vargs),
     ).fetchall()
