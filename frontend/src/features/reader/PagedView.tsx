@@ -97,8 +97,8 @@ export function PagedView({
       swiped.current = false;
     }, 300);
   };
-  const canTurnTo = (turn: 'next' | 'prev' | null) =>
-    turn === 'next' ? !atEnd : turn === 'prev' ? index > 0 : true;
+  // On the end card `next` is let through: PagesReader opens the next chapter in place (DESIGN §11).
+  const canTurnTo = (turn: 'next' | 'prev' | null) => (turn === 'prev' ? index > 0 : true);
   const stageWidth = () => stage.current?.getBoundingClientRect().width || window.innerWidth;
   const eligible = () => !drawing && !zoom && fit !== 'original' && !pinchZoomed();
   /** `spring`: animate back to rest; otherwise snap (a committed turn shows the new page instantly) */
