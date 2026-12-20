@@ -370,6 +370,8 @@ export interface BookManifest {
   direction: 'ltr' | 'rtl';
   spine: { index: number; url: string; linear: boolean }[];
   toc: { label: string; spine_index: number; fragment: string | null; depth: number }[];
+  /** phase 5: EpubTextAnchor offsets are computed for this sanitizer version */
+  sanitizer_version: number;
 }
 
 // ==== phase 5: Organise (CONTRACT, docs/plan/phase-5.md §4.3; mirror of backend/oneshelf/api/schemas.py) ====

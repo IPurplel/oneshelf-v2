@@ -148,3 +148,10 @@ def test_smart_query_defaults_and_bounds() -> None:
 def test_history_and_stats_shapes() -> None:
     assert set(schemas.StatsRange.__args__) == set(defaults.STATS_RANGES)  # type: ignore[attr-defined]
     schemas.HistorySettings(enabled=False)
+
+
+def test_book_manifest_names_the_sanitizer_version_for_text_anchors() -> None:
+    """P5-9 computes EpubTextAnchor offsets against the served XHTML; the manifest says which sanitizer made it."""
+    m = schemas.BookManifest(unit_id="u", title="t", direction="rtl", spine=[], toc=[])
+    assert m.sanitizer_version == defaults.SANITIZER_VERSION
+    assert m.model_dump()["sanitizer_version"] == defaults.SANITIZER_VERSION

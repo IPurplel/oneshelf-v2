@@ -550,6 +550,8 @@ class BookManifest(_Model):
     direction: Literal["ltr", "rtl"]
     spine: list[SpineItem]
     toc: list[TocItem]
+    # phase 5: EpubTextAnchor offsets are computed for this version
+    sanitizer_version: int = defaults.SANITIZER_VERSION
 
 
 # ---- system ---------------------------------------------------------------------------------

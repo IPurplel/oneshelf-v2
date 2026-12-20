@@ -96,6 +96,7 @@ export function manifest(over: Partial<BookManifest> = {}): BookManifest {
       { label: 'الليلة الأولى', spine_index: 1, fragment: null, depth: 0 },
       { label: 'حكاية التاجر', spine_index: 2, fragment: 'merchant', depth: 1 },
     ],
+    sanitizer_version: 1,
     ...over,
   };
 }
