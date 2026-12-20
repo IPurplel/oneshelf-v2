@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { HistoryEntry, HistoryPage, ReadingStats, StatsRange } from '../../api/types';
-import { member, mockApi, renderWithProviders, sessionFor } from '../../test';
+import { member, mockApi, problem, renderWithProviders, sessionFor } from '../../test';
 import { axeViolations } from '../../test/axe';
 import HistoryScreen from './HistoryScreen';
 
@@ -164,6 +164,10 @@ describe('HistoryScreen', () => {
     await vi.waitFor(() => expect(api.calls.some((c) => c.path === '/api/history/h1')).toBe(true));
     await userEvent.click(screen.getAllByRole('button', { name: 'Options for Berserk' })[0] as HTMLElement);
     await userEvent.click(screen.getByRole('menuitem', { name: 'Remove all of this work' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(/Berserk/);
+    expect(api.calls.some((c) => c.method === 'DELETE' && c.url.searchParams.has('work_id'))).toBe(false);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove all' }));
     await vi.waitFor(() =>
       expect(
         api.calls.some(
@@ -172,6 +176,52 @@ describe('HistoryScreen', () => {
         ),
       ).toBe(true),
     );
+  });
+
+  it('shows the error when removing an entry fails', async () => {
+    mockApi([
+      ...routes().filter((r) => !String(r.path).includes('h\\d')),
+      {
+        method: 'DELETE',
+        path: /^\/api\/history\/h\d/,
+        status: 500,
+        body: problem('INTERNAL', 500),
+      },
+    ]);
+    mount();
+    await screen.findAllByRole('heading', { level: 3 });
+    await userEvent.click(screen.getAllByRole('button', { name: 'Options for Vagabond' })[0] as HTMLElement);
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Remove this entry' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
+  it('shows the error when pausing fails', async () => {
+    mockApi([
+      ...routes().filter((r) => r.method !== 'PUT'),
+      { method: 'PUT', path: '/api/history/settings', status: 500, body: problem('INTERNAL', 500) },
+    ]);
+    mount();
+    await userEvent.click(await screen.findByRole('switch', { name: 'Pause history' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
+  it('keeps the clear dialog open and shows the error when clearing fails', async () => {
+    mockApi([
+      ...routes().filter((r) => !(r.method === 'DELETE' && r.path === '/api/history')),
+      { method: 'DELETE', path: '/api/history', status: 500, body: problem('INTERNAL', 500) },
+    ]);
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: 'Clear history' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Clear history' }));
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+  });
+
+  it('aligns to the shelf-area container, not a centred narrow column', async () => {
+    mockApi(routes());
+    const { container } = mount();
+    await screen.findAllByRole('heading', { level: 3 });
+    expect((container.firstElementChild as HTMLElement).className).toContain('max-w-300');
   });
 
   it('pause history toggles', async () => {
