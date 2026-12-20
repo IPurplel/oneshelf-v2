@@ -16,26 +16,9 @@ from oneshelf.history.types import HistorySink, NullHistorySink, ProgressNote
 from oneshelf.organise.corrections import CorrectionStore
 from oneshelf.profiles.models import ProfileRow
 from tests import factories
+from tests.fakes.history import RecordingSink
 
 ROUTERS = ("collections", "tags", "notes", "annotations", "history", "corrections", "smart_shelves")
-
-
-class RecordingSink:
-    def __init__(self) -> None:
-        self.notes: list[ProgressNote] = []
-        self.forgotten: list[tuple[str, str | None]] = []
-
-    def note(self, note: ProgressNote) -> None:
-        self.notes.append(note)
-
-    def forget(self, profile_id: str, work_id: str | None = None) -> None:
-        self.forgotten.append((profile_id, work_id))
-
-    def flush(self) -> None:
-        pass
-
-    def close(self) -> None:
-        pass
 
 
 class ExplodingSink(RecordingSink):

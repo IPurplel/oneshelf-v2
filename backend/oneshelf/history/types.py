@@ -3,7 +3,10 @@
 Progress writes (E36, E37) hand a ``ProgressNote`` to the app's ``HistorySink`` after they commit. The sink keeps
 reading sessions **in memory** and writes them in one background transaction per flush (HISTORY_FLUSH_INTERVAL_S,
 and at shutdown): no database write per page view or per progress PUT (P-7, PERF-DB-009). ``note`` must never block
-or raise into the request; ``forget`` drops a profile's pending sessions (clear history, INV-23; profile deletion).
+or raise into the request; ``forget`` drops a profile's pending sessions (clear history, INV-23; profile deletion)
+and returns only once no session noted before the call can still be written (it waits for an in-flight flush), so
+the caller's DELETE that follows leaves nothing behind. History reads (E93/E94) merge ``snapshot`` (the profile's
+unflushed sessions) with the stored rows instead of flushing: reads never write.
 """
 
 from __future__ import annotations
@@ -22,6 +25,22 @@ class ProgressNote:
     at: str  # ISO-8601 UTC, the progress row's updated_at
 
 
+@dataclass(frozen=True)
+class HistorySession:
+    """One reading session: the shape of a ``reading_history`` row (pending in memory or stored)."""
+
+    id: str
+    profile_id: str
+    unit_id: str
+    work_id: str
+    started_at: str
+    ended_at: str
+    active_s: int
+    fraction_start: float | None
+    fraction_end: float | None
+    completed: bool
+
+
 @runtime_checkable
 class HistorySink(Protocol):
     def note(self, note: ProgressNote) -> None: ...
@@ -29,6 +48,8 @@ class HistorySink(Protocol):
     def forget(self, profile_id: str, work_id: str | None = None) -> None: ...
 
     def flush(self) -> None: ...
+
+    def snapshot(self, profile_id: str) -> list[HistorySession]: ...
 
     def close(self) -> None: ...
 
@@ -45,8 +66,11 @@ class NullHistorySink:
     def flush(self) -> None:
         return None
 
+    def snapshot(self, profile_id: str) -> list[HistorySession]:
+        return []
+
     def close(self) -> None:
         return None
 
 
-__all__ = ["HistorySink", "NullHistorySink", "ProgressNote"]
+__all__ = ["HistorySession", "HistorySink", "NullHistorySink", "ProgressNote"]
