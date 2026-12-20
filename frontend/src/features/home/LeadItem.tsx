@@ -7,6 +7,7 @@ import { Cover } from '../../components/Cover';
 import { ProgressLine } from '../../components/ProgressLine';
 import { useT } from '../../i18n';
 import { averageCoverColour } from '../../lib/coverTint';
+import { cx } from '../../lib/cx';
 
 /** The cover's mean colour for the band behind it, or null while loading or when it cannot be read. */
 function useCoverTint(coverId: string | null): string | null {
@@ -44,9 +45,10 @@ export function LeadItem({
   const { t, formatPercent } = useT();
   const navigate = useNavigate();
   const tint = useCoverTint(item.work.cover_id);
-  const chapter = item.unit.number
-    ? t('home.continue.chapter', { chapter: item.unit.number })
-    : (item.unit.title ?? '');
+  const numbered = item.unit.number ? t('home.continue.chapter', { chapter: item.unit.number }) : null;
+  // a book's unit title is often the work title again: say it once
+  const chapter =
+    numbered ?? (item.unit.title && item.unit.title !== item.work.title ? item.unit.title : null);
   const cta =
     item.state === 'read'
       ? t('home.cta.next')
@@ -58,17 +60,24 @@ export function LeadItem({
 
   return (
     <div
-      className="os-tint flex flex-col gap-4 rounded-control p-4 md:flex-row md:items-center md:gap-6 md:p-5"
+      data-lead
+      className={cx(
+        'rounded-control p-4 sm:col-span-full md:p-5 lg:col-span-4',
+        tint ? 'os-tint' : 'bg-surface-sunk',
+      )}
       {...(tint ? { style: { '--cover-tint': tint } as React.CSSProperties } : {})}
     >
-      <Link
-        to={to}
-        viewTransition
-        onPointerDown={onArm}
-        onClick={onArm}
-        className="flex w-full min-w-0 flex-col gap-4 text-text no-underline md:flex-row md:items-center md:gap-6"
-      >
-        <span aria-hidden="true" className="block w-40 shrink-0 max-md:mx-auto">
+      {/* the lead puts the manga obi band here (F-G's components/Obi.tsx), anchored to the cover's inline-end edge */}
+      <div className="flex items-start gap-4 md:items-center md:gap-6">
+        <Link
+          to={to}
+          viewTransition
+          tabIndex={-1}
+          aria-hidden="true"
+          onPointerDown={onArm}
+          onClick={onArm}
+          className="block w-24 shrink-0 md:w-40"
+        >
           <Cover
             coverId={item.work.cover_id}
             title={item.work.title}
@@ -76,39 +85,47 @@ export function LeadItem({
             lift
             {...(armed ? { transitionName: 'os-cover' } : {})}
           />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-2">
-          <span className="font-read text-title-3 font-semibold">
-            <bdi>{item.work.title}</bdi>
-          </span>
-          {item.state === 'read' ? (
-            <span className="text-small text-text-muted">{t('home.continue.next')}</span>
-          ) : (
-            <span className="text-small text-text-muted">
-              <bdi>{chapter}</bdi>
+        </Link>
+        <div data-lead-text className="flex min-w-0 max-w-[36ch] flex-1 flex-col gap-2">
+          <Link
+            to={to}
+            viewTransition
+            onPointerDown={onArm}
+            onClick={onArm}
+            className="flex min-w-0 flex-col gap-2 text-text no-underline"
+          >
+            <span className="font-read text-title-3 font-semibold">
+              <bdi>{item.work.title}</bdi>
             </span>
-          )}
-          {fraction !== null ? (
-            <span className="flex flex-col gap-1">
-              <ProgressLine value={fraction} label={percent} className="os-fill" />
-              <span className="text-caption text-text-muted">
-                <bdi>{percent}</bdi>
+            {item.state === 'read' ? (
+              <span className="text-small text-text-muted">{t('home.continue.next')}</span>
+            ) : chapter ? (
+              <span className="text-small text-text-muted">
+                <bdi>{chapter}</bdi>
               </span>
-            </span>
-          ) : null}
-        </span>
-      </Link>
-      <Button
-        variant="primary"
-        className="md:shrink-0"
-        onPointerDown={onArm}
-        onClick={() => {
-          onArm();
-          navigate(to, { viewTransition: true });
-        }}
-      >
-        <bdi>{cta}</bdi>
-      </Button>
+            ) : null}
+            {fraction !== null ? (
+              <span className="flex flex-col gap-1">
+                <ProgressLine value={fraction} label={percent} />
+                <span className="text-caption text-text-muted">
+                  <bdi>{percent}</bdi>
+                </span>
+              </span>
+            ) : null}
+          </Link>
+          <Button
+            variant="primary"
+            className="mt-2 self-start"
+            onPointerDown={onArm}
+            onClick={() => {
+              onArm();
+              navigate(to, { viewTransition: true });
+            }}
+          >
+            <bdi>{cta}</bdi>
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

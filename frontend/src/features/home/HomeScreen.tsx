@@ -19,8 +19,12 @@ import { LatestRow, latestSources } from './LatestRow';
 import { LeadItem } from './LeadItem';
 import { SectionHeader } from './SectionHeader';
 
-const ROW =
-  'os-stagger m-0 flex list-none snap-x snap-mandatory gap-3 overflow-x-auto p-0 pb-2 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(132px,1fr))] sm:gap-4 sm:overflow-visible lg:grid-cols-[repeat(auto-fill,minmax(152px,1fr))]';
+const GRID =
+  'sm:grid sm:grid-cols-[repeat(auto-fill,minmax(132px,1fr))] sm:gap-4 lg:grid-cols-[repeat(auto-fill,minmax(152px,1fr))]';
+const ROW = `os-stagger m-0 flex list-none snap-x snap-mandatory gap-3 overflow-x-auto p-0 pb-2 sm:overflow-visible ${GRID}`;
+/** In the Continue grid the list's items are the grid's own cells, beside the lead. */
+const CONTINUE_ROW =
+  'os-stagger m-0 flex list-none snap-x snap-mandatory gap-3 overflow-x-auto p-0 pb-2 sm:contents';
 
 /** The unit a Continue card opens: the saved one, or the next one once it is read. */
 const target = (item: ContinueItem): string | null =>
@@ -81,17 +85,17 @@ export default function HomeScreen() {
             action={<Button onClick={() => navigate('/search')}>{t('home.continue.empty.action')}</Button>}
           />
         ) : (
-          <>
+          <div className={`flex flex-col gap-3 ${GRID}`}>
             {first ? (
               <LeadItem
                 item={first}
                 to={target(first) ?? `/works/${first.work.id}`}
-                armed={opening === first.work.id}
-                onArm={() => setOpening(first.work.id)}
+                armed={opening === `lead:${first.work.id}`}
+                onArm={() => setOpening(`lead:${first.work.id}`)}
               />
             ) : null}
             {items.length > 1 ? (
-              <ul className={ROW}>
+              <ul className={CONTINUE_ROW}>
                 {items.slice(1).map((item, index) => {
                   const to = target(item) ?? `/works/${item.work.id}`;
                   const chapter = item.unit.number
@@ -105,8 +109,8 @@ export default function HomeScreen() {
                     >
                       <HomeTile
                         to={to}
-                        armed={opening === item.work.id}
-                        onArm={() => setOpening(item.work.id)}
+                        armed={opening === `cont:${item.work.id}`}
+                        onArm={() => setOpening(`cont:${item.work.id}`)}
                         title={item.work.title}
                         coverId={item.work.cover_id}
                         ribbon={item.state === 'partial'}
@@ -123,10 +127,7 @@ export default function HomeScreen() {
                             <>
                               <bdi>{chapter}</bdi>
                               {item.fraction !== null ? (
-                                <>
-                                  {' · '}
-                                  <bdi>{formatPercent(item.fraction)}</bdi>
-                                </>
+                                <bdi className="ms-2">{formatPercent(item.fraction)}</bdi>
                               ) : null}
                             </>
                           )
@@ -137,7 +138,7 @@ export default function HomeScreen() {
                 })}
               </ul>
             ) : null}
-          </>
+          </div>
         )}
       </section>
 
@@ -158,8 +159,8 @@ export default function HomeScreen() {
               >
                 <HomeTile
                   to={`/works/${item.work.id}`}
-                  armed={opening === item.work.id}
-                  onArm={() => setOpening(item.work.id)}
+                  armed={opening === `recent:${item.work.id}`}
+                  onArm={() => setOpening(`recent:${item.work.id}`)}
                   title={item.work.title}
                   coverId={item.work.cover_id}
                   newUnits={newUnits(item.work.id)}
