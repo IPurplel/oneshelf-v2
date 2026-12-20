@@ -101,3 +101,12 @@ def test_prune_keeps_500_and_90_days(db: sqlite3.Connection) -> None:
     assert (
         db.execute("SELECT count(*) FROM notifications WHERE profile_id = ?", (other.id,)).fetchone()[0] == 1
     )
+
+
+def test_unit_previews_in_reading_order_and_empty(db: sqlite3.Connection) -> None:
+    w = factories.make_work(db)
+    t = factories.make_track(db, w.id)
+    us = factories.make_units(db, t.id, 3)
+    got = repo.unit_previews(db, [us[2].id, us[0].id])
+    assert [g[0] for g in got] == [us[0].id, us[2].id]
+    assert repo.unit_previews(db, []) == []

@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from oneshelf.api.notifications import follow_summary
@@ -17,6 +18,7 @@ from oneshelf.db.connection import LazyConnection
 from oneshelf.notifications import notifications_repo as repo
 from oneshelf.profiles.models import ProfileRow
 from tests import factories
+from tests.fakes.follows import RecordingPublisher
 from tests.integration._catalog_helpers import set_filter
 
 T = "2026-03-0{d}T10:00:00.000Z"
@@ -192,3 +194,47 @@ def test_e65_and_e67_issue_no_writes(
         if s.lstrip().split(" ", 1)[0].upper() in {"INSERT", "UPDATE", "DELETE", "REPLACE"}
     ]
     assert statements and writes == []
+
+
+def _hide(conn: Any, profile: ProfileRow, *source_ids: str) -> None:
+    conn.execute(
+        "INSERT INTO profile_settings(profile_id, key, value_json, updated_at) VALUES (?,?,?,?)",
+        (profile.id, "hidden_sources", json.dumps({"source_ids": list(source_ids)}), T.format(d=1)),
+    )
+
+
+def test_hidden_track_source_hides_its_notifications_and_badge(
+    me: TestClient, conn: Any, member: ProfileRow
+) -> None:
+    """O-8: the work also has a visible MangaDex track, yet the hidden 3asq track's release stays out."""
+    w = factories.make_work(conn)
+    visible = factories.make_track(conn, w.id, source_id="mangadex")
+    hidden = factories.make_track(conn, w.id, source_id="3asq")
+    for t, d in ((visible, 1), (hidden, 2)):
+        us = factories.make_units(conn, t.id, 2)
+        nid = new_id()
+        repo.insert(
+            conn, member.id, id=nid, dedupe_key=f"release:{nid}", work_id=w.id, track_id=t.id, batch_id=None,
+            unit_ids=[u.id for u in us], unit_count=2, created_at=T.format(d=d),
+        )  # fmt: skip
+    _hide(conn, member, "3asq")
+    body = me.get("/api/notifications").json()
+    assert [n["source_id"] for n in body["items"]] == ["mangadex"]
+    assert body["unread"] == 1
+    s = me.get("/api/follows/summary").json()
+    assert s["unread"] == 1 and s["works"][0]["new_units"] == 2
+
+
+def test_mark_read_publishes_notifications_read_once(
+    app: FastAPI, me: TestClient, conn: Any, member: ProfileRow
+) -> None:
+    pub = RecordingPublisher()
+    app.state.events = pub
+    seed(conn, member, day=1)
+    _, _, _, n2 = seed(conn, member, day=2)
+    assert me.get("/api/notifications").status_code == 200
+    assert pub.events == []  # reads publish nothing
+    assert me.post("/api/notifications/read", json={"ids": [n2]}).json()["unread"] == 1
+    assert [(p, e.type, dict(e.data)) for p, e in pub.events] == [
+        (member.id, "notifications_read", {"unread": 1})
+    ]

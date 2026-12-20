@@ -7,7 +7,7 @@ from __future__ import annotations
 import base64
 import binascii
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 
 from oneshelf.api.deps import get_conn, require_profile
 from oneshelf.api.schemas import (
@@ -22,6 +22,8 @@ from oneshelf.api.schemas import (
 from oneshelf.core import clock
 from oneshelf.core.errors import ApiError
 from oneshelf.db.connection import LazyConnection, transaction
+from oneshelf.events.types import Event
+from oneshelf.follows import runtime
 from oneshelf.library.catalog_read import cover_id_for
 from oneshelf.notifications import notifications_repo as repo
 from oneshelf.profiles.models import ProfileRow
@@ -52,14 +54,10 @@ def _decode(cursor: str) -> tuple[str, str]:
 
 
 def _units(conn: LazyConnection, ids: tuple[str, ...]) -> list[NotificationUnit]:
-    if not ids:
-        return []
-    marks = ",".join("?" for _ in ids)
-    rows = conn.execute(
-        f"SELECT id, number, title FROM units WHERE id IN ({marks}) ORDER BY source_order, id",  # noqa: S608
-        ids,
-    ).fetchall()
-    return [NotificationUnit(unit_id=r["id"], number=r["number"], title=r["title"]) for r in rows]
+    return [
+        NotificationUnit(unit_id=uid, number=number, title=title)
+        for uid, number, title in repo.unit_previews(conn, ids)
+    ]
 
 
 @router.get("/notifications", response_model=NotificationPage)
@@ -102,6 +100,7 @@ def list_notifications(
 @router.post("/notifications/read", response_model=NotificationsReadResult)
 def mark_read(
     body: NotificationsRead,
+    request: Request,
     me: ProfileRow = Depends(require_profile),
     conn: LazyConnection = Depends(get_conn),
 ) -> NotificationsReadResult:
@@ -116,6 +115,7 @@ def mark_read(
     unread = repo.unread_count(
         conn, me.id, allowed=allowed_ratings(conn, me.id, "mangadex"), hidden=get_hidden_sources(conn, me.id)
     )
+    runtime.get_publisher(request).publish(me.id, Event("notifications_read", {"unread": unread}))
     return NotificationsReadResult(updated=updated, unread=unread)
 
 
