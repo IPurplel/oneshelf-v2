@@ -220,6 +220,9 @@ class ProfileSettingsPatch(_Strict):
     reader_pages: dict[str, Any] | None = None
     reader_book: dict[str, Any] | None = None
     auto_download: AutoDownloadSettings | None = None
+    # Discover (phase 6, owner request 2026-12-20): which sources this profile's Discover draws from, in order.
+    # null = every source with the `latest` capability the profile can see; [] = none.
+    discover_sources: list[str] | None = Field(default=None, max_length=20)
 
 
 class ProfileSettings(_Model):
@@ -227,6 +230,7 @@ class ProfileSettings(_Model):
     reader_pages: ReaderPagesSettings
     reader_book: ReaderBookSettings
     auto_download: AutoDownloadSettings
+    discover_sources: list[str] | None = None  # see ProfileSettingsPatch.discover_sources
     content_filter: ContentFilter  # READ-ONLY here (set by the owner via E42)
 
 
