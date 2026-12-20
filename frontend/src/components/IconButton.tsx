@@ -30,7 +30,7 @@ export function IconButton({
       type={type}
       aria-label={label}
       className={cx(
-        'group relative inline-flex size-11 items-center justify-center rounded-control text-text',
+        'os-press group relative inline-flex size-11 items-center justify-center rounded-control text-text',
         'transition-colors duration-(--dur-fast) ease-standard',
         'hover:bg-surface-sunk active:bg-border disabled:cursor-not-allowed disabled:opacity-50',
         className,

@@ -31,7 +31,7 @@ export function Switch({ label, checked, onChange, disabled, description, access
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={cx(
-          'relative inline-flex h-7 w-12 shrink-0 items-center rounded-round border border-border-strong p-0.5',
+          'os-press relative inline-flex h-7 w-12 shrink-0 items-center rounded-round border border-border-strong p-0.5',
           'transition-colors duration-(--dur-fast) ease-standard disabled:cursor-not-allowed disabled:opacity-50',
           checked ? 'bg-text' : 'bg-surface-sunk',
         )}
@@ -39,7 +39,7 @@ export function Switch({ label, checked, onChange, disabled, description, access
         <span
           aria-hidden="true"
           className={cx(
-            'size-5 rounded-round transition-transform duration-(--dur-fast) ease-standard',
+            'size-5 rounded-round transition-transform duration-(--dur-moderate) ease-expressive',
             checked ? 'bg-bg' : 'bg-border-strong',
           )}
           style={{ transform: checked ? 'translateX(calc(var(--dir-sign) * 20px))' : undefined }}
