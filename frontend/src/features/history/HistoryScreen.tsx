@@ -13,6 +13,7 @@ import { ShelfSectionNav } from '../organise/ShelfSectionNav';
 import { unitLabel } from '../reader/unitLabel';
 import { Switch } from '../settings/Switch';
 import { ItemMenu } from '../shelf/ItemMenu';
+import { Pending } from '../shelf/Pending';
 import { useHistoryActions, useHistoryList, useHistorySettings, useStats } from './hooks';
 
 const RANGES: StatsRange[] = ['7d', '30d', '365d', 'all'];
@@ -47,7 +48,13 @@ function StatsBlock({ range, tz }: { range: StatsRange; tz: string }) {
   const { t, tn } = i18n;
   const stats = useStats(range, tz);
   if (stats.isError) return <ErrorState error={stats.error} onRetry={() => stats.refetch()} />;
-  if (!stats.data) return <Skeleton className="h-56 w-full" />;
+  if (!stats.data) {
+    return (
+      <Pending>
+        <Skeleton className="h-56 w-full" />
+      </Pending>
+    );
+  }
   const s = stats.data;
   return (
     <dl className="m-0 flex flex-col">
@@ -137,6 +144,7 @@ export default function HistoryScreen() {
   const { t, lang } = i18n;
   const [range, setRange] = useState<StatsRange>('30d');
   const [confirming, setConfirming] = useState(false);
+  const [removing, setRemoving] = useState<{ id: string; title: string } | null>(null);
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const list = useHistoryList();
   const settings = useHistorySettings();
@@ -166,73 +174,112 @@ export default function HistoryScreen() {
   }, [list.data, dayFormat]);
 
   return (
-    <div className="mx-auto flex w-full max-w-180 flex-col gap-5 px-4 py-6 md:px-5 lg:px-6 lg:py-7">
+    <div className="mx-auto flex w-full max-w-300 flex-col gap-5 px-4 py-6 md:px-5 lg:px-6 lg:py-7">
       <h1 className="text-title-2 font-semibold">{t('history.title')}</h1>
       <ShelfSectionNav />
 
-      <section aria-labelledby="history-stats" className="flex flex-col gap-3">
-        <h2 id="history-stats" className="text-title-3 font-semibold">
-          {t('history.stats.title')}
-        </h2>
-        <Segmented
-          label={t('history.range.label')}
-          value={range}
-          onChange={setRange}
-          options={RANGES.map((r) => ({ value: r, label: t(`history.range.${r}`) }))}
-        />
-        <StatsBlock range={range} tz={tz} />
-      </section>
+      <div className="flex w-full max-w-180 flex-col gap-5">
+        <section aria-labelledby="history-stats" className="flex flex-col gap-3">
+          <h2 id="history-stats" className="text-title-3 font-semibold">
+            {t('history.stats.title')}
+          </h2>
+          <Segmented
+            label={t('history.range.label')}
+            value={range}
+            onChange={setRange}
+            options={RANGES.map((r) => ({ value: r, label: t(`history.range.${r}`) }))}
+          />
+          <StatsBlock range={range} tz={tz} />
+        </section>
 
-      <section aria-labelledby="history-list" className="flex flex-col gap-3">
-        <h2 id="history-list" className="text-title-3 font-semibold">
-          {t('history.list.title')}
-        </h2>
-        <Switch
-          label={t('history.pause.label')}
-          description={t('history.pause.hint')}
-          checked={settings.data ? !settings.data.enabled : false}
-          disabled={!settings.data || actions.setEnabled.isPending}
-          onChange={(paused) => actions.setEnabled.mutate(!paused)}
-        />
-        {list.isError ? (
-          <ErrorState error={list.error} onRetry={() => list.refetch()} />
-        ) : !list.data ? (
-          <Skeleton className="h-40 w-full" />
-        ) : groups.length === 0 ? (
-          <EmptyState title={t('history.list.empty')} />
-        ) : (
-          <>
-            {groups.map((group) => (
-              <div key={group.key} className="flex flex-col">
-                <h3 className="pt-3 text-small font-medium text-text-muted">{group.label}</h3>
-                <ul className="m-0 flex list-none flex-col p-0">
-                  {group.items.map((entry) => (
-                    <Row
-                      key={entry.id}
-                      entry={entry}
-                      onRemoveOne={() => actions.removeEntry.mutate(entry.id)}
-                      onRemoveWork={() => actions.removeWork.mutate(entry.work.id)}
-                    />
-                  ))}
-                </ul>
-              </div>
-            ))}
-            {list.hasNextPage ? (
-              <Button
-                variant="secondary"
-                className="self-start"
-                loading={list.isFetchingNextPage}
-                onClick={() => list.fetchNextPage()}
-              >
-                {t('history.list.more')}
-              </Button>
-            ) : null}
-          </>
-        )}
-        <Button variant="danger" className="self-start" onClick={() => setConfirming(true)}>
-          {t('history.clear.action')}
-        </Button>
-      </section>
+        <section aria-labelledby="history-list" className="flex flex-col gap-3">
+          <h2 id="history-list" className="text-title-3 font-semibold">
+            {t('history.list.title')}
+          </h2>
+          <Switch
+            label={t('history.pause.label')}
+            description={t('history.pause.hint')}
+            checked={settings.data ? !settings.data.enabled : false}
+            disabled={!settings.data || actions.setEnabled.isPending}
+            onChange={(paused) => actions.setEnabled.mutate(!paused)}
+          />
+          {actions.setEnabled.isError ? <ErrorState error={actions.setEnabled.error} /> : null}
+          {list.isError ? (
+            <ErrorState error={list.error} onRetry={() => list.refetch()} />
+          ) : !list.data ? (
+            <Pending>
+              <Skeleton className="h-40 w-full" />
+            </Pending>
+          ) : groups.length === 0 ? (
+            <EmptyState title={t('history.list.empty')} />
+          ) : (
+            <>
+              {groups.map((group) => (
+                <div key={group.key} className="flex flex-col">
+                  <h3 className="pt-3 text-small font-medium text-text-muted">{group.label}</h3>
+                  <ul className="m-0 flex list-none flex-col p-0">
+                    {group.items.map((entry) => (
+                      <Row
+                        key={entry.id}
+                        entry={entry}
+                        onRemoveOne={() => actions.removeEntry.mutate(entry.id)}
+                        onRemoveWork={() => {
+                          actions.removeWork.reset();
+                          setRemoving({ id: entry.work.id, title: entry.work.title });
+                        }}
+                      />
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              {list.hasNextPage ? (
+                <Button
+                  variant="secondary"
+                  className="self-start"
+                  loading={list.isFetchingNextPage}
+                  onClick={() => list.fetchNextPage()}
+                >
+                  {t('history.list.more')}
+                </Button>
+              ) : null}
+            </>
+          )}
+          {actions.removeEntry.isError ? <ErrorState error={actions.removeEntry.error} /> : null}
+          <Button
+            variant="danger"
+            className="self-start"
+            onClick={() => {
+              actions.clearAll.reset();
+              setConfirming(true);
+            }}
+          >
+            {t('history.clear.action')}
+          </Button>
+        </section>
+      </div>
+
+      <Dialog
+        open={removing !== null}
+        onClose={() => setRemoving(null)}
+        title={t('history.removeWork.title')}
+        description={t('history.removeWork.body', { title: removing?.title ?? '' })}
+      >
+        {actions.removeWork.isError ? <ErrorState error={actions.removeWork.error} /> : null}
+        <div className="flex justify-end gap-2">
+          <Button variant="quiet" onClick={() => setRemoving(null)}>
+            {t('common.cancel')}
+          </Button>
+          <Button
+            variant="danger"
+            loading={actions.removeWork.isPending}
+            onClick={() => {
+              if (removing) actions.removeWork.mutate(removing.id, { onSuccess: () => setRemoving(null) });
+            }}
+          >
+            {t('history.removeWork.action')}
+          </Button>
+        </div>
+      </Dialog>
 
       <Dialog
         open={confirming}
@@ -240,6 +287,7 @@ export default function HistoryScreen() {
         title={t('history.clear.title')}
         description={t('history.clear.body')}
       >
+        {actions.clearAll.isError ? <ErrorState error={actions.clearAll.error} /> : null}
         <div className="flex justify-end gap-2">
           <Button variant="quiet" onClick={() => setConfirming(false)}>
             {t('common.cancel')}
