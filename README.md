@@ -84,6 +84,41 @@ podman stop oneshelf && cp -a /mnt/disk1/oneshelf /mnt/backup/oneshelf-$(date +%
 
 (النسخ الليلي الآلي يأتي في المرحلة 3. اللقطات التي تسبق كل ترحيل موجودة في `data/snapshots/`.)
 
+### المرحلة 3: التنزيلات والنسخ الليلي والاستعادة · Phase 3: downloads, nightly backup, restore
+
+- `/content` يحمل التنزيلات والملفات المستوردة؛ `/backup` يحمل النسخ الليلية (`oneshelf-YYYYMMDD-HHMMSS.db` مع ملف
+  `.json` جانبي). كل قرص فيه ملف علامة `.oneshelf-root`؛ قرص غير متصل يظهر في الإعدادات «غير متصل» ولا يُحذف منه شيء.
+  · Each root has a marker file; a disk that is not mounted shows as unavailable and nothing on it is deleted.
+- إن لم يكن قرص `/data` متصلاً وبدأ الخادم بقاعدة جديدة بجانب قرص محتوى يخص تثبيتاً آخر، يرفض الإعداد الأول
+  (`503 STORAGE_UNAVAILABLE`, `reason=data_root`) ولا ينشئ مكتبة فارغة. ركّب القرص ثم أعد التشغيل.
+- استبدال قرص محتوى فارغ: «اعتماد هذا القرص» في الإعدادات (أو `adopt-root content`). يُرفض (`files_on_missing_disk`) ما دام
+  في القاعدة ملفات مسجّلة: صِل القرص الأصلي بدلاً من ذلك؛ والقرص الأصلي أو نسخة منه يُعتمد مجدداً ولو لم يكن فارغاً.
+
+**الاستعادة · Restore** (من حاوية أو جهاز آخر؛ الأوامر لا تلمس `/data` الحي):
+
+```sh
+# 1) افحص النسخة (لا يغيّر شيئاً) · check a backup, read-only
+podman exec -it oneshelf python -m oneshelf.cli verify-backup /backup/oneshelf-20260101-043000.db
+
+# 2) نسخة تجريبية للاطلاع فقط · a scratch copy to look at (never the live disks)
+podman exec -it oneshelf python -m oneshelf.cli restore-backup /backup/oneshelf-20260101-043000.db --into /tmp/scratch
+#    الأمر يطبع سطر التشغيل. النسخة التجريبية تأخذ هوية جديدة ولا تتبنّى أقراص المحتوى والنسخ الحيّة، فلا تعيد تشغيل
+#    عمليات ولا تنظّف ولا تحذف شيئاً منها. شغّلها بمجلدات محتوى ونسخ خاصة بها:
+ONESHELF_DATA_DIR=/tmp/scratch ONESHELF_CONTENT_DIR=/tmp/scratch/content ONESHELF_BACKUP_DIR=/tmp/scratch/backup \
+  ONESHELF_PORT=8421 python -m oneshelf
+
+# 3) استبدال القاعدة الحيّة (بعد فقدانها): أوقف الحاوية أولاً · replace the live database: stop the container FIRST
+podman stop oneshelf
+cp /mnt/backup/oneshelf-20260101-043000.db /mnt/disk1/oneshelf/oneshelf.db
+rm -f /mnt/disk1/oneshelf/oneshelf.db-wal /mnt/disk1/oneshelf/oneshelf.db-shm
+podman start oneshelf
+```
+
+· The scratch copy gets a new install id, forgets the storage roots, drops pending file ops and cancels active jobs
+(`RESTORED_COPY`), so started inside the container it still treats the live `/content` and `/backup` as another
+install's disks (unavailable). Always give it its own `ONESHELF_CONTENT_DIR` / `ONESHELF_BACKUP_DIR`. Swapping the live
+`oneshelf.db` is the byte-exact copy above, done only with the container stopped.
+
 ## 4. المصادر · The nine sources
 
 | المصدر | ماذا يفعل | ملاحظات صادقة |

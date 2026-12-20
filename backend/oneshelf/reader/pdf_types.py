@@ -36,7 +36,7 @@ class PdfError(Exception):
 
 
 class PdfRenderer(Protocol):
-    def info(self, path: Path) -> PdfInfo: ...
+    def info(self, path: Path, *, priority: Priority = Priority.VIEW) -> PdfInfo: ...
     def render(self, path: Path, index: int, *, width_px: int, priority: Priority) -> bytes:
         """JPEG bytes; raises PdfError; the caller still runs core.imagecheck on them."""
         ...
@@ -74,9 +74,9 @@ class FakePdfRenderer:
             err, self._next_error = self._next_error, None
             return err
 
-    def info(self, path: Path) -> PdfInfo:
+    def info(self, path: Path, *, priority: Priority = Priority.VIEW) -> PdfInfo:
         with self._lock:
-            self.calls.append(("info", path, None, None, None))
+            self.calls.append(("info", path, None, None, priority))
         if (err := self._take_error()) is not None:
             raise err
         return PdfInfo(self._version, len(self._aspects), self._aspects)

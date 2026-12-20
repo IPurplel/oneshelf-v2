@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { keys } from '../../api/keys';
 import type { Listing, SearchPage, SourceInfo } from '../../api/types';
@@ -16,6 +17,33 @@ export const LATEST_ROW_LIMIT = 20;
 export const latestSources = (sources: SourceInfo[]): SourceInfo[] =>
   sources.filter((s) => s.enabled && s.status === 'ok' && s.capabilities.includes('latest'));
 
+const SHELF_MIN = 152; // px: `minmax(152px, 1fr)` of the Home and shelf grids at lg (HomeScreen.tsx, ShelfScreen.tsx)
+const SHELF_GAP = 16; // px: `lg:gap-4`
+const LG = '(min-width: 1024px)';
+
+/** The width of one column of the Home grids at lg, for a container of the same width: the grid fits as many 152 px
+ * columns as it can and stretches them to fill, so a fixed tile width could never match. null below lg (the row keeps
+ * the Continue row's `w-30`, which is already the same there). */
+function useShelfTileWidth(row: React.RefObject<HTMLElement | null>, active: boolean): number | null {
+  const [width, setWidth] = useState<number | null>(null);
+  useEffect(() => {
+    const el = row.current;
+    if (!active || !el) return;
+    const measure = () => {
+      if (!window.matchMedia(LG).matches) return setWidth(null);
+      const total = el.clientWidth;
+      if (!total) return setWidth(null);
+      const columns = Math.max(1, Math.floor((total + SHELF_GAP) / (SHELF_MIN + SHELF_GAP)));
+      setWidth((total - (columns - 1) * SHELF_GAP) / columns);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [row, active]);
+  return width;
+}
+
 // One scrolling row at every width: up to LATEST_ROW_LIMIT tiles would make a wall as a desktop grid. Search finds
 // the same works, so the row is never the only way in (UX-MEDIA-003).
 const ROW_CLASS = 'm-0 flex list-none snap-x snap-mandatory gap-3 overflow-x-auto p-0 pb-2 lg:gap-4';
@@ -31,6 +59,8 @@ export function LatestRow({ source }: { source: SourceInfo }) {
       api.get<SearchPage>(`/api/sources/${source.id}/latest`, { query: { page: 1 }, signal }),
   });
   const headingId = `home-latest-${source.id}`;
+  const rowRef = useRef<HTMLUListElement>(null);
+  const tileWidth = useShelfTileWidth(rowRef, latest.isSuccess);
 
   const open = (listing: Listing) =>
     resolve.mutate({
@@ -71,9 +101,13 @@ export function LatestRow({ source }: { source: SourceInfo }) {
   }
   return frame(
     <>
-      <ul className={ROW_CLASS}>
+      <ul ref={rowRef} className={ROW_CLASS}>
         {items.map((item) => (
-          <li key={item.source_key} className="w-30 shrink-0 snap-start lg:w-38">
+          <li
+            key={item.source_key}
+            className="w-30 shrink-0 snap-start lg:w-38"
+            {...(tileWidth ? { style: { width: `${tileWidth}px` } } : {})}
+          >
             <WorkTile onOpen={() => open(item)} title={item.title} coverId={item.cover_id} />
           </li>
         ))}

@@ -1,4 +1,4 @@
-"""build_registry: every phase-1 source in ``SOURCE_ORDER`` (+ the fake source for tests and offline dev).
+"""build_registry: every source in ``SOURCE_ORDER`` (+ the fake source for tests and offline dev).
 
 3asq and Noor Book take no config of their own: the registry builds each one's governed ``SourceHttp`` stack from
 its ``host_classes`` (policy -> robots -> governor -> pool) and binds it. Noor Book's PDF host list comes from
@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Protocol
 
 from oneshelf.config import Config
+from oneshelf.files.local_index import LocalIndex
 from oneshelf.settings import defaults
 from oneshelf.sources.arxiv import ArxivAdapter
 from oneshelf.sources.base import HostClass, SourceAdapter, SourceRegistry
@@ -17,6 +18,7 @@ from oneshelf.sources.fake import FakeAdapter
 from oneshelf.sources.governor import ungoverned_probes
 from oneshelf.sources.gutenberg import GutenbergAdapter
 from oneshelf.sources.http import HttpStack, build_http
+from oneshelf.sources.local import LocalAdapter, LocalTitles
 from oneshelf.sources.mangadex import MangaDexAdapter
 from oneshelf.sources.noorbook import NoorBookAdapter
 from oneshelf.sources.registry_core import SimpleRegistry
@@ -50,7 +52,11 @@ def _bound[A: _Bindable](adapter: A, source_id: str, config: Config, hosts: tupl
     return adapter
 
 
-def build_registry(config: Config) -> SourceRegistry:
+def build_registry(
+    config: Config, *, local_index: LocalIndex | None = None, local_titles: LocalTitles | None = None
+) -> SourceRegistry:
+    """Every source in ``SOURCE_ORDER``. ``local`` (imported files, phase 3) needs no network: it shares the app's
+    ``LocalIndex`` and ``LocalTitles`` (fresh empty ones when called without them, e.g. in tests)."""
     threeasq = ThreeAsqAdapter()
     threeasq.bind_stack(build_http("3asq", config, defaults.THREEASQ_HOSTS, threeasq.host_classes))
     noorbook = NoorBookAdapter(file_hosts=config.noorbook_file_hosts)
@@ -71,6 +77,7 @@ def build_registry(config: Config) -> SourceRegistry:
         "3asq": threeasq,
         "noorbook": noorbook,
         "gutenberg": GutenbergAdapter(config),
+        "local": LocalAdapter(local_index or LocalIndex(), local_titles or LocalTitles()),
     }
     adapters = [by_id[i] for i in defaults.SOURCE_ORDER]
     if config.fake_sources:

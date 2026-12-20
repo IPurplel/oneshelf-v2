@@ -21,3 +21,18 @@ describe('phase-2 query keys', () => {
     expect(Array.from(keys.sources)).toEqual(['sources']);
   });
 });
+
+describe('phase-3 query keys', () => {
+  it('job lists are keyed per scope under one files tree', () => {
+    expect(keys.files.jobs('active')).toEqual(['files', 'jobs', 'active']);
+    expect(keys.files.jobs('active')).not.toEqual(keys.files.jobs('finished'));
+    expect(keys.files.jobs('finished').slice(0, 1)).toEqual(keys.files.all);
+  });
+
+  it('storage, settings and backups share the files prefix', () => {
+    for (const k of [keys.storage, keys.filesSettings, keys.backups]) {
+      expect(k.slice(0, 1)).toEqual(keys.files.all);
+    }
+    expect(new Set([keys.storage, keys.filesSettings, keys.backups].map((k) => k.join('/'))).size).toBe(3);
+  });
+});

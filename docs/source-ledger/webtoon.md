@@ -119,3 +119,7 @@ Command: `scripts/bench_open.py --source webtoon --url <series url>` (refuses un
 - **O-11** (owner): access level. **O-8** (owner): hidden sources per profile.
 - **V-1** (P2-1 step 0): exact robots files incl. the image hosts; the episode-API field(s) that mark paid or
   locked episodes; the canonical work URL form; age-gate behaviour for a signed-out GET.
+
+## 9. Downloads (phase 3)
+
+Never (O-16, not an owner setting): the terms forbid offline readers and archives. `SourceInfo.downloads` is `never`; E47 skips every unit with `source_policy`. Policy lives in `settings/defaults.py` (`SOURCE_DOWNLOADS_DEFAULT`, `DOWNLOADS_NEVER`), decided 2026-12-19, provisional.

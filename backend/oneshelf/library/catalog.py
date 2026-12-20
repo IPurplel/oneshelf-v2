@@ -122,6 +122,9 @@ class CatalogService:
         self._last_full: dict[str, float] = {}
         self._languages: dict[tuple[str, str], tuple[float, tuple[str, ...]]] = {}
         self._cover_flight = _SingleFlight()
+        self.latest_flight = (
+            _SingleFlight()
+        )  # E43: one adapter call per (source, page) however many cold loads
         self._cover_rank: OrderedDict[str, int] = OrderedDict()
         # E43 answers live in their own cache (same class as the search cache, longer TTL); keys start with the
         # source id so ``invalidate_source`` clears both.
@@ -143,8 +146,9 @@ class CatalogService:
         with self._lock:
             self._closed = True
             workers = list(self._workers)
+        deadline = time.monotonic() + 2.0  # one shared deadline, not 2 s per stuck worker
         for t in workers:
-            t.join(timeout=2.0)
+            t.join(timeout=max(0.0, deadline - time.monotonic()))
 
     # ---- helpers ---------------------------------------------------------------------------
     @staticmethod

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { member, mockApi, owner, problem, renderWithProviders, sessionFor } from '../../test';
 import { axeViolations } from '../../test/axe';
 import { sources } from '../shelf/testdata';
+import { backupList, filesSettings, storageStatus } from './files.fixtures';
 import SettingsScreen from './SettingsScreen';
 import { settingsBody, webtoon } from './settings.fixtures';
 
@@ -14,6 +15,22 @@ const common = (filter = ['safe', 'suggestive']) => [
   },
   { method: 'GET' as const, path: '/api/profiles', body: { items: [owner, member] } },
   { method: 'GET' as const, path: '/api/sources', body: { items: sources } },
+  { method: 'GET' as const, path: '/api/storage', body: storageStatus() },
+  { method: 'GET' as const, path: '/api/settings/files', body: filesSettings() },
+  { method: 'GET' as const, path: '/api/backups', body: backupList() },
+  {
+    method: 'GET' as const,
+    path: '/api/sources/local/search',
+    body: {
+      source_id: 'local',
+      query: '',
+      page: 1,
+      items: [],
+      next_page: null,
+      resolved_from_url: false,
+      hidden_by_filter: 0,
+    },
+  },
 ];
 const ownerRoutes = common();
 const mount = (profile = owner, language: 'ar' | 'en' = 'en') =>
@@ -29,9 +46,27 @@ describe('SettingsScreen', () => {
   it('shows the owner every section', async () => {
     mockApi(ownerRoutes);
     mount();
-    for (const name of ['My profile', 'Reading', 'Security', 'Profiles', 'Sources']) {
+    for (const name of [
+      'My profile',
+      'Reading',
+      'Security',
+      'Profiles',
+      'Sources',
+      'Storage and backup',
+      'Import files',
+    ]) {
       expect(await screen.findByRole('heading', { name })).toBeInTheDocument();
     }
+  });
+
+  it.each([
+    ['owner', owner],
+    ['member', member],
+  ])('%s gets a link to the downloads screen', async (_n, profile) => {
+    mockApi(common(['safe']));
+    mount(profile);
+    const link = await screen.findByRole('link', { name: 'Downloads' });
+    expect(link).toHaveAttribute('href', '/downloads');
   });
 
   it('hides the owner sections from a member, who sees the filter read-only', async () => {
@@ -179,7 +214,7 @@ describe('SettingsScreen', () => {
     const row = (await screen.findByRole('heading', { name: 'Project Gutenberg' })).closest(
       'li',
     ) as HTMLElement;
-    await userEvent.click(within(row).getByRole('switch', { name: /Project Gutenberg/ }));
+    await userEvent.click(within(row).getByRole('switch', { name: 'Project Gutenberg: Enabled' }));
     await vi.waitFor(() => expect(a.calls.some((c) => c.method === 'PATCH')).toBe(true));
     expect(a.calls.find((c) => c.method === 'PATCH')?.body).toEqual({ enabled: false });
   });

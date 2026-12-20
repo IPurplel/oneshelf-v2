@@ -57,6 +57,9 @@ _EPISODE_ID = re.compile(r"^[0-9]{1,12}$")
 _NUMBER = re.compile(r"([0-9]+(?:[.][0-9]+)?)")
 _EXP = re.compile(r"exp=(\d+)")
 _LOCK_FLAGS = ("data-is-wait-or-pay", "data-is-wuf", "data-is-wuf-plus", "data-is-charging")
+_MAX_REMEMBERED = (
+    512  # per-adapter memory is bounded like WEBTOON (phase-2 LATER 3); the oldest entry is dropped
+)
 
 
 def host_classes_from_defaults() -> tuple[HostClass, ...]:
@@ -108,8 +111,12 @@ class TapasAdapter:
         self._http: HttpClientLike | None = None
         self._stack: HttpStack | None = None
         self._lock = threading.Lock()
-        self._locked: set[str] = set()  # episode ids the list marked locked (never fetched)
-        self._signed: dict[str, dict[str, str]] = {}  # episode id -> {stable path: signed URL}
+        self._locked: dict[
+            str, None
+        ] = {}  # episode ids the list marked locked (never fetched); oldest dropped
+        self._signed: dict[
+            str, dict[str, str]
+        ] = {}  # episode id -> {stable path: signed URL}; oldest dropped
 
     # ---- plumbing --------------------------------------------------------------------------
     def configure(self, settings: Mapping[str, Any]) -> None:
@@ -160,7 +167,7 @@ class TapasAdapter:
     def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
         raise SourceError("capability", "this source has no latest list")
 
-    def book_file(self, unit_key: str) -> FileRef:
+    def book_file(self, unit_key: str, *, ticket: Ticket | None = None) -> FileRef:
         raise SourceError("capability", "Tapas has no book files")
 
     def fetch_book(self, ref: FileRef, dest: Path, *, max_bytes: int, ticket: Ticket) -> int:
@@ -209,8 +216,7 @@ class TapasAdapter:
                 continue
             locked = any((li.attributes.get(flag) or "").strip().lower() == "true" for flag in _LOCK_FLAGS)
             if locked:
-                with self._lock:
-                    self._locked.add(eid)
+                self._remember_locked(eid)
             link = h.clean_url(li.attributes.get("data-permalink") or "", ORIGIN + "/", (_HOST,))
             label = h.text(li.css_first("a.info__label"))
             num = _NUMBER.search(label)
@@ -304,6 +310,20 @@ class TapasAdapter:
             raise SourceError("unavailable", "Tapas episode lists no images (locked or removed)")
         return out
 
+    def _remember_locked(self, eid: str) -> None:
+        with self._lock:
+            self._locked.pop(eid, None)
+            if len(self._locked) >= _MAX_REMEMBERED:
+                self._locked.pop(next(iter(self._locked)))
+            self._locked[eid] = None
+
+    def _remember_signed(self, eid: str, signed: dict[str, str]) -> None:
+        with self._lock:
+            self._signed.pop(eid, None)
+            if len(self._signed) >= _MAX_REMEMBERED:
+                self._signed.pop(next(iter(self._signed)))
+            self._signed[eid] = signed
+
     def _guard_read(self, unit_key: str) -> str:
         if "pages" not in self.info.capabilities:
             raise SourceError("capability", "Tapas pages are not enabled at this access level")
@@ -316,8 +336,7 @@ class TapasAdapter:
     def page_descriptor(self, unit_key: str, *, ticket: Ticket) -> PageDescriptor:
         eid = self._guard_read(unit_key)
         pairs = self._read_episode(eid, ticket)
-        with self._lock:
-            self._signed[eid] = {p: u for p, u in pairs if u}
+        self._remember_signed(eid, {p: u for p, u in pairs if u})
         items = tuple(p for p, _ in pairs)
         return PageDescriptor(
             unit_key=eid,
@@ -344,9 +363,9 @@ class TapasAdapter:
             signed = self._signed.get(eid, {}).get(item)
         if not self._fresh(signed):  # signed URLs expire and are never persisted: read the episode page again
             pairs = self._read_episode(eid, ticket)
-            with self._lock:
-                self._signed[eid] = {p: u for p, u in pairs if u}
-                signed = self._signed[eid].get(item)
+            fresh = {p: u for p, u in pairs if u}
+            self._remember_signed(eid, fresh)
+            signed = fresh.get(item)
         if not signed:
             raise SourceError("not_found", "page is no longer listed by the episode")
         res = self._client().get_bytes(

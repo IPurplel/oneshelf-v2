@@ -93,3 +93,7 @@ the verdict is overhead after the download <= 1 s per run. Then `--cached` (S-3)
 ## 8. Open items
 - **V-5** (P2-5 step 0): search paging parameters, the compatible-EPUB link and what a cookie-less GET of it
   returns; if a script, token or cookie is needed, `book_file` is absent and units are external.
+
+## 9. Downloads (phase 3)
+
+Allowed (O-16). EPUBs are public domain and are stored as the original file, fetched at BACKGROUND priority within the existing budget. Policy lives in `settings/defaults.py` (`SOURCE_DOWNLOADS_DEFAULT`, `DOWNLOADS_NEVER`), decided 2026-12-19, provisional.

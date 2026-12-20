@@ -14,6 +14,7 @@ export const unit = (id: string, number: string, title: string | null = null) =>
   external_url: null,
   groups: [],
   missing: false,
+  local: 'none' as const,
 });
 
 export function context(over: Partial<ReaderContext> = {}): ReaderContext {
@@ -30,6 +31,7 @@ export function context(over: Partial<ReaderContext> = {}): ReaderContext {
       cover_id: null,
       reading_direction: 'rtl',
       catalog: { fetched_at: null, complete: true, unit_count: 30, refreshing: false },
+      local_units: 0,
     },
     work: { id: 'w1', title: 'Blue Period', content_type: 'manga', creator: null, cover_id: null },
     kind: 'pages',
@@ -38,6 +40,7 @@ export function context(over: Partial<ReaderContext> = {}): ReaderContext {
     next_unit_id: 'u2',
     reading_direction: 'rtl',
     attribution: 'MangaDex · Group A',
+    local: false,
     ...over,
   };
 }

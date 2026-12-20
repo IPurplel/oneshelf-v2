@@ -52,3 +52,7 @@ Filled in by P6 on the home server: index build time and size, search latency, E
 - **O-6** the robot-access policy page wording has not been read; quote it here on the home server.
 - Replace the guessed Sitemap line in the robots fixture with the real file.
 - First live index build: record size, row count and time (`tests/live/test_live_sources.py`).
+
+## 9. Downloads (phase 3)
+
+Allowed (O-16). The EPUB is public domain and is stored as the original file; fetched at BACKGROUND priority within the existing host-class budget. Policy lives in `settings/defaults.py` (`SOURCE_DOWNLOADS_DEFAULT`, `DOWNLOADS_NEVER`), decided 2026-12-19, provisional.

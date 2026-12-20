@@ -246,3 +246,21 @@ def test_the_default_recycle_threshold_is_half_the_cpu_limit() -> None:
         assert p.recycle_cpu_s == defaults.PDF_WORKER_CPU_S / 2
     finally:
         p.close()
+
+
+def test_background_info_never_takes_the_reserved_worker() -> None:
+    pool = PoolPdfRenderer(workers=2)
+    try:
+        pool.info(TEXT)
+        dispatched = record_dispatch(pool)
+        blocker = _bg(lambda: pool.render(EXPENSIVE, 0, width_px=300, priority=Priority.AHEAD))
+        _wait_until(lambda: len(dispatched) == 1, "the blocker to be dispatched")
+        bg_info = _bg(lambda: pool.info(SCAN, priority=Priority.BACKGROUND))
+        _wait_until(lambda: len(pool.heap) == 1, "the BACKGROUND info job to be queued")
+        pool.render(TEXT, 1, width_px=300, priority=Priority.VIEW)  # the reserved worker is still free for it
+        assert dispatched == [Priority.AHEAD, Priority.VIEW]
+        blocker.join(30)
+        bg_info.join(30)
+        assert dispatched == [Priority.AHEAD, Priority.VIEW, Priority.BACKGROUND]
+    finally:
+        pool.close()

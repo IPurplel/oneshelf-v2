@@ -220,6 +220,37 @@ describe('HomeScreen', () => {
       expect(api.calls.filter((c) => c.path === '/api/sources/3asq/latest')).toHaveLength(2);
     });
 
+    it('on a wide screen the tiles are exactly as wide as the shelf grid columns (one tile size on Home)', async () => {
+      // 1152 px content, 152 px minimum, 16 px gap: the shelf grid has 6 columns of (1152 - 5 * 16) / 6 px
+      vi.spyOn(window, 'matchMedia').mockImplementation(
+        (query: string) =>
+          ({
+            matches: query.includes('1024px'),
+            media: query,
+            addEventListener() {},
+            removeEventListener() {},
+          }) as never,
+      );
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1152);
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(private cb: () => void) {}
+          observe() {
+            this.cb();
+          }
+          unobserve() {}
+          disconnect() {}
+        },
+      );
+      mockApi(routes([latest()], withLatest));
+      mount('en');
+      const row = await screen.findByRole('region', { name: 'New on ⁨العاشق⁩' });
+      const tile = (await within(row).findAllByRole('listitem'))[0] as HTMLElement;
+      expect(parseFloat(tile.style.width)).toBeCloseTo((1152 - 5 * 16) / 6, 1);
+      vi.unstubAllGlobals();
+    });
+
     it('limits the row to LATEST_ROW_LIMIT tiles', async () => {
       const many = Array.from({ length: 30 }, (_, i) => `عمل ${i + 1}`);
       mockApi(routes([latest(latestPage(many))], withLatest));

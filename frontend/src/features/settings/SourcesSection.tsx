@@ -6,6 +6,7 @@ import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { useSources } from '../search/hooks';
+import { useFilesSettings, useSaveFilesSettings } from './filesHooks';
 import { useAllSources, usePatchSource, useRebuildCatalog } from './hooks';
 import { Switch } from './Switch';
 
@@ -35,6 +36,14 @@ export function SourcesSection({ readOnly = false }: { readOnly?: boolean }) {
   );
 }
 
+/** The `local` source's name and attribution are the app's own words, so they follow the UI language (DESIGN §7). */
+const useSourceLabels = (source: SourceInfo) => {
+  const { t } = useT();
+  return source.id === 'local'
+    ? { name: t('settings.sources.local.name'), attribution: t('settings.sources.local.attribution') }
+    : { name: source.name, attribution: source.attribution };
+};
+
 function SourceRow({ source, readOnly }: { source: SourceInfo; readOnly: boolean }) {
   const { t } = useT();
   const toast = useToast();
@@ -42,12 +51,13 @@ function SourceRow({ source, readOnly }: { source: SourceInfo; readOnly: boolean
   const rebuild = useRebuildCatalog();
   const saver = source.settings.data_saver === true;
   const level = currentAccess(source);
+  const labels = useSourceLabels(source);
 
   if (readOnly) {
     return (
       <li className="flex flex-col gap-1 border-b border-border py-4">
         <h3 className="text-lead font-medium">
-          <bdi>{source.name}</bdi>
+          <bdi>{labels.name}</bdi>
         </h3>
         <p className="text-body">{t(`settings.access.${level}`)}</p>
         <p className="text-small text-text-muted">
@@ -59,11 +69,11 @@ function SourceRow({ source, readOnly }: { source: SourceInfo; readOnly: boolean
   return (
     <li className="flex flex-col gap-2 border-b border-border py-4">
       <h3 className="text-lead font-medium">
-        <bdi>{source.name}</bdi>
+        <bdi>{labels.name}</bdi>
       </h3>
       <Switch
         label={t('settings.sources.enabled')}
-        accessibleName={`${source.name}: ${t('settings.sources.enabled')}`}
+        accessibleName={`${labels.name}: ${t('settings.sources.enabled')}`}
         checked={source.enabled}
         disabled={patch.isPending}
         onChange={(enabled) => patch.mutate({ enabled })}
@@ -73,7 +83,7 @@ function SourceRow({ source, readOnly }: { source: SourceInfo; readOnly: boolean
         {source.status_detail ? <span className="block text-text-muted">{source.status_detail}</span> : null}
       </p>
       <p className="text-caption text-text-muted">
-        <bdi>{source.attribution}</bdi>
+        <bdi>{labels.attribution}</bdi>
       </p>
       {source.access_levels.length > 0 ? (
         <AccessChoice
@@ -83,6 +93,7 @@ function SourceRow({ source, readOnly }: { source: SourceInfo; readOnly: boolean
           onPick={(access) => patch.mutate({ settings: { access } })}
         />
       ) : null}
+      <DownloadPolicy source={source} />
       {source.id === 'mangadex' ? (
         <Switch
           label={t('settings.sources.dataSaver')}
@@ -157,5 +168,36 @@ function AccessChoice({
         {t('settings.access.terms', { source: source.name })}
       </p>
     </fieldset>
+  );
+}
+
+/** O-16, owner only: may the server keep this source's units as files? `never` sources (WEBTOON, Tapas) have no
+ * switch, only the reason; the imported-files source has nothing to download. */
+function DownloadPolicy({ source }: { source: SourceInfo }) {
+  const { t } = useT();
+  const files = useFilesSettings();
+  const save = useSaveFilesSettings();
+  if (source.id === 'local') return null;
+  if (source.downloads === 'never')
+    return <p className="text-small text-text-muted">{t('settings.sources.downloads.never')}</p>;
+  if (!files.data) return null;
+  const current = files.data;
+  return (
+    <>
+      <Switch
+        label={t('settings.sources.downloads')}
+        accessibleName={`${source.name}: ${t('settings.sources.downloads')}`}
+        checked={source.downloads === 'allowed'}
+        disabled={save.isPending}
+        onChange={(allowed) =>
+          save.mutate({ ...current, source_downloads: { ...current.source_downloads, [source.id]: allowed } })
+        }
+      />
+      {save.isError ? (
+        <p role="alert" className="text-small text-danger">
+          {t('settings.sources.downloads.error')}
+        </p>
+      ) : null}
+    </>
   );
 }

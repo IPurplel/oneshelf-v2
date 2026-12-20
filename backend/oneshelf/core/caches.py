@@ -27,13 +27,18 @@ class Caches:
 def build_caches(config: Config) -> Caches:
     mem = MemCache(config.ram_cache_bytes)
     root = config.cache_dir
+    off = (
+        config.data_dir / "tmp" / "cache-offline"
+    )  # on the data disk: used only while the cache root is away
+
+    def disk(name: str, max_bytes: int, *, mem: MemCache | None) -> DiskCache:
+        return DiskCache(root / name, max_bytes, mem=mem, ns=name, offline_dir=off / name)
+
     return Caches(
         mem=mem,
-        pages=DiskCache(root / "pages", defaults.CACHE_PAGES_MAX_BYTES, mem=mem, ns="pages"),
-        descriptors=DiskCache(
-            root / "descriptors", defaults.CACHE_DESCRIPTORS_MAX_BYTES, mem=mem, ns="descriptors"
-        ),
-        books=DiskCache(root / "books", defaults.CACHE_BOOKS_MAX_BYTES, mem=None, ns="books"),
-        book_html=DiskCache(root / "book_html", defaults.CACHE_BOOK_HTML_MAX_BYTES, mem=mem, ns="book_html"),
-        covers=DiskCache(root / "covers", defaults.CACHE_COVERS_MAX_BYTES, mem=mem, ns="covers"),
+        pages=disk("pages", defaults.CACHE_PAGES_MAX_BYTES, mem=mem),
+        descriptors=disk("descriptors", defaults.CACHE_DESCRIPTORS_MAX_BYTES, mem=mem),
+        books=disk("books", defaults.CACHE_BOOKS_MAX_BYTES, mem=None),
+        book_html=disk("book_html", defaults.CACHE_BOOK_HTML_MAX_BYTES, mem=mem),
+        covers=disk("covers", defaults.CACHE_COVERS_MAX_BYTES, mem=mem),
     )

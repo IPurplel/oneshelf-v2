@@ -5,6 +5,7 @@ export const settingsBody = (over: Partial<ProfileSettings> = {}): ProfileSettin
   content_languages: ['ar', 'en'],
   reader_pages: { mode: 'paged', direction: 'auto', fit: 'auto' },
   reader_book: { theme: 'light', font: 'serif', font_scale: 1, line_height: 1.6 },
+  auto_download: { next_units: 0 },
   content_filter: { mangadex: ['safe', 'suggestive'] },
   ...over,
 });
@@ -22,6 +23,7 @@ export const webtoon: SourceInfo = {
   attribution: 'WEBTOON · webtoons.com',
   settings: { access: 'catalog' },
   access_levels: ['link', 'catalog'],
+  downloads: 'never',
 };
 export const tapas: SourceInfo = {
   ...webtoon,

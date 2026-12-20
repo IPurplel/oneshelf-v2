@@ -21,6 +21,10 @@ def _flag(env: Mapping[str, str], name: str) -> bool:
 class Config:
     data_dir: Path
     cache_dir_override: Path | None = None
+    content_dir_override: Path | None = (
+        None  # ONESHELF_CONTENT_DIR: permanent downloads and imports (phase 3)
+    )
+    backup_dir_override: Path | None = None  # ONESHELF_BACKUP_DIR: nightly database backups (phase 3)
     ram_cache_bytes: int = defaults.RAM_CACHE_MAX_BYTES
     bind: str = "0.0.0.0"  # noqa: S104  (LAN server; TrustedNetwork middleware guards it)
     port: int = 8420
@@ -44,6 +48,10 @@ class Config:
         kwargs: dict[str, object] = {"data_dir": Path(get("DATA_DIR") or "data")}
         if (v := get("CACHE_DIR")) is not None:
             kwargs["cache_dir_override"] = Path(v)
+        if (v := get("CONTENT_DIR")) is not None:
+            kwargs["content_dir_override"] = Path(v)
+        if (v := get("BACKUP_DIR")) is not None:
+            kwargs["backup_dir_override"] = Path(v)
         if (v := get("RAM_CACHE_MIB")) is not None:
             kwargs["ram_cache_bytes"] = max(0, int(v)) * 2**20
         if (v := get("BIND")) is not None:
@@ -73,6 +81,14 @@ class Config:
     @property
     def cache_dir(self) -> Path:
         return self.cache_dir_override or self.data_dir / "cache"
+
+    @property
+    def content_dir(self) -> Path:
+        return self.content_dir_override or self.data_dir / "content"
+
+    @property
+    def backup_dir(self) -> Path:
+        return self.backup_dir_override or self.content_dir / defaults.BACKUP_DEFAULT_SUBDIR
 
     @property
     def snapshots_dir(self) -> Path:

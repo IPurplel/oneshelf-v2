@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from oneshelf.reader.pdf_types import FAKE_PDF_ASPECTS, FakePdfRenderer, PdfError
 from oneshelf.settings import defaults
-from oneshelf.sources.base import FileRef
+from oneshelf.sources.base import FileRef, Ticket
 from oneshelf.sources.fake import FakeAdapter
 from tests.integration.reader.conftest import Seeded
 
@@ -230,9 +230,9 @@ def test_context_never_asks_the_source_on_the_request_thread_for_a_declared_form
     threads: list[str] = []
     real = fake.book_file
 
-    def spy(unit_key: str) -> FileRef:
+    def spy(unit_key: str, *, ticket: Ticket | None = None) -> FileRef:
         threads.append(threading.current_thread().name)
-        return real(unit_key)
+        return real(unit_key, ticket=ticket)
 
     monkeypatch.setattr(fake, "book_file", spy)
     r = signed_in.get(f"/api/reader/units/{uid}")

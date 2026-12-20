@@ -176,6 +176,8 @@ def test_0002_turns_legacy_reader_defaults_into_auto_and_keeps_explicit_choices(
         "follows",
     ):
         conn.execute(f"DROP TABLE {table}")  # the 0005 tables
+    for table in ("household_settings", "file_jobs", "file_ops", "local_files", "storage_roots"):
+        conn.execute(f"DROP TABLE {table}")  # the 0004 tables (file_jobs and local_files reference units)
     conn.execute("DELETE FROM schema_migrations WHERE version >= 2")
     conn.commit()
     conn.close()

@@ -8,7 +8,7 @@ warm, a page request answered from the cache opens no database connection (``con
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -16,6 +16,7 @@ from oneshelf.api.schemas import (
     BookManifest,
     BookPreparing,
     CatalogStatus,
+    LocalState,
     PageItem,
     PageList,
     ReaderContext,
@@ -25,8 +26,11 @@ from oneshelf.api.schemas import (
     Unit,
     WorkSummary,
 )
+from oneshelf.core.caches import Caches
 from oneshelf.core.diskcache import CachedFile
 from oneshelf.core.errors import ApiError
+from oneshelf.files.local_index import LocalIndex
+from oneshelf.files.types import LocalFile
 from oneshelf.library import catalog_read, track_prefs_repo
 from oneshelf.library.catalog_read import TrackRow, UnitRow, WorkRow
 from oneshelf.profiles import settings_repo
@@ -39,9 +43,9 @@ from oneshelf.reader.fetcher import (
     ReaderFetcher,
     UnitRef,
     book_key,
-    page_key,
     pdf_desc,
 )
+from oneshelf.reader.local import LOCAL_QUALITY, local_state, track_local_units
 from oneshelf.reader.pdf_types import PdfError
 from oneshelf.settings import defaults
 from oneshelf.sources.base import PageDescriptor, Priority, SourceError, SourceRegistry
@@ -74,9 +78,28 @@ def _quality(registry: SourceRegistry, source_id: str) -> str:
     return "data-saver" if registry.settings(source_id).get("data_saver") else "data"
 
 
-def _classify(
-    registry: SourceRegistry, fetcher: ReaderFetcher, unit: UnitRow, track: TrackRow, work: WorkRow
+def classify_unit(
+    registry: SourceRegistry,
+    caches: Caches,
+    local_index: LocalIndex | None,
+    unit: UnitRow,
+    track: TrackRow,
+    work: WorkRow,
+    *,
+    resolve_format: Callable[[], str | None] | None = None,
 ) -> tuple[Kind, Literal["images", "pdf"] | None]:
+    """What the reader can do with ``unit``, without touching the network (download eligibility shares this).
+
+    A book unit whose format is neither cached nor declared by its source (``SourceInfo.book_format``) is an
+    ``epub`` here; the reader passes ``resolve_format`` (one memoised ``book_file`` lookup) to find out whether
+    it is really a PDF. A unit with a usable permanent file (``local_index.usable``) classifies from the file,
+    whatever its ``availability`` or its source's state (INV-11); callers apply the content filter first."""
+    if local_index is not None:
+        entry = local_index.usable(unit.id)
+        if entry is not None:
+            if entry.format == "cbz":
+                return "pages", "images"
+            return ("epub", None) if entry.format == "epub" else ("pages", "pdf")
     if unit.availability == "external":
         return "external", None
     if unit.availability == "unavailable":
@@ -87,16 +110,15 @@ def _classify(
         return "unavailable", None
     book_first = "book_file" in caps and (work.content_type in _BOOK_TYPES or "pages" not in caps)
     if book_first:
-        got = fetcher.caches.books.get(f"book:{unit.id}")  # stat + 16 bytes
+        got = caches.books.get(f"book:{unit.id}")  # stat + 16 bytes
         fmt: str | None
         if got is not None:
             fmt = "pdf" if got.media_type == "application/pdf" else "epub"
         else:
             fmt = registry.info(track.source_id).book_format  # declared: no network on the request thread
-            if fmt is None:
-                ref = UnitRef(unit.id, track.source_id, unit.source_key, "orig")
+            if fmt is None and resolve_format is not None:
                 try:
-                    fmt = fetcher.book_ref(ref).format  # memoised: the download job reuses it
+                    fmt = resolve_format()
                 except SourceError as e:
                     log.info("book_file for %s failed (%s): classified unavailable", unit.id, e.code)
                     return "unavailable", None
@@ -104,6 +126,21 @@ def _classify(
     if "pages" in caps:
         return "pages", "images"
     return "unavailable", None
+
+
+def _classify(
+    registry: SourceRegistry, fetcher: ReaderFetcher, unit: UnitRow, track: TrackRow, work: WorkRow
+) -> tuple[Kind, Literal["images", "pdf"] | None]:
+    ref = UnitRef(unit.id, track.source_id, unit.source_key, "orig")
+    return classify_unit(
+        registry,
+        fetcher.caches,
+        fetcher.local_index,
+        unit,
+        track,
+        work,
+        resolve_format=lambda: fetcher.book_ref(ref).format,  # memoised: the download job reuses it
+    )
 
 
 def _load(
@@ -116,9 +153,10 @@ def _load(
     fresh: bool = False,
 ) -> tuple[UnitCtx, tuple[UnitRow, TrackRow, WorkRow] | None]:
     memo_key = (profile.id, unit_id)
+    idx = fetcher.local_index
     if not fresh:
         hit = fetcher.unit_memo.get(memo_key)
-        if hit is not None:
+        if hit is not None and _local_unchanged(idx, unit_id, hit.ref.local):
             return hit, None
     unit = catalog_read.get_unit(conn, unit_id)
     track = catalog_read.get_track(conn, unit.track_id) if unit else None
@@ -135,23 +173,31 @@ def _load(
     if not catalog_read.rating_allowed(work.content_rating, allowed):
         raise ApiError(404, "NOT_FOUND", "unit not found")
     kind, page_source = _classify(registry, fetcher, unit, track, work)
-    ref = UnitRef(
-        unit.id,
-        track.source_id,
-        unit.source_key,
-        "pdf"
-        if page_source == "pdf"
-        else _quality(registry, track.source_id)
-        if kind != "unavailable"
-        else "orig",
-        page_source or "images",
-    )
+    local = idx.usable(unit.id) if idx is not None and kind in ("pages", "epub") else None
+    if local is not None:
+        quality = "pdf" if page_source == "pdf" else LOCAL_QUALITY  # the source may be gone: never ask it
+    elif kind != "unavailable":
+        quality = "pdf" if page_source == "pdf" else _quality(registry, track.source_id)
+    else:
+        quality = "orig"
+    ref = UnitRef(unit.id, track.source_id, unit.source_key, quality, page_source or "images", local)
     ctx = UnitCtx(ref, kind, page_source, track.id)
     fetcher.unit_memo.put(memo_key, ctx)
     return ctx, (unit, track, work)
 
 
-def _neighbours(conn: Any, registry: SourceRegistry, ctx: UnitCtx, profile_id: str) -> None:
+def _local_unchanged(idx: LocalIndex | None, unit_id: str, seen: LocalFile | None) -> bool:
+    """A memoised context stays valid only while the unit's usable file is the one it was classified with (the root
+    may have gone away or come back, a download may have finished): two dict reads, no I/O."""
+    now = idx.usable(unit_id) if idx is not None else None
+    if now is None or seen is None:
+        return now is seen
+    return now.version == seen.version
+
+
+def _neighbours(
+    conn: Any, registry: SourceRegistry, fetcher: ReaderFetcher, ctx: UnitCtx, profile_id: str
+) -> None:
     if ctx.neighbours_known:
         return
     units = catalog_read.list_units(conn, ctx.track_id)
@@ -162,8 +208,18 @@ def _neighbours(conn: Any, registry: SourceRegistry, ctx: UnitCtx, profile_id: s
     ctx.next_ref = None
     if ctx.next_id is not None and ctx.page_source == "images":
         nxt = next((u for u in units if u.id == ctx.next_id), None)
-        if nxt is not None and nxt.availability in ("available", "unknown"):
-            ctx.next_ref = UnitRef(nxt.id, ctx.ref.source_id, nxt.source_key, ctx.ref.quality)
+        if nxt is not None and (
+            nxt.availability in ("available", "unknown")
+            or (fetcher.local_index is not None and fetcher.local_index.usable(nxt.id) is not None)
+        ):
+            idx = fetcher.local_index
+            nxt_local = idx.usable(nxt.id) if idx is not None else None
+            if nxt_local is None:
+                ctx.next_ref = UnitRef(nxt.id, ctx.ref.source_id, nxt.source_key, ctx.ref.quality)
+            elif nxt_local.format == "cbz":  # warmed from its CBZ, never from the source
+                ctx.next_ref = UnitRef(
+                    nxt.id, ctx.ref.source_id, nxt.source_key, LOCAL_QUALITY, "images", nxt_local
+                )
     ctx.neighbours_known = True
 
 
@@ -193,7 +249,7 @@ def _book_error(err: BaseException | None) -> Exception:
 
 
 # ---- E29 -------------------------------------------------------------------------------------
-def _unit_schema(u: UnitRow) -> Unit:
+def _unit_schema(u: UnitRow, local: LocalState = "none") -> Unit:
     return Unit(
         id=u.id,
         track_id=u.track_id,
@@ -207,10 +263,11 @@ def _unit_schema(u: UnitRow) -> Unit:
         external_url=u.external_url,
         groups=list(u.groups),
         missing=u.missing_since is not None,
+        local=local,
     )
 
 
-def _track_schema(conn: Any, t: TrackRow, w: WorkRow) -> Track:
+def _track_schema(conn: Any, t: TrackRow, w: WorkRow, local_units: int = 0) -> Track:
     return Track(
         id=t.id,
         work_id=t.work_id,
@@ -227,6 +284,7 @@ def _track_schema(conn: Any, t: TrackRow, w: WorkRow) -> Track:
             unit_count=catalog_read.count_units(conn, t.id),
             refreshing=False,
         ),
+        local_units=local_units,
     )
 
 
@@ -249,13 +307,16 @@ def context(
     assert rows is not None  # noqa: S101
     unit, track, work = rows
     ctx.neighbours_known = False
-    _neighbours(conn, registry, ctx, profile.id)
-    sources = registry.info(track.source_id)
-    attribution = sources.name if not unit.groups else f"{sources.name} · {', '.join(unit.groups)}"
+    _neighbours(conn, registry, fetcher, ctx, profile.id)
+    try:
+        source_name = registry.info(track.source_id).name
+    except KeyError:  # a downloaded unit of a source that is gone still opens (INV-11)
+        source_name = track.source_id
+    attribution = source_name if not unit.groups else f"{source_name} · {', '.join(unit.groups)}"
     cover = catalog_read.cover_id_for(track.source_id, track.cover_url) if track.cover_url else None
     out = ReaderContext(
-        unit=_unit_schema(unit),
-        track=_track_schema(conn, track, work),
+        unit=_unit_schema(unit, local_state(fetcher.local_index, unit.id)),
+        track=_track_schema(conn, track, work, track_local_units(conn, fetcher.local_index, track.id)),
         work=WorkSummary(
             id=work.id,
             title=work.title,
@@ -269,6 +330,7 @@ def context(
         next_unit_id=ctx.next_id,
         reading_direction=_direction(track, work, ctx.page_source),
         attribution=attribution,
+        local=ctx.ref.local is not None,
     )
     # E29 is not an "open": only E30/E32 call fetcher.opened(), so peeking at the next chapter's context
     # never drops the queue of the unit the session is reading (phase-1 LATER 3).
@@ -286,7 +348,7 @@ def _page_items(
     cached: set[int] = set()
     items: list[PageItem] = []
     for i in range(desc.count):
-        is_cached = fetcher.caches.pages.contains_known(page_key(ctx.ref, desc, i)) is True
+        is_cached = fetcher.page_cached(ctx.ref, desc, i)
         if is_cached:
             cached.add(i)
         items.append(
@@ -334,7 +396,7 @@ def page_list(
         desc, from_cache = fetcher.descriptor_ex(ref, Priority.VIEW)
     result, cached = _page_items(ctx, fetcher, desc, aspects)
     result.from_cache = from_cache
-    _neighbours(conn, registry, ctx, profile.id)
+    _neighbours(conn, registry, fetcher, ctx, profile.id)
     fetcher.schedule(ref, prefetch.on_page_list(ref, desc, cached, ctx.next_ref))
     return result
 
@@ -353,7 +415,11 @@ def page(
     ref = ctx.ref
     priority = _HINT[hint]
     try:
-        if ctx.page_source == "pdf" and not fetcher.caches.books.contains(book_key(ref)):
+        if (
+            ctx.page_source == "pdf"
+            and ref.local is None
+            and not fetcher.caches.books.contains(book_key(ref))
+        ):
             fetcher.start_book(ref, Priority.VIEW)
             raise SourceError("unavailable", "the book is not ready yet", retry_after=2.0)
         desc, _ = fetcher.descriptor_ex(ref, priority)
@@ -369,11 +435,11 @@ def page(
     except (PdfError, BookInvalid) as e:
         raise _book_error(e) from e
     if hint == "view":
-        if ctx.page_source == "pdf":
+        if ctx.page_source == "pdf" or ref.local is not None:
             window = range(max(0, index - 1), min(desc.count, index + defaults.PDF_AHEAD_PAGES))
         else:
             window = range(desc.count)
-        cached = {i for i in window if fetcher.caches.pages.contains_known(page_key(ref, desc, i)) is True}
+        cached = {i for i in window if fetcher.page_cached(ref, desc, i)}
         fetcher.schedule(ref, prefetch.on_view(ref, desc, index, cached))
     return cf, timing
 
@@ -393,7 +459,7 @@ def book_manifest(
     ref = ctx.ref
     if session_key is not None:
         fetcher.opened(session_key, unit_id)
-    man = fetcher.epub.manifest_cached(unit_id)
+    man = fetcher.epub.manifest_cached(unit_id, ctx.ref.local)
     if man is None:
         st = fetcher.book_state(ref)
         if st.kind == "failed":
@@ -402,7 +468,7 @@ def book_manifest(
             fetcher.start_book(ref, Priority.VIEW)
             return BookPreparing(received_bytes=st.received, total_bytes=st.total)
         try:
-            man = fetcher.epub.manifest(unit_id)
+            man = fetcher.epub.manifest(unit_id, ctx.ref.local)
         except BookInvalid as e:
             raise _book_error(e) from e
     base = f"/api/reader/units/{unit_id}/book/spine"
@@ -422,12 +488,12 @@ def book_spine(
     ctx, _ = _load(conn, registry, fetcher, profile, unit_id)
     _require(ctx, "epub")
     try:
-        cf, source = fetcher.epub.spine(unit_id, index)
+        cf, source = fetcher.epub.spine(unit_id, index, ctx.ref.local)
     except ResourceNotFound as e:
         raise ApiError(404, "NOT_FOUND", "no such spine item") from e
     except BookInvalid as e:
         raise _book_error(e) from e
-    man = fetcher.epub.manifest_cached(unit_id)
+    man = fetcher.epub.manifest_cached(unit_id, ctx.ref.local)
     if man is not None:
         fetcher.schedule(ctx.ref, prefetch.on_spine(ctx.ref, index, len(man["spine"])))
     return cf, source
@@ -439,7 +505,7 @@ def book_resource(
     ctx, _ = _load(conn, registry, fetcher, profile, unit_id)
     _require(ctx, "epub")
     try:
-        return fetcher.epub.resource(unit_id, path)
+        return fetcher.epub.resource(unit_id, path, ctx.ref.local)
     except ResourceNotFound as e:
         raise ApiError(404, "NOT_FOUND", "no such resource") from e
     except BookInvalid as e:

@@ -458,7 +458,7 @@ class ThreeAsqAdapter:
         return FetchedImage(res.data, res.media_type)
 
     # ---- not supported ---------------------------------------------------------------------
-    def book_file(self, unit_key: str) -> FileRef:
+    def book_file(self, unit_key: str, *, ticket: Ticket | None = None) -> FileRef:
         raise SourceError("capability", "3asq has no book files")
 
     def fetch_book(self, ref: FileRef, dest: Path, *, max_bytes: int, ticket: Ticket) -> int:
