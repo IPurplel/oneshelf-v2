@@ -31,4 +31,37 @@ export const keys = {
   reader: (unitId: string) => ['reader', unitId] as const,
   pages: (unitId: string) => ['reader', unitId, 'pages'] as const,
   book: (unitId: string) => ['reader', unitId, 'book'] as const,
+  // ---- phase 5: Organise (docs/plan/phase-5.md §4.4; invalidation rules there) ----
+  collections: {
+    all: ['collections'] as const,
+    /** `workId` adds `has_work` per collection (E80 `?work_id=`) */
+    list: (workId?: string) => ['collections', 'list', workId ?? null] as const,
+    detail: (collectionId: string) => ['collections', 'detail', collectionId] as const,
+  },
+  tags: {
+    all: ['tags'] as const,
+    list: ['tags', 'list'] as const,
+    work: (workId: string) => ['tags', 'work', workId] as const,
+  },
+  note: (workId: string) => ['work', workId, 'note'] as const,
+  correction: (workId: string) => ['work', workId, 'correction'] as const,
+  annotations: {
+    all: ['annotations'] as const,
+    unit: (unitId: string) => ['annotations', 'unit', unitId] as const,
+    work: (workId: string) => ['annotations', 'work', workId] as const,
+  },
+  history: {
+    all: ['history'] as const,
+    list: ['history', 'list'] as const,
+    stats: (range: string, tz: string) => ['history', 'stats', range, tz] as const,
+    settings: ['history', 'settings'] as const,
+  },
+  smartShelves: {
+    all: ['smart-shelves'] as const,
+    list: ['smart-shelves', 'list'] as const,
+    detail: (shelfId: string) => ['smart-shelves', 'detail', shelfId] as const,
+    items: (shelfId: string) => ['smart-shelves', 'items', shelfId] as const,
+    /** `queryJson` = JSON.stringify of the SmartQuery being edited */
+    preview: (queryJson: string) => ['smart-shelves', 'preview', queryJson] as const,
+  },
 };

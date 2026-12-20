@@ -31,6 +31,10 @@ export const ERROR_CODES = [
   'PROFILE_NAME_TAKEN',
   'PROFILE_LIMIT',
   'CANNOT_DELETE_OWNER',
+  // phase 5 (Organise): a stale revision or order, a name this profile already uses, a cap reached (all 409)
+  'EDIT_CONFLICT',
+  'NAME_TAKEN',
+  'LIMIT_REACHED',
   'LANGUAGE_UNAVAILABLE',
   'CAPABILITY_UNAVAILABLE',
   'PROGRESS_CONFLICT',
@@ -366,4 +370,284 @@ export interface BookManifest {
   direction: 'ltr' | 'rtl';
   spine: { index: number; url: string; linear: boolean }[];
   toc: { label: string; spine_index: number; fragment: string | null; depth: number }[];
+}
+
+// ==== phase 5: Organise (CONTRACT, docs/plan/phase-5.md §4.3; mirror of backend/oneshelf/api/schemas.py) ====
+// Everything here is per profile. Creates carry a client operation id (`op_id`, 8-64 of [A-Za-z0-9_-]): a replay
+// with the same op_id answers 200 with the row made the first time (201 the first time), never a second row.
+
+/** Content types a correction may set (never 'unknown'). */
+export type CorrectableType = Exclude<ContentType, 'unknown'>;
+export type StatsRange = '7d' | '30d' | '365d' | 'all';
+export type SmartState = 'unread' | 'reading' | 'completed';
+export type SmartSort = 'recent' | 'title' | 'added' | 'progress';
+export type ShelfProgress = ShelfItem['progress'];
+export type UnitRef = ContinueItem['unit'];
+
+// ---- collections (E80-E84) ----
+export interface CollectionCreate {
+  op_id: string;
+  /** 1-60 chars after trim */
+  name: string;
+  /** up to 500 chars; blank = none */
+  description?: string | null;
+}
+/** Absent = unchanged; `description: null` clears it. */
+export interface CollectionPatch {
+  name?: string;
+  description?: string | null;
+}
+export interface CollectionSummary {
+  id: Id;
+  name: string;
+  description: string | null;
+  /** members this profile may see (content filter and hidden sources applied) */
+  item_count: number;
+  /** up to 4, in collection order */
+  cover_ids: string[];
+  /** only with `?work_id=` on E80 */
+  has_work: boolean | null;
+  created_at: Iso;
+  updated_at: Iso;
+}
+export interface CollectionList {
+  items: CollectionSummary[];
+}
+export interface CollectionItem {
+  work: WorkSummary;
+  added_at: Iso;
+  on_shelf: boolean;
+  progress: ShelfProgress;
+}
+export interface CollectionDetail extends CollectionSummary {
+  items: CollectionItem[];
+  /** members hidden from this profile; they keep their slots when the visible ones are reordered */
+  hidden_count: number;
+}
+export interface CollectionOrder {
+  collection_ids: Id[];
+}
+/** Exactly the visible members, in their new order. */
+export interface CollectionItemsOrder {
+  work_ids: Id[];
+}
+
+// ---- tags (E85-E87) ----
+export interface Tag {
+  id: Id;
+  name: string;
+  work_count: number;
+}
+export interface TagList {
+  items: Tag[];
+}
+export interface TagCreate {
+  op_id: string;
+  /** 1-40 chars after trim */
+  name: string;
+}
+export interface TagPatch {
+  name: string;
+}
+export interface WorkTags {
+  work_id: Id;
+  tags: Tag[];
+}
+/** The complete set, by name; unknown names create tags; at most 20. */
+export interface WorkTagsWrite {
+  names: string[];
+}
+
+// ---- notes (E88) ----
+export interface Note {
+  work_id: Id;
+  /** "" when there is no note */
+  text: string;
+  /** 0 when there is no note */
+  revision: number;
+  updated_at: Iso | null;
+}
+/** Revision CAS: a stale base_revision answers 409 EDIT_CONFLICT; blank text deletes the note. */
+export interface NoteWrite {
+  text: string;
+  base_revision: number;
+}
+
+// ---- bookmarks and highlights (E89-E92) ----
+export interface Bookmark {
+  id: Id;
+  unit_id: Id;
+  work_id: Id;
+  locator: Locator;
+  label: string | null;
+  created_at: Iso;
+  updated_at: Iso;
+}
+export interface BookmarkCreate {
+  op_id: string;
+  locator: Locator;
+  label?: string | null;
+}
+export interface BookmarkPatch {
+  label: string | null;
+}
+/** W3C TextPosition + TextQuote: offsets into the sanitized spine item's text for `sanitizer_version`. */
+export interface EpubTextAnchor {
+  type: 'epub_text';
+  spine_index: number;
+  spine_count: number;
+  start: number;
+  end: number;
+  exact: string;
+  prefix: string;
+  suffix: string;
+  sanitizer_version: number;
+}
+/** A rectangle on one page, in fractions of the page width and height. */
+export interface PageRegionAnchor {
+  type: 'page_region';
+  page_index: number;
+  page_count: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export type HighlightAnchor = EpubTextAnchor | PageRegionAnchor;
+export interface Highlight {
+  id: Id;
+  unit_id: Id;
+  work_id: Id;
+  anchor: HighlightAnchor;
+  note: string | null;
+  created_at: Iso;
+  updated_at: Iso;
+}
+export interface HighlightCreate {
+  op_id: string;
+  anchor: HighlightAnchor;
+  note?: string | null;
+}
+export interface HighlightPatch {
+  note: string | null;
+}
+export interface UnitAnnotations {
+  unit_id: Id;
+  bookmarks: Bookmark[];
+  highlights: Highlight[];
+}
+export interface WorkAnnotationGroup {
+  unit: UnitRef;
+  bookmarks: Bookmark[];
+  highlights: Highlight[];
+}
+export interface WorkAnnotations {
+  work_id: Id;
+  groups: WorkAnnotationGroup[];
+}
+
+// ---- reading history and stats (E93-E95) ----
+export interface HistoryEntry {
+  id: Id;
+  work: WorkSummary;
+  unit: UnitRef;
+  started_at: Iso;
+  ended_at: Iso;
+  active_seconds: number;
+  completed: boolean;
+}
+export interface HistoryPage {
+  items: HistoryEntry[];
+  /** opaque cursor for `?before=`; null on the last page */
+  next_before: string | null;
+}
+export interface HistorySettings {
+  enabled: boolean;
+}
+export interface StatsWork {
+  work: WorkSummary;
+  active_seconds: number;
+}
+export interface ReadingStats {
+  range: StatsRange;
+  tz: string;
+  active_seconds: number;
+  sessions: number;
+  days_read: number;
+  units_completed: number;
+  works_read: number;
+  current_streak_days: number;
+  longest_streak_days: number;
+  top_works: StatsWork[];
+}
+
+// ---- metadata corrections (E96) ----
+export interface WorkCorrection {
+  work_id: Id;
+  /** null = the source's value is used */
+  title: string | null;
+  content_type: CorrectableType | null;
+  reading_direction: Direction | null;
+  source_title: string;
+  source_content_type: ContentType;
+  /** null when there is no correction */
+  updated_at: Iso | null;
+}
+/** PUT replaces the whole correction; at least one field set (DELETE removes it). */
+export interface WorkCorrectionWrite {
+  title: string | null;
+  content_type: CorrectableType | null;
+  reading_direction: Direction | null;
+}
+
+// ---- smart shelves (E97-E99) ----
+/** Empty lists and null booleans mean "any". */
+export interface SmartQuery {
+  v: 1;
+  on_shelf: boolean | null;
+  states: SmartState[];
+  favorite: boolean | null;
+  tags_all: Id[];
+  tags_any: Id[];
+  tags_none: Id[];
+  collections_any: Id[];
+  sources: string[];
+  content_types: ContentType[];
+  has_note: boolean | null;
+  has_annotations: boolean | null;
+  text: string;
+  sort: SmartSort;
+}
+export interface SmartShelf {
+  id: Id;
+  name: string;
+  query: SmartQuery;
+  created_at: Iso;
+  updated_at: Iso;
+}
+export interface SmartShelfList {
+  items: SmartShelf[];
+}
+export interface SmartShelfCreate {
+  op_id: string;
+  name: string;
+  query: SmartQuery;
+}
+export interface SmartShelfPatch {
+  name?: string;
+  query?: SmartQuery;
+}
+export interface SmartShelfOrder {
+  smart_shelf_ids: Id[];
+}
+export interface SmartShelfItem {
+  work: WorkSummary;
+  entry: ShelfEntry | null;
+  progress: ShelfProgress;
+}
+export interface SmartShelfItems {
+  /** null for a preview of an unsaved query */
+  smart_shelf_id: Id | null;
+  items: SmartShelfItem[];
+  truncated: boolean;
 }

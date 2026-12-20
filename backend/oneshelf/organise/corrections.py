@@ -1,7 +1,7 @@
 """Per-profile metadata corrections: the in-memory store and the overlay (CONTRACT, docs/plan/phase-5.md 4.4).
 
 A correction overrides title, content type and/or reading direction of one work **for one profile** (owner
-decision O-31, provisional). It lives in ``work_corrections`` and is applied when a work is served to the profile,
+decision O-28, provisional). It lives in ``work_corrections`` and is applied when a work is served to the profile,
 so a source refresh can never overwrite it (INV-4). Every phase-5 list and every overlaid phase-1 response
 (E13 shelf, E23 work, E29 reader context, E39 continue) goes through these helpers.
 
