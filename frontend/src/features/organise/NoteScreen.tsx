@@ -43,7 +43,9 @@ export default function NoteScreen() {
   }, [note.data, draft]);
 
   const base = note.data && draft !== null ? (conflict ? conflict.theirs.text : note.data.text) : '';
-  const dirty = draft !== null && draft !== base && !(saved && note.data?.text === draft);
+  const draftDirty = draft !== null && draft !== base && !(saved && note.data?.text === draft);
+  // the person's own text kept in the copy field after "Load the newer note" is unsaved too
+  const dirty = draftDirty || (copy !== null && copy.trim() !== '');
 
   const blocker = useBlocker(dirty);
   useEffect(() => {
@@ -116,7 +118,7 @@ export default function NoteScreen() {
           className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
-            if (dirty) put(draft, revision);
+            if (draftDirty) put(draft, revision);
           }}
         >
           <Field
@@ -137,7 +139,7 @@ export default function NoteScreen() {
             <Field label={t('note.conflict.copy')} value={copy} onChange={setCopy} multiline rows={5} />
           ) : null}
           <div className="flex items-center gap-4">
-            <Button type="submit" variant="primary" loading={save.isPending} disabled={!dirty}>
+            <Button type="submit" variant="primary" loading={save.isPending} disabled={!draftDirty}>
               {t('note.save')}
             </Button>
             <p role="status" className="text-small text-text-muted">

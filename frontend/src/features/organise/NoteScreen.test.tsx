@@ -117,6 +117,36 @@ describe('NoteScreen', () => {
     expect(screen.getByLabelText('Your unsaved text (copy it if you need it)')).toHaveValue('mine');
   });
 
+  it('guards leaving while the copy field holds unsaved text', async () => {
+    let puts = 0;
+    mockApi([
+      { method: 'GET', path: '/api/works/w-op', body: workDetail() },
+      {
+        method: 'GET',
+        path: '/api/works/w-op/note',
+        handler: () => ({ body: puts ? note('newer', 2) : note('base', 1) }),
+      },
+      {
+        method: 'PUT',
+        path: '/api/works/w-op/note',
+        handler: () => {
+          puts += 1;
+          return { status: 409, body: problem('EDIT_CONFLICT', 409) };
+        },
+      },
+    ]);
+    mount();
+    const field = await screen.findByLabelText('Your note');
+    await userEvent.clear(field);
+    await userEvent.type(field, 'mine');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Load the newer note' }));
+    await screen.findByLabelText('Your unsaved text (copy it if you need it)');
+    const leave = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(leave);
+    expect(leave.defaultPrevented).toBe(true);
+  });
+
   it('asks before leaving with unsaved changes', async () => {
     api(note('first', 3));
     mount();

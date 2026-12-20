@@ -8,6 +8,7 @@ import { Sheet } from '../../components/Sheet';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import type { StringKey } from '../../i18n/strings';
+import { Pending } from '../shelf/Pending';
 import { useCorrection, useCorrectionActions } from './hooks';
 
 const TYPES: CorrectableType[] = ['manga', 'manhwa', 'manhua', 'comic', 'book', 'novel', 'paper', 'other'];
@@ -33,7 +34,11 @@ export function CorrectionSheet({
       title={t('organise.correct.title')}
       description={t('organise.correct.description')}
     >
-      {query.isPending ? <Skeleton className="h-40 w-full" /> : null}
+      {query.isPending ? (
+        <Pending>
+          <Skeleton className="h-40 w-full" />
+        </Pending>
+      ) : null}
       {query.isError ? <ErrorState error={query.error} onRetry={() => query.refetch()} /> : null}
       {query.isSuccess ? (
         <CorrectionForm
@@ -111,6 +116,7 @@ function CorrectionForm({
         label={t('organise.correct.direction')}
         value={direction}
         onChange={setDirection}
+        className="[&_[role=radiogroup]]:grid [&_[role=radiogroup]]:w-full [&_[role=radiogroup]]:grid-cols-2"
         options={DIRECTIONS.map((v) => ({
           value: v,
           label: t(`organise.correct.direction.${v}` as StringKey),
