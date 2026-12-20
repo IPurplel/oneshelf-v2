@@ -24,6 +24,7 @@ from oneshelf.sources.local import LocalAdapter, LocalTitles
 from oneshelf.sources.mangadex import MangaDexAdapter
 from oneshelf.sources.noorbook import NoorBookAdapter
 from oneshelf.sources.openiti import OpenItiAdapter
+from oneshelf.sources.peppercarrot import PepperCarrotAdapter
 from oneshelf.sources.registry_core import SimpleRegistry
 from oneshelf.sources.safahat import SafahatAdapter
 from oneshelf.sources.standardebooks import StandardEbooksAdapter
@@ -79,6 +80,7 @@ def build_registry(
             OpenItiAdapter(data_dir=config.sources_dir), "openiti", config, defaults.OPENITI_HOSTS
         ),
         "aco": _bound(AcoAdapter(), "aco", config, defaults.ACO_HOSTS),
+        "peppercarrot": _bound(PepperCarrotAdapter(), "peppercarrot", config, defaults.PEPPERCARROT_HOSTS),
         "webtoon": _bound(WebtoonAdapter(), "webtoon", config, defaults.WEBTOON_HOSTS),
         "tapas": _bound(TapasAdapter(), "tapas", config, defaults.TAPAS_HOSTS),
         "mangadex": MangaDexAdapter(config),

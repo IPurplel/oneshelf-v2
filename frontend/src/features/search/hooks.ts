@@ -30,6 +30,7 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'aco',
         'openiti',
         'archive',
+        'peppercarrot',
         'gutenberg',
         'standardebooks',
         'webtoon',
@@ -49,6 +50,7 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'safahat',
         'aco',
         'openiti',
+        'peppercarrot',
       ];
 }
 

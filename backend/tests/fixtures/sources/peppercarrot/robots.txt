@@ -1,0 +1,5 @@
+# https://www.peppercarrot.com/robots.txt via Firecrawl scrape, 2026-12-20 (the commented AI-crawler list is omitted)
+User-agent: *
+Disallow: /cache/
+Disallow: /extras/temp/
+Disallow: index-maintainance.html

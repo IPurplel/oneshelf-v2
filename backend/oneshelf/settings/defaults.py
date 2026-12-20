@@ -349,6 +349,19 @@ ACO_CLASSES: dict[str, dict[str, object]] = {
     "files": {"hosts": ("mc.dlib.nyu.edu",), "rate_per_s": 0.2, "burst": 1, "concurrency": 1},
 }
 
+# ---- phase 2c sources (docs/plan/phase-2c.md). Each block is owned by its package. Caps. ----
+# >>> P2c-1 peppercarrot
+PEPPERCARROT_HOSTS = ("www.peppercarrot.com",)  # pages, listing and images all live on this one host
+# No published rate limit and no robots Crawl-delay (ledger peppercarrot.md); budgets are our own modest choice.
+PEPPERCARROT_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 2, "exclude_prefixes": ("/0_sources/",)},
+    "images": {"rate_per_s": 1.0, "burst": 3, "concurrency": 2, "path_prefix": "/0_sources/"},
+}
+# Translation tracks offered (site language codes; the low-res file names are prefixed with the same code).
+PEPPERCARROT_LANGS = ("ar", "en")
+# <<< P2c-1 peppercarrot
+# <<< P2c-1 peppercarrot
+
 # Source access levels (WEBTOON, Tapas): link = paste a URL and open on the source; catalog = also list the
 # episodes (each opens on the source); read = also show free episodes' images in OneShelf.
 SOURCE_ACCESS_LEVELS = ("link", "catalog", "read")
@@ -364,6 +377,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "archive": {},
     "openiti": {},
     "aco": {},
+    "peppercarrot": {},
     "webtoon": {"access": "link"},
     "tapas": {"access": "link"},
     "fake": {},
@@ -376,6 +390,7 @@ SOURCE_ORDER = (
     "aco",
     "openiti",
     "archive",
+    "peppercarrot",
     "gutenberg",
     "standardebooks",
     "arxiv",
@@ -434,6 +449,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "archive": True,  # open licence or public-domain mark only (ARCHIVE_LICENSE_PATTERNS)
     "openiti": True,  # CC BY-NC-SA 4.0, household non-commercial use
     "aco": True,  # public domain
+    "peppercarrot": True,  # CC BY 4.0
     "local": False,
     "fake": True,
 }
