@@ -311,7 +311,7 @@ describe('Settings sections', () => {
         expect(screen.queryByRole('menuitem', { name: 'Delete profile' })).not.toBeInTheDocument();
       await userEvent.keyboard('{Escape}');
     }
-    expect(within(rows[0] as HTMLElement).getByText('Server owner · protected by a PIN')).toBeInTheDocument();
+    expect(within(rows[0] as HTMLElement).getByText('Server owner, protected by a PIN')).toBeInTheDocument();
   });
 
   it('delete asks first and says what is deleted', async () => {

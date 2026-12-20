@@ -382,7 +382,8 @@ describe('PagesReader', () => {
     press('m');
     await userEvent.click(screen.getByRole('button', { name: 'Reading settings' }));
     await userEvent.click(await screen.findByRole('radio', { name: 'Left to right' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    // the sheet has a phone header close (lg:hidden) and the footer close; jsdom sees both
+    await userEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1) as HTMLElement);
     press('ArrowRight', {});
     await waitFor(async () => expect(await alt()).toBe('Page 2 of 18'));
     expect(api.calls.some((c) => c.method === 'PATCH')).toBe(false);

@@ -106,7 +106,7 @@ export function LeadItem({
             ) : null}
             {fraction !== null ? (
               <span className="flex flex-col gap-1">
-                <ProgressLine value={fraction} label={percent} />
+                <ProgressLine value={fraction} label={percent} animate />
                 <span className="text-caption text-text-muted">
                   <bdi>{percent}</bdi>
                 </span>

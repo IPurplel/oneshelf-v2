@@ -1,5 +1,5 @@
 import { ChevronDown, CircleAlert, CircleCheck, CircleMinus, Hourglass, type LucideIcon } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useContext, useId, useState } from 'react';
 import type { AccessLevel, SourceInfo } from '../../api/types';
 import { useToast } from '../../app/toast';
 import { Button } from '../../components/Button';
@@ -10,7 +10,7 @@ import { cx } from '../../lib/cx';
 import { useSources } from '../search/hooks';
 import { useFilesSettings, useSaveFilesSettings } from './filesHooks';
 import { useAllSources, usePatchSource, useRebuildCatalog } from './hooks';
-import { SettingGroup } from './SettingRow';
+import { GroupLevelContext, SettingGroup } from './SettingRow';
 import { Switch } from './Switch';
 
 /** The level the source runs at: `settings.access` when offered, a stored `read` (not built) as `catalog` (what the
@@ -93,13 +93,14 @@ function SourceRow({
   const level = currentAccess(source);
   const labels = useSourceLabels(source);
   const panelId = useId();
+  const Heading = useContext(GroupLevelContext) === 2 ? 'h2' : 'h3';
 
   if (readOnly) {
     return (
       <li className="flex flex-col gap-1 py-4">
-        <h3 className="text-lead font-medium">
+        <Heading className="text-lead font-medium">
           <bdi>{labels.name}</bdi>
-        </h3>
+        </Heading>
         <p className="text-body">{t(`settings.access.${level}`)}</p>
         <p className="text-small text-text-muted">
           {t(`settings.access.${level}.hint`, { source: source.name })}
@@ -113,9 +114,9 @@ function SourceRow({
       <div data-source-header className="relative flex min-h-14 items-center py-2">
         <div className="flex min-w-0 max-w-md flex-1 items-center gap-3">
           <div className="flex min-w-0 flex-col gap-0.5">
-            <h3 className="text-body font-medium">
+            <Heading className="text-body font-medium">
               <bdi>{labels.name}</bdi>
-            </h3>
+            </Heading>
             <p className="flex items-center gap-1.5 text-small">
               <StatusIcon aria-hidden="true" size={16} strokeWidth={1.75} className="shrink-0" />
               <span>{t(`settings.sources.status.${source.status}`)}</span>
