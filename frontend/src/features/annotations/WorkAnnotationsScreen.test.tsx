@@ -104,8 +104,28 @@ describe('WorkAnnotationsScreen', () => {
       expect(api.calls.find((c) => c.method === 'PATCH')?.body).toEqual({ note: 'second thought' }),
     );
     await userEvent.click(screen.getByRole('button', { name: 'Delete bookmark' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
     await waitFor(() =>
       expect(api.calls.some((c) => c.method === 'DELETE' && c.path === '/api/bookmarks/b1')).toBe(true),
+    );
+  });
+
+  it('asks before deleting a highlight that has a note, and keeps it on cancel', async () => {
+    const api = mockApi([
+      { method: 'GET', path: '/api/works/w1/annotations', body: data() },
+      { method: 'DELETE', path: '/api/highlights/h1', status: 204 },
+    ]);
+    open();
+    await screen.findByText('first line');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Delete highlight' })[0] as HTMLElement);
+    const dialog = await screen.findByRole('dialog');
+    expect(api.calls.some((c) => c.method === 'DELETE')).toBe(false);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Keep it' }));
+    expect(api.calls.some((c) => c.method === 'DELETE')).toBe(false);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Delete highlight' })[0] as HTMLElement);
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    await waitFor(() =>
+      expect(api.calls.some((c) => c.method === 'DELETE' && c.path === '/api/highlights/h1')).toBe(true),
     );
   });
 

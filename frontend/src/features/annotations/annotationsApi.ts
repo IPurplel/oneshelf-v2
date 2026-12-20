@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRef } from 'react';
 import { api } from '../../api/client';
 import { keys } from '../../api/keys';
 import type {
@@ -38,6 +39,16 @@ interface Owner {
 
 export function useAnnotationMutations() {
   const queryClient = useQueryClient();
+  // The op id of an action that has not succeeded yet, by action key: a retry of the same bookmark or
+  // highlight sends the same id (API-REL-001); success clears it so a later, new action gets a new one.
+  const pending = useRef(new Map<string, string>());
+  const opIdFor = (key: string) => {
+    const known = pending.current.get(key);
+    if (known) return known;
+    const fresh = newOpId();
+    pending.current.set(key, fresh);
+    return fresh;
+  };
   const refresh = (row: Owner) =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: keys.annotations.unit(row.unit_id) }),
@@ -52,10 +63,15 @@ export function useAnnotationMutations() {
 
   const createBookmark = useMutation({
     mutationFn: (v: { unitId: string; locator: Locator; label?: string | null }) => {
-      const body: BookmarkCreate = { op_id: newOpId(), locator: v.locator, label: v.label ?? null };
+      const body: BookmarkCreate = {
+        op_id: opIdFor(JSON.stringify(['b', v.unitId, v.locator])),
+        locator: v.locator,
+        label: v.label ?? null,
+      };
       return api.post<Bookmark>(`/api/units/${v.unitId}/bookmarks`, body);
     },
-    onSuccess: (row) => {
+    onSuccess: (row, v) => {
+      pending.current.delete(JSON.stringify(['b', v.unitId, v.locator]));
       cache(row.unit_id, (d) =>
         d.bookmarks.some((b) => b.id === row.id) ? d : { ...d, bookmarks: [...d.bookmarks, row] },
       );
@@ -66,11 +82,12 @@ export function useAnnotationMutations() {
   const createHighlight = useMutation({
     mutationFn: (v: { unitId: string; anchor: HighlightAnchor; note?: string | null }) =>
       api.post<Highlight>(`/api/units/${v.unitId}/highlights`, {
-        op_id: newOpId(),
+        op_id: opIdFor(JSON.stringify(['h', v.unitId, v.anchor])),
         anchor: v.anchor,
         note: v.note ?? null,
       }),
-    onSuccess: (row) => {
+    onSuccess: (row, v) => {
+      pending.current.delete(JSON.stringify(['h', v.unitId, v.anchor]));
       cache(row.unit_id, (d) =>
         d.highlights.some((h) => h.id === row.id) ? d : { ...d, highlights: [...d.highlights, row] },
       );

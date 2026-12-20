@@ -1,11 +1,17 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { EpubTextAnchor } from '../../api/types';
 import { mockApi, renderWithProviders } from '../../test';
+import * as anchors from '../annotations/anchors';
 import { annotationServer, bookmarkRow, highlightRow } from '../annotations/testSupport';
 import ReaderRoute from './ReaderRoute';
 import { context, manifest, readerRoutes } from './readerFixtures';
+
+vi.mock('../annotations/anchors', async (original) => {
+  const real = await original<typeof import('../annotations/anchors')>();
+  return { ...real, anchorFromRange: vi.fn(real.anchorFromRange) };
+});
 
 const OP_ID = /^[A-Za-z0-9_-]{8,64}$/;
 const epubCtx = () => context({ kind: 'epub', page_source: null, prev_unit_id: null, next_unit_id: null });
@@ -62,6 +68,39 @@ function select(doc: Document, from: number, to: number) {
 }
 
 describe('EPUB highlights', () => {
+  it('builds the anchor on Highlight, not on every selection change', async () => {
+    const { server, doc } = await openBook();
+    vi.mocked(anchors.anchorFromRange).mockClear();
+    select(doc, 6, 11);
+    select(doc, 6, 10);
+    select(doc, 6, 11);
+    await screen.findByRole('button', { name: 'Highlight' });
+    expect(anchors.anchorFromRange).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Highlight' }));
+    await waitFor(() => expect(server.posted).toHaveLength(1));
+    expect(anchors.anchorFromRange).toHaveBeenCalledTimes(1);
+  });
+
+  it('a retried highlight reuses the first op id', async () => {
+    const { server, doc } = await openBook();
+    const real = server.routes.find((r) => r.method === 'POST' && r.path === '/api/units/u1/highlights');
+    expect(real).toBeDefined();
+    let failed = false;
+    (real as { handler: unknown }).handler = ((orig) => (req: { body: unknown; url: URL }) => {
+      if (failed) return orig?.(req) ?? {};
+      failed = true;
+      server.posted.push({ kind: 'highlight', body: req.body as Record<string, unknown> });
+      return { status: 503, body: { type: 'about:blank', title: 'down', status: 503, code: 'UNAVAILABLE' } };
+    })(real?.handler);
+    select(doc, 6, 11);
+    await userEvent.click(await screen.findByRole('button', { name: 'Highlight' }));
+    await waitFor(() => expect(server.posted).toHaveLength(1));
+    select(doc, 6, 11);
+    await userEvent.click(await screen.findByRole('button', { name: 'Highlight' }));
+    await waitFor(() => expect(server.posted).toHaveLength(2));
+    expect(server.posted[1]?.body.op_id).toBe(server.posted[0]?.body.op_id);
+  });
+
   it('highlight from a selection sends the anchor', async () => {
     const { server, doc } = await openBook();
     select(doc, 6, 11);
