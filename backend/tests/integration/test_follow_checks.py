@@ -1,11 +1,11 @@
 """Follow checks end to end on a real database (P4-4): follow -> grow 3 -> run_due -> one batch, one
-notification per follower. Uses P4-3's ``detect`` and P4-5's ``notify_release`` once they exist; until then the
-same behaviour is provided by small stand-ins so this file proves the checker/scheduler wiring either way."""
+notification per follower, with the real ``detect`` (P4-3), ``notify_release`` (P4-5) and the INV-1 trust hook
+(P4-1). A collapsing or re-keyed catalogue is held and never produces a release."""
 
 from __future__ import annotations
 
 import random
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -15,82 +15,18 @@ import pytest
 from oneshelf.core import clock
 from oneshelf.db.connection import connect
 from oneshelf.db.migrate import migrate
-from oneshelf.events.types import Event
 from oneshelf.follows import follows_repo, watch_repo
 from oneshelf.follows.checker import FollowChecker
+from oneshelf.follows.detect import detect
 from oneshelf.follows.scheduler import FollowScheduler
-from oneshelf.follows.types import DetectResult, ProfileRelease, ReleaseBatch
+from oneshelf.library import catalog_trust, catalog_write
+from oneshelf.notifications.service import notify_release
 from oneshelf.sources.registry_core import SimpleRegistry
 from tests import factories
 from tests.fakes.follows import FakeClock, RecordingPublisher, RecordingReleaseSink
 from tests.fakes.release_source import GrowingFakeAdapter
 
 KEY = "fake-long"
-
-
-def _stand_in_detect() -> Callable[..., Any]:
-    known: set[str] = set()
-
-    def detect(conn: Any, track_id: str, *, now_iso: str) -> DetectResult:
-        ids = [
-            r["id"]
-            for r in conn.execute(
-                "SELECT id FROM units WHERE track_id = ? ORDER BY source_order", (track_id,)
-            )
-        ]
-        w = watch_repo.get(conn, track_id)
-        assert w is not None
-        if w.baseline_at is None:
-            watch_repo.set_baseline(conn, track_id, now_iso, now=now_iso)
-            known.update(ids)
-            return DetectResult(track_id, "baseline")
-        batch = watch_repo.insert_batch(
-            conn, track_id, [u for u in ids if u not in known], detected_at=now_iso
-        )
-        return DetectResult(track_id, "new", batch) if batch else DetectResult(track_id, "none")
-
-    return detect
-
-
-def _stand_in_notify(conn: Any, batch: ReleaseBatch, *, publisher: Any) -> list[ProfileRelease]:
-    from oneshelf.db.connection import transaction
-
-    out: list[ProfileRelease] = []
-    with transaction(conn):
-        for f in follows_repo.active_followers(conn, batch.track_id):
-            conn.execute(
-                "INSERT INTO notifications(profile_id, id, kind, dedupe_key, work_id, track_id, batch_id,"
-                " unit_ids_json, unit_count, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                (
-                    f.profile_id,
-                    f"n-{f.profile_id[:6]}",
-                    "release",
-                    f"release:{batch.id}",
-                    f.work_id,
-                    f.track_id,
-                    batch.id,
-                    "[]",
-                    len(batch.unit_ids),
-                    clock.now_iso(),
-                ),
-            )
-            out.append(ProfileRelease(f.profile_id, f.track_id, f.work_id, batch.unit_ids, f.download_new))
-    for r in out:
-        publisher.publish(r.profile_id, Event("notification", {}))
-    return out
-
-
-def _impl() -> tuple[Callable[..., Any], Callable[..., Any]]:
-    from oneshelf.follows.detect import detect
-    from oneshelf.notifications.service import notify_release
-
-    try:
-        detect(None, "x", now_iso="")
-    except NotImplementedError:
-        return _stand_in_detect(), _stand_in_notify
-    except Exception:  # noqa: BLE001, S110  (the real one ran and rejected the dummy input)
-        pass
-    return detect, notify_release
 
 
 @pytest.fixture
@@ -108,14 +44,13 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str,
     for p in (a, b):
         follows_repo.upsert(conn, p.id, track.id, work.id, notify=True, download_new=False, now=now)
     watch_repo.ensure(conn, track.id, baseline_at=None, next_check_at=now, now=now)
-    detect, notify = _impl()
     pub = RecordingPublisher()
     checker = FollowChecker(
         path,
         SimpleRegistry([adapter]),
         publisher=pub,
         sink=RecordingReleaseSink(),
-        notify=notify,
+        notify=notify_release,
         detect_fn=detect,
         rng=random.Random(1),
     )
@@ -160,3 +95,81 @@ def test_follow_grow_run_due_one_batch_one_notification_per_follower(world: dict
     assert conn.execute("SELECT COUNT(*) FROM release_batches").fetchone()[0] == 1
     w = watch_repo.get(conn, tid)
     assert w is not None and w.last_result == "ok"
+
+
+def _baseline(world: dict[str, Any]) -> None:
+    assert world["sched"].run_due() == 1  # first full check: sets the baseline
+    assert world["conn"].execute("SELECT COUNT(*) FROM release_batches").fetchone()[0] == 0
+
+
+def _check(world: dict[str, Any], hours: float) -> str | None:
+    world["clock"].advance(int(hours * 3600))
+    world["sched"].run_due()
+    w = watch_repo.get(world["conn"], world["track"])
+    assert w is not None
+    return w.last_result
+
+
+def _counts(world: dict[str, Any]) -> tuple[int, int, int]:
+    c, tid = world["conn"], world["track"]
+    return (
+        c.execute("SELECT COUNT(*) FROM notifications").fetchone()[0],
+        c.execute("SELECT COUNT(*) FROM release_batches").fetchone()[0],
+        c.execute(
+            "SELECT COUNT(*) FROM units WHERE track_id = ? AND missing_since IS NOT NULL", (tid,)
+        ).fetchone()[0],
+    )
+
+
+def test_rekeyed_catalogue_is_held_then_absorbed_without_notifications(world: dict[str, Any]) -> None:
+    _baseline(world)
+    world["adapter"].rekey(KEY)
+    assert _check(world, 14) == "suspicious"
+    assert _counts(world) == (0, 0, 0)
+    assert _check(world, 3) == "ok"  # after the 2 h suspicious re-check: the same loss again, confirmed
+    conn, tid = world["conn"], world["track"]
+    trust = catalog_trust.get_state(conn, tid)
+    watch = watch_repo.get(conn, tid)
+    assert watch is not None
+    assert trust.state == "trusted" and trust.rebased_at is not None
+    assert watch.baseline_at >= trust.rebased_at  # absorbed: re-baselined
+    assert _counts(world) == (0, 0, 120)  # the old keys are missing now, and nothing was released
+    assert _counts(world)[:2] == (0, 0)
+    # the next growth after the rebase is a genuine release
+    world["adapter"].grow(KEY, 2)
+    _check(world, 14)
+    assert _counts(world)[:2] == (2, 1)  # one batch, one notification per follower
+
+
+def test_collapsing_catalogue_is_suspicious_and_never_marks_missing(world: dict[str, Any]) -> None:
+    _baseline(world)
+    world["adapter"].collapse(KEY, 3)
+    assert _check(world, 14) == "suspicious"
+    assert _counts(world) == (0, 0, 0)
+    world["adapter"].restore(KEY)  # the source recovers: the old units are still there, nothing is released
+    assert _check(world, 14) == "ok"
+    assert _counts(world) == (0, 0, 0)
+
+
+def test_partial_result_does_not_clear_a_collapse_hold(world: dict[str, Any]) -> None:
+    _baseline(world)
+    world["adapter"].collapse(KEY, 3)
+    assert _check(world, 14) == "suspicious"
+    # a stopped-early page that shares one key with the stored list must not clear the hold
+    from oneshelf.sources.base import CatalogResult, UnitMeta
+
+    conn, tid = world["conn"], world["track"]
+    first = conn.execute(
+        "SELECT source_key FROM units WHERE track_id = ? ORDER BY source_order LIMIT 1", (tid,)
+    ).fetchone()["source_key"]
+    page = CatalogResult(
+        (UnitMeta(source_key=first, title="x", number="1", availability="available"),),
+        complete=False,
+        stopped_early=True,
+    )
+    from oneshelf.db.connection import transaction
+
+    with transaction(conn):
+        catalog_write.apply_catalog(conn, tid, page, fetched_at=clock.now_iso())
+    assert catalog_trust.get_state(conn, tid).state == "suspicious"
+    assert _counts(world) == (0, 0, 0)
