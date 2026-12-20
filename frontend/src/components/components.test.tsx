@@ -210,6 +210,16 @@ describe.each(languages)('Cover (%s)', (language) => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it('lift adds the lift and press classes; transitionName sets the view-transition name', () => {
+    renderWithProviders(<Cover coverId="c1" title="Vagabond" size="md" lift transitionName="os-cover" />, {
+      language,
+    });
+    const box = screen.getByRole('img', { name: 'Vagabond' }).parentElement as HTMLElement;
+    expect(box.className).toContain('os-lift');
+    expect(box.className).toContain('os-press');
+    expect(box.style.viewTransitionName).toBe('os-cover');
+  });
+
   it('falls back when the image fails to load', () => {
     renderWithProviders(<Cover coverId="broken" title="Siddhartha" size="lg" />, { language });
     act(() => {
@@ -247,6 +257,12 @@ describe.each(languages)('ProgressLine (%s)', (language) => {
     const { container } = renderWithProviders(<ProgressLine value={null} label="Preparing" />, { language });
     expect(screen.getByRole('progressbar', { name: 'Preparing' })).not.toHaveAttribute('aria-valuenow');
     expect(await axeViolations(container)).toEqual([]);
+  });
+  it('does not play the fill animation unless animate is set', () => {
+    const { container, rerender } = renderWithProviders(<ProgressLine value={0.4} label="p" />, { language });
+    expect(container.querySelector('.os-fill')).toBeNull();
+    rerender(<ProgressLine value={0.4} label="p" animate />);
+    expect(container.querySelector('.os-fill')).not.toBeNull();
   });
   it('clamps out-of-range values', () => {
     renderWithProviders(<ProgressLine value={7} label="x" />, { language });

@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { useSession } from '../../api/session';
 import type { ContentRating, Profile } from '../../api/types';
 import { Button } from '../../components/Button';
-import { Dialog } from '../../components/Dialog';
 import { ErrorState } from '../../components/ErrorState';
+import { Sheet } from '../../components/Sheet';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { useSources } from '../search/hooks';
@@ -41,7 +41,7 @@ export function ContentFilterEditor({ profile, open, onClose }: Props) {
   };
 
   return (
-    <Dialog
+    <Sheet
       open={open}
       onClose={onClose}
       title={t('settings.filterEditor.title', { name: profile.name })}
@@ -102,6 +102,6 @@ export function ContentFilterEditor({ profile, open, onClose }: Props) {
           {t('settings.filterEditor.save')}
         </Button>
       </div>
-    </Dialog>
+    </Sheet>
   );
 }

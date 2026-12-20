@@ -51,7 +51,7 @@ export const en = {
   'storage.backup.next': 'Next backup: {time}',
   'storage.backup.failed':
     'The last backup did not finish. Check that the backup disk is connected, then back up again.',
-  'storage.backup.item': '{date} · {size}',
+  'storage.backup.item': '{date} ({size})',
   'import.title': 'Import files',
   'import.hint': 'Add comics (CBZ), books (EPUB) or PDFs from this device to the shelf “My files”.',
   'import.choose': 'Choose files',
@@ -156,7 +156,7 @@ export const ar: { [K in keyof typeof en]: string } = {
   'storage.backup.running': 'جارٍ النسخ…',
   'storage.backup.next': 'النسخة التالية: {time}',
   'storage.backup.failed': 'لم تكتمل آخر نسخة احتياطية. تأكد من اتصال قرص النسخ الاحتياطي ثم أعد المحاولة.',
-  'storage.backup.item': '{date} · {size}',
+  'storage.backup.item': '{date} ({size})',
   'import.title': 'استيراد ملفات',
   'import.hint': 'أضف قصصًا مصورة (CBZ) أو كتبًا (EPUB) أو ملفات PDF من هذا الجهاز إلى «ملفاتي».',
   'import.choose': 'اختر ملفات',

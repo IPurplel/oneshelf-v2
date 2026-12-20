@@ -65,3 +65,127 @@ describe('ReadingSettings: auto-download', () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 });
+
+describe('ReadingSettings: languages', () => {
+  const patchRoute = {
+    method: 'PATCH' as const,
+    path: '/api/me/settings',
+    handler: ({ body }: { body: unknown }) => ({
+      body: settingsBody({ content_languages: (body as { content_languages: string[] }).content_languages }),
+    }),
+  };
+
+  it('shows toggle chips with the saved languages pressed and names the primary one', async () => {
+    mockApi(routes());
+    mount();
+    const arabic = await screen.findByRole('button', { name: 'Arabic' });
+    expect(arabic).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'French' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText('Primary language: Arabic')).toBeInTheDocument();
+  });
+
+  it('appends a newly chosen language after the existing ones', async () => {
+    const api = mockApi([...routes(), patchRoute]);
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: 'French' }));
+    await vi.waitFor(() => expect(api.calls.some((c) => c.method === 'PATCH')).toBe(true));
+    expect(api.calls.find((c) => c.method === 'PATCH')?.body).toEqual({
+      content_languages: ['ar', 'en', 'fr'],
+    });
+  });
+
+  it('removing the primary language promotes the next one', async () => {
+    mockApi([...routes(), patchRoute]);
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: 'Arabic' }));
+    expect(await screen.findByText('Primary language: English')).toBeInTheDocument();
+  });
+
+  it('never lets the last language be removed', async () => {
+    const api = mockApi([
+      { method: 'GET', path: '/api/me/settings', body: settingsBody({ content_languages: ['ar'] }) },
+      { method: 'GET', path: '/api/profiles', body: { items: [owner, member] } },
+      { method: 'GET', path: '/api/sources', body: { items: sources } },
+      patchRoute,
+    ]);
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: 'Arabic' }));
+    expect(api.calls.some((c) => c.method === 'PATCH')).toBe(false);
+  });
+});
+
+describe('ReadingSettings: content settings', () => {
+  it('tells a member who sets the filter and what is allowed', async () => {
+    mockApi(routes());
+    mount();
+    expect(await screen.findByText(/sets the content settings for this profile/)).toBeInTheDocument();
+    expect(screen.getByText('MangaDex ratings shown')).toBeInTheDocument();
+  });
+
+  it('tells the owner where the filter is set', async () => {
+    mockApi(routes());
+    mount(owner);
+    expect(await screen.findByText(/You set the content settings/)).toBeInTheDocument();
+  });
+
+  it('no longer carries the downloads and following links (the hub does)', async () => {
+    mockApi(routes());
+    mount();
+    await screen.findAllByRole('radio');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+});
+
+describe('ReadingSettings: ui-refresh review fixes', () => {
+  it('names the auto-download row once: the Segmented label is visually hidden (F3)', async () => {
+    mockApi(routes());
+    mount();
+    const group = await screen.findByRole('radiogroup', { name: 'Download the next chapters automatically' });
+    expect(group.parentElement?.className).toContain('first-child]:sr-only');
+  });
+
+  it('labels the filter row with the ratings as its description (F3)', async () => {
+    mockApi(routes());
+    mount();
+    expect(await screen.findByText('MangaDex ratings shown')).toBeInTheDocument();
+    expect(screen.queryByText(/^Shown from MangaDex/)).not.toBeInTheDocument();
+  });
+
+  it('the only chosen language is marked aria-disabled; others stay enabled (F7)', async () => {
+    mockApi([
+      { method: 'GET', path: '/api/me/settings', body: settingsBody({ content_languages: ['ar'] }) },
+      { method: 'GET', path: '/api/profiles', body: { items: [owner, member] } },
+      { method: 'GET', path: '/api/sources', body: { items: sources } },
+    ]);
+    mount();
+    expect(await screen.findByRole('button', { name: 'Arabic' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'English' })).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('tapping the only language keeps it and says so in a polite live region (F7)', async () => {
+    mockApi([
+      { method: 'GET', path: '/api/me/settings', body: settingsBody({ content_languages: ['ar'] }) },
+      { method: 'GET', path: '/api/profiles', body: { items: [owner, member] } },
+      { method: 'GET', path: '/api/sources', body: { items: sources } },
+    ]);
+    mount();
+    const arabic = await screen.findByRole('button', { name: 'Arabic' });
+    const live = document.querySelector('p[aria-live="polite"]') as HTMLElement;
+    expect(live).toBeEmptyDOMElement();
+    await userEvent.click(arabic);
+    expect(live).toHaveTextContent('Keep at least one language');
+  });
+
+  it('says it in Arabic', async () => {
+    mockApi([
+      { method: 'GET', path: '/api/me/settings', body: settingsBody({ content_languages: ['ar'] }) },
+      { method: 'GET', path: '/api/profiles', body: { items: [owner, member] } },
+      { method: 'GET', path: '/api/sources', body: { items: sources } },
+    ]);
+    mount(member, 'ar');
+    const chip = await screen.findByRole('button', { name: 'العربية' });
+    await userEvent.click(chip);
+    expect(document.querySelector('p[aria-live="polite"]')).toHaveTextContent('اختر لغة واحدة على الأقل');
+  });
+});

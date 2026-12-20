@@ -10,6 +10,9 @@ export const en = {
   'home.recent.open': 'Open shelf',
   'home.error': "Couldn't load your reading list.",
   'home.latest.title': 'New on {source}',
+  'home.cta.chapter': 'Continue: Ch. {chapter}',
+  'home.cta.generic': 'Continue',
+  'home.cta.next': 'Start the next chapter',
 } as const;
 
 export const ar: { [K in keyof typeof en]: string } = {
@@ -24,4 +27,7 @@ export const ar: { [K in keyof typeof en]: string } = {
   'home.recent.open': 'عرض الرف',
   'home.error': 'تعذّر تحميل قائمة القراءة.',
   'home.latest.title': 'جديد على {source}',
+  'home.cta.chapter': 'تابع: الفصل {chapter}',
+  'home.cta.generic': 'تابع',
+  'home.cta.next': 'ابدأ الفصل التالي',
 };

@@ -5,11 +5,13 @@ interface ProgressLineProps {
   value: number | null;
   label: string;
   className?: string;
+  /** play the fill-once animation on mount; off by default so it never replays in lists or tab switches */
+  animate?: boolean;
 }
 
 /** A 2 px line. Determinate fills from the inline-start edge (transform only, DESIGN §6); a value is always
  * also available as text elsewhere, so the fill is not colour-only information. */
-export function ProgressLine({ value, label, className }: ProgressLineProps) {
+export function ProgressLine({ value, label, className, animate = false }: ProgressLineProps) {
   const fraction = value === null ? null : Math.min(1, Math.max(0, value));
   return (
     <div
@@ -24,7 +26,10 @@ export function ProgressLine({ value, label, className }: ProgressLineProps) {
         <div className="os-indeterminate h-full bg-accent" />
       ) : (
         <div
-          className="h-full w-full bg-accent transition-transform duration-(--dur-moderate) ease-standard"
+          className={cx(
+            animate && 'os-fill',
+            'h-full w-full bg-accent transition-transform duration-(--dur-moderate) ease-standard',
+          )}
           style={{ transform: `scaleX(${fraction})`, transformOrigin: 'calc(50% - 50% * var(--dir-sign))' }}
         />
       )}

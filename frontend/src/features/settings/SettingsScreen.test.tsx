@@ -4,6 +4,7 @@ import { member, mockApi, owner, problem, renderWithProviders, sessionFor } from
 import { axeViolations } from '../../test/axe';
 import { sources } from '../shelf/testdata';
 import { backupList, filesSettings, storageStatus } from './files.fixtures';
+import { SettingGroup, SettingRow } from './SettingRow';
 import SettingsScreen from './SettingsScreen';
 import { settingsBody, webtoon } from './settings.fixtures';
 
@@ -33,68 +34,193 @@ const common = (filter = ['safe', 'suggestive']) => [
   },
 ];
 const ownerRoutes = common();
-const mount = (profile = owner, language: 'ar' | 'en' = 'en') =>
+const DESKTOP = '(min-width: 1024px)';
+/** The test environment's own matchMedia is not a phone, so pin the viewport explicitly. */
+const viewport = (desktop: boolean) =>
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query: string) =>
+      ({
+        matches: desktop && query === DESKTOP,
+        media: query,
+        addEventListener() {},
+        removeEventListener() {},
+      }) as unknown as MediaQueryList,
+  );
+const useDesktop = () => viewport(true);
+beforeEach(() => {
+  viewport(false);
+});
+const mount = (profile = owner, language: 'ar' | 'en' = 'en', route = '/settings') =>
   renderWithProviders(<SettingsScreen />, {
-    path: '/settings',
-    route: '/settings',
+    path: '/settings/:section?',
+    route,
     language,
     session: sessionFor(profile),
     routes: [{ path: '/profiles', element: <p>picker reached</p> }],
   });
+/** Controls live behind a per-source disclosure ("Settings for <source>"): open the row first. */
+const openSource = async (name: string) => {
+  await userEvent.click(await screen.findByRole('button', { name: new RegExp(`^Settings for \\W*${name}`) }));
+};
+/** A profile's actions live in its '⋯' menu. */
+const chooseAction = async (profileName: string, item: string) => {
+  await userEvent.click(await screen.findByRole('button', { name: `Actions for ${profileName}` }));
+  await userEvent.click(screen.getByRole('menuitem', { name: item }));
+};
+const here = (view: ReturnType<typeof mount>) => view.router.state.location;
 
-describe('SettingsScreen', () => {
-  it('shows the owner every section', async () => {
+describe('Settings hub', () => {
+  it('groups the owner index: You, Household, Server, Shortcuts', async () => {
     mockApi(ownerRoutes);
     mount();
-    for (const name of [
-      'My profile',
-      'Reading',
-      'Security',
-      'Profiles',
-      'Sources',
-      'Storage and backup',
-      'Import files',
-    ]) {
+    for (const name of ['You', 'Household', 'Server', 'Shortcuts'])
       expect(await screen.findByRole('heading', { name })).toBeInTheDocument();
-    }
+    const nav = screen.getByRole('navigation', { name: 'Settings sections' });
+    for (const [name, href] of [
+      ['My profile', '/settings/profile'],
+      ['Appearance', '/settings/appearance'],
+      ['Reading', '/settings/reading'],
+      ['Profiles', '/settings/profiles'],
+      ['Security', '/settings/security'],
+      ['Sources', '/settings/sources'],
+      ['Storage and backup', '/settings/storage'],
+      ['Import files', '/settings/import'],
+      ['Downloads', '/downloads'],
+      ['Following', '/following'],
+    ] as const)
+      expect(within(nav).getByRole('link', { name: new RegExp(`^${name}`) })).toHaveAttribute('href', href);
   });
 
-  it.each([
-    ['owner', owner],
-    ['member', member],
-  ])('%s gets a link to the downloads screen', async (_n, profile) => {
-    mockApi(common(['safe']));
-    mount(profile);
-    const link = await screen.findByRole('link', { name: 'Downloads' });
-    expect(link).toHaveAttribute('href', '/downloads');
+  it('on a phone /settings is only the index', async () => {
+    mockApi(ownerRoutes);
+    mount();
+    await screen.findByRole('heading', { name: 'You' });
+    expect(screen.queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
   });
 
-  it.each([
-    ['owner', owner],
-    ['member', member],
-  ])('%s reaches the Following list from Settings (O-24)', async (_n, profile) => {
-    mockApi(common(['safe']));
-    mount(profile);
-    const link = await screen.findByRole('link', { name: 'Following' });
-    expect(link).toHaveAttribute('href', '/following');
-  });
-
-  it('hides the owner sections from a member, who sees the filter read-only', async () => {
+  it('hides the owner groups from a member and Sources unless a source has a choice', async () => {
     mockApi(common(['safe']));
     mount(member);
-    expect(await screen.findByRole('heading', { name: 'Reading' })).toBeInTheDocument();
-    for (const name of ['Security', 'Profiles', 'Sources']) {
+    await screen.findByRole('heading', { name: 'You' });
+    for (const name of ['Household', 'Server'])
       expect(screen.queryByRole('heading', { name })).not.toBeInTheDocument();
-    }
-    expect(await screen.findByText('⁨سارة⁩ sets the content settings for this profile.')).toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: 'Safe' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /content filter/i })).not.toBeInTheDocument();
+    for (const name of ['Profiles', 'Security', 'Sources', 'Storage and backup', 'Import files'])
+      expect(screen.queryByRole('link', { name: new RegExp(`^${name}`) })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Downloads' })).toHaveAttribute('href', '/downloads');
+    expect(screen.getByRole('link', { name: 'Following' })).toHaveAttribute('href', '/following');
   });
 
+  it('a member sees none of the owner-only section links', async () => {
+    mockApi(common(['safe']));
+    mount(member);
+    const nav = await screen.findByRole('navigation', { name: 'Settings sections' });
+    for (const href of ['/settings/profiles', '/settings/security', '/settings/storage', '/settings/import'])
+      expect(nav.querySelector(`a[href="${href}"]`)).toBeNull();
+  });
+
+  it('shows a member Sources, read-only, when a source offers a choice', async () => {
+    mockApi([
+      ...common(['safe']).filter((r) => r.path !== '/api/sources'),
+      { method: 'GET', path: '/api/sources', body: { items: [...sources, webtoon] } },
+    ]);
+    mount(member, 'en', '/settings/sources');
+    expect(await screen.findByRole('heading', { name: 'Sources' })).toBeInTheDocument();
+    expect(screen.getByText('Chapter list')).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  });
+
+  it('opens a section from its row, with a back link to the index', async () => {
+    mockApi(ownerRoutes);
+    const view = mount();
+    await userEvent.click(await screen.findByRole('link', { name: /^Reading/ }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Reading' })).toBeInTheDocument();
+    expect(here(view).pathname).toBe('/settings/reading');
+    await userEvent.click(screen.getByRole('link', { name: 'Settings' }));
+    expect(here(view).pathname).toBe('/settings');
+  });
+
+  it('redirects /settings#profiles to /settings/profiles', async () => {
+    mockApi(ownerRoutes);
+    const view = mount(owner, 'en', '/settings#profiles');
+    expect(await screen.findByRole('heading', { name: 'Profiles' })).toBeInTheDocument();
+    expect(here(view).pathname).toBe('/settings/profiles');
+  });
+
+  it('maps the old #device anchor to Appearance', async () => {
+    mockApi(ownerRoutes);
+    const view = mount(owner, 'en', '/settings#device');
+    await screen.findByRole('heading', { name: 'Appearance' });
+    expect(here(view).pathname).toBe('/settings/appearance');
+  });
+
+  it('sends an unknown section to the index', async () => {
+    mockApi(ownerRoutes);
+    const view = mount(owner, 'en', '/settings/nope');
+    await screen.findByRole('heading', { name: 'You' });
+    expect(here(view).pathname).toBe('/settings');
+  });
+
+  it('sends a member who opens an owner section to the index', async () => {
+    mockApi(common(['safe']));
+    const view = mount(member, 'en', '/settings/security');
+    await screen.findByRole('heading', { name: 'You' });
+    expect(here(view).pathname).toBe('/settings');
+  });
+
+  it('desktop: two panes, current row marked, summaries hidden, /settings opens My profile', async () => {
+    useDesktop();
+    mockApi(ownerRoutes);
+    mount();
+    const nav = await screen.findByRole('navigation', { name: 'Settings sections' });
+    const current = within(nav).getByRole('link', { name: 'My profile' });
+    expect(current).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).getByRole('link', { name: 'Reading' })).not.toHaveAttribute('aria-current');
+    expect(await screen.findByLabelText('Name')).toBeInTheDocument();
+    expect(within(nav).queryByText('2 profiles')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument();
+  });
+
+  it('shows one muted summary line per row when the data is there', async () => {
+    mockApi(ownerRoutes);
+    mount();
+    const nav = await screen.findByRole('navigation', { name: 'Settings sections' });
+    const row = (name: RegExp) => within(nav).getByRole('link', { name });
+    expect(await within(row(/^My profile/)).findByText(/Arabic/)).toBeInTheDocument();
+    expect(within(row(/^Appearance/)).getByText('Match the device')).toBeInTheDocument();
+    expect(await within(row(/^Reading/)).findByText('Arabic, English')).toBeInTheDocument();
+    expect(await within(row(/^Profiles/)).findByText('2 profiles')).toBeInTheDocument();
+    const working = sources.filter((s) => s.status === 'ok').length;
+    expect(
+      await within(row(/^Sources/)).findByText(`${working} of ${sources.length} working`),
+    ).toBeInTheDocument();
+    expect(await within(row(/^Storage and backup/)).findByText(/free$/)).toBeInTheDocument();
+  });
+
+  it('shows no summary line for data that has not loaded', async () => {
+    mockApi([
+      ...ownerRoutes.filter((r) => r.path !== '/api/profiles'),
+      { method: 'GET', path: '/api/profiles', status: 500, body: problem('INTERNAL', 500) },
+    ]);
+    mount();
+    const nav = await screen.findByRole('navigation', { name: 'Settings sections' });
+    expect(await within(nav).findByText('Arabic, English')).toBeInTheDocument();
+    expect(within(nav).queryByText(/profiles$/)).not.toBeInTheDocument();
+  });
+
+  it.each(['ar', 'en'] as const)('renders the owner index in %s and passes axe', async (language) => {
+    mockApi(ownerRoutes);
+    const { container } = mount(owner, language);
+    await screen.findByRole('heading', { name: language === 'ar' ? 'لك' : 'You' });
+    expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe('Settings sections', () => {
   it('saves my profile with PATCH /api/me and updates the session', async () => {
     const updated = { ...member, name: 'Omar K' };
     const a = mockApi([...common(['safe']), { method: 'PATCH', path: '/api/me', body: updated }]);
-    const view = mount(member);
+    const view = mount(member, 'en', '/settings/profile');
     const name = await screen.findByLabelText('Name');
     await userEvent.clear(name);
     await userEvent.type(name, 'Omar K');
@@ -111,43 +237,46 @@ describe('SettingsScreen', () => {
     );
   });
 
+  it('profile fields have visible labels above them (S-15)', async () => {
+    mockApi(common(['safe']));
+    mount(member, 'en', '/settings/profile');
+    const input = await screen.findByLabelText('Name');
+    const label = screen.getAllByText('Name').find((el) => el.tagName === 'LABEL') as HTMLElement;
+    expect(label).toBeVisible();
+    expect(label.getAttribute('for')).toBe(input.id);
+    expect(input).not.toHaveAttribute('placeholder', 'Name');
+    expect(label.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('shows a taken name inline', async () => {
     mockApi([
       ...common(['safe']),
       { method: 'PATCH', path: '/api/me', status: 409, body: problem('PROFILE_NAME_TAKEN', 409) },
     ]);
-    mount(member);
+    mount(member, 'en', '/settings/profile');
     await userEvent.click(await screen.findByRole('button', { name: 'Save changes' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Another profile already has this name');
   });
 
-  it('the device-local appearance control sits in its own "This device" section, not in the profile form', async () => {
-    mockApi(common(['safe']));
-    mount(member);
-    const device = (await screen.findByRole('heading', { name: 'This device' })).closest(
-      'section',
-    ) as HTMLElement;
-    expect(within(device).getByRole('radiogroup', { name: 'Appearance' })).toBeInTheDocument();
-    const profile = screen.getByRole('heading', { name: 'My profile' }).closest('section') as HTMLElement;
-    expect(within(profile).queryByRole('radiogroup', { name: 'Appearance' })).not.toBeInTheDocument();
-  });
-
-  it('every field label uses one style (strong), including Language, Appearance and "Or two letters"', async () => {
-    mockApi(common(['safe']));
-    mount(member);
-    await screen.findByRole('heading', { name: 'This device' });
-    for (const text of ['Name', 'Avatar', 'Colour', 'Or two letters', 'Language', 'Appearance']) {
-      const label = screen.getAllByText(new RegExp(`^${text}`))[0];
-      expect(label, text).toHaveClass('font-medium');
-      expect(label, text).not.toHaveClass('text-text-muted');
-    }
+  it('Switch profile ends the session', async () => {
+    mockApi([...common(['safe']), { method: 'DELETE', path: '/api/session', status: 204 }]);
+    mount(member, 'en', '/settings/profile');
+    await userEvent.click(await screen.findByRole('button', { name: 'Switch profile' }));
+    expect(await screen.findByText('picker reached')).toBeInTheDocument();
   });
 
   it('theme choice is stored', async () => {
     mockApi(common(['safe']));
-    mount(member);
+    mount(member, 'en', '/settings/appearance');
     await userEvent.click(await screen.findByRole('radio', { name: 'Dark' }));
     expect(localStorage.getItem('oneshelf.theme')).toBe('dark');
+  });
+
+  it('a member sees the content filter read-only under Reading', async () => {
+    mockApi(common(['safe']));
+    mount(member, 'en', '/settings/reading');
+    expect(await screen.findByText('⁨سارة⁩ sets the content settings for this profile.')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Safe' })).not.toBeInTheDocument();
   });
 
   it('content languages: patches E12 and needs at least one', async () => {
@@ -159,8 +288,10 @@ describe('SettingsScreen', () => {
         handler: ({ body }) => ({ body: settingsBody({ ...(body as object) }) }),
       },
     ]);
-    mount(member);
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'French' }));
+    mount(member, 'en', '/settings/reading');
+    const french = await screen.findByRole('button', { name: 'French' });
+    expect(french).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(french);
     await vi.waitFor(() => expect(a.calls.some((c) => c.method === 'PATCH')).toBe(true));
     expect(a.calls.find((c) => c.method === 'PATCH')?.body).toEqual({
       content_languages: ['ar', 'en', 'fr'],
@@ -169,16 +300,18 @@ describe('SettingsScreen', () => {
 
   it('the profiles section lists profiles and offers Content filter on every row incl. the owner', async () => {
     mockApi(ownerRoutes);
-    mount();
-    const section = (await screen.findByRole('heading', { name: 'Profiles' })).closest(
-      'section',
-    ) as HTMLElement;
-    const rows = await within(section).findAllByRole('listitem');
+    mount(owner, 'en', '/settings/profiles');
+    const main = await screen.findByRole('region', { name: 'Profiles' });
+    const rows = await within(main).findAllByRole('listitem');
     expect(rows).toHaveLength(2);
-    for (const row of rows)
-      expect(within(row).getByRole('button', { name: /Content filter/ })).toBeInTheDocument();
-    expect(within(rows[0] as HTMLElement).getByText('Owner')).toBeInTheDocument();
-    expect(within(rows[0] as HTMLElement).queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
+    for (const row of rows) {
+      await userEvent.click(within(row).getByRole('button', { name: /Actions for/ }));
+      expect(screen.getByRole('menuitem', { name: 'Content settings' })).toBeInTheDocument();
+      if (row === rows[0])
+        expect(screen.queryByRole('menuitem', { name: 'Delete profile' })).not.toBeInTheDocument();
+      await userEvent.keyboard('{Escape}');
+    }
+    expect(within(rows[0] as HTMLElement).getByText('Server owner, protected by a PIN')).toBeInTheDocument();
   });
 
   it('delete asks first and says what is deleted', async () => {
@@ -186,8 +319,8 @@ describe('SettingsScreen', () => {
       ...ownerRoutes,
       { method: 'DELETE', path: `/api/profiles/${member.id}`, status: 204 },
     ]);
-    mount();
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete Omar' }));
+    mount(owner, 'en', '/settings/profiles');
+    await chooseAction('Omar', 'Delete profile');
     const dialog = await screen.findByRole('dialog');
     expect(
       within(dialog).getByText('Their shelf and progress are deleted. Books and downloads stay.'),
@@ -202,8 +335,8 @@ describe('SettingsScreen', () => {
       ...ownerRoutes,
       { method: 'POST', path: '/api/profiles', status: 201, body: { ...member, id: 'p-new', name: 'Lina' } },
     ]);
-    mount();
-    await userEvent.click(await screen.findByRole('button', { name: 'Add a profile' }));
+    mount(owner, 'en', '/settings/profiles');
+    await userEvent.click(await screen.findByRole('button', { name: 'New profile' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText('Name'), 'Lina');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create profile' }));
@@ -220,11 +353,9 @@ describe('SettingsScreen', () => {
         handler: ({ body }) => ({ body: { ...sources[3], ...(body as object) } }),
       },
     ]);
-    mount();
-    const row = (await screen.findByRole('heading', { name: 'Project Gutenberg' })).closest(
-      'li',
-    ) as HTMLElement;
-    await userEvent.click(within(row).getByRole('switch', { name: 'Project Gutenberg: Enabled' }));
+    mount(owner, 'en', '/settings/sources');
+    await openSource('Project Gutenberg');
+    await userEvent.click(await screen.findByRole('switch', { name: 'Project Gutenberg: Enabled' }));
     await vi.waitFor(() => expect(a.calls.some((c) => c.method === 'PATCH')).toBe(true));
     expect(a.calls.find((c) => c.method === 'PATCH')?.body).toEqual({ enabled: false });
   });
@@ -252,44 +383,19 @@ describe('SettingsScreen', () => {
         body: { status: 'building' },
       },
     ]);
-    mount();
+    mount(owner, 'en', '/settings/sources');
     expect(await screen.findByText('Not reachable from this server')).toBeInTheDocument();
     expect(screen.getByText('The site blocks automated access')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('switch', { name: 'Data saver: smaller page images' }));
+    await openSource('MangaDex');
+    await userEvent.click(await screen.findByRole('switch', { name: 'Data saver: smaller page images' }));
     await vi.waitFor(() =>
       expect(a.calls.find((c) => c.path === '/api/sources/mangadex')?.body).toEqual({
         settings: { data_saver: true },
       }),
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Rebuild the catalogue' }));
+    await openSource('Project Gutenberg');
+    await userEvent.click(await screen.findByRole('button', { name: 'Rebuild the catalogue' }));
     await vi.waitFor(() => expect(a.calls.some((c) => c.path.endsWith('/catalog/rebuild'))).toBe(true));
-  });
-
-  it('Switch profile ends the session', async () => {
-    mockApi([...common(['safe']), { method: 'DELETE', path: '/api/session', status: 204 }]);
-    mount(member);
-    await userEvent.click(await screen.findByRole('button', { name: 'Switch profile' }));
-    expect(await screen.findByText('picker reached')).toBeInTheDocument();
-  });
-
-  it.each(['ar', 'en'] as const)('renders for the owner in %s and passes axe', async (language) => {
-    mockApi(ownerRoutes);
-    const { container } = mount(owner, language);
-    await screen.findByRole('heading', { name: language === 'ar' ? 'المصادر' : 'Sources' });
-    await screen.findAllByRole('switch');
-    expect(await axeViolations(container)).toEqual([]);
-  });
-
-  it('shows a member how WEBTOON opens, read-only, and nothing else about sources', async () => {
-    mockApi([
-      ...common(['safe']).filter((r) => r.path !== '/api/sources'),
-      { method: 'GET', path: '/api/sources', body: { items: [...sources, webtoon] } },
-    ]);
-    mount(member);
-    expect(await screen.findByRole('heading', { name: 'Sources' })).toBeInTheDocument();
-    expect(screen.getByText('Chapter list')).toBeInTheDocument();
-    const section = screen.getByRole('heading', { name: 'Sources' }).closest('section') as HTMLElement;
-    expect(within(section).queryByRole('radio')).not.toBeInTheDocument();
   });
 
   it('opens the hidden-sources picker from a profile row (E45)', async () => {
@@ -297,9 +403,77 @@ describe('SettingsScreen', () => {
       ...ownerRoutes,
       { method: 'GET', path: `/api/profiles/${member.id}/hidden-sources`, body: { source_ids: [] } },
     ]);
-    mount();
-    await userEvent.click(await screen.findByRole('button', { name: 'Sources: Omar' }));
+    mount(owner, 'en', '/settings/profiles');
+    await chooseAction('Omar', 'Hidden sources');
     const dialog = await screen.findByRole('dialog', { name: 'Sources for Omar' });
     expect(await within(dialog).findAllByRole('checkbox')).toHaveLength(sources.length);
+  });
+
+  it.each(['ar', 'en'] as const)('renders the owner Sources page in %s and passes axe', async (language) => {
+    mockApi(ownerRoutes);
+    const { container } = mount(owner, language, '/settings/sources');
+    await screen.findByRole('heading', { name: 'Project Gutenberg' });
+    // the disclosure label is translated, so open the first row by its aria-expanded state
+    const toggles = container.querySelectorAll('button[aria-expanded="false"][aria-controls]');
+    await userEvent.click(toggles[0] as HTMLElement);
+    await screen.findAllByRole('switch');
+    expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe('Settings layout fixes (review E1-E3)', () => {
+  it('E1: a row keeps its control beside the label at every width; stack drops it under', () => {
+    const { container } = renderWithProviders(
+      <SettingGroup title="G">
+        <SettingRow label="Switch row">
+          <button type="button">on</button>
+        </SettingRow>
+        <SettingRow label="Wide row" stack>
+          <input aria-label="wide" />
+        </SettingRow>
+      </SettingGroup>,
+    );
+    const rows = container.querySelectorAll('[data-setting-row]');
+    expect(rows[0]?.className).toContain('flex-row');
+    expect(rows[0]?.className).not.toContain('flex-col');
+    expect(rows[0]?.className).not.toMatch(/(^|\s)sm:/);
+    expect(rows[1]?.className).toContain('flex-col');
+    expect(container.querySelector('section')?.className).toContain('@container');
+  });
+
+  it('E2: the desktop two-pane block starts at the inline-start edge, not centred', async () => {
+    useDesktop();
+    mockApi(ownerRoutes);
+    const { container } = mount(owner, 'en', '/settings/reading');
+    await screen.findByRole('heading', { name: 'Reading' });
+    const grid = container.querySelector('[class*="grid-cols"]');
+    expect(grid?.className).not.toContain('mx-auto');
+  });
+
+  it('E3: a phone section page has the section title as h1, groups as h2', async () => {
+    mockApi(ownerRoutes);
+    const { container } = mount(owner, 'en', '/settings/reading');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Reading' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Reading languages' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('E3: on desktop the section title is h2 under the h1 Settings and groups are h3', async () => {
+    useDesktop();
+    mockApi(ownerRoutes);
+    mount(owner, 'en', '/settings/reading');
+    expect(await screen.findByRole('heading', { level: 2, name: 'Reading' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 3, name: 'Reading languages' })).toBeInTheDocument();
+  });
+
+  it('summaries use a comma, not a middle dot', async () => {
+    mockApi(ownerRoutes);
+    mount();
+    const link = await screen.findByRole('link', { name: /^My profile/ });
+    await vi.waitFor(() => expect(link.textContent).toMatch(/,/));
+    for (const a of screen.getByRole('navigation', { name: 'Settings sections' }).querySelectorAll('a'))
+      expect(a.textContent).not.toContain('·');
   });
 });

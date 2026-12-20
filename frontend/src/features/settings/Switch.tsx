@@ -22,29 +22,64 @@ export function Switch({ label, checked, onChange, disabled, description, access
         </span>
         {description ? <span className="text-small text-text-muted">{description}</span> : null}
       </span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-labelledby={accessibleName ? undefined : `${id}-l`}
-        aria-label={accessibleName}
+      <SwitchControl
+        checked={checked}
+        onChange={onChange}
         disabled={disabled}
-        onClick={() => onChange(!checked)}
+        labelledBy={accessibleName ? undefined : `${id}-l`}
+        label={accessibleName}
+      />
+    </div>
+  );
+}
+
+/**
+ * The bare switch button, for a SettingRow that already shows the label (lead contract, ui-refresh fix round).
+ * Name it with `labelledBy` (the row label's id) or `label`. The hit area is 44 × 48 px around the 28 × 48 track.
+ */
+export function SwitchControl({
+  checked,
+  onChange,
+  disabled,
+  labelledBy,
+  label,
+  describedBy,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+  labelledBy?: string;
+  label?: string;
+  describedBy?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-labelledby={labelledBy}
+      aria-label={labelledBy ? undefined : label}
+      aria-describedby={describedBy}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className="os-press group inline-flex min-h-11 shrink-0 items-center disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      <span
+        aria-hidden="true"
         className={cx(
-          'relative inline-flex h-7 w-12 shrink-0 items-center rounded-round border border-border-strong p-0.5',
-          'transition-colors duration-(--dur-fast) ease-standard disabled:cursor-not-allowed disabled:opacity-50',
+          'relative inline-flex h-7 w-12 items-center rounded-round border border-border-strong p-0.5',
+          'transition-colors duration-(--dur-fast) ease-standard',
           checked ? 'bg-text' : 'bg-surface-sunk',
         )}
       >
         <span
-          aria-hidden="true"
           className={cx(
-            'size-5 rounded-round transition-transform duration-(--dur-fast) ease-standard',
+            'size-5 rounded-round transition-transform duration-(--dur-moderate) ease-expressive',
             checked ? 'bg-bg' : 'bg-border-strong',
           )}
           style={{ transform: checked ? 'translateX(calc(var(--dir-sign) * 20px))' : undefined }}
         />
-      </button>
-    </div>
+      </span>
+    </button>
   );
 }

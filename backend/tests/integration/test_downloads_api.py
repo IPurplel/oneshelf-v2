@@ -200,6 +200,9 @@ def test_e48_the_owner_can_cancel_any_job(
 def test_e49_retry_only_failed_or_cancelled(
     client: TestClient, conn: Any, manga: list[str], as_profile: Callable[..., str]
 ) -> None:
+    # the real engine runs inside the app: pause the household so no worker claims the job while the test moves
+    # its state by hand (an unpaused worker runs it queued -> running -> done, and retry of a done job is 409)
+    household_repo.put_files_settings(conn, FilesSettings(downloads_paused=True))
     a, b = factories.make_profile(conn, name="A"), factories.make_profile(conn, name="B")
     as_profile(client, a)
     job = _post(client, unit_ids=[manga[0]]).json()["created"][0]
@@ -218,6 +221,7 @@ def test_e49_retry_only_failed_or_cancelled(
 def test_e49_retry_conflicts_with_a_newer_active_job_for_the_unit(
     me: TestClient, conn: Any, manga: list[str]
 ) -> None:
+    household_repo.put_files_settings(conn, FilesSettings(downloads_paused=True))  # no worker may run `first`
     first = _post(me, unit_ids=[manga[0]]).json()["created"][0]
     me.post(f"/api/files/jobs/{first['id']}/cancel")
     _post(me, unit_ids=[manga[0]])  # a new active job for the same unit

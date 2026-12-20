@@ -1,14 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { api } from '../../api/client';
 import { keys } from '../../api/keys';
-import type { Listing, SearchPage, SourceInfo } from '../../api/types';
+import type { Listing, ResolveRequest, SearchPage, SourceInfo } from '../../api/types';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { useResolve } from '../search/hooks';
 import { Pending } from '../shelf/Pending';
-import { WorkTile } from '../shelf/WorkTile';
+import { HomeTile } from './HomeTile';
+import { SectionHeader } from './SectionHeader';
 
 /** Mirror of backend `LATEST_ROW_LIMIT` (settings/defaults.py): how many of E43's first page the row shows. */
 export const LATEST_ROW_LIMIT = 20;
@@ -16,6 +18,13 @@ export const LATEST_ROW_LIMIT = 20;
 /** Sources that get a "New on …" row: the capability is declared, the owner left it on and it is working. */
 export const latestSources = (sources: SourceInfo[]): SourceInfo[] =>
   sources.filter((s) => s.enabled && s.status === 'ok' && s.capabilities.includes('latest'));
+
+/** The E22 body that opens a listing (shared with Discover). */
+export const toResolveRequest = (listing: Listing): ResolveRequest => ({
+  source_id: listing.source_id,
+  source_key: listing.source_key,
+  ...(listing.languages[0] ? { language: listing.languages[0] } : {}),
+});
 
 const SHELF_MIN = 152; // px: `minmax(152px, 1fr)` of the Home and shelf grids at lg (HomeScreen.tsx, ShelfScreen.tsx)
 const SHELF_GAP = 16; // px: `lg:gap-4`
@@ -46,7 +55,8 @@ function useShelfTileWidth(row: React.RefObject<HTMLElement | null>, active: boo
 
 // One scrolling row at every width: up to LATEST_ROW_LIMIT tiles would make a wall as a desktop grid. Search finds
 // the same works, so the row is never the only way in (UX-MEDIA-003).
-const ROW_CLASS = 'm-0 flex list-none snap-x snap-mandatory gap-3 overflow-x-auto p-0 pb-2 lg:gap-4';
+const ROW_CLASS =
+  'os-stagger m-0 flex list-none snap-x snap-mandatory gap-3 overflow-x-auto p-0 pb-2 lg:gap-4';
 
 /** E43 page 1 as cover tiles. A listing opens through E22 (resolve) and then the work page. The row is a
  * shortcut, never the only way to reach anything (UX-MEDIA-003): search finds the same works. */
@@ -62,21 +72,26 @@ export function LatestRow({ source }: { source: SourceInfo }) {
   const rowRef = useRef<HTMLUListElement>(null);
   const tileWidth = useShelfTileWidth(rowRef, latest.isSuccess);
 
-  const open = (listing: Listing) =>
-    resolve.mutate({
-      source_id: listing.source_id,
-      source_key: listing.source_key,
-      ...(listing.languages[0] ? { language: listing.languages[0] } : {}),
-    });
+  const open = (listing: Listing) => resolve.mutate(toResolveRequest(listing));
 
   const items = (latest.data?.items ?? []).slice(0, LATEST_ROW_LIMIT);
   if (latest.isSuccess && items.length === 0) return null;
 
   const frame = (children: React.ReactNode) => (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2 id={headingId} className="text-title-3 font-semibold">
-        {t('home.latest.title', { source: source.name })}
-      </h2>
+      <SectionHeader
+        id={headingId}
+        title={t('home.latest.title', { source: source.name })}
+        {...(latest.isSuccess ? { count: items.length } : {})}
+        action={
+          <Link
+            to={`/discover?source=${encodeURIComponent(source.id)}`}
+            aria-label={t('discover.seeAll.label', { source: source.name })}
+          >
+            {t('discover.seeAll')}
+          </Link>
+        }
+      />
       {children}
     </section>
   );
@@ -102,13 +117,13 @@ export function LatestRow({ source }: { source: SourceInfo }) {
   return frame(
     <>
       <ul ref={rowRef} className={ROW_CLASS}>
-        {items.map((item) => (
+        {items.map((item, index) => (
           <li
             key={item.source_key}
+            style={{ '--i': index, ...(tileWidth ? { width: `${tileWidth}px` } : {}) } as React.CSSProperties}
             className="w-30 shrink-0 snap-start lg:w-38"
-            {...(tileWidth ? { style: { width: `${tileWidth}px` } } : {})}
           >
-            <WorkTile onOpen={() => open(item)} title={item.title} coverId={item.cover_id} />
+            <HomeTile onOpen={() => open(item)} title={item.title} coverId={item.cover_id} />
           </li>
         ))}
       </ul>
