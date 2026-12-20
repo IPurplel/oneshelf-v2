@@ -107,7 +107,7 @@ export function Menu({ label, items, trigger, widthClass = 'w-56' }: MenuProps):
           aria-label={label}
           onKeyDown={onMenuKey}
           className={cx(
-            'absolute end-0 top-full z-(--layer-overlay) mt-1 rounded-control border border-border bg-surface p-1 shadow-overlay',
+            'os-enter absolute end-0 top-full z-(--layer-overlay) mt-1 rounded-control border border-border bg-surface p-1 shadow-overlay',
             widthClass,
           )}
         >
@@ -126,7 +126,7 @@ export function Menu({ label, items, trigger, widthClass = 'w-56' }: MenuProps):
                   item.onSelect();
                 }}
                 className={cx(
-                  'flex min-h-11 w-full items-center justify-between gap-3 rounded-control px-3 text-start text-body hover:bg-surface-sunk',
+                  'flex min-h-11 pointer-coarse:min-h-11 w-full items-center justify-between gap-3 rounded-control px-3 text-start text-body hover:bg-surface-sunk',
                   item.danger ? 'text-danger' : 'text-text',
                 )}
               >

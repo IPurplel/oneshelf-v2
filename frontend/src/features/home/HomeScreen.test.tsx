@@ -67,6 +67,112 @@ describe('HomeScreen', () => {
     expect(within(second).getByText('Up next')).toBeInTheDocument();
   });
 
+  it('the first item leads: one primary button opens the reader at the saved unit', async () => {
+    mockApi(routes());
+    renderWithProviders(<HomeScreen />, {
+      route: '/',
+      path: '/',
+      language: 'en',
+      session: sessionFor(member),
+      routes: [{ path: '/read/:id', element: <p>reader reached</p> }],
+    });
+    const cta = await screen.findByRole('button', { name: 'Continue: Ch. 1089' });
+    expect(screen.getAllByRole('button', { name: /^Continue/ })).toHaveLength(1);
+    expect(screen.getByText('42% read', { selector: 'bdi' })).toBeInTheDocument();
+    await userEvent.click(cta);
+    expect(await screen.findByText('reader reached')).toBeInTheDocument();
+  });
+
+  it('says the same in Arabic and offers the next chapter for a finished lead', async () => {
+    mockApi([
+      { method: 'GET', path: '/api/progress/continue', body: { items: [continueItems[1]] } },
+      ...routes(),
+    ]);
+    mount('ar');
+    expect(await screen.findByRole('button', { name: 'ابدأ الفصل التالي' })).toBeInTheDocument();
+  });
+
+  it('a work in two rows names only the tapped row’s cover os-cover (B1)', async () => {
+    mockApi(routes());
+    const { container } = mount('en');
+    await screen.findByRole('heading', { name: 'Recently on your shelf' });
+    const recent = (await screen.findAllByRole('link', { name: /ون بيس/ })).find((a) =>
+      a.getAttribute('href')?.startsWith('/works/'),
+    ) as HTMLElement;
+    await userEvent.pointer({ keys: '[MouseLeft>]', target: recent });
+    const named = Array.from(container.querySelectorAll<HTMLElement>('*')).filter(
+      (el) => el.style.viewTransitionName === 'os-cover',
+    );
+    expect(named).toHaveLength(1);
+    expect(recent.contains(named[0] as HTMLElement)).toBe(true);
+  });
+
+  it('the lead item keeps its button beside the text and sits in the same grid as the other tiles (B2)', async () => {
+    mockApi(routes());
+    mount('en');
+    const cta = await screen.findByRole('button', { name: 'Continue: Ch. 1089' });
+    const lead = cta.closest('[data-lead]') as HTMLElement;
+    expect(lead).not.toBeNull();
+    expect(lead.className).toContain('lg:col-span-4');
+    // button is in the text column with the progress line, not a far-end sibling
+    expect(cta.parentElement).toBe(
+      screen.getByText('42% read', { selector: 'bdi' }).closest('[data-lead-text]'),
+    );
+    expect(lead.className).not.toMatch(/\bmax-md:mx-auto\b/);
+    // the other Continue tiles are siblings of the lead in one grid
+    const second = screen.getAllByRole('link', { name: /Solo Leveling/ })[0] as HTMLElement;
+    expect(lead.parentElement?.contains(second)).toBe(true);
+  });
+
+  it('a book whose chapter line repeats the work title hides it (B2)', async () => {
+    const book = {
+      ...(continueItems[2] as object),
+      work: { ...(continueItems[2] as { work: object }).work, title: 'الأيام' },
+      unit: { id: 'u-ay-1', track_id: 't-ay', title: 'الأيام', number: null },
+    };
+    mockApi([{ method: 'GET', path: '/api/progress/continue', body: { items: [book] } }, ...routes()]);
+    const { container } = mount('ar');
+    await screen.findByRole('button', { name: 'تابع' });
+    const lead = container.querySelector('[data-lead-text]') as HTMLElement;
+    expect(within(lead).getAllByText('الأيام')).toHaveLength(1);
+  });
+
+  it('a Continue tile spaces its chapter from the percent and drops a chapter that repeats the title', async () => {
+    const book = {
+      ...(continueItems[2] as object),
+      work: { ...(continueItems[2] as { work: object }).work, title: 'الأيام' },
+      unit: { id: 'u-ay-1', track_id: 't-ay', title: 'الأيام', number: null },
+    };
+    mockApi([
+      {
+        method: 'GET',
+        path: '/api/progress/continue',
+        body: { items: [continueItems[1], continueItems[0], book] },
+      },
+      ...routes(),
+    ]);
+    const { container } = mount('en');
+    await screen.findAllByText('ون بيس');
+    const captions = [...container.querySelectorAll('li .text-caption')].map((c) => c.textContent);
+    expect(captions).toContain('Ch. 1089 42%');
+    expect(captions).toContain('18%');
+  });
+
+  it('Home meta carries no middle dot (B2)', async () => {
+    mockApi(routes());
+    const { container } = mount('en');
+    await screen.findByRole('button', { name: 'Continue: Ch. 1089' });
+    expect(container.textContent).not.toContain('·');
+  });
+
+  it('section headers carry the count', async () => {
+    mockApi(routes());
+    mount('en');
+    const head = (await screen.findByRole('heading', { name: 'Continue reading' }))
+      .parentElement as HTMLElement;
+    await vi.waitFor(() => expect(head).toHaveTextContent('3'));
+  });
+
   it('warms exactly one unit: the first card’s target', async () => {
     const api = mockApi(routes());
     mount('en');

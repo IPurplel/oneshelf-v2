@@ -194,3 +194,40 @@ describe('BackupSection', () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 });
+
+describe('BackupSection: ui-refresh review fixes', () => {
+  it('has no row label repeating the Save or Back up now buttons (F3)', async () => {
+    mockApi(routes());
+    mount();
+    await screen.findByLabelText('Backup time (server time)');
+    expect(screen.getAllByText('Save')).toHaveLength(1);
+    expect(screen.getAllByText('Back up now')).toHaveLength(1);
+  });
+
+  it('Save confirms inline on the button, with no toast (F1)', async () => {
+    mockApi(routes());
+    mount();
+    const time = await screen.findByLabelText('Backup time (server time)');
+    await userEvent.clear(time);
+    await userEvent.type(time, '03:15');
+    const button = screen.getByRole('button', { name: 'Save' });
+    await userEvent.click(button);
+    await vi.waitFor(() => expect(button.querySelector('[aria-live="polite"]')).toHaveTextContent('Saved'));
+    expect(screen.queryByRole('status', { name: /Saved/ })).not.toBeInTheDocument();
+  });
+
+  it('the nightly switch is the shared SwitchControl (D5)', async () => {
+    mockApi(routes());
+    mount();
+    const sw = await screen.findByRole('switch', { name: 'Back up every night' });
+    expect(sw).toHaveClass('os-press');
+    expect(sw).toHaveClass('min-h-11');
+  });
+
+  it('backup items carry no middle dot', async () => {
+    mockApi(routes());
+    mount();
+    const items = await screen.findAllByRole('listitem');
+    expect(items[0]?.textContent).not.toContain('·');
+  });
+});

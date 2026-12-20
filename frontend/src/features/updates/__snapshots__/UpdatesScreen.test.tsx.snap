@@ -8,7 +8,7 @@ exports[`UpdatesScreen > Arabic row: RTL plural, Western digits, isolated number
 >
   <div
     aria-label="Vagabond"
-    class="aspect-[2/3] shrink-0 overflow-hidden rounded-cover border border-border w-14 flex items-center justify-center bg-surface-sunk p-2 text-center font-read font-medium text-text text-caption"
+    class="aspect-[2/3] shrink-0 overflow-hidden rounded-cover border border-border w-14 os-lift os-press flex items-center justify-center bg-surface-sunk p-2 text-center font-read font-medium text-text text-caption"
     role="img"
   >
     <span

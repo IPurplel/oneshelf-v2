@@ -1,6 +1,6 @@
 import { useQueries } from '@tanstack/react-query';
 import { ClipboardPaste, Search, X } from 'lucide-react';
-import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import { type CSSProperties, type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { ApiError, api } from '../../api/client';
 import { keys } from '../../api/keys';
@@ -281,7 +281,9 @@ function SourceSection({ source, q, langs, languageName, onOpen, autoOpen }: Sec
 
   const first = queries[0];
   const last = queries[queries.length - 1];
-  const items = queries.flatMap((query) => query.data?.items ?? []);
+  // --i restarts at 0 on every appended page, so "More" never re-staggers the rows already shown
+  const rows = queries.flatMap((query) => (query.data?.items ?? []).map((item, i) => ({ item, i })));
+  const items = rows.map((row) => row.item);
   const failure = queries.find((query) => query.isError)?.error ?? null;
   const loading = !unavailable && queries.some((query) => query.isPending);
   const nextPage = last?.data?.next_page ?? null;
@@ -361,9 +363,13 @@ function SourceSection({ source, q, langs, languageName, onOpen, autoOpen }: Sec
       ) : items.length === 0 ? (
         <p className="py-4 text-body text-text-muted">{t('search.none', { q, source: source.name })}</p>
       ) : (
-        <ul className="m-0 list-none p-0">
-          {items.map((item) => (
-            <li key={`${item.source_id}:${item.source_key}`} className="border-b border-border">
+        <ul className="os-stagger m-0 list-none p-0">
+          {rows.map(({ item, i }) => (
+            <li
+              key={`${item.source_id}:${item.source_key}`}
+              className="border-b border-border"
+              style={{ '--i': i } as CSSProperties}
+            >
               <button
                 type="button"
                 aria-label={t('search.row.open', { title: item.title })}
@@ -371,7 +377,7 @@ function SourceSection({ source, q, langs, languageName, onOpen, autoOpen }: Sec
                 className="flex min-h-20 w-full items-start gap-3 py-3 text-start transition-colors duration-(--dur-fast) ease-standard hover:bg-surface-sunk"
               >
                 <span aria-hidden="true">
-                  <Cover coverId={item.cover_id} title={item.title} size="sm" />
+                  <Cover coverId={item.cover_id} title={item.title} size="sm" className="os-lift os-press" />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="line-clamp-2 font-read text-lead font-medium">

@@ -47,6 +47,7 @@ export const routes: RouteObject[] = [
       },
       { path: 'works/:workId/note', lazy: page(() => import('../features/organise/NoteScreen')) },
       { path: 'settings', lazy: page(() => import('../features/settings/SettingsScreen')) },
+      { path: 'settings/:section', lazy: page(() => import('../features/settings/SettingsScreen')) },
       { path: 'updates', lazy: page(() => import('../features/updates/UpdatesScreen')) },
       { path: 'following', lazy: page(() => import('../features/following/FollowingScreen')) },
     ],

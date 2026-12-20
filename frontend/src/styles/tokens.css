@@ -101,6 +101,17 @@
   --ease-exit: cubic-bezier(0.2, 0, 1, 0.9);
   /* non-spatial opacity feedback stays perceivable under reduced motion (§6) */
   --feedback-dur: 110ms;
+  /* §6.1 "calm, but alive" (owner request 2026-12-20). Carbon expressive curves [MOT §6]. */
+  --dur-route: 200ms;
+  --dur-settle: 400ms;
+  --ease-expressive: cubic-bezier(0.4, 0.14, 0.3, 1);
+  --ease-enter-expressive: cubic-bezier(0, 0, 0.3, 1);
+  --rise: 8px;
+  --lift: -3px;
+  --press-scale: 0.97;
+  --stagger-step: 35ms;
+  --stagger-cap: 8;
+  --tint-strength: 16%;
 
   /* §5.1 spacing scale (Tailwind p-1..p-4 etc. use the same 4 px base) */
   --space-1: 4px;
@@ -190,5 +201,11 @@
     --dur-fast: 0.01ms;
     --dur-moderate: 0.01ms;
     --dur-slow: 0.01ms;
+    --dur-route: 0.01ms;
+    --dur-settle: 0.01ms;
+    --rise: 0px;
+    --lift: 0px;
+    --press-scale: 1;
+    --stagger-step: 0ms;
   }
 }

@@ -68,4 +68,13 @@ describe('Toast', () => {
       vi.useRealTimers();
     }
   });
+
+  it('A6: from 640 px it sits beside the rail, not above a bottom bar', async () => {
+    mount(['Saved']);
+    await userEvent.click(screen.getByRole('button', { name: 'go' }));
+    const cls = screen.getByRole('status').className;
+    expect(cls).toContain('sm:start-24');
+    expect(cls).toContain('sm:bottom-6');
+    expect(cls).toContain('sm:inset-x-auto');
+  });
 });

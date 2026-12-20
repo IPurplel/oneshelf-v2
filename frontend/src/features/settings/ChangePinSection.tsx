@@ -1,11 +1,13 @@
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, useEffect, useId, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { Button } from '../../components/Button';
+import { Dialog } from '../../components/Dialog';
 import { ErrorState } from '../../components/ErrorState';
 import { useT } from '../../i18n';
 import { errorText } from '../../i18n/errors';
 import { isValidPin, normalizeDigits } from '../../lib/digits';
 import { useChangePin } from './hooks';
+import { SettingRow } from './SettingRow';
 
 function Field({
   label,
@@ -38,20 +40,35 @@ function Field({
   );
 }
 
-/** Owner-only: current PIN, new PIN, repeat (E40). The PIN lives only in these fields; they are cleared after submit. */
-export function ChangePinSection() {
+const SUCCESS_MS = 1500;
+
+type PinBody = { current_pin: string; new_pin: string };
+
+/**
+ * The three PIN fields (E40). The PIN lives only in these fields; the form is mounted only while the dialog is open,
+ * so closing it (or a success) drops them.
+ */
+function PinForm({
+  pending,
+  problem: serverProblem,
+  failure,
+  onSubmit,
+  onCancel,
+}: {
+  pending: boolean;
+  problem: string | null;
+  failure: unknown;
+  onSubmit: (body: PinBody) => void;
+  onCancel: () => void;
+}) {
   const { t } = useT();
-  const change = useChangePin();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [again, setAgain] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
-  const [failure, setFailure] = useState<unknown>(null);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    setDone(false);
     if (!isValidPin(current) || !isValidPin(next)) {
       setProblem(t('profiles.pin.length'));
       return;
@@ -65,24 +82,12 @@ export function ChangePinSection() {
     setCurrent('');
     setNext('');
     setAgain('');
-    setFailure(null);
-    change.mutate(body, {
-      onSuccess: () => setDone(true),
-      onError: (error) => {
-        if (error instanceof ApiError && (error.code === 'PIN_INVALID' || error.code === 'PIN_LOCKED')) {
-          setProblem(errorText(error, t));
-        } else {
-          setFailure(error);
-        }
-      },
-      // the PINs are the mutation's variables: drop them from the mutation cache as soon as the call settles
-      onSettled: () => change.reset(),
-    });
+    onSubmit(body);
   };
 
+  const shown = problem ?? serverProblem;
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <h3 className="text-lead font-medium">{t('settings.pin.title')}</h3>
       <Field
         label={t('settings.pin.current')}
         value={current}
@@ -96,20 +101,89 @@ export function ChangePinSection() {
         onChange={setAgain}
         autoComplete="new-password"
       />
-      {problem ? (
+      {shown ? (
         <p role="alert" className="text-small text-danger">
-          {problem}
+          {shown}
         </p>
       ) : null}
       {failure ? <ErrorState error={failure} /> : null}
-      {done ? (
-        <p role="status" className="text-small text-success">
-          {t('settings.pin.done')}
-        </p>
-      ) : null}
-      <Button type="submit" variant="secondary" loading={change.isPending} className="w-fit">
-        {t('settings.pin.submit')}
-      </Button>
+      <div className="flex justify-end gap-2">
+        <Button variant="quiet" onClick={onCancel}>
+          {t('common.cancel')}
+        </Button>
+        <Button type="submit" variant="primary" loading={pending}>
+          {t('settings.pin.submit')}
+        </Button>
+      </div>
     </form>
+  );
+}
+
+/** Owner-only: a row "Owner PIN" with a Change button; the three fields live in a Dialog (E40). */
+export function ChangePinSection() {
+  const { t } = useT();
+  const change = useChangePin();
+  const [open, setOpen] = useState(false);
+  const [done, setDone] = useState(false);
+  const [serverProblem, setServerProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<unknown>(null);
+
+  useEffect(() => {
+    if (!done) return;
+    const timer = setTimeout(() => setDone(false), SUCCESS_MS);
+    return () => clearTimeout(timer);
+  }, [done]);
+
+  const close = () => {
+    setOpen(false);
+    setServerProblem(null);
+    setFailure(null);
+  };
+
+  const submit = (body: PinBody) => {
+    setDone(false);
+    setServerProblem(null);
+    setFailure(null);
+    change.mutate(body, {
+      onSuccess: () => {
+        close();
+        setDone(true);
+      },
+      onError: (error) => {
+        if (error instanceof ApiError && (error.code === 'PIN_INVALID' || error.code === 'PIN_LOCKED')) {
+          setServerProblem(errorText(error, t));
+        } else {
+          setFailure(error);
+        }
+      },
+      // the PINs are the mutation's variables: drop them from the mutation cache as soon as the call settles
+      onSettled: () => change.reset(),
+    });
+  };
+
+  return (
+    <>
+      <SettingRow label={t('settingsHousehold.pin.row')}>
+        <Button
+          variant="secondary"
+          success={done}
+          successLabel={t('settingsHousehold.pin.changed')}
+          onClick={() => setOpen(true)}
+        >
+          {t('settingsHousehold.pin.change')}
+        </Button>
+      </SettingRow>
+      <Dialog open={open} onClose={close} title={t('settings.pin.title')}>
+        {open ? (
+          <PinForm
+            pending={change.isPending}
+            problem={serverProblem}
+            failure={failure}
+            onSubmit={submit}
+            onCancel={close}
+          />
+        ) : null}
+      </Dialog>
+    </>
   );
 }

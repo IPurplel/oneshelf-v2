@@ -1,10 +1,12 @@
-import { Link } from 'react-router';
+import { useState } from 'react';
+import { Chip } from '../../components/Chip';
 import { ErrorState } from '../../components/ErrorState';
 import { Segmented } from '../../components/Segmented';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { useMeSettings } from '../search/hooks';
 import { useProfilesList, useUpdateSettings } from './hooks';
+import { SettingGroup, SettingRow } from './SettingRow';
 
 const LANGUAGES = ['ar', 'en', 'fr', 'es', 'pt-br', 'de', 'ru', 'tr', 'id', 'ja', 'it', 'fa'];
 const MAX_LANGUAGES = 10;
@@ -17,6 +19,7 @@ export function ReadingSettings({ isOwner }: { isOwner: boolean }) {
   const settings = useMeSettings();
   const profiles = useProfilesList();
   const update = useUpdateSettings();
+  const [hint, setHint] = useState(false);
   const owner = profiles.data?.items.find((p) => p.is_owner);
 
   const names = new Intl.DisplayNames([lang], { type: 'language' });
@@ -35,67 +38,84 @@ export function ReadingSettings({ isOwner }: { isOwner: boolean }) {
 
   const toggle = (tag: string) => {
     const next = chosen.includes(tag) ? chosen.filter((l) => l !== tag) : [...chosen, tag];
-    if (next.length === 0 || next.length > MAX_LANGUAGES) return;
+    if (next.length === 0) {
+      setHint(true);
+      return;
+    }
+    if (next.length > MAX_LANGUAGES) return;
+    setHint(false);
     update.mutate({ content_languages: next });
   };
 
   return (
     <div className="flex flex-col gap-6">
-      <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
-        <legend className="text-body font-medium">{t('settings.reading.languages')}</legend>
-        <p className="mb-2 text-small text-text-muted">{t('settings.reading.languages.hint')}</p>
-        <div className="grid grid-cols-2 gap-x-4 sm:grid-cols-3">
-          {options.map((tag) => (
-            <label key={tag} className="flex min-h-11 items-center gap-3">
-              <input
-                type="checkbox"
-                checked={chosen.includes(tag)}
-                disabled={chosen.length === 1 && chosen.includes(tag)}
-                onChange={() => toggle(tag)}
-                className="size-5 accent-(--color-text)"
-              />
-              {languageName(tag)}
-            </label>
-          ))}
-        </div>
-        {update.isError ? <ErrorState error={update.error} /> : null}
-      </fieldset>
+      <SettingGroup title={t('settingsReading.group.languages')}>
+        <SettingRow
+          stack
+          label={t('settingsReading.languages.label')}
+          description={t('settings.reading.languages.hint')}
+          labelId="reading-languages-label"
+        >
+          <fieldset
+            aria-labelledby="reading-languages-label"
+            className="m-0 flex flex-col gap-2 border-0 p-0"
+          >
+            <div className="flex flex-wrap gap-2">
+              {options.map((tag) => (
+                <Chip
+                  key={tag}
+                  label={languageName(tag)}
+                  selected={chosen.includes(tag)}
+                  locked={chosen.length === 1 && chosen[0] === tag}
+                  onToggle={() => toggle(tag)}
+                />
+              ))}
+            </div>
+            <p className="text-small text-text-muted">
+              {t('settingsReading.primary', { language: languageName(chosen[0] ?? 'ar') })}
+            </p>
+            <p aria-live="polite" className="min-h-5 text-small text-text-muted">
+              {hint ? t('settingsReading.languages.keepOne') : ''}
+            </p>
+            {update.isError ? <ErrorState error={update.error} /> : null}
+          </fieldset>
+        </SettingRow>
+      </SettingGroup>
 
-      <div className="flex flex-col gap-2">
-        <Segmented<AutoValue>
+      <SettingGroup title={t('settingsReading.group.downloads')}>
+        <SettingRow
+          stack
           label={t('settings.reading.autoDownload')}
-          value={String(settings.data.auto_download.next_units) as AutoValue}
-          onChange={(value) =>
-            update.mutate({ auto_download: { next_units: Number(value) as 0 | 1 | 2 | 3 } })
-          }
-          options={AUTO_VALUES.map((value) => ({
-            value,
-            label: t(`settings.reading.autoDownload.${value}`),
-          }))}
-        />
-        <p className="text-small text-text-muted">{t('settings.reading.autoDownload.hint')}</p>
-        <Link to="/downloads" className="w-fit text-body">
-          {t('downloads.link')}
-        </Link>
-        {/* O-24: the Following list is also reached from Settings, not only from Updates */}
-        <Link to="/following" className="w-fit text-body">
-          {t('following.title')}
-        </Link>
-      </div>
+          description={t('settings.reading.autoDownload.hint')}
+        >
+          <Segmented<AutoValue>
+            label={t('settings.reading.autoDownload')}
+            className="[&>span:first-child]:sr-only"
+            value={String(settings.data.auto_download.next_units) as AutoValue}
+            onChange={(value) =>
+              update.mutate({ auto_download: { next_units: Number(value) as 0 | 1 | 2 | 3 } })
+            }
+            options={AUTO_VALUES.map((value) => ({
+              value,
+              label: t(`settings.reading.autoDownload.${value}`),
+            }))}
+          />
+        </SettingRow>
+      </SettingGroup>
 
-      <div className="flex flex-col gap-1">
-        <h3 className="text-body font-medium">{t('settings.filter.title')}</h3>
-        <p className="text-small text-text-muted">
-          {isOwner ? t('settings.filter.self') : t('settings.filter.readonly', { owner: owner?.name ?? '' })}
-        </p>
-        <p className="text-small">
-          {t('settings.filter.allowed', {
-            ratings: RATINGS.filter((r) => settings.data.content_filter.mangadex.includes(r))
-              .map((r) => t(`settings.rating.${r}`))
-              .join(lang === 'ar' ? '، ' : ', '),
-          })}
-        </p>
-      </div>
+      <SettingGroup
+        title={t('settings.filter.title')}
+        description={
+          isOwner ? t('settings.filter.self') : t('settings.filter.readonly', { owner: owner?.name ?? '' })
+        }
+      >
+        <SettingRow
+          label={t('settingsReading.filter.label')}
+          description={RATINGS.filter((r) => settings.data.content_filter.mangadex.includes(r))
+            .map((r) => t(`settings.rating.${r}`))
+            .join(lang === 'ar' ? '، ' : ', ')}
+        />
+      </SettingGroup>
     </div>
   );
 }

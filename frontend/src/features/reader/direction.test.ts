@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  dragIntent,
+  dragOffset,
   keyAction,
   type PagedDirection,
   pagedDirection,
+  releaseAction,
   resolveFit,
   resolveMode,
   swipeAction,
   tapAction,
+  turnForDx,
 } from './direction';
 
 describe('tapAction (thirds of the width, DESIGN §11)', () => {
@@ -98,5 +102,44 @@ describe('resolveMode and resolveFit', () => {
     expect(resolveFit('width', { pdf: true, wide: true })).toBe('width');
     expect(resolveFit('height', { pdf: false, wide: false })).toBe('height');
     expect(resolveFit('original', { pdf: true, wide: true })).toBe('original');
+  });
+});
+
+describe('touch drag (DESIGN §7.1)', () => {
+  it('dragIntent waits for ~10 px, then picks the dominant axis', () => {
+    expect(dragIntent(4, 3)).toBe('pending');
+    expect(dragIntent(14, 3)).toBe('horizontal');
+    expect(dragIntent(3, 14)).toBe('vertical');
+    expect(dragIntent(-12, 12)).toBe('vertical');
+  });
+  it('turnForDx follows the work direction', () => {
+    expect(turnForDx(30, 'rtl')).toBe('next');
+    expect(turnForDx(-30, 'rtl')).toBe('prev');
+    expect(turnForDx(30, 'ltr')).toBe('prev');
+    expect(turnForDx(-30, 'ltr')).toBe('next');
+    expect(turnForDx(0, 'ltr')).toBeNull();
+  });
+  it('dragOffset follows the finger, clamps to the width, and resists without a page to turn to', () => {
+    expect(dragOffset(120, 400, true)).toBe(120);
+    expect(dragOffset(-900, 400, true)).toBe(-400);
+    expect(dragOffset(100, 400, false)).toBeCloseTo(35);
+    expect(dragOffset(-100, 400, false)).toBeCloseTo(-35);
+  });
+  it('releaseAction commits past 25 % of the width', () => {
+    expect(releaseAction(-110, 0.1, 400, 'ltr')).toBe('next');
+    expect(releaseAction(110, 0.1, 400, 'rtl')).toBe('next');
+    expect(releaseAction(110, 0.1, 400, 'ltr')).toBe('prev');
+  });
+  it('releaseAction commits a fast flick (> 0.5 px/ms) even when short', () => {
+    expect(releaseAction(-60, -0.75, 400, 'ltr')).toBe('next');
+    expect(releaseAction(60, 0.75, 400, 'rtl')).toBe('next');
+  });
+  it('releaseAction ignores a fast flick back against the drag (velocity sign must match dx)', () => {
+    expect(releaseAction(-30, 0.9, 400, 'ltr')).toBeNull();
+    expect(releaseAction(30, -0.9, 400, 'rtl')).toBeNull();
+  });
+  it('releaseAction springs back when short and slow, or a near-motionless flick', () => {
+    expect(releaseAction(-60, 0.15, 400, 'ltr')).toBeNull();
+    expect(releaseAction(-8, 2, 400, 'ltr')).toBeNull();
   });
 });

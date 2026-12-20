@@ -4,7 +4,7 @@ import { Link, type LinkProps } from 'react-router';
 import { cx } from '../../lib/cx';
 
 const ICON_BUTTON =
-  'inline-flex size-11 shrink-0 items-center justify-center rounded-control text-reader-chrome-text ' +
+  'inline-flex size-11 pointer-coarse:size-12 pointer-coarse:sm:size-14 shrink-0 items-center justify-center rounded-control text-reader-chrome-text ' +
   'transition-colors duration-(--dur-fast) ease-standard hover:bg-reader-chrome-muted/25 ' +
   'active:bg-reader-chrome-muted/40 disabled:cursor-not-allowed disabled:opacity-40';
 
@@ -55,7 +55,7 @@ export function ChromeIconLink({
 }
 
 const TEXT_BUTTON =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 text-body font-medium ' +
+  'inline-flex min-h-11 pointer-coarse:min-h-12 pointer-coarse:sm:min-h-14 items-center justify-center gap-2 rounded-control px-4 text-body font-medium ' +
   'transition-colors duration-(--dur-fast) ease-standard disabled:cursor-not-allowed disabled:opacity-60';
 const VARIANT = {
   primary: 'bg-reader-chrome-accent text-reader-chrome-bg hover:opacity-90',

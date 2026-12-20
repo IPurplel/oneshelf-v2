@@ -2,8 +2,18 @@ import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from '
 import type { PageList } from '../../api/types';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
-import { type FitMode, type PagedDirection, swipeAction, tapAction } from './direction';
+import {
+  dragIntent,
+  dragOffset,
+  type FitMode,
+  type PagedDirection,
+  releaseAction,
+  swipeAction,
+  tapAction,
+  turnForDx,
+} from './direction';
 import { PageImage } from './PageImage';
+import { TapZoneHint } from './TapZoneHint';
 
 interface PagedViewProps {
   pages: PageList['pages'];
@@ -27,6 +37,17 @@ interface PagedViewProps {
 
 const DOUBLE_TAP_MS = 300;
 const DOUBLE_TAP_PX = 32;
+const VELOCITY_WINDOW_MS = 100;
+
+interface Press {
+  id: number;
+  x: number;
+  y: number;
+  /** touch/pen presses may become a follow-the-finger drag; mouse keeps the release-only swipe */
+  touch: boolean;
+  mode: 'pending' | 'drag' | 'ignore';
+  samples: { x: number; t: number }[];
+}
 
 /** One page at a time. Page turns are instant: no slide, no crossfade (DESIGN §6). */
 export function PagedView({
@@ -46,7 +67,8 @@ export function PagedView({
 }: PagedViewProps) {
   const { t, formatNumber } = useT();
   const stage = useRef<HTMLDivElement>(null);
-  const down = useRef<{ x: number; y: number } | null>(null);
+  const slide = useRef<HTMLDivElement>(null);
+  const down = useRef<Press | null>(null);
   const swiped = useRef(false);
   const lastMiddle = useRef<{ t: number; x: number; y: number } | null>(null);
   const [zoom, setZoom] = useState<{ fx: number; fy: number } | null>(null);
@@ -69,21 +91,109 @@ export function PagedView({
 
   const pinchZoomed = () => (window.visualViewport?.scale ?? 1) > 1.01;
 
-  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (drawing) return;
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
-    down.current = { x: event.clientX, y: event.clientY };
-  };
-  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
-    const start = down.current;
-    down.current = null;
-    if (!start || zoom || fit === 'original' || pinchZoomed()) return;
-    const action = swipeAction(event.clientX - start.x, event.clientY - start.y, dir);
-    if (!action) return;
+  const markSwiped = () => {
     swiped.current = true;
     setTimeout(() => {
       swiped.current = false;
     }, 300);
+  };
+  // On the end card `next` is let through: PagesReader opens the next chapter in place (DESIGN §11).
+  const canTurnTo = (turn: 'next' | 'prev' | null) => (turn === 'prev' ? index > 0 : true);
+  const stageWidth = () => stage.current?.getBoundingClientRect().width || window.innerWidth;
+  const eligible = () => !drawing && !zoom && fit !== 'original' && !pinchZoomed();
+  /** `spring`: animate back to rest; otherwise snap (a committed turn shows the new page instantly) */
+  const rest = (spring: boolean) => {
+    const el = slide.current;
+    if (!el) return;
+    el.classList.toggle('reader-spring', spring);
+    el.style.transform = '';
+  };
+
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (drawing) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    const current = down.current;
+    if (current && current.id !== event.pointerId) {
+      // a second finger: this is a pinch, not a swipe
+      if (current.mode === 'drag') rest(true);
+      current.mode = 'ignore';
+      return;
+    }
+    const touch = event.pointerType !== 'mouse';
+    down.current = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      touch,
+      mode: 'pending',
+      samples: [{ x: event.clientX, t: performance.now() }],
+    };
+  };
+
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const press = down.current;
+    if (!press?.touch || press.id !== event.pointerId || press.mode === 'ignore') return;
+    const dx = event.clientX - press.x;
+    const dy = event.clientY - press.y;
+    if (press.mode === 'pending') {
+      const intent = dragIntent(dx, dy);
+      if (intent === 'pending') return;
+      if (intent === 'vertical' || !eligible()) {
+        press.mode = 'ignore';
+        return;
+      }
+      press.mode = 'drag';
+      slide.current?.classList.remove('reader-spring');
+      try {
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+      } catch {
+        /* the pointer is already gone */
+      }
+    }
+    const now = performance.now();
+    press.samples.push({ x: event.clientX, t: now });
+    while (press.samples.length > 2 && now - (press.samples[0]?.t ?? now) > VELOCITY_WINDOW_MS)
+      press.samples.shift();
+    const el = slide.current;
+    if (el) {
+      const offset = dragOffset(dx, stageWidth(), canTurnTo(turnForDx(dx, dir)));
+      el.style.transform = `translateX(${offset}px)`;
+    }
+  };
+
+  const onPointerCancel = (event: PointerEvent<HTMLDivElement>) => {
+    const press = down.current;
+    if (!press || press.id !== event.pointerId) return;
+    down.current = null;
+    if (press.mode === 'drag') rest(true);
+  };
+
+  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    const start = down.current;
+    if (!start || start.id !== event.pointerId) return;
+    down.current = null;
+    if (start.mode === 'ignore' && start.touch) return;
+    if (start.mode === 'drag') {
+      const dx = event.clientX - start.x;
+      const first = start.samples[0] ?? { x: start.x, t: 0 };
+      const last = start.samples[start.samples.length - 1] ?? first;
+      const span = last.t - first.t;
+      const stale = performance.now() - last.t > VELOCITY_WINDOW_MS;
+      const velocity = span > 0 && !stale ? (last.x - first.x) / span : 0;
+      const turn = releaseAction(dx, velocity, stageWidth(), dir);
+      markSwiped(); // a drag is never also a tap
+      if (turn && canTurnTo(turn)) {
+        rest(false);
+        onAction(turn);
+      } else {
+        rest(true);
+      }
+      return;
+    }
+    if (zoom || fit === 'original' || pinchZoomed()) return;
+    const action = swipeAction(event.clientX - start.x, event.clientY - start.y, dir);
+    if (!action) return;
+    markSwiped();
     onAction(action);
   };
 
@@ -125,54 +235,62 @@ export function PagedView({
 
   const scrolls = fit !== 'height' || zoom !== null;
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: every tap action has a keyboard and button equivalent (arrows, Space, chrome buttons; UX-A11Y-012)
-    // biome-ignore lint/a11y/noStaticElementInteractions: the page surface is a gesture target; its actions are all available on real controls
-    <div
-      ref={stage}
-      onPointerDown={onPointerDown}
-      onPointerUp={onPointerUp}
-      onClick={onClick}
-      className={cx(
-        'flex size-full flex-col bg-reader-canvas',
-        scrolls ? 'overflow-auto' : 'overflow-hidden',
-        fit === 'original' || zoom ? 'reader-touch-free' : 'reader-touch-paged',
-      )}
-    >
-      {atEnd ? (
-        endCard
-      ) : page ? (
-        <div
-          key={page.index}
-          className={cx(
-            fit === 'height' && !zoom && 'size-full',
-            fit === 'width' && !zoom && 'mx-auto my-auto w-full',
-            fit === 'original' && !zoom && 'mx-auto my-auto w-max min-w-full',
-          )}
-          style={zoom ? { inlineSize: '200%' } : undefined}
-        >
-          <PageImage
-            src={urlFor(index)}
-            alt={t('reader.page.alt', { n: formatNumber(index + 1), total: formatNumber(pages.length) })}
-            priority
-            fill={fit === 'height' && !zoom}
-            aspect={fit === 'height' && !zoom ? null : (page.aspect ?? fallbackAspect)}
-            className={fit === 'original' && !zoom ? '[&>img]:size-auto [&>img]:max-w-none' : undefined}
-            onSettled={(ok, natural) => {
-              if (natural && natural.height > 0) {
-                onNatural(index, natural.width / natural.height);
-                setNaturalAspect({ index, aspect: natural.width / natural.height });
-              }
-              onSettled(index, ok);
-            }}
-            onRetry={() => onRetry(index)}
-          >
-            {renderOverlay?.(
-              index,
-              naturalAspect?.index === index ? naturalAspect.aspect : (page.aspect ?? fallbackAspect),
-            )}
-          </PageImage>
+    <div className="relative size-full">
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: every tap action has a keyboard and button equivalent (arrows, Space, chrome buttons; UX-A11Y-012) */}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the page surface is a gesture target; its actions are all available on real controls */}
+      <div
+        ref={stage}
+        data-testid="paged-stage"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+        onClick={onClick}
+        className={cx(
+          'flex size-full flex-col bg-reader-canvas',
+          scrolls ? 'overflow-auto' : 'overflow-hidden',
+          fit === 'original' || zoom ? 'reader-touch-free' : 'reader-touch-paged',
+        )}
+      >
+        <div ref={slide} data-testid="paged-slide" className="flex size-full flex-col">
+          {atEnd ? (
+            endCard
+          ) : page ? (
+            <div
+              key={page.index}
+              className={cx(
+                fit === 'height' && !zoom && 'size-full',
+                fit === 'width' && !zoom && 'mx-auto my-auto w-full',
+                fit === 'original' && !zoom && 'mx-auto my-auto w-max min-w-full',
+              )}
+              style={zoom ? { inlineSize: '200%' } : undefined}
+            >
+              <PageImage
+                src={urlFor(index)}
+                alt={t('reader.page.alt', { n: formatNumber(index + 1), total: formatNumber(pages.length) })}
+                priority
+                fill={fit === 'height' && !zoom}
+                aspect={fit === 'height' && !zoom ? null : (page.aspect ?? fallbackAspect)}
+                className={fit === 'original' && !zoom ? '[&>img]:size-auto [&>img]:max-w-none' : undefined}
+                onSettled={(ok, natural) => {
+                  if (natural && natural.height > 0) {
+                    onNatural(index, natural.width / natural.height);
+                    setNaturalAspect({ index, aspect: natural.width / natural.height });
+                  }
+                  onSettled(index, ok);
+                }}
+                onRetry={() => onRetry(index)}
+              >
+                {renderOverlay?.(
+                  index,
+                  naturalAspect?.index === index ? naturalAspect.aspect : (page.aspect ?? fallbackAspect),
+                )}
+              </PageImage>
+            </div>
+          ) : null}
         </div>
-      ) : null}
+      </div>
+      <TapZoneHint dir={dir} />
     </div>
   );
 }

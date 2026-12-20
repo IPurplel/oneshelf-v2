@@ -54,3 +54,9 @@
   opacity: 0;
   cursor: pointer;
 }
+
+/* Paged swipe: the page follows the finger with transform only; a short or slow drag springs back (DESIGN §7.1).
+   Reduced motion zeroes the durations in tokens.css. */
+.reader-spring {
+  transition: transform var(--dur-moderate) var(--ease-expressive);
+}

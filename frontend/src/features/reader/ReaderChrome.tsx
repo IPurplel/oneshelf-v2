@@ -23,7 +23,9 @@ export function TopBar({ visible, children, className, onActivity }: BarProps) {
       onFocus={onActivity}
       className={cx(BAR, 'reader-top top-0', className)}
     >
-      <div className="flex h-13 items-center gap-1">{children}</div>
+      <div className="flex h-13 items-center gap-1 pointer-coarse:h-14 pointer-coarse:sm:h-16">
+        {children}
+      </div>
     </header>
   );
 }
@@ -38,7 +40,9 @@ export function BottomBar({ visible, children, className, onActivity }: BarProps
       onFocus={onActivity}
       className={cx(BAR, 'reader-bottom bottom-0', className)}
     >
-      <div className="flex min-h-13 items-center gap-1">{children}</div>
+      <div className="flex min-h-13 items-center gap-1 pointer-coarse:min-h-14 pointer-coarse:sm:min-h-16">
+        {children}
+      </div>
     </footer>
   );
 }

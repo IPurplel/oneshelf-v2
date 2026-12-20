@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { useSession } from '../../api/session';
 import type { Profile } from '../../api/types';
 import { Button } from '../../components/Button';
-import { Dialog } from '../../components/Dialog';
 import { ErrorState } from '../../components/ErrorState';
+import { Sheet } from '../../components/Sheet';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { useAllSources, useHiddenSources, useSaveHiddenSources } from './hooks';
@@ -34,7 +34,7 @@ export function HiddenSourcesEditor({ profile, open, onClose }: Props) {
   const ready = sources.isSuccess && hidden.isSuccess;
 
   return (
-    <Dialog
+    <Sheet
       open={open}
       onClose={onClose}
       title={t('settings.hidden.title', { name: profile.name })}
@@ -78,6 +78,6 @@ export function HiddenSourcesEditor({ profile, open, onClose }: Props) {
           {t('settings.hidden.save')}
         </Button>
       </div>
-    </Dialog>
+    </Sheet>
   );
 }

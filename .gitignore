@@ -23,3 +23,4 @@ Thumbs.db
 .bench-open-state.json
 deploy/data/
 deploy/cache/
+*.tsbuildinfo

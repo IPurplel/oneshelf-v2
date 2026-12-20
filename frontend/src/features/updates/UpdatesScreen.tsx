@@ -1,4 +1,5 @@
 import { type InfiniteData, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../api/client';
 import { keys } from '../../api/keys';
@@ -75,6 +76,11 @@ export default function UpdatesScreen() {
 
   const pages = list.data?.pages ?? [];
   const items = pages.flatMap((p) => p.items);
+  // --i restarts at 0 for every fetched page, so appended pages do not re-stagger the old rows
+  const stagger = new Map<string, number>();
+  for (const p of pages) {
+    for (const [i, n] of p.items.entries()) stagger.set(n.id, i);
+  }
   const unread = pages[0]?.unread ?? 0;
   const groups = groupByDay(items);
 
@@ -123,9 +129,9 @@ export default function UpdatesScreen() {
               <h2 id={`day-${group.key}`} className="pb-2 text-title-3 font-semibold">
                 <DayLabel iso={group.iso} />
               </h2>
-              <ul className="m-0 flex list-none flex-col p-0">
+              <ul className="os-stagger m-0 flex list-none flex-col p-0">
                 {group.items.map((n) => (
-                  <UpdateRow key={n.id} item={n} />
+                  <UpdateRow key={n.id} item={n} index={stagger.get(n.id) ?? 0} />
                 ))}
               </ul>
             </section>
@@ -156,7 +162,7 @@ function DayLabel({ iso }: { iso: string }) {
   return <>{formatDate(iso, 'short')}</>;
 }
 
-function UpdateRow({ item }: { item: Notification }) {
+function UpdateRow({ item, index }: { item: Notification; index: number }) {
   const { t, tn } = useT();
   const numbers = item.units
     .map((u) => u.number)
@@ -164,15 +170,16 @@ function UpdateRow({ item }: { item: Notification }) {
     .slice(0, SHOWN_NUMBERS);
   const cut = item.unit_count > numbers.length;
   return (
-    <li className="border-b border-border">
+    <li className="border-b border-border" style={{ '--i': index } as CSSProperties}>
       <Link
         to={`/works/${item.work_id}`}
+        viewTransition
         className={cx(
           'flex min-h-11 items-start gap-3 py-3 text-text no-underline',
           item.read ? 'font-normal' : 'font-semibold',
         )}
       >
-        <Cover coverId={item.cover_id} title={item.work_title} size="sm" />
+        <Cover coverId={item.cover_id} title={item.work_title} size="sm" className="os-lift os-press" />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="line-clamp-2 font-read text-lead">
             <bdi>{item.work_title}</bdi>

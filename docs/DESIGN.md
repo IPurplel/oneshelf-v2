@@ -225,18 +225,45 @@ Tokens (Carbon's documented values [MOT §6]): `--dur-fast` 110 ms (state change
 
 Rules:
 - Only `transform` and `opacity` animate [MOT §8; MOT §13 #5]. Nothing animates `width/height/top/left`.
-- **Allowed motion, all of it:** press/hover colour change (`--dur-fast`); menu fade + 4 px translate; dialog
+- **Allowed motion:** press/hover colour change (`--dur-fast`); menu fade + 4 px translate; dialog
   and sheet fade + 8 px translate from the bottom (sheets) or none (dialogs, fade only); reader chrome fade;
-  the progress bar filling once when a value changes. That is the whole list.
+  the progress bar filling once when a value changes; and the §6.1 vocabulary below. Nothing else.
 - **Page turns are instant.** No slide, curl or crossfade between manga pages or PDF pages; a transition that
   delays the content is an anti-pattern [MOT §13 #20]. Scrolling is native (no smooth-scroll library) [MOT §13 #15].
-- No staggered list entrances, no parallax, no skeleton shimmer (skeleton blocks are static) [MOT §13 #1, #18].
+- No parallax, no gradient skeleton shimmer, no stagger beyond the §6.1 cap [MOT §13 #1, #10, #18].
 - Interruptible: any motion yields to input immediately [MOT §13 #19].
 - **Reduced motion** [UX-A11Y-005, DS-PATTERN-054, MOT §9, MOT-A11Y-001]: under `prefers-reduced-motion: reduce`
   every spatial transform is removed and durations drop to 0.01 ms, except non-spatial opacity feedback which
   stays at ≤ 110 ms so state changes are still perceivable [MOT §13 #11]. Tested by toggling the OS setting.
 - RTL: a translate that suggests direction uses the logical sign (`calc(var(--dir-sign) * 8px)`, with
   `--dir-sign` = 1 in LTR and −1 in RTL); bottom sheets are direction-neutral.
+
+### 6.1 Calm, but alive (owner request 2026-12-20: "the interface is too silent")
+
+The first version kept motion to the minimum and the owner found it lifeless. The character stays *calm, papery,
+exact*; what changes is that the interface now **answers** every touch and **places** every new screen. Each item
+has a purpose (MOT §13 #1) and lives in `frontend/src/styles/life.css` (lead-owned, like `tokens.css`); components use
+its classes and never write their own keyframes, durations or curves.
+
+| Class / mechanism | What moves | Purpose | Reference |
+|---|---|---|---|
+| View Transitions on route change (`<Link viewTransition>` / `navigate(to, { viewTransition: true })`) | the main column cross-fades with an 8 px rise (200 ms, expressive entrance); the navigation (`view-transition-name: os-nav`) stays still | you see where you went; no white flash | MOT-NAV-016, -018, -019; pattern #5/#6 |
+| Shared cover (`view-transition-name: os-cover` on the tapped cover and on the work page's cover) | the cover grows into the work page | continuity list → detail | MOT-NAV-007; pattern #4 |
+| `.os-enter` | a screen's content on first mount: fade + 8 px rise, once | the screen arrives instead of popping | pattern #1 |
+| `.os-stagger` + `--i` | items of one row/list, 35 ms apart, capped at 8 steps (≤ 280 ms) | the eye reads the row in order | pattern #13, MOT §13 #18 |
+| `.os-press` | 0.97 scale on `:active` for buttons, rows and covers | the tap registered | UX-FB-002, MOT-MICRO |
+| `.os-lift` | covers rise 3 px under a pointer (transform only, no shadow) | "this opens" | MOT-MICRO-006 (calmer) |
+| Sliding indicators | the nav accent rule, shelf/section tab underlines and the `Segmented` thumb slide to the new item; the `Switch` knob slides | the state moved, not jumped | pattern #21, MOT-LAYOUT-001 |
+| `.os-pop` | a one-shot bump of an icon or badge when something is added or a count rises | it worked | MOT-MICRO-005, -012 |
+| Inline success state | a save button shows a check + «حُفظ» / "Saved" for 1.5 s instead of a toast | confirmation where you looked | MOT-MICRO-001; pattern #27; S-18 |
+| `.os-breathe` | static skeleton blocks fade 100 % ↔ 55 % slowly | still loading, without a gradient shimmer | S-1, S-13 |
+| `.os-fill` | a progress line fills once on first paint, from the inline-start side | progress reads as progress | §6 |
+| `.os-tint` + `--cover-tint` | the *Continue reading* lead item sits on a band of the page colour mixed with 16 % of its cover's colour | colour comes from covers (§1, S-1) | — |
+
+Rules: never on page turns (still instant); nothing delays content (a route transition starts after the new screen
+has rendered; MOT §13 #20); nothing replays on refetch or re-render (#28); all of it is interruptible (#19). Under
+reduced motion the tokens remove every spatial part (rise, lift, scale, stagger, shared cover) and keep ≤ 110 ms
+opacity feedback (#11). Browsers without View Transitions simply navigate (#26).
 
 ---
 
@@ -247,12 +274,12 @@ General: one language at a time — the active profile's UI language; never side
 language the source gives, isolated with `<bdi>`. Logical CSS only [DS-PATTERN-015, UX-PERS-002].
 
 **Navigation shell** [UX-NAV-001, UX-NAV-006, UX-NAV-013]
-- Phone/tablet: bottom bar, 5 destinations always labelled (الرئيسية · بحث · رفّي · التحديثات · الإعدادات / Home ·
-  Search · My shelf · Updates · Settings; «التحديثات» since phase 4, O-24, Lucide `Bell` with the `count` Badge at the
+- Phone/tablet: bottom bar, 6 destinations always labelled (الرئيسية · بحث · اكتشف · رفّي · التحديثات · الإعدادات / Home ·
+  Search · Discover (Lucide `Compass`, since the Discover slice) · My shelf · Updates · Settings; «التحديثات» since phase 4, O-24, Lucide `Bell` with the `count` Badge at the
   icon's inline-end top corner), 64 px + `env(safe-area-inset-bottom)`, solid `--color-bg` with a top hairline, active item in
   accent text with a 2 px accent rule above it. No floating action button.
 - Desktop: a 232 px sidebar on the inline-start side: the wordmark (text "OneShelf" in Plex 600 — the Arabic
-  name is an open owner decision, §15), the five destinations (the Updates count Badge at the row's inline end), and the profile (avatar + name, opens the menu with
+  name is an open owner decision, §15), the six destinations (the Updates count Badge at the row's inline end), and the profile (avatar + name, opens the menu with
   "Switch profile / تبديل الملف") at the bottom. Content area starts with the screen title (`--text-title-2`,
   start-aligned), no top app bar.
 - Skip link ("تخطَّ إلى المحتوى" / "Skip to content") and landmarks on every screen.
@@ -285,6 +312,14 @@ inside `<bdi dir="ltr">`; the 3×4 keypad (1–9, then empty · 0 · backspace) 
   Desktop — a 4–6 column grid of the same items, no row scrolling. One tap opens the reader at the saved position.
 - *Recently on your shelf*: same item without the ribbon, up to 12, then "عرض الرف" / "Open shelf".
 - Nothing else on Home in phase 1 (no Discover, no banners, S-9).
+- *ui-refresh (2026-12-20, "too silent")*: the first *Continue reading* item is the **lead item** — on desktop a
+  wide row (cover 160 px, title `--text-title-3` reading face, chapter line, progress line with its percentage,
+  and the screen's one primary button «تابع: الفصل 12» / "Continue: Ch. 12") set on an `.os-tint` band coloured from
+  its cover (§6.1); on phones the same, stacked, full width. It is a functional resume card, not a hero (S-9: no
+  carousel, no rotation, no marketing copy). The rest of the row follows as before. Section headers carry the count
+  and their "all" link at inline-end on one line with a hairline under them. Rows enter with `.os-stagger`; covers
+  use `.os-lift` / `.os-press` and the shared `os-cover` transition into the work page. Empty states keep one
+  sentence + one action.
 
 **Search** [UX-SEARCH-009/010, UX-CM-005]
 - One field at the top (sticky on scroll, sunk surface, visible label "ابحث" / "Search", search icon at
@@ -357,11 +392,30 @@ the chapter list ("3 فصول جديدة" with links that open the reader).
   title, primary "الفصل التالي" / "Next chapter" (focused), secondary "تعليمه كمقروء" / "Mark as read". Moving past
   it opens the next chapter in place [LIB-UX-018].
 
-**Settings** — a single column (max 720 px) of sections with `--text-title-3` headings and hairline separators:
-ملفي / My profile · القراءة / Reading · (owner) الأمان / Security · الملفات / Profiles · المصادر / Sources.
-Toggles are real switches with labels at inline-start and the control at inline-end [UX-PERS-007]. Source rows
-show name, status in words ("يعمل" / "Working", "الموقع يمنع الوصول الآلي" / "The site blocks automated access",
-"لا يمكن الوصول إليه من هذا الخادم" / "Not reachable from this server") and the attribution line.
+**Settings** (redesigned 2026-12-20, ui-refresh; owner: "make the settings more organised") — the old single
+6,700 px page becomes a **hub of short pages** [UX-NAV-001, UX-NAV-009, UX-NAV-003]. Routes `/settings` and
+`/settings/:section`; the old `/settings#<id>` links redirect to `/settings/<id>`.
+- *Sections, grouped* (group headings `--text-title-3`, muted): **لك / You** — ملفي / My profile · المظهر / Appearance
+  · القراءة / Reading; **البيت / Household** (owner) — الملفات / Profiles · الأمان / Security · المصادر / Sources
+  (members see Sources read-only only when a source offers a choice); **الخادم / Server** (owner) — التخزين والنسخ
+  الاحتياطي / Storage and backup · الاستيراد / Import; **روابط / Shortcuts** — التنزيلات / Downloads · المتابَعة /
+  Following (plain links to their screens, external-arrow-free).
+- *Index row*: a 20 px Lucide icon that names the section, the name (`--text-body` 500), and **one muted line
+  summarising the current state** ("سارة · العربية", "حسب الجهاز", "العربية، الإنجليزية · فصل واحد مسبقًا",
+  "3 ملفات", "8 من 11 تعمل", "متاح 412 GB") so the hub answers questions without opening anything; a chevron at
+  inline-end (mirrored in RTL). 56 px rows, hairlines between, no cards.
+- *Phone* (< 1024): `/settings` is the index; a section is its own page with a back link «الإعدادات» above the
+  section title. *Desktop* (≥ 1024): two panes inside the content area — the index as a 264 px column at
+  inline-start (the current row marked by an accent 2 px rule at inline-start + `aria-current="page"`, summaries
+  hidden) and the open section beside it, max 640 px; `/settings` opens «ملفي».
+- *Inside a section*: `SettingGroup`s of `SettingRow`s (`features/settings/SettingRow.tsx`): label + one muted
+  line at inline-start, the control at inline-end (stacked under the text on phones for wide controls). Toggles are
+  real switches [UX-PERS-007]. Long editors move out of the page: the avatar grid opens in a `Sheet` from an
+  "تغيير" / "Change" row; changing the PIN opens a `Dialog` from a row; a profile's content filter and hidden
+  sources open in a `Sheet` from that profile's row. A save shows the inline success state (§6.1), not a toast.
+- Source rows keep name, status in words ("يعمل" / "Working", "الموقع يمنع الوصول الآلي" / "The site blocks
+  automated access", "لا يمكن الوصول إليه من هذا الخادم" / "Not reachable from this server") and the attribution
+  line; the detailed controls of a source open on demand (disclosure per row, UX-NAV-010), never all at once.
 
 **Downloads** ("التنزيلات" / "Downloads", `/downloads`, phase 3) — single column, max 720 px, reached from Settings and
 from the work page when the profile has jobs. Two sections with `--text-title-3` headings, "جارٍ" / "Active" and
@@ -403,6 +457,31 @@ inline-start, control at inline-end).
   history" is a danger button whose dialog says what is kept.
 
 ---
+
+### 7.1 Phones and tablets (owner request 2026-12-20: «تحكمه افضل للجوالات والتابلتات»)
+
+Touch is the main way this app is used (phone in bed, tablet on the sofa), so every control is designed for a
+thumb first [UX-NAV-006, UX-A11Y-006, UX-A11Y-012].
+- **Tablet portrait (640–1023 px) gets a navigation rail**, not the phone's bottom bar: an 80 px column at
+  inline-start with the six destinations as icon + label stacked (labels always visible), the same sliding accent
+  indicator, the profile avatar at the bottom; content gets the full height. Phones (< 640) keep the bottom bar.
+- **The phone bottom bar steps aside while you scroll down** a long list and comes back on any scroll up, on
+  reaching the end, or on focus inside it (MOT pattern #40; transform only; never on screens shorter than two
+  viewports; always visible under reduced motion is NOT required — it moves without animation instead).
+- **Sheets are touch objects**: a visible 36 × 4 px grab handle at the top (in a 44 px tall grab area) and a drag
+  down to close — the sheet follows the finger with `transform`, closes past 30 % of its height or a fast flick,
+  springs back otherwise. The close button stays (UX-A11Y-012: every gesture has a button).
+- **Coarse pointers** (`@media (pointer: coarse)`): every interactive control is ≥ 44 × 44 px (IconButton, Chip,
+  Menu items, Segmented segments, small `sm` buttons become `md`); the '⋯' row menus are always visible (no
+  hover-only affordance); hover-only styling never hides information.
+- **Reader on touch** (§11 still binding): a page follows the finger during a horizontal swipe in paged mode
+  (`transform`, up to the screen width, with resistance at the first/last page) and either completes the turn —
+  the next page then appears instantly, no slide animation of the new page — or springs back when the swipe is
+  short or slow; vertical movement and pinch never start a drag. On the first open of the reader on a touch device
+  a one-time overlay names the three tap zones for *this work's* direction («السابق · القائمة · التالي»), dismissed
+  by any tap and never shown again on that device. Chrome buttons are 48 px on touch and 56 px on tablets; the
+  scrubber has a 44 px tall hit area.
+- Grids breathe at tablet widths: shelf/home covers `minmax(132px, 1fr)` from 640 px.
 
 ## 8. Iconography and numerals
 

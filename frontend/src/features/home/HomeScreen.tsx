@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api } from '../../api/client';
 import { keys } from '../../api/keys';
@@ -13,16 +13,26 @@ import { useT } from '../../i18n';
 import { useDiscoverSources } from '../discover/hooks';
 import { useNewUnitsLookup } from '../follows/NewBadge';
 import { Pending } from '../shelf/Pending';
-import { WorkTile } from '../shelf/WorkTile';
 import { warmUnit } from '../work/prefetch';
+import { HomeTile } from './HomeTile';
 import { LatestRow } from './LatestRow';
+import { LeadItem } from './LeadItem';
+import { SectionHeader } from './SectionHeader';
+
+const GRID =
+  'sm:grid sm:grid-cols-[repeat(auto-fill,minmax(132px,1fr))] sm:gap-4 lg:grid-cols-[repeat(auto-fill,minmax(152px,1fr))]';
+const ROW = `os-stagger m-0 flex list-none snap-x snap-mandatory gap-3 overflow-x-auto p-0 pb-2 sm:overflow-visible ${GRID}`;
+/** In the Continue grid the list's items are the grid's own cells, beside the lead. */
+const CONTINUE_ROW =
+  'os-stagger m-0 flex list-none snap-x snap-mandatory gap-3 overflow-x-auto p-0 pb-2 sm:contents';
 
 /** The unit a Continue card opens: the saved one, or the next one once it is read. */
 const target = (item: ContinueItem): string | null =>
   item.state === 'read' ? (item.next_unit_id ? `/read/${item.next_unit_id}` : null) : `/read/${item.unit.id}`;
 
 export default function HomeScreen() {
-  const { t, formatPercent } = useT();
+  const { t, tn, formatPercent } = useT();
+  const [opening, setOpening] = useState<string | null>(null);
   const newUnits = useNewUnitsLookup();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -54,14 +64,16 @@ export default function HomeScreen() {
       </h1>
 
       <section aria-labelledby="home-continue" className="flex flex-col gap-3">
-        <h2 id="home-continue" className="text-title-3 font-semibold">
-          {t('home.continue.title')}
-        </h2>
+        <SectionHeader
+          id="home-continue"
+          title={t('home.continue.title')}
+          {...(cont.isSuccess && items.length > 0 ? { count: items.length } : {})}
+        />
         {cont.isPending ? (
           <Pending>
             <div aria-hidden="true" className="flex gap-3">
               {[0, 1, 2].map((i) => (
-                <Skeleton key={i} className="aspect-[2/3] w-30" />
+                <Skeleton key={i} className="aspect-[2/3] w-30 sm:w-auto" />
               ))}
             </div>
           </Pending>
@@ -73,66 +85,93 @@ export default function HomeScreen() {
             action={<Button onClick={() => navigate('/search')}>{t('home.continue.empty.action')}</Button>}
           />
         ) : (
-          <ul className="m-0 flex list-none snap-x snap-mandatory gap-3 overflow-x-auto p-0 pb-2 lg:grid lg:grid-cols-[repeat(auto-fill,minmax(152px,1fr))] lg:gap-4 lg:overflow-visible">
-            {items.map((item) => {
-              const to = target(item) ?? `/works/${item.work.id}`;
-              const chapter = item.unit.number
-                ? t('home.continue.chapter', { chapter: item.unit.number })
-                : (item.unit.title ?? '');
-              return (
-                <li key={item.work.id} className="w-30 shrink-0 snap-start lg:w-auto">
-                  <WorkTile
-                    to={to}
-                    title={item.work.title}
-                    coverId={item.work.cover_id}
-                    ribbon={item.state === 'partial'}
-                    newUnits={newUnits(item.work.id)}
-                    fraction={item.state === 'read' ? null : item.fraction}
-                    progressLabel={t('home.continue.percent', { percent: formatPercent(item.fraction ?? 0) })}
-                    caption={
-                      item.state === 'read' ? (
-                        t('home.continue.next')
-                      ) : (
-                        <>
-                          <bdi>{chapter}</bdi>
-                          {item.fraction !== null ? (
+          <div className={`flex flex-col gap-3 ${GRID}`}>
+            {first ? (
+              <LeadItem
+                item={first}
+                to={target(first) ?? `/works/${first.work.id}`}
+                armed={opening === `lead:${first.work.id}`}
+                onArm={() => setOpening(`lead:${first.work.id}`)}
+              />
+            ) : null}
+            {items.length > 1 ? (
+              <ul className={CONTINUE_ROW}>
+                {items.slice(1).map((item, index) => {
+                  const to = target(item) ?? `/works/${item.work.id}`;
+                  const chapter = item.unit.number
+                    ? t('home.continue.chapter', { chapter: item.unit.number })
+                    : item.unit.title && item.unit.title !== item.work.title
+                      ? item.unit.title
+                      : '';
+                  return (
+                    <li
+                      key={item.work.id}
+                      style={{ '--i': index } as React.CSSProperties}
+                      className="w-30 shrink-0 snap-start sm:w-auto"
+                    >
+                      <HomeTile
+                        to={to}
+                        armed={opening === `cont:${item.work.id}`}
+                        onArm={() => setOpening(`cont:${item.work.id}`)}
+                        title={item.work.title}
+                        coverId={item.work.cover_id}
+                        ribbon={item.state === 'partial'}
+                        newUnits={newUnits(item.work.id)}
+                        newLabel={tn('follows.badge.new', newUnits(item.work.id))}
+                        fraction={item.state === 'read' ? null : item.fraction}
+                        progressLabel={t('home.continue.percent', {
+                          percent: formatPercent(item.fraction ?? 0),
+                        })}
+                        caption={
+                          item.state === 'read' ? (
+                            t('home.continue.next')
+                          ) : (
                             <>
-                              {' · '}
-                              <bdi>{formatPercent(item.fraction)}</bdi>
+                              <bdi>{chapter}</bdi>
+                              {item.fraction !== null ? (
+                                <bdi>{`${chapter ? ' ' : ''}${formatPercent(item.fraction)}`}</bdi>
+                              ) : null}
                             </>
-                          ) : null}
-                        </>
-                      )
-                    }
-                  />
-                </li>
-              );
-            })}
-          </ul>
+                          )
+                        }
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+          </div>
         )}
       </section>
 
       {shelf.length > 0 ? (
         <section aria-labelledby="home-recent" className="flex flex-col gap-3">
-          <h2 id="home-recent" className="text-title-3 font-semibold">
-            {t('home.recent.title')}
-          </h2>
-          <ul className="m-0 flex list-none snap-x snap-mandatory gap-3 overflow-x-auto p-0 pb-2 lg:grid lg:grid-cols-[repeat(auto-fill,minmax(152px,1fr))] lg:gap-4 lg:overflow-visible">
-            {shelf.map((item) => (
-              <li key={item.work.id} className="w-30 shrink-0 snap-start lg:w-auto">
-                <WorkTile
+          <SectionHeader
+            id="home-recent"
+            title={t('home.recent.title')}
+            count={shelf.length}
+            action={<Link to="/shelf">{t('home.recent.open')}</Link>}
+          />
+          <ul className={ROW}>
+            {shelf.map((item, index) => (
+              <li
+                key={item.work.id}
+                style={{ '--i': index } as React.CSSProperties}
+                className="w-30 shrink-0 snap-start sm:w-auto"
+              >
+                <HomeTile
                   to={`/works/${item.work.id}`}
+                  armed={opening === `recent:${item.work.id}`}
+                  onArm={() => setOpening(`recent:${item.work.id}`)}
                   title={item.work.title}
                   coverId={item.work.cover_id}
                   newUnits={newUnits(item.work.id)}
+                  newLabel={tn('follows.badge.new', newUnits(item.work.id))}
                   caption={item.work.creator ? <bdi>{item.work.creator}</bdi> : undefined}
                 />
               </li>
             ))}
           </ul>
-          <Link to="/shelf" className="w-fit text-small">
-            {t('home.recent.open')}
-          </Link>
         </section>
       ) : recent.isError ? (
         <ErrorState error={recent.error} onRetry={() => recent.refetch()} />

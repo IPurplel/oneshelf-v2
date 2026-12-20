@@ -32,6 +32,17 @@ describe('StorageSection', () => {
     expect(screen.getByText('Saved files: 42 (12 GB)')).toBeInTheDocument();
   });
 
+  it('groups the disks, shows a usage line only for a working disk, and groups the safety rows', async () => {
+    mockApi(routes(unavailable));
+    mount();
+    expect(await screen.findByRole('heading', { name: 'Disks' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Download limits' })).toBeInTheDocument();
+    const rows = screen.getAllByRole('listitem');
+    expect(rows[0]?.querySelector('.os-fill')).not.toBeNull();
+    expect(rows[2]?.querySelector('.os-fill')).toBeNull();
+    expect(await screen.findByRole('switch', { name: 'Pause downloads' })).toBeInTheDocument();
+  });
+
   it('an unavailable root says the disk is not connected and nothing was deleted', async () => {
     mockApi(routes(unavailable));
     mount();
@@ -184,9 +195,49 @@ describe('Settings screen and storage', () => {
       { method: 'GET', path: '/api/sources', body: { items: [] } },
     ]);
     renderWithProviders(<SettingsScreen />, { language: 'en', session: sessionFor(member) });
-    await screen.findByRole('heading', { name: 'Reading' });
-    expect(screen.queryByRole('heading', { name: 'Storage and backup' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Import files' })).not.toBeInTheDocument();
+    await screen.findByRole('link', { name: /^Reading/ });
+    expect(screen.queryByRole('link', { name: /^Storage and backup/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Import files/ })).not.toBeInTheDocument();
     expect(api.calls.some((c) => c.path.startsWith('/api/storage'))).toBe(false);
+  });
+});
+
+describe('StorageSection: ui-refresh review fixes', () => {
+  it('usage bars use the muted fill, never the accent (F2)', async () => {
+    mockApi(routes());
+    mount();
+    const fills = await screen.findAllByRole('listitem');
+    const bar = fills[0]?.querySelector('.os-fill') as HTMLElement;
+    expect(bar.className).toContain('bg-text-muted');
+    expect(bar.className).not.toContain('bg-accent');
+  });
+
+  it('saving the free-space floor confirms inline on the Save button, with no toast (F1)', async () => {
+    mockApi([...routes(), { method: 'PUT', path: '/api/settings/files', handler: ({ body }) => ({ body }) }]);
+    mount();
+    const field = await screen.findByLabelText('Keep free on the saved-files disk (GB)');
+    await userEvent.clear(field);
+    await userEvent.type(field, '50');
+    const button = screen.getByRole('button', { name: 'Save' });
+    await userEvent.click(button);
+    await vi.waitFor(() => expect(button.querySelector('[aria-live="polite"]')).toHaveTextContent('Saved'));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('the pause switch is the shared SwitchControl, named by the row label (D5)', async () => {
+    mockApi(routes());
+    mount();
+    const sw = await screen.findByRole('switch', { name: 'Pause downloads' });
+    expect(sw).toHaveClass('os-press');
+    expect(sw).toHaveClass('min-h-11');
+  });
+
+  it('calls the group Download limits in both languages (F4)', async () => {
+    mockApi(routes());
+    const { unmount } = mount();
+    expect(await screen.findByRole('heading', { name: 'Download limits' })).toBeInTheDocument();
+    unmount();
+    mount('ar');
+    expect(await screen.findByRole('heading', { name: 'حدود التنزيل' })).toBeInTheDocument();
   });
 });

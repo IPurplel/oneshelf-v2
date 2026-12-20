@@ -1,0 +1,158 @@
+/*
+ * DESIGN §6.1 "Calm, but alive" — the shared motion vocabulary (lead-owned contract, like tokens.css).
+ * Components use these classes; they never write their own keyframes, durations or curves.
+ * Only transform and opacity animate [MOT §8, MOT §13 #5]. Every class degrades under reduced motion through the
+ * tokens (durations 0.01 ms, rise/lift 0, press-scale 1, stagger 0) and keeps opacity feedback [MOT §13 #11].
+ */
+
+@keyframes os-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rise));
+  }
+}
+@keyframes os-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes os-breathe {
+  50% {
+    opacity: 0.55;
+  }
+}
+@keyframes os-fill-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* A screen's content on first mount: fade + 8 px rise, once [MOT pattern #1/#6]. Not on refetch (MOT §13 #28). */
+.os-enter {
+  animation: os-rise-in var(--dur-route) var(--ease-enter-expressive) both;
+}
+
+/*
+ * One entrance per navigation (frontend-design: one orchestrated moment, not a rise on every layer).
+ * With the View Transitions API the root cross-fade below carries the rise, so the Shell wrapper has no class.
+ * .os-enter-fade is the fallback the Shell uses only when document.startViewTransition is unsupported: fade only.
+ */
+.os-enter-fade {
+  animation: os-fade-in var(--dur-route) var(--ease-enter) both;
+}
+
+/*
+ * Capped stagger for the items of one row or list [MOT pattern #13 with a cap, MOT §13 #18]: the parent gets
+ * .os-stagger, each child sets style="--i: n" (0-based). Items past --stagger-cap appear with the last step, so the
+ * whole entrance is at most 8 × 35 ms = 280 ms after the first item.
+ */
+.os-stagger > * {
+  animation: os-rise-in var(--dur-route) var(--ease-enter-expressive) both;
+  animation-delay: calc(min(var(--i, 0), var(--stagger-cap)) * var(--stagger-step));
+}
+
+/* Press feedback for anything tappable [UX-FB-002, MOT-MICRO]: a small scale on :active. */
+.os-press {
+  /* Explicit list: the unlayered rule beats Tailwind's transition-colors, so keep the colour transitions here. */
+  transition-property: transform, color, background-color, border-color, opacity;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-standard);
+}
+.os-press:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: scale(var(--press-scale));
+}
+
+/* Covers lift a little under a pointer: transform only, no shadow (S-4 stays). */
+.os-lift {
+  transition: transform var(--dur-moderate) var(--ease-expressive);
+}
+@media (hover: hover) {
+  .os-lift:hover,
+  a:focus-visible > .os-lift,
+  a:hover > .os-lift {
+    transform: translateY(var(--lift));
+  }
+}
+
+/* A one-shot "it worked" bump on an icon or badge (add to shelf, new count) [MOT-MICRO-005, MOT-MICRO-012]. */
+.os-pop {
+  animation: os-pop var(--dur-settle) var(--ease-expressive);
+}
+
+/* Static skeletons breathe slowly instead of a gradient shimmer (S-1, S-13); off under reduced motion. */
+.os-breathe {
+  animation: os-breathe 1.8s var(--ease-standard) infinite;
+}
+
+/* A progress line or indicator that fills once when it first appears (§6: "the progress bar filling once"). */
+.os-fill {
+  transform-origin: var(--fill-origin, left);
+  animation: os-fill-x var(--dur-settle) var(--ease-expressive) both;
+}
+:root[dir="rtl"] .os-fill {
+  --fill-origin: right;
+}
+
+/*
+ * Colour from covers (§1: "covers carry the colour"; S-1 allows it). A component sets --cover-tint to three
+ * space-separated channels taken from the cover image ("158 63 28"); the band is the page colour with a little of it.
+ */
+/* Without --cover-tint (loading, no image, tainted canvas) the band is plain page colour, never black-tinted. */
+.os-tint {
+  background-color: var(--color-bg);
+  transition: background-color var(--dur-settle) var(--ease-standard);
+}
+
+.os-tint[style*="--cover-tint"] {
+  background-color: color-mix(in oklab, rgb(var(--cover-tint) / 100%) var(--tint-strength), var(--color-bg));
+}
+
+/*
+ * Route changes: the View Transitions API, progressive enhancement [MOT-NAV-016/018/019, MOT §13 #26].
+ * The navigation keeps still (view-transition-name: os-nav), the main column cross-fades with a short rise.
+ */
+@keyframes os-vt-out {
+  to {
+    opacity: 0;
+  }
+}
+::view-transition-old(root) {
+  animation: os-vt-out var(--dur-fast) var(--ease-exit) both;
+}
+::view-transition-new(root) {
+  animation: os-rise-in var(--dur-route) var(--ease-enter-expressive) both;
+}
+::view-transition-group(os-nav),
+::view-transition-old(os-nav),
+::view-transition-new(os-nav) {
+  animation: none;
+}
+/* A cover that becomes the work page's cover (shared element, MOT-NAV-007, pattern #4). */
+::view-transition-group(os-cover) {
+  animation-duration: var(--dur-route);
+  animation-timing-function: var(--ease-expressive);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .os-breathe {
+    animation: none;
+  }
+  .os-stagger > *,
+  .os-enter,
+  .os-enter-fade {
+    animation-name: os-fade-in;
+    animation-duration: var(--feedback-dur);
+    animation-delay: 0ms;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root),
+  ::view-transition-group(os-cover) {
+    animation: none;
+  }
+}
