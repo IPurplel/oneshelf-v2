@@ -1,0 +1,89 @@
+{
+ "created": 1797740114,
+ "dir": "/22/items/taalam-altadawul-hisham-ramadan",
+ "files": [
+  {
+   "name": "__ia_thumb.jpg",
+   "source": "original",
+   "mtime": "1795975649",
+   "size": "9796",
+   "md5": "787066815c2780944b08152449d97476",
+   "crc32": "d9e37741",
+   "sha1": "e70771c5f1fc22ffac81cf9319b2f3cbf2972d71",
+   "format": "Item Tile"
+  },
+  {
+   "name": "cover.jpg",
+   "source": "original",
+   "mtime": "1795880952",
+   "size": "160273",
+   "md5": "b92a01537d53c5f2cc2df672ffe8bcfd",
+   "crc32": "46d975a7",
+   "sha1": "20a4bd0e5f38cabe99078e2b3ade3c5b9f16c22f",
+   "format": "JPEG"
+  },
+  {
+   "name": "تعلم التداول.pdf",
+   "source": "original",
+   "mtime": "1795880989",
+   "size": "637700",
+   "md5": "66fd86b7b2776dcb639006fe3654f622",
+   "crc32": "6373b50d",
+   "sha1": "11063ff2f61e03889b3848572aedde1e92489829",
+   "format": "Text PDF",
+   "viruscheck": "1795881365"
+  },
+  {
+   "name": "تعلم التداول_djvu.txt",
+   "source": "derivative",
+   "format": "DjVuTXT",
+   "original": "تعلم التداول_djvu.xml",
+   "mtime": "1795975208",
+   "size": "284864",
+   "md5": "22d3e8174ff9a76f489d00f832362ddd",
+   "crc32": "bde374bb",
+   "sha1": "6b78b1b98ebceb9b19b1e1b4f8197a9f1de0e14d"
+  },
+  {
+   "name": "تعلم التداول_text.pdf",
+   "source": "derivative",
+   "format": "Image Container PDF",
+   "size": "900000"
+  }
+ ],
+ "files_count": 18,
+ "item_last_updated": 1796464650,
+ "item_size": 42913698,
+ "metadata": {
+  "identifier": "taalam-altadawul-hisham-ramadan",
+  "mediatype": "texts",
+  "collection": [
+   "booksbylanguage_arabic",
+   "booksbylanguage"
+  ],
+  "creator": "Hisham Ramadan",
+  "date": "2026-11",
+  "description": "A free Arabic book that teaches trading basics and risk management. Free to read, download and share under CC BY 4.0.",
+  "language": "ara",
+  "licenseurl": "https://creativecommons.org/licenses/by/4.0/",
+  "scanner": "Internet Archive HTML5 Uploader 1.7.0",
+  "subject": [
+   "trading",
+   "risk management",
+   "investing"
+  ],
+  "title": "تعلم التداول",
+  "publicdate": "2026-11-28 15:49:37",
+  "addeddate": "2026-11-28 15:49:37",
+  "identifier-access": "http://archive.org/details/taalam-altadawul-hisham-ramadan",
+  "identifier-ark": "ark:/13960/s2kxtns809s",
+  "ocr_module_version": "0.0.21",
+  "ocr_degraded": "pdf-text-convert",
+  "ocr_converted": "pdf-to-hocr 1.1.37",
+  "page_number_confidence": "100",
+  "page_number_module_version": "1.0.5",
+  "collection_added": "booksbylanguage"
+ },
+ "server": "ia800407.us.archive.org",
+ "uniq": 2106491333
+}
