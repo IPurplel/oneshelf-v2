@@ -31,6 +31,19 @@ export const routes: RouteObject[] = [
       { path: 'search', lazy: page(() => import('../features/search/SearchScreen')) },
       { path: 'shelf', lazy: page(() => import('../features/shelf/ShelfScreen')) },
       { path: 'works/:workId', lazy: page(() => import('../features/work/WorkScreen')) },
+      // phase 5 (Organise): under /shelf and the work page, so the shell's four destinations stay as they are
+      { path: 'shelf/collections', lazy: page(() => import('../features/collections/CollectionsScreen')) },
+      {
+        path: 'shelf/collections/:collectionId',
+        lazy: page(() => import('../features/collections/CollectionScreen')),
+      },
+      { path: 'shelf/smart/:shelfId', lazy: page(() => import('../features/smart/SmartShelfScreen')) },
+      { path: 'shelf/history', lazy: page(() => import('../features/history/HistoryScreen')) },
+      {
+        path: 'works/:workId/annotations',
+        lazy: page(() => import('../features/annotations/WorkAnnotationsScreen')),
+      },
+      { path: 'works/:workId/note', lazy: page(() => import('../features/organise/NoteScreen')) },
       { path: 'settings', lazy: page(() => import('../features/settings/SettingsScreen')) },
     ],
   },

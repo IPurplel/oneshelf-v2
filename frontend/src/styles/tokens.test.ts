@@ -75,7 +75,7 @@ const SEMANTIC = [
   'scrim',
   'progress-track',
 ].map((n) => `--color-${n}`);
-const READING_TOKENS = ['bg', 'text', 'muted', 'link'].map((n) => `--color-reading-${n}`);
+const READING_TOKENS = ['bg', 'text', 'muted', 'link', 'highlight'].map((n) => `--color-reading-${n}`);
 
 function rgb(hex: string): [number, number, number] {
   const m = /^#([0-9a-f]{6})$/i.exec(hex.trim());
@@ -169,6 +169,17 @@ describe('contrast (WCAG 2.x)', () => {
       const bg = t['--color-reading-bg'] as string;
       for (const k of ['text', 'muted', 'link']) {
         expect(contrast(t[`--color-reading-${k}`] as string, bg), k).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+  }
+
+  // phase 5 (DESIGN §4.2): one highlight style; text and links stay readable on it, and the mark is never colour
+  // alone (the reader adds an underline in --color-reading-muted).
+  for (const [name, t] of Object.entries(READING)) {
+    it(`reading theme ${name}: text and link on the highlight >= 4.5`, () => {
+      const mark = t['--color-reading-highlight'] as string;
+      for (const k of ['text', 'link']) {
+        expect(contrast(t[`--color-reading-${k}`] as string, mark), k).toBeGreaterThanOrEqual(4.5);
       }
     });
   }

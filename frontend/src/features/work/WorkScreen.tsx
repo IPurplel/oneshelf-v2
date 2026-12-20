@@ -12,6 +12,7 @@ import { Sheet } from '../../components/Sheet';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
+import { WorkOrganiseSlot } from '../organise/WorkOrganiseSlot';
 import { useMeSettings, useSources } from '../search/hooks';
 import { Switch } from '../settings/Switch';
 import { useShelfActions, useShelfEntry } from '../shelf/hooks';
@@ -258,6 +259,7 @@ export default function WorkScreen() {
               <bdi>{trackSource.attribution}</bdi>
             </p>
           ) : null}
+          <WorkOrganiseSlot workId={data.id} />
         </aside>
 
         <div className="flex min-w-0 flex-col gap-6">

@@ -1,13 +1,20 @@
 // Merges every area file. Each area exports `en` and an `ar` typed against it.
+
+// phase 5 (Organise)
+import * as annotations from './annotations';
+import * as collections from './collections';
 import * as common from './common';
 import * as errors from './errors';
+import * as history from './history';
 import * as home from './home';
+import * as organise from './organise';
 import * as profiles from './profiles';
 import * as reader from './reader';
 import * as search from './search';
 import * as settings from './settings';
 import * as shelf from './shelf';
 import * as shell from './shell';
+import * as smart from './smart';
 import * as work from './work';
 
 export const en = {
@@ -21,6 +28,11 @@ export const en = {
   ...work.en,
   ...settings.en,
   ...reader.en,
+  ...collections.en,
+  ...organise.en,
+  ...annotations.en,
+  ...smart.en,
+  ...history.en,
 } as const;
 
 export const ar: { [K in keyof typeof en]: string } = {
@@ -34,6 +46,11 @@ export const ar: { [K in keyof typeof en]: string } = {
   ...work.ar,
   ...settings.ar,
   ...reader.ar,
+  ...collections.ar,
+  ...organise.ar,
+  ...annotations.ar,
+  ...smart.ar,
+  ...history.ar,
 };
 
 export type StringKey = keyof typeof en;
