@@ -9,6 +9,8 @@ from __future__ import annotations
 import sqlite3
 from typing import Any
 
+import pytest
+
 from oneshelf.api.schemas import WorkSummary
 from oneshelf.db.connection import transaction
 from oneshelf.organise import corrections, corrections_repo
@@ -88,6 +90,29 @@ def test_store_loads_a_profile_once_and_invalidates(conn: Any, member: ProfileRo
         assert got is not None and got.title == "New"
     finally:
         conn.set_trace_callback(None)
+
+
+def test_invalidate_during_a_load_is_not_lost(
+    conn: Any, member: ProfileRow, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    w = factories.make_work(conn)
+    store = corrections.CorrectionStore()
+    real = corrections_repo.list_for_profile
+
+    def racing(c: Any, profile_id: str) -> Any:
+        rows = real(c, profile_id)  # read the pre-write rows ...
+        with transaction(c):  # ... then a PUT commits and invalidates before this load returns
+            corrections_repo.upsert(
+                c, profile_id, w.id, title="New", content_type=None, reading_direction=None
+            )
+        store.invalidate(profile_id)
+        return rows
+
+    monkeypatch.setattr(corrections_repo, "list_for_profile", racing)
+    assert store.get(conn, member.id, w.id) is None  # the racing caller may see the older rows
+    monkeypatch.setattr(corrections_repo, "list_for_profile", real)
+    got = store.get(conn, member.id, w.id)
+    assert got is not None and got.title == "New"  # but the stale snapshot was not memoised
 
 
 def test_store_memo_hit_needs_no_connection(conn: Any, member: ProfileRow) -> None:

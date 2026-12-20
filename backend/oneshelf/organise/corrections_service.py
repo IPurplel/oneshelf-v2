@@ -69,7 +69,13 @@ def delete(conn: Any, store: CorrectionStore, profile_id: str, work_id: str) -> 
 
 # ---- overlay of phase-1 responses (E23, E29): small helpers the routers call -----------------------------------------
 def _direction(
-    conn: Any, correction: CorrectionRow | None, track_id: str, shown: str, source_type: str
+    conn: Any,
+    correction: CorrectionRow | None,
+    track_id: str,
+    shown: str,
+    source_type: str,
+    *,
+    arabic_pdf: bool = False,
 ) -> str:
     """The direction to show for one track. Title-only corrections and an explicit direction need no query; only a
     corrected content type must see the track's own (possibly ``auto``) value to re-resolve it."""
@@ -81,6 +87,8 @@ def _direction(
         return shown
     track = catalog_read.get_track(conn, track_id)
     raw = shown if track is None else track.reading_direction
+    if arabic_pdf and raw == "auto":
+        return "rtl"  # the reader's PDF rule (reader/service.py): an auto Arabic PDF track reads RTL
     return corrected_direction(raw, source_type, correction)
 
 
@@ -107,7 +115,10 @@ def overlay_reader_context(
     correction = store.get(conn, profile_id, ctx.work.id)
     if correction is None:
         return ctx
-    direction = _direction(conn, correction, ctx.track.id, ctx.reading_direction, ctx.work.content_type)
+    arabic_pdf = ctx.page_source == "pdf" and ctx.track.language.lower().split("-")[0] == "ar"
+    direction = _direction(
+        conn, correction, ctx.track.id, ctx.reading_direction, ctx.work.content_type, arabic_pdf=arabic_pdf
+    )
     return ctx.model_copy(
         update={
             "work": overlay_summary(ctx.work, correction),
