@@ -511,10 +511,16 @@ the UI language.
   `shadow-overlay` (S-4); `lorem`/`ipsum` anywhere (S-5). Each rule prints the DESIGN.md rule number.
 - **Components** stay the small set from the phase plan §5.5 (Button, IconButton, Spinner, Skeleton, ErrorState,
   EmptyState, Cover, Avatar, Dialog, Segmented) plus `Sheet` (bottom sheet on phones, dialog on desktop) and
-  `ProgressLine` — about a dozen, nothing speculative [DS §9.2, DS-ANTI-014/015]. Button variants: `primary`
+  `ProgressLine` and `Badge` — about a dozen, nothing speculative [DS §9.2, DS-ANTI-014/015]. Button variants: `primary`
   (accent fill — at most one per view), `secondary` (border-strong outline), `quiet` (text only), `danger`; sizes
   `md` (44 px) and `sm` (36 px, desktop only) [DS-ANTI-004]. Every component ships its full state matrix: default,
   hover, active, focus-visible, disabled, loading, error where relevant [DS-ANTI-006].
+- `Badge` (`components/Badge.tsx`) is the one small chip, in two tones. `count`: an ink chip (`bg-text text-bg`) with a
+  number, hidden at 0, "99+" above 99, `dir="ltr"` so Arabic never moves the plus (S-12); used on the Updates
+  destination, placed at the icon's inline-end top corner. `new`: an accent chip with a short text such as "12 new" /
+  "12 جديد" (`follows.badge.short`), one line, never truncated, sized to fit the 104 px shelf cell; used on a work
+  tile's cover. The chip is decorative (`aria-hidden`); the full phrase ("12 new chapters") is `sr-only` text placed
+  after the title, and the nav link's `aria-label` carries the count [DS-PATTERN-019]. No other badge look is added.
 - `Cover` draws the fallback for a missing image as the title set in the reading face on `--color-surface-sunk`
   inside the same 2:3 box — not a generic icon.
 

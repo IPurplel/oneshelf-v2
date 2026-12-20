@@ -5,12 +5,12 @@ import { NewBadge } from './NewBadge';
 describe('NewBadge', () => {
   it('shows the count with a plural form in English', () => {
     renderWithProviders(<NewBadge count={3} />);
-    expect(screen.getByText('3 new chapters')).toBeInTheDocument();
+    expect(screen.getByText('3 new')).toBeInTheDocument();
   });
 
   it('uses the singular form for one', () => {
     renderWithProviders(<NewBadge count={1} />);
-    expect(screen.getByText('1 new chapter')).toBeInTheDocument();
+    expect(screen.getByText('1 new')).toBeInTheDocument();
   });
 
   it('uses the Arabic dual form for two', () => {
@@ -23,11 +23,12 @@ describe('NewBadge', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('uses the accent token only, no physical-direction classes', () => {
+  it('uses the accent token only, no physical-direction classes, no truncation', () => {
     renderWithProviders(<NewBadge count={3} />);
-    const el = screen.getByText('3 new chapters');
+    const el = screen.getByText('3 new');
     expect(el.className).toContain('bg-accent');
     expect(el.className).toContain('text-on-accent');
     expect(el.className).not.toMatch(/\b(left|right|ml|mr|pl|pr)-/);
+    expect(el.className).not.toContain('truncate');
   });
 });

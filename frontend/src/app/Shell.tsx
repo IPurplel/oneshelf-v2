@@ -5,6 +5,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router';
 import { api } from '../api/client';
 import { useSession } from '../api/session';
 import { Avatar } from '../components/Avatar';
+import { Badge } from '../components/Badge';
 import { useFollowSummary } from '../features/follows/useFollowSummary';
 import { type StringKey, useT } from '../i18n';
 import { cx } from '../lib/cx';
@@ -57,7 +58,7 @@ export default function Shell() {
               >
                 <Icon aria-hidden="true" size={20} strokeWidth={1.75} />
                 {t(key)}
-                {to === '/updates' ? <CountBadge count={unread} className="ms-auto" /> : null}
+                {to === '/updates' ? <Badge tone="count" count={unread} className="ms-auto" /> : null}
               </NavLink>
             ))}
           </nav>
@@ -93,32 +94,19 @@ export default function Shell() {
                 {isActive ? (
                   <span aria-hidden="true" className="absolute inset-x-4 top-0 h-0.5 bg-accent" />
                 ) : null}
-                <Icon aria-hidden="true" size={20} strokeWidth={1.75} />
+                <span className="relative inline-flex">
+                  <Icon aria-hidden="true" size={20} strokeWidth={1.75} />
+                  {to === '/updates' ? (
+                    <Badge tone="count" count={unread} className="absolute -end-2 -top-1" />
+                  ) : null}
+                </span>
                 {t(key)}
-                {to === '/updates' ? <CountBadge count={unread} className="absolute top-1.5 ms-5" /> : null}
               </>
             )}
           </NavLink>
         ))}
       </nav>
     </ToastProvider>
-  );
-}
-
-/** Small count on a nav destination (UX-NAV-006): hidden at 0, "99+" above 99; the link's own name carries the count. */
-function CountBadge({ count, className }: { count: number; className?: string }) {
-  const { formatNumber } = useT();
-  if (count <= 0) return null;
-  return (
-    <span
-      aria-hidden="true"
-      className={cx(
-        'inline-flex min-w-5 items-center justify-center rounded-control bg-text px-1 text-caption font-medium tabular-nums text-bg',
-        className,
-      )}
-    >
-      <bdi>{count > 99 ? `${formatNumber(99)}+` : formatNumber(count)}</bdi>
-    </span>
   );
 }
 
