@@ -14,22 +14,13 @@ from typing import Any
 from fastapi import FastAPI, Request
 
 from oneshelf.config import Config
-from oneshelf.events.types import EventPublisher, NullPublisher
+from oneshelf.events.bus import EventBus
+from oneshelf.events.types import EventPublisher
 from oneshelf.follows.scheduler import FollowScheduler
 from oneshelf.follows.types import NullReleaseSink, ReleaseSink
 from oneshelf.sources.base import SourceRegistry
 
 log = logging.getLogger("oneshelf.follows.runtime")
-
-
-def _make_publisher() -> Any:
-    try:
-        from oneshelf.events.bus import EventBus
-
-        return EventBus()
-    except NotImplementedError:  # P4-6 not merged yet
-        log.debug("event bus not implemented yet; live events are off")
-        return NullPublisher()
 
 
 def _is_refreshing(app: FastAPI) -> Any:
@@ -41,7 +32,7 @@ def _is_refreshing(app: FastAPI) -> Any:
 
 
 def start(app: FastAPI, config: Config, registry: SourceRegistry) -> None:
-    publisher = _make_publisher()
+    publisher = EventBus()
     sink: ReleaseSink = NullReleaseSink()
     app.state.events = publisher
     app.state.release_sink = sink
