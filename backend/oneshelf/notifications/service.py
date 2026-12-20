@@ -25,7 +25,6 @@ def work_visible_to(conn: Any, profile_id: str, work_id: str) -> bool:
     return shelf_repo.work_visible(conn, work_id, get_hidden_sources(conn, profile_id))
 
 
-
 def notify_release(conn: Any, batch: ReleaseBatch, *, publisher: EventPublisher) -> list[ProfileRelease]:
     """Fan one committed release batch out to the track's active followers, in its own transaction: one
     notification per profile (dedupe key ``release:{batch.id}``) for followers with ``notify`` who can see the
@@ -50,9 +49,7 @@ def notify_release(conn: Any, batch: ReleaseBatch, *, publisher: EventPublisher)
             units = tuple(u for u in batch.unit_ids if u in seen and seen[u] > f.created_at)
             if not units or not work_visible_to(conn, f.profile_id, f.work_id):
                 continue
-            releases.append(
-                ProfileRelease(f.profile_id, f.track_id, f.work_id, units, f.download_new)
-            )
+            releases.append(ProfileRelease(f.profile_id, f.track_id, f.work_id, units, f.download_new))
             if not f.notify:
                 continue
             nid = new_id()
@@ -79,6 +76,9 @@ def notify_release(conn: Any, batch: ReleaseBatch, *, publisher: EventPublisher)
         )
         publisher.publish(
             profile_id,
-            Event("notification", {"unread": unread, "work_id": work_id, "track_id": track_id, "notification_id": nid}),
+            Event(
+                "notification",
+                {"unread": unread, "work_id": work_id, "track_id": track_id, "notification_id": nid},
+            ),
         )
     return releases

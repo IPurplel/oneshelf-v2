@@ -52,7 +52,17 @@ def insert(
         "INSERT INTO notifications(profile_id, id, kind, dedupe_key, work_id, track_id, batch_id, unit_ids_json,"
         " unit_count, created_at) VALUES (?,?,'release',?,?,?,?,?,?,?)"
         " ON CONFLICT(profile_id, dedupe_key) DO NOTHING",
-        (profile_id, id, dedupe_key, work_id, track_id, batch_id, json.dumps(list(unit_ids)), unit_count, created_at),
+        (
+            profile_id,
+            id,
+            dedupe_key,
+            work_id,
+            track_id,
+            batch_id,
+            json.dumps(list(unit_ids)),
+            unit_count,
+            created_at,
+        ),
     )
     return bool(cur.rowcount == 1)
 
@@ -75,7 +85,7 @@ def page(
     """Newest first on ``(created_at, id)``. Returns up to ``limit + 1`` rows: the extra one tells the caller a
     next page exists."""
     vis, vargs = _visible(allowed, hidden)
-    where = f"n.profile_id = ? AND {vis}"
+    where = vis
     args: list[Any] = [profile_id, *vargs]
     if before is not None:
         where += " AND (n.created_at < ? OR (n.created_at = ? AND n.id < ?))"
@@ -85,7 +95,7 @@ def page(
         "SELECT n.id, n.work_id, n.track_id, n.unit_ids_json, n.unit_count, n.created_at, n.read_at,"  # noqa: S608
         " w.title AS work_title, t.source_id, t.language, t.cover_url"
         " FROM notifications n JOIN works w ON w.id = n.work_id JOIN tracks t ON t.id = n.track_id"
-        f" WHERE {where} ORDER BY n.created_at DESC, n.id DESC LIMIT ?",
+        f" WHERE n.profile_id = ? AND {where} ORDER BY n.created_at DESC, n.id DESC LIMIT ?",
         args,
     ).fetchall()
     return [
@@ -132,7 +142,9 @@ def mark_read_all(conn: Any, profile_id: str, *, now: str) -> int:
     return int(max(cur.rowcount, 0))
 
 
-def unread_count(conn: Any, profile_id: str, *, allowed: frozenset[str] | None, hidden: frozenset[str]) -> int:
+def unread_count(
+    conn: Any, profile_id: str, *, allowed: frozenset[str] | None, hidden: frozenset[str]
+) -> int:
     vis, vargs = _visible(allowed, hidden)
     r = conn.execute(
         "SELECT count(*) AS n FROM notifications n JOIN works w ON w.id = n.work_id"  # noqa: S608
@@ -145,14 +157,24 @@ def unread_count(conn: Any, profile_id: str, *, allowed: frozenset[str] | None, 
 def unread_by_work(
     conn: Any, profile_id: str, *, allowed: frozenset[str] | None, hidden: frozenset[str]
 ) -> dict[str, int]:
-    """work_id -> released units not yet read (sum of ``unit_count``), visible works only. One grouped query."""
+    """work_id -> released units not yet read (sum of ``unit_count``), visible works only."""
+    return {
+        w: units for w, (_, units) in unread_summary(conn, profile_id, allowed=allowed, hidden=hidden).items()
+    }
+
+
+def unread_summary(
+    conn: Any, profile_id: str, *, allowed: frozenset[str] | None, hidden: frozenset[str]
+) -> dict[str, tuple[int, int]]:
+    """work_id -> (unread notifications, unread units), visible works only: one grouped query (E67)."""
     vis, vargs = _visible(allowed, hidden)
     rows = conn.execute(
-        "SELECT n.work_id, sum(n.unit_count) AS units FROM notifications n JOIN works w ON w.id = n.work_id"  # noqa: S608
+        "SELECT n.work_id, count(*) AS notes, sum(n.unit_count) AS units"  # noqa: S608
+        " FROM notifications n JOIN works w ON w.id = n.work_id"
         f" WHERE n.profile_id = ? AND n.read_at IS NULL AND {vis} GROUP BY n.work_id ORDER BY n.work_id",
         (profile_id, *vargs),
     ).fetchall()
-    return {r["work_id"]: int(r["units"]) for r in rows}
+    return {r["work_id"]: (int(r["notes"]), int(r["units"])) for r in rows}
 
 
 def prune(conn: Any, profile_id: str, *, now: str) -> int:

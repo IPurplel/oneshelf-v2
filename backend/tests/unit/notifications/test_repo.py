@@ -98,4 +98,6 @@ def test_prune_keeps_500_and_90_days(db: sqlite3.Connection) -> None:
     removed = repo.prune(db, p.id, now=now)
     assert removed == 3  # 1 too old + 2 beyond the newest 500
     assert db.execute("SELECT count(*) FROM notifications WHERE profile_id = ?", (p.id,)).fetchone()[0] == 500
-    assert db.execute("SELECT count(*) FROM notifications WHERE profile_id = ?", (other.id,)).fetchone()[0] == 1
+    assert (
+        db.execute("SELECT count(*) FROM notifications WHERE profile_id = ?", (other.id,)).fetchone()[0] == 1
+    )
