@@ -123,3 +123,17 @@ def purge_removed(conn: Any, *, removed_before: str) -> int:
         "DELETE FROM follows WHERE removed_at < ? AND profile_id IS NOT NULL", (removed_before,)
     )
     return max(cur.rowcount, 0)
+
+
+def new_unit_ids(conn: Any, profile_id: str, track_id: str) -> list[str]:
+    """Released units of one track in the profile's unread notifications that it has not opened (no
+    ``reading_state`` row), in reading order. Read-only (INV-22: nothing here writes progress)."""
+    rows = conn.execute(
+        "SELECT u.id FROM units u WHERE u.id IN ("
+        " SELECT j.value FROM notifications n, json_each(n.unit_ids_json) j"
+        " WHERE n.profile_id = ? AND n.track_id = ? AND n.read_at IS NULL)"
+        " AND NOT EXISTS (SELECT 1 FROM reading_state r WHERE r.profile_id = ? AND r.unit_id = u.id)"
+        " ORDER BY u.source_order, u.id",
+        (profile_id, track_id, profile_id),
+    ).fetchall()
+    return [r["id"] for r in rows]
