@@ -17,6 +17,16 @@ export interface Call {
 
 const unmatched: string[] = [];
 
+/** Phase 4 (P4-0): answers for requests the shell and the work page make in every test. An explicit route wins. */
+const AMBIENT: MockRoute[] = [
+  { method: 'GET', path: '/api/follows/summary', body: { unread: 0, works: [] } },
+  {
+    method: 'GET',
+    path: /^\/api\/works\/[^/]+\/follows$/,
+    handler: ({ url }) => ({ body: { work_id: url.pathname.split('/')[3], tracks: [] } }),
+  },
+];
+
 /** Called by src/test/setup.ts after every test: a request nobody mocked fails the test. */
 export function assertNoUnmatchedRequests(): void {
   if (unmatched.length) {
@@ -36,11 +46,10 @@ export function mockApi(routes: MockRoute[]): { calls: Call[]; restore(): void }
     let body: unknown;
     if (typeof init?.body === 'string') body = JSON.parse(init.body);
     calls.push({ method, path: url.pathname, url, body });
-    const route = routes.find(
-      (r) =>
-        r.method === method &&
-        (typeof r.path === 'string' ? r.path === url.pathname : r.path.test(url.pathname + url.search)),
-    );
+    const matches = (r: MockRoute) =>
+      r.method === method &&
+      (typeof r.path === 'string' ? r.path === url.pathname : r.path.test(url.pathname + url.search));
+    const route = routes.find(matches) ?? AMBIENT.find(matches);
     if (!route) {
       unmatched.push(`${method} ${url.pathname}${url.search}`);
       throw new TypeError(`Unmatched API request: ${method} ${url.pathname}${url.search}`);

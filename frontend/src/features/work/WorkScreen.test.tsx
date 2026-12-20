@@ -333,11 +333,49 @@ describe('WorkScreen', () => {
     }
   });
 
+  // S10: mounting 400 rows in jsdom is slow under CPU contention (the cost is the mount, not the queries).
   it('a long catalogue renders only a window of rows', async () => {
     api({ units: unitList(Array.from({ length: 400 }, (_, i) => unit(i + 1))) });
     mount('en');
-    await screen.findByRole('link', { name: /Chapter 400/ });
+    await screen.findByRole('link', { name: /Chapter 400/ }, { timeout: 10_000 });
     expect(screen.getAllByRole('link', { name: /^Chapter \d/ }).length).toBeLessThan(120);
+  }, 15_000);
+
+  it('new chapters render in the main column before the chapter list', async () => {
+    const follow = {
+      track_id: 't-op',
+      source_id: 'mangadex',
+      language: 'en',
+      followable: true,
+      following: {
+        track_id: 't-op',
+        work_id: 'w-op',
+        work_title: 'One Piece',
+        cover_id: null,
+        source_id: 'mangadex',
+        language: 'en',
+        notify: true,
+        download_new: false,
+        download_allowed: false,
+        created_at: '2026-12-01T00:00:00Z',
+        new_units: 1,
+        check_state: 'ok',
+        last_check_at: null,
+        next_check_at: null,
+      },
+      new_unit_ids: [chapters[2]?.id],
+    };
+    api({
+      extra: [
+        { method: 'GET', path: '/api/works/w-op/follows', body: { work_id: 'w-op', tracks: [follow] } },
+        { method: 'GET', path: '/api/follows/summary', body: { unread: 0, works: [] } },
+      ],
+    });
+    mount('en');
+    const heading = await screen.findByRole('heading', { name: '1 new chapter' });
+    const chaptersHeading = await screen.findByRole('heading', { name: 'Chapters' });
+    expect(heading.compareDocumentPosition(chaptersHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(heading.closest('aside')).toBeNull();
   });
 
   it('a book shows Read, with no chapter list', async () => {

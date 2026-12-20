@@ -488,3 +488,104 @@ export interface BackupList {
   next_run_at: Iso | null;
   location_state: RootState;
 }
+
+// ---- phase 4: follows, notifications, live events (docs/plan/phase-4.md §4.3; schemas.py) ----------
+// Appended as one block after the phase-3 block (merged 2026-12-20).
+export type FollowCheckState = 'pending' | 'ok' | 'suspicious' | 'error';
+export type LiveEventType = 'hello' | 'notification' | 'notifications_read' | 'follow' | 'units' | 'resync';
+
+/** E62 body. Without an explicit opt-in a follow never downloads (INV-9). */
+export interface FollowWrite {
+  notify?: boolean;
+  download_new?: boolean;
+}
+export interface FollowItem {
+  track_id: Id;
+  work_id: Id;
+  work_title: string;
+  cover_id: string | null;
+  source_id: string;
+  language: string;
+  notify: boolean;
+  download_new: boolean;
+  /** false until downloads exist for this source (phase 3 wiring, source policy): hide the opt-in */
+  download_allowed: boolean;
+  created_at: Iso;
+  /** released units in unread notifications that this profile has not opened yet */
+  new_units: number;
+  check_state: FollowCheckState;
+  last_check_at: Iso | null;
+  next_check_at: Iso | null;
+}
+export interface FollowList {
+  items: FollowItem[];
+}
+export interface TrackFollow {
+  track_id: Id;
+  source_id: string;
+  language: string;
+  followable: boolean;
+  following: FollowItem | null;
+  /** released units of this track in unread notifications, reading order */
+  new_unit_ids: Id[];
+}
+/** E61 */
+export interface WorkFollows {
+  work_id: Id;
+  tracks: TrackFollow[];
+}
+/** E63: restore with E64 until undo_until */
+export interface FollowRemoved {
+  track_id: Id;
+  undo_until: Iso;
+}
+/** E69 */
+export interface FollowCheckRequested {
+  track_id: Id;
+  queued: boolean;
+  next_check_at: Iso | null;
+}
+export interface NotificationUnit {
+  unit_id: Id;
+  number: string | null;
+  title: string | null;
+}
+export interface Notification {
+  id: Id;
+  kind: 'release';
+  work_id: Id;
+  work_title: string;
+  cover_id: string | null;
+  track_id: Id;
+  source_id: string;
+  language: string;
+  unit_count: number;
+  units: NotificationUnit[];
+  created_at: Iso;
+  read: boolean;
+}
+/** E65: newest first; pass next_before as ?before= for the next page */
+export interface NotificationPage {
+  items: Notification[];
+  unread: number;
+  next_before: string | null;
+}
+/** E66: exactly one of ids, work_id or all */
+export type NotificationsRead = { ids: Id[] } | { work_id: Id } | { all: true };
+export interface NotificationsReadResult {
+  unread: number;
+}
+/** E67: the nav badge and the per-work "new chapters" badges (only works with new_units > 0) */
+export interface FollowSummary {
+  unread: number;
+  works: { work_id: Id; new_units: number }[];
+}
+/** The JSON data of one E68 server-sent event (thin: refetch what you show) */
+export interface LiveEvent {
+  type: LiveEventType;
+  unread?: number | null;
+  work_id?: Id | null;
+  track_id?: Id | null;
+  notification_id?: Id | null;
+  check_state?: FollowCheckState | null;
+}

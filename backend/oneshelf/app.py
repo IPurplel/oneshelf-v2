@@ -32,6 +32,9 @@ from oneshelf.api import (
     system,
     works,
 )
+from oneshelf.api import events as events_api
+from oneshelf.api import follows as follows_api
+from oneshelf.api import notifications as notifications_api
 from oneshelf.config import Config
 from oneshelf.core.caches import Caches, build_caches
 from oneshelf.core.errors import ApiError, install_error_handlers
@@ -45,6 +48,7 @@ from oneshelf.files.local_index import LocalIndex
 from oneshelf.files.scheduler import BackupScheduler
 from oneshelf.files.storage import StorageRoots
 from oneshelf.files.types import ContentStore
+from oneshelf.follows import runtime as follows_runtime
 from oneshelf.profiles.pin_guard import PinGuard
 from oneshelf.profiles.session_repo import SessionStore
 from oneshelf.reader.fetcher import ReaderFetcher
@@ -212,12 +216,14 @@ def create_app(
             warm_on_start(config.db_path, caches, local_index=local_index, local_pages=fetcher.local_pages)
         except NotImplementedError:  # P3 not merged yet
             log.debug("reader warm-up not implemented yet")
+        follows_runtime.start(app, config, reg)  # phase 4: event bus, release sink, follow scheduler
         app.state.ready = not getattr(app.state, "ready_blocked", False)
         try:
             yield
         finally:
             app.state.ready = False
             stop.set()
+            follows_runtime.stop(app)  # before the fetcher and registry: the scheduler uses the adapters
             files.stop()  # engine, import worker and scheduler stop before the fetcher
             sessions.stop()  # flushes session activity
             if (catalog := getattr(app.state, "catalog_service", None)) is not None:
@@ -257,6 +263,8 @@ def create_app(
         imports,
         backups,
     ):
+        app.include_router(module.router, prefix="/api")
+    for module in (follows_api, notifications_api, events_api):  # phase 4
         app.include_router(module.router, prefix="/api")
 
     if config.web_dir is not None:

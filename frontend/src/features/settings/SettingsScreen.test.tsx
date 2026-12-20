@@ -69,6 +69,16 @@ describe('SettingsScreen', () => {
     expect(link).toHaveAttribute('href', '/downloads');
   });
 
+  it.each([
+    ['owner', owner],
+    ['member', member],
+  ])('%s reaches the Following list from Settings (O-24)', async (_n, profile) => {
+    mockApi(common(['safe']));
+    mount(profile);
+    const link = await screen.findByRole('link', { name: 'Following' });
+    expect(link).toHaveAttribute('href', '/following');
+  });
+
   it('hides the owner sections from a member, who sees the filter read-only', async () => {
     mockApi(common(['safe']));
     mount(member);

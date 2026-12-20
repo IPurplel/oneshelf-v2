@@ -59,10 +59,10 @@ def test_applies_on_a_phase_2_database_after_a_snapshot(
         (NOW, NOW),
     )
     c.close()
-    assert migrate(db, snaps) == 4
+    assert migrate(db, snaps) == 5  # 0004 then phase 4's 0005
     assert [p.name for p in snaps.glob("oneshelf-v3-*.db")] != []  # snapshot of the phase-2 database first
     c = connect(db)
-    assert schema_version(c) == 4
+    assert schema_version(c) == 5
     assert c.execute("SELECT COUNT(*) FROM profiles").fetchone()[0] == 1
     tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert {"storage_roots", "local_files", "file_ops", "file_jobs", "household_settings"} <= tables
