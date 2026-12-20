@@ -1,7 +1,83 @@
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { Button } from '../../components/Button';
+import { useT } from '../../i18n';
+import { AddToCollectionSheet } from './AddToCollectionSheet';
+import { CorrectionSheet } from './CorrectionSheet';
+import { useNote, useWorkAnnotations, useWorkCollections } from './hooks';
+import { TagsEditor } from './TagsEditor';
+
 /**
- * P5-0 slot on the work page (WorkScreen renders it at the end of the inline-start column). P5-8 fills it with
- * the organise panel: collections, tags, note, bookmarks link and the correction editor. Keep the export and props.
+ * Work page "Organise" section (DESIGN §7): collections line, tags, note preview, bookmarks link and the
+ * correction editor. No accent: the page's one accent stays on the read button.
  */
-export function WorkOrganiseSlot(_props: { workId: string }) {
-  return null;
+export function WorkOrganiseSlot({ workId }: { workId: string }) {
+  const { t } = useT();
+  const collections = useWorkCollections(workId);
+  const note = useNote(workId);
+  const annotations = useWorkAnnotations(workId);
+  const [picking, setPicking] = useState(false);
+  const [correcting, setCorrecting] = useState(false);
+
+  const member = (collections.data?.items ?? []).filter((c) => c.has_work);
+  const count = (annotations.data?.groups ?? []).reduce(
+    (sum, g) => sum + g.bookmarks.length + g.highlights.length,
+    0,
+  );
+  const text = note.data?.text ?? '';
+
+  return (
+    <section
+      aria-labelledby={`organise-${workId}`}
+      className="mt-6 flex flex-col gap-5 border-t border-border pt-5"
+    >
+      <h2 id={`organise-${workId}`} className="text-title-3 font-semibold">
+        {t('organise.title')}
+      </h2>
+
+      <div className="flex flex-col items-start gap-2">
+        <p className="text-small text-text-muted">
+          {member.length
+            ? t('organise.collections.in', { names: member.map((c) => c.name).join('، ') })
+            : t('organise.collections.none')}
+        </p>
+        <Button size="sm" onClick={() => setPicking(true)}>
+          {t('organise.collections.add')}
+        </Button>
+      </div>
+
+      <TagsEditor workId={workId} />
+
+      <div className="flex flex-col items-start gap-2">
+        <h3 className="text-small font-medium">{t('organise.note.title')}</h3>
+        {text ? (
+          <p dir="auto" className="line-clamp-3 whitespace-pre-line font-read text-body text-text">
+            {text}
+          </p>
+        ) : null}
+        <Link
+          to={`/works/${workId}/note`}
+          className="inline-flex min-h-11 items-center underline underline-offset-3"
+        >
+          {text ? t('organise.note.edit') : t('organise.note.write')}
+        </Link>
+      </div>
+
+      {annotations.isSuccess ? (
+        <Link
+          to={`/works/${workId}/annotations`}
+          className="inline-flex min-h-11 items-center underline underline-offset-3"
+        >
+          {t('organise.annotations', { n: count })}
+        </Link>
+      ) : null}
+
+      <Button variant="quiet" className="self-start" onClick={() => setCorrecting(true)}>
+        {t('organise.correct.open')}
+      </Button>
+
+      <AddToCollectionSheet workId={workId} open={picking} onClose={() => setPicking(false)} />
+      <CorrectionSheet workId={workId} open={correcting} onClose={() => setCorrecting(false)} />
+    </section>
+  );
 }
