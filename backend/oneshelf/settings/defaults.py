@@ -329,3 +329,48 @@ PROFILE_SETTINGS_DEFAULTS: dict[str, object] = {
     "reader_book": {"theme": "light", "font": "serif", "font_scale": 1.0, "line_height": 1.6},
     "content_filter": PROFILE_CONTENT_FILTER_DEFAULT,
 }
+
+# ---- phase 4: follow & notifications (docs/plan/phase-4.md §4.1; provisional owner decisions marked O-21..O-25) ----
+# scheduled checks (BACKGROUND priority, grouped by source; ARCHITECTURE 7.2)
+FOLLOW_CHECK_INTERVAL_S = 12 * 3600  # O-21: ~12 h between checks of one followed track
+FOLLOW_CHECK_JITTER_S = 3600  # next check = interval + uniform(-jitter, +jitter): checks never bunch up
+FOLLOW_FULL_CHECK_EVERY_S = (
+    7 * 86400
+)  # a progressive source (3asq) reads its whole chapter list at most this often
+FOLLOW_FIRST_CHECK_DELAY_S = 120  # a follow without a usable baseline is checked this soon (full check)
+FOLLOW_RETRY_BASE_S = 1800  # a failed check retries after base * 2**(failures-1), full jitter, capped at
+FOLLOW_RETRY_MAX_S = 12 * 3600  # ... this (never sooner than a source's Retry-After)
+FOLLOW_SUSPICIOUS_RECHECK_S = 2 * 3600  # a suspicious track gets a full re-check after this
+FOLLOW_SCHEDULER_TICK_S = 60  # the scheduler wakes this often to look for due tracks
+FOLLOW_SCHEDULER_START_DELAY_S = 60  # first tick after startup (a short-lived test app never runs a check)
+FOLLOW_CHECK_BATCH = 50  # due tracks taken per tick
+FOLLOW_CHECK_PARALLEL_SOURCES = (
+    2  # source groups checked at the same time; one source's checks run in sequence
+)
+FOLLOW_CHECK_SPACING_S = 2.0  # pause between two checks of one source group (on top of the governor budget)
+FOLLOW_MANUAL_CHECK_MIN_S = 600  # E69 "check now" at most once per track per 10 minutes
+FOLLOW_UNDO_WINDOW_S = 600  # E64 restores an unfollow this long after E63; the sweep purges it afterwards
+FOLLOW_SWEEP_INTERVAL_S = 3600  # purge expired unfollows, prune notifications, drop orphan watches
+FOLLOW_MAX_PER_PROFILE = 2000
+# one-shot book sources: a "new chapter" never comes, so their tracks are not followable (O-22)
+FOLLOW_EXCLUDED_SOURCES = ("gutenberg", "standardebooks", "arxiv", "safahat", "noorbook", "local")
+# INV-1 suspicious catalogue (library/catalog_trust.py)
+CATALOG_SUSPICIOUS_MIN_LOST = 5
+CATALOG_SUSPICIOUS_MIN_FRACTION = 0.5
+CATALOG_SUSPICIOUS_CONFIRM_MIN_S = (
+    1800  # the second agreeing complete check counts only this long after the first
+)
+# notifications (INV-22)
+NOTIFY_UNITS_MAX = 50  # unit ids stored per notification (unit_count may be larger)
+NOTIFY_PREVIEW_UNITS = 3  # units listed in a Notification answer
+NOTIFICATIONS_PAGE_DEFAULT = 30
+NOTIFICATIONS_PAGE_MAX = 100
+NOTIFICATIONS_KEEP_DAYS = 90  # O-23: older notifications are pruned by the sweep (read ones first)
+NOTIFICATIONS_KEEP_MAX = 500  # per profile
+# live events (SSE, E68)
+EVENTS_HEARTBEAT_S = 25  # ':' comment line so proxies keep the stream open
+EVENTS_RETRY_MS = 5000  # 'retry:' sent to the browser's EventSource
+EVENTS_QUEUE_MAX = 64  # per connection; on overflow the connection gets one 'resync' and the rest is dropped
+EVENTS_REPLAY_MAX = 64  # per profile ring buffer for Last-Event-ID
+EVENTS_MAX_PER_PROFILE = 8  # open streams per profile (tabs/devices); the oldest is closed beyond this
+EVENTS_MAX_TOTAL = 64

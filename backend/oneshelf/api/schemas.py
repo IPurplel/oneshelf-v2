@@ -617,3 +617,155 @@ def unit_schema(row: UnitRow) -> Unit:
         groups=list(row.groups),
         missing=row.missing_since is not None,
     )
+
+
+# ---- phase 4: follows, notifications, live events (docs/plan/phase-4.md §4.3) ------------------------
+# Appended as one block (phase 3 also appends here; the rebase keeps both blocks).
+FollowCheckState = Literal["pending", "ok", "suspicious", "error"]
+LiveEventType = Literal["hello", "notification", "notifications_read", "follow", "units", "resync"]
+
+
+class FollowWrite(_Strict):
+    """E62 body. A follow never downloads unless the profile opts in here (INV-9)."""
+
+    notify: bool = True
+    download_new: bool = False
+
+
+class FollowItem(_Model):
+    """One active follow of the calling profile (E60 list, E61 work view, E62/E64 answers)."""
+
+    track_id: Id
+    work_id: Id
+    work_title: str
+    cover_id: str | None
+    source_id: str
+    language: str
+    notify: bool
+    download_new: bool
+    download_allowed: (
+        bool  # ReleaseSink.download_allowed(source): False until phase 3 is wired, and per policy
+    )
+    created_at: Iso
+    new_units: int  # released units in this profile's unread notifications that it has not opened yet
+    check_state: FollowCheckState
+    last_check_at: Iso | None
+    next_check_at: Iso | None
+
+
+class FollowList(_Model):
+    items: list[FollowItem]
+
+
+class TrackFollow(_Model):
+    track_id: Id
+    source_id: str
+    language: str
+    followable: bool
+    following: FollowItem | None
+    new_unit_ids: list[Id]  # released units of this track in unread notifications, reading order
+
+
+class WorkFollows(_Model):
+    """E61: the follow state of every track of one work, for the work page."""
+
+    work_id: Id
+    tracks: list[TrackFollow]
+
+
+class FollowRemoved(_Model):
+    """E63: the follow is inactive now and can be restored with E64 until ``undo_until``."""
+
+    track_id: Id
+    undo_until: Iso
+
+
+class FollowCheckRequested(_Model):
+    """E69: ``queued`` is false when the track was checked less than FOLLOW_MANUAL_CHECK_MIN_S ago."""
+
+    track_id: Id
+    queued: bool
+    next_check_at: Iso | None
+
+
+class NotificationUnit(_Model):
+    unit_id: Id
+    number: str | None
+    title: str | None
+
+
+class Notification(_Model):
+    id: Id
+    kind: Literal["release"]
+    work_id: Id
+    work_title: str
+    cover_id: str | None
+    track_id: Id
+    source_id: str
+    language: str
+    unit_count: int
+    units: list[NotificationUnit]  # the first NOTIFY_PREVIEW_UNITS released units, reading order
+    created_at: Iso
+    read: bool
+
+
+class NotificationPage(_Model):
+    """E65: newest first, keyset-paged; ``next_before`` is an opaque cursor (null on the last page)."""
+
+    items: list[Notification]
+    unread: int
+    next_before: str | None
+
+
+class NotificationsRead(_Strict):
+    """E66: exactly one of ``ids`` (1..NOTIFICATIONS_PAGE_MAX), ``work_id`` or ``all = true``."""
+
+    ids: list[Id] | None = None
+    work_id: Id | None = None
+    all: bool = False
+
+    @field_validator("ids")
+    @classmethod
+    def _dedupe(cls, v: list[Id] | None) -> list[Id] | None:
+        if v is None:
+            return None
+        out = list(dict.fromkeys(v))
+        if not out:
+            raise ValueError("ids must not be empty")
+        if len(out) > defaults.NOTIFICATIONS_PAGE_MAX:
+            raise ValueError(f"at most {defaults.NOTIFICATIONS_PAGE_MAX} ids")
+        return out
+
+    @model_validator(mode="after")
+    def _exactly_one(self) -> NotificationsRead:
+        chosen = (self.ids is not None) + (self.work_id is not None) + bool(self.all)
+        if chosen != 1:
+            raise ValueError("give exactly one of ids, work_id or all")
+        return self
+
+
+class NotificationsReadResult(_Model):
+    unread: int
+
+
+class WorkNewUnits(_Model):
+    work_id: Id
+    new_units: int
+
+
+class FollowSummary(_Model):
+    """E67: the nav badge (unread notifications) and the "new chapters" badge per work (only works with > 0)."""
+
+    unread: int
+    works: list[WorkNewUnits]
+
+
+class LiveEvent(_Model):
+    """The JSON ``data:`` of one E68 server-sent event. Thin: ids and counts only (API-EVENT-009)."""
+
+    type: LiveEventType
+    unread: int | None = None
+    work_id: Id | None = None
+    track_id: Id | None = None
+    notification_id: Id | None = None
+    check_state: FollowCheckState | None = None
