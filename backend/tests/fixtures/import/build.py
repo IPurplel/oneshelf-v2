@@ -113,7 +113,7 @@ def _no_images() -> bytes:
 
 def _oversized_dimensions() -> bytes:
     buf = BytesIO()
-    Image.new("1", (30_000, 4)).save(buf, "PNG")
+    Image.new("1", (70_000, 4)).save(buf, "PNG")  # side > IMAGE_MAX_SIDE (65_535)
     return _zip([("0001.png", buf.getvalue())])
 
 

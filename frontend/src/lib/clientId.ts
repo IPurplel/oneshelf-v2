@@ -1,9 +1,11 @@
+import { uuid } from './uuid';
+
 const KEY = 'oneshelf.client_id';
 
 export function getClientId(): string {
   let id = localStorage.getItem(KEY);
   if (!id) {
-    id = crypto.randomUUID();
+    id = uuid();
     localStorage.setItem(KEY, id);
   }
   return id;

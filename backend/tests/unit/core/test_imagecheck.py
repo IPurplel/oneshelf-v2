@@ -113,3 +113,20 @@ def test_check_image_does_not_touch_global_warning_state(monkeypatch: pytest.Mon
     with pytest.raises(SourceError) as e:
         check_image(rd("bomb.png"), max_bytes=MAX)
     assert e.value.code == "too_large"
+
+
+@pytest.mark.parametrize(
+    ("width", "height"),
+    [
+        (1080, 40277),  # 3asq, Lookism ch. 618 (measured live 2026-12-22, 44 MP)
+        (1080, 63461),  # 3asq, UnOrdinary (measured live 2026-12-22, 69 MP)
+    ],
+)
+def test_accepts_long_webtoon_strips(width: int, height: int) -> None:
+    import sys
+
+    sys.path.insert(0, str(FX))
+    from make_fixtures import crafted_png
+
+    info = check_image(crafted_png(width, height), max_bytes=MAX)
+    assert (info.width, info.height) == (width, height)

@@ -38,8 +38,8 @@ def main() -> None:
     png = (HERE / "valid.png").read_bytes()
     (HERE / "truncated.jpg").write_bytes(jpg[: len(jpg) // 2])
     (HERE / "truncated.png").write_bytes(png[: len(png) // 2])
-    (HERE / "bomb.png").write_bytes(crafted_png(10000, 7000))  # 70 MP
-    (HERE / "wide.png").write_bytes(crafted_png(25000, 1))  # side > IMAGE_MAX_SIDE
+    (HERE / "bomb.png").write_bytes(crafted_png(10000, 9000))  # 90 MP > IMAGE_MAX_PIXELS
+    (HERE / "wide.png").write_bytes(crafted_png(70000, 1))  # side > IMAGE_MAX_SIDE
     (HERE / "mismatch.png").write_bytes(b"\xff\xd8\xff" + png[3:])  # JPEG magic, PNG body
     (HERE / "sample.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>')
     (HERE / "page.html").write_text("<!doctype html><html><body>blocked</body></html>")
