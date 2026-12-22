@@ -179,7 +179,13 @@ class RobotsGate:
                 buf += chunk
                 if len(buf) > _MAX_ROBOTS_BYTES:
                     break
-            return httpx.Response(r.status_code, headers=r.headers, content=bytes(buf))
+            # iter_bytes() already decoded any Content-Encoding: drop the encoding headers, or httpx decodes again
+            headers = [
+                (k, v)
+                for k, v in r.headers.multi_items()
+                if k.lower() not in ("content-encoding", "content-length", "transfer-encoding")
+            ]
+            return httpx.Response(r.status_code, headers=headers, content=bytes(buf))
 
     def _apply_delay(self, host: str, delay: float | None) -> None:
         if self._governor is not None:

@@ -219,3 +219,16 @@ def test_html_page_at_robots_path_means_no_rules(tmp_path: Path) -> None:
     page = "<!doctype html><html><head><title>MangaDex</title></head><body><div id='app'></div></body></html>"
     r = rig(tmp_path, httpx.Response(200, text=page, headers={"content-type": "text/html; charset=utf-8"}))
     assert allowed(r, "https://api.mangadex.org/covers/a/b.jpg.256.jpg")
+
+
+def test_gzip_encoded_robots_is_read(tmp_path: Path) -> None:
+    # 3asq, Gutenberg, Safahat and Standard Ebooks send robots.txt gzip-encoded; it was decoded twice.
+    import gzip
+
+    body = gzip.compress(b"User-agent: *\nDisallow: /private/\n")
+    resp = httpx.Response(
+        200, content=body, headers={"content-type": "text/plain", "content-encoding": "gzip"}
+    )
+    r = rig(tmp_path, resp)
+    assert allowed(r, "https://api.mangadex.org/manga")
+    assert not allowed(r, "https://api.mangadex.org/private/x")
