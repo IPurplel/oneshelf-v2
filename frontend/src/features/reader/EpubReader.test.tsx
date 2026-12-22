@@ -291,4 +291,15 @@ describe('EpubReader keyboard', () => {
     const { doc } = await loadedFrame('en');
     expect(doc.getElementById('os-reading')?.textContent).toContain('max-width:52em');
   });
+
+  it('the mouse at the top edge of the book brings the bars up; in the middle it does not', async () => {
+    mockApi(routes());
+    const { doc } = await loadedFrame('en');
+    Object.defineProperty(doc.documentElement, 'clientHeight', { value: 900 });
+    const bar = document.querySelector('header') as HTMLElement;
+    fireEvent(doc, new MouseEvent('mousemove', { clientY: 400 }));
+    expect(bar.dataset.visible).toBe('false');
+    fireEvent(doc, new MouseEvent('mousemove', { clientY: 10 }));
+    expect(bar.dataset.visible).toBe('true');
+  });
 });

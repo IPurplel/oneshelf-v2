@@ -13,6 +13,7 @@ import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
 import { sourceAttribution, sourceDisplayName } from '../../lib/sourceName';
+import { DESKTOP, useMediaQuery } from '../../lib/useMediaQuery';
 import { useRequestDownload } from '../downloads/hooks';
 import { FollowPanel, NewChapters } from '../follows/FollowPanel';
 import { WorkOrganiseSlot } from '../organise/WorkOrganiseSlot';
@@ -44,6 +45,7 @@ export default function WorkScreen() {
   const { workId = '' } = useParams();
   const { t, lang, formatDate, tn } = useT();
   const navigate = useNavigate();
+  const desktop = useMediaQuery(DESKTOP);
   const queryClient = useQueryClient();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
@@ -163,7 +165,7 @@ export default function WorkScreen() {
     return (
       <Button
         variant="primary"
-        className="w-full lg:w-auto"
+        className="w-full lg:w-auto lg:min-w-60 lg:self-start"
         onClick={() => navigate(`/read/${target.unit.id}`)}
       >
         {text}
@@ -175,124 +177,150 @@ export default function WorkScreen() {
 
   const stale = units.data?.refresh_error;
 
+  const actions = (
+    <div className="flex flex-col gap-3">
+      {externalOnly ? (
+        <a
+          href={bookUnit?.external_url as string}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-11 items-center justify-center rounded-control bg-accent px-4 text-body font-medium text-on-accent no-underline hover:bg-accent/90"
+        >
+          {t('work.openOn', { source: track ? sourceName(track.source_id) : '' })}
+        </a>
+      ) : (
+        primary()
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="secondary"
+          size="md"
+          aria-pressed={onShelf !== null}
+          loading={shelf.add.isPending}
+          onClick={() => {
+            if (onShelf) setRemoving(true);
+            else shelf.add.mutate(undefined, { onSuccess: () => toast.confirm(t('shelf.toast.added')) });
+          }}
+        >
+          {onShelf ? t('work.onShelf') : t('work.addShelf')}
+        </Button>
+        {onShelf ? (
+          <>
+            <Button
+              variant="secondary"
+              aria-pressed={onShelf.is_favorite}
+              onClick={() => shelf.patch.mutate({ is_favorite: !onShelf.is_favorite })}
+            >
+              {t('work.favorite')}
+            </Button>
+            <Button
+              variant="secondary"
+              aria-pressed={onShelf.completed_at !== null}
+              onClick={() => shelf.patch.mutate({ completed: onShelf.completed_at === null })}
+            >
+              {t('work.completed')}
+            </Button>
+          </>
+        ) : null}
+      </div>
+      {shelf.add.isError ? <ErrorState error={shelf.add.error} /> : null}
+    </div>
+  );
+  const trackPicker = (
+    <div className="flex flex-col gap-2">
+      <p id="work-tracks" className="text-small font-medium">
+        {t('work.track.label')}
+      </p>
+      <div role="radiogroup" aria-labelledby="work-tracks" className="flex flex-wrap gap-2">
+        {tracks.map((x) => {
+          const selected = x.id === track?.id;
+          return (
+            // biome-ignore lint/a11y/useSemanticElements: chips behave as a radio group
+            <button
+              key={x.id}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              onClick={() => setParams({ track: x.id }, { replace: true })}
+              className={cx(
+                'min-h-11 rounded-control border px-3 text-small',
+                selected ? 'border-text bg-surface-sunk font-medium' : 'border-border-strong',
+              )}
+            >
+              <bdi>{sourceName(x.source_id)}</bdi> · {languageName(x.language)}
+            </button>
+          );
+        })}
+        <Button variant="quiet" onClick={() => setAdding(true)}>
+          {t('work.track.add')}
+        </Button>
+      </div>
+    </div>
+  );
+  const attribution = trackSource ? (
+    <p className="text-caption text-text-muted">
+      <bdi>{sourceAttribution(trackSource, t)}</bdi>
+    </p>
+  ) : null;
+  const about = description ? (
+    <div className="flex max-w-prose flex-col items-start gap-1">
+      <p dir="auto" className={cx('text-body', expanded ? '' : 'line-clamp-4')}>
+        {description}
+      </p>
+      {description.length > 180 ? (
+        <Button variant="quiet" size="sm" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}>
+          {t(expanded ? 'work.description.less' : 'work.description.more')}
+        </Button>
+      ) : null}
+    </div>
+  ) : null;
+  const cover = <Cover coverId={track?.cover_id ?? data.cover_id} title={data.title} size="lg" />;
+
   return (
     <Shell>
-      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[300px_1fr] lg:items-start lg:gap-8">
+      {/* Desktop: the cover and what belongs to it stay beside a full-width page; the title, what it is about and
+          the way in come first. Phones keep one column, with the chapters close to the top. */}
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[17.5rem_minmax(0,1fr)] lg:items-start lg:gap-12">
         <aside className="flex flex-col gap-4 lg:sticky lg:top-6 lg:-m-1 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto lg:p-1">
-          <div className="flex gap-4 lg:flex-col">
-            <div className="w-28 shrink-0 lg:w-full" style={{ viewTransitionName: 'os-cover' }}>
-              <Cover coverId={track?.cover_id ?? data.cover_id} title={data.title} size="lg" />
-            </div>
-            <div className="flex min-w-0 flex-col gap-2">
-              <Title data={data} />
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-3">
-            {externalOnly ? (
-              <a
-                href={bookUnit?.external_url as string}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center justify-center rounded-control bg-accent px-4 text-body font-medium text-on-accent no-underline hover:bg-accent/90"
-              >
-                {t('work.openOn', { source: track ? sourceName(track.source_id) : '' })}
-              </a>
-            ) : (
-              primary()
-            )}
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="secondary"
-                size="md"
-                aria-pressed={onShelf !== null}
-                loading={shelf.add.isPending}
-                onClick={() => {
-                  if (onShelf) setRemoving(true);
-                  else
-                    shelf.add.mutate(undefined, { onSuccess: () => toast.confirm(t('shelf.toast.added')) });
-                }}
-              >
-                {onShelf ? t('work.onShelf') : t('work.addShelf')}
-              </Button>
-              {onShelf ? (
-                <>
-                  <Button
-                    variant="secondary"
-                    aria-pressed={onShelf.is_favorite}
-                    onClick={() => shelf.patch.mutate({ is_favorite: !onShelf.is_favorite })}
-                  >
-                    {t('work.favorite')}
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    aria-pressed={onShelf.completed_at !== null}
-                    onClick={() => shelf.patch.mutate({ completed: onShelf.completed_at === null })}
-                  >
-                    {t('work.completed')}
-                  </Button>
-                </>
-              ) : null}
-            </div>
-            {shelf.add.isError ? <ErrorState error={shelf.add.error} /> : null}
-          </div>
-          <FollowPanel workId={workId} />
-
-          <div className="flex flex-col gap-2">
-            <p id="work-tracks" className="text-small font-medium">
-              {t('work.track.label')}
-            </p>
-            <div role="radiogroup" aria-labelledby="work-tracks" className="flex flex-wrap gap-2">
-              {tracks.map((x) => {
-                const selected = x.id === track?.id;
-                return (
-                  // biome-ignore lint/a11y/useSemanticElements: chips behave as a radio group
-                  <button
-                    key={x.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => setParams({ track: x.id }, { replace: true })}
-                    className={cx(
-                      'min-h-11 rounded-control border px-3 text-small',
-                      selected ? 'border-text bg-surface-sunk font-medium' : 'border-border-strong',
-                    )}
-                  >
-                    <bdi>{sourceName(x.source_id)}</bdi> · {languageName(x.language)}
-                  </button>
-                );
-              })}
-              <Button variant="quiet" onClick={() => setAdding(true)}>
-                {t('work.track.add')}
-              </Button>
-            </div>
-          </div>
-
-          {trackSource ? (
-            <p className="text-caption text-text-muted">
-              <bdi>{sourceAttribution(trackSource, t)}</bdi>
-            </p>
-          ) : null}
+          {desktop ? (
+            <>
+              <div style={{ viewTransitionName: 'os-cover' }}>{cover}</div>
+              {attribution}
+            </>
+          ) : (
+            <>
+              <div className="flex gap-4">
+                <div className="w-28 shrink-0" style={{ viewTransitionName: 'os-cover' }}>
+                  {cover}
+                </div>
+                <div className="flex min-w-0 flex-col gap-2">
+                  <Title data={data} />
+                </div>
+              </div>
+              {actions}
+              <FollowPanel workId={workId} />
+              {trackPicker}
+              {attribution}
+            </>
+          )}
           <WorkOrganiseSlot workId={data.id} />
         </aside>
 
         <div className="flex min-w-0 flex-col gap-6">
-          {description ? (
-            <div className="flex max-w-prose flex-col items-start gap-1">
-              <p dir="auto" className={cx('text-body', expanded ? '' : 'line-clamp-4')}>
-                {description}
-              </p>
-              {description.length > 180 ? (
-                <Button
-                  variant="quiet"
-                  size="sm"
-                  onClick={() => setExpanded((v) => !v)}
-                  aria-expanded={expanded}
-                >
-                  {t(expanded ? 'work.description.less' : 'work.description.more')}
-                </Button>
-              ) : null}
+          {desktop ? (
+            <div className="flex flex-col gap-2">
+              <Title data={data} />
             </div>
+          ) : null}
+          {about}
+          {desktop ? (
+            <>
+              {actions}
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(20rem,1fr))] items-start gap-6">
+                {trackPicker}
+                <FollowPanel workId={workId} />
+              </div>
+            </>
           ) : null}
 
           <NewChapters workId={workId} />
@@ -491,7 +519,9 @@ export default function WorkScreen() {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto w-full max-w-(--page-max) px-4 py-6 md:px-5 lg:px-8 lg:py-7">{children}</div>;
+  return (
+    <div className="mx-auto w-full max-w-(--page-max) px-4 py-6 md:px-5 lg:px-8 lg:py-7">{children}</div>
+  );
 }
 
 function Title({ data }: { data: { title: string; original_title: string | null; creator: string | null } }) {

@@ -26,7 +26,13 @@ def test_settings_defaults_by_ui_language(
     j = client.get("/api/me/settings").json()
     assert j["content_languages"] == ["ar", "en"]
     assert j["reader_pages"] == {"mode": "auto", "direction": "auto", "fit": "auto", "spread": "auto"}
-    assert j["reader_book"] == {"theme": "light", "font": "serif", "font_scale": 1.0, "line_height": 1.6, "measure": "normal"}
+    assert j["reader_book"] == {
+        "theme": "light",
+        "font": "serif",
+        "font_scale": 1.0,
+        "line_height": 1.6,
+        "measure": "normal",
+    }
     assert j["content_filter"] == {"mangadex": ["safe", "suggestive"]}
     as_profile(client, en)
     assert client.get("/api/me/settings").json()["content_languages"] == ["en"]
@@ -44,7 +50,13 @@ def test_patch_deep_merge_and_array_replace(me: TestClient) -> None:
     r = me.patch("/api/me/settings", json={"reader_book": {"font_scale": 1.5}, "content_languages": ["ar"]})
     j = r.json()
     assert j["reader_pages"]["mode"] == "paged"  # earlier patch kept
-    assert j["reader_book"] == {"theme": "light", "font": "serif", "font_scale": 1.5, "line_height": 1.6, "measure": "normal"}
+    assert j["reader_book"] == {
+        "theme": "light",
+        "font": "serif",
+        "font_scale": 1.5,
+        "line_height": 1.6,
+        "measure": "normal",
+    }
     assert j["content_languages"] == ["ar"]
     assert me.get("/api/me/settings").json() == j
 

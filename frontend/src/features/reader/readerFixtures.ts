@@ -75,9 +75,10 @@ export function progress(over: Partial<Progress> = {}): Progress {
   };
 }
 
+/** One page at a time: jsdom's 1024 x 768 screen is wide enough for two, which the spread tests turn on. */
 export const settings = (over: Record<string, unknown> = {}) => ({
   content_languages: ['ar', 'en'],
-  reader_pages: { mode: 'paged', direction: 'auto', fit: 'auto', spread: 'auto' },
+  reader_pages: { mode: 'paged', direction: 'auto', fit: 'auto', spread: 'single' },
   reader_book: { theme: 'light', font: 'serif', font_scale: 1, line_height: 1.6, measure: 'normal' },
   content_filter: { mangadex: ['safe', 'suggestive'] },
   ...over,

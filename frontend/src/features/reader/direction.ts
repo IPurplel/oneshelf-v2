@@ -75,6 +75,13 @@ export function releaseAction(
   return far || fast ? turnForDx(dx, dir) : null;
 }
 
+/** The letter on the key: with an Arabic layout `key` is an Arabic letter, so its place on the keyboard decides. */
+export function latinKey(event: Pick<KeyboardEvent, 'key' | 'code'>): string {
+  const { key, code } = event;
+  if (key.length === 1 && key > '\u007f' && /^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase();
+  return key;
+}
+
 export function keyAction(key: string, shift: boolean, dir: PagedDirection, mode: ViewMode): KeyResult {
   if (key === 'm' || key === 'Enter') return 'chrome';
   if (key === 'Home') return 'first';

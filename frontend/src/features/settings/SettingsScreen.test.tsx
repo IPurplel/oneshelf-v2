@@ -445,13 +445,13 @@ describe('Settings layout fixes (review E1-E3)', () => {
     expect(container.querySelector('section')?.className).toContain('@container');
   });
 
-  it('E2: the desktop two-pane block starts at the inline-start edge, not centred', async () => {
+  it('E2: the desktop two-pane block uses the same page width as every other screen', async () => {
     useDesktop();
     mockApi(ownerRoutes);
     const { container } = mount(owner, 'en', '/settings/reading');
     await screen.findByRole('heading', { name: 'Reading' });
     const grid = container.querySelector('[class*="grid-cols"]');
-    expect(grid?.className).not.toContain('mx-auto');
+    expect(grid?.className).toContain('max-w-(--page-max)');
   });
 
   it('E3: a phone section page has the section title as h1, groups as h2', async () => {

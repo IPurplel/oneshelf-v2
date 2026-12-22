@@ -161,7 +161,7 @@ function FollowRows({
   const live = new Set(items.map((i) => i.track_id));
 
   return (
-    <ul className="m-0 flex list-none flex-col p-0">
+    <ul className="m-0 flex list-none flex-col p-0 xl:grid xl:grid-cols-2 xl:gap-x-8">
       {items.map((item) => (
         <FollowRow
           key={item.track_id}

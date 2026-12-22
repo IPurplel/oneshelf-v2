@@ -57,6 +57,9 @@ function collectFontFaces(): string {
   return out.join('\n');
 }
 
+/** px from the top or bottom edge where the mouse brings the reader's bars up */
+const CHROME_EDGE = 56;
+
 function restoredLocator(progress: Progress | null | undefined) {
   const locator = progress?.locator;
   if (locator?.type !== 'epub') return null;
@@ -457,10 +460,10 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
     };
     setFits(null);
     restore();
+    let moved = false; // in this chapter, since it loaded
     // images and fonts change the height after load: re-apply once while the reader has not scrolled
     const late = setTimeout(() => {
-      if (quiet.current === false && !userMoved.current) return;
-      restore();
+      if (!moved) restore();
     }, 300);
     setTimeout(() => {
       // still the chapter on screen, laid out, and nothing to scroll
@@ -477,6 +480,7 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
         frameId = requestAnimationFrame(() => {
           frameId = 0;
           const el = scroller();
+          moved = true;
           userMoved.current = true;
           checkSelection();
           writeProgress(
@@ -488,6 +492,11 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
       { passive: true },
     );
     doc.addEventListener('keydown', handleKey);
+    // the frame swallows the mouse: bring the bars up when it goes to the edge where they sit
+    doc.addEventListener('mousemove', (event) => {
+      const y = event.clientY;
+      if (y < CHROME_EDGE || y > doc.documentElement.clientHeight - CHROME_EDGE) chrome.show();
+    });
     doc.addEventListener('click', (event) => {
       const el = event.target as Element | null;
       const link = el?.closest('a');

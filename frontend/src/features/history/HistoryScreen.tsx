@@ -178,8 +178,8 @@ export default function HistoryScreen() {
       <h1 className="text-title-2 font-semibold">{t('history.title')}</h1>
       <ShelfSectionNav />
 
-      <div className="flex w-full max-w-180 flex-col gap-5">
-        <section aria-labelledby="history-stats" className="flex flex-col gap-3">
+      <div className="flex w-full flex-col gap-5 lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-10">
+        <section aria-labelledby="history-stats" className="flex flex-col gap-3 lg:sticky lg:top-6">
           <h2 id="history-stats" className="text-title-3 font-semibold">
             {t('history.stats.title')}
           </h2>

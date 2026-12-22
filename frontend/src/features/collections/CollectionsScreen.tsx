@@ -42,12 +42,14 @@ export default function CollectionsScreen() {
       <h1 className="text-title-2 font-semibold">{t('collections.title')}</h1>
       <ShelfSectionNav />
 
-      <div className="flex max-w-220 flex-col gap-4">
-        <div>
-          <Button icon={Plus} onClick={() => setForm({})}>
-            {t('collections.new')}
-          </Button>
-        </div>
+      <div className="flex flex-col gap-4">
+        {items.length === 0 ? null : (
+          <div>
+            <Button icon={Plus} onClick={() => setForm({})}>
+              {t('collections.new')}
+            </Button>
+          </div>
+        )}
 
         {order.isError ? <ErrorState error={order.error} /> : null}
 
@@ -72,7 +74,10 @@ export default function CollectionsScreen() {
             }
           />
         ) : (
-          <ul aria-label={t('collections.list.label')} className="m-0 flex list-none flex-col p-0">
+          <ul
+            aria-label={t('collections.list.label')}
+            className="m-0 flex list-none flex-col p-0 xl:grid xl:grid-cols-2 xl:gap-x-8"
+          >
             {items.map((collection, index) => {
               const actions: MenuAction[] = [
                 {

@@ -65,7 +65,9 @@ export function WorkTile({
             ) : (
               <TitleCover title={title} />
             )}
-            {ribbon ? <span className="absolute end-2 top-0 h-4 w-1.5 bg-accent" /> : null}
+            {ribbon ? (
+              <span className={cx('absolute top-0 h-4 w-1.5 bg-accent', action ? 'start-2' : 'end-2')} />
+            ) : null}
           </span>
           {newUnits ? (
             <span className="absolute end-1 bottom-1 start-1 flex justify-end">
@@ -85,7 +87,7 @@ export function WorkTile({
     </>
   );
   return (
-    <div className={cx('relative flex min-w-0 flex-col gap-2', className)}>
+    <div className={cx('group/tile relative flex min-w-0 flex-col gap-2', className)}>
       {to ? (
         <Link to={to} viewTransition onClick={nameCover} className={tileClass}>
           {body}
@@ -95,7 +97,12 @@ export function WorkTile({
           {body}
         </button>
       )}
-      {action ? <div className="absolute end-0 top-0">{action}</div> : null}
+      {action ? (
+        // on its own small surface inside the full-size target, so it reads on any cover; with a mouse it waits for the pointer or the keyboard
+        <div className="absolute end-0 top-0 before:absolute before:inset-2 before:rounded-control before:bg-surface pointer-fine:not-group-hover/tile:not-focus-within:not-has-aria-expanded:opacity-0">
+          {action}
+        </div>
+      ) : null}
     </div>
   );
 }

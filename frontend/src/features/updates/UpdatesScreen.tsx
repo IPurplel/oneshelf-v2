@@ -129,7 +129,7 @@ export default function UpdatesScreen() {
               <h2 id={`day-${group.key}`} className="pb-2 text-title-3 font-semibold">
                 <DayLabel iso={group.iso} />
               </h2>
-              <ul className="os-stagger m-0 flex list-none flex-col p-0">
+              <ul className="os-stagger m-0 flex list-none flex-col p-0 xl:grid xl:grid-cols-2 xl:gap-x-8">
                 {group.items.map((n) => (
                   <UpdateRow key={n.id} item={n} index={stagger.get(n.id) ?? 0} />
                 ))}

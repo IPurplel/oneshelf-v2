@@ -137,7 +137,15 @@ export default function DownloadsScreen() {
       ) : activeJobs.length === 0 && finishedJobs.length === 0 ? (
         <EmptyState title={t('downloads.empty')} />
       ) : (
-        <>
+        // one column until there is something in both, then side by side on a wide screen
+        <div
+          className={cx(
+            'flex flex-col gap-6',
+            activeJobs.length > 0 &&
+              finishedJobs.length > 0 &&
+              'xl:grid xl:grid-cols-2 xl:items-start xl:gap-8',
+          )}
+        >
           <Section id="downloads-active" title={t('downloads.section.active')} jobs={activeJobs}>
             {(job) => (
               <JobRow
@@ -162,7 +170,7 @@ export default function DownloadsScreen() {
               />
             )}
           </Section>
-        </>
+        </div>
       )}
     </div>
   );

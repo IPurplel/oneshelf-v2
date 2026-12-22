@@ -3,6 +3,7 @@ import {
   dragIntent,
   dragOffset,
   keyAction,
+  latinKey,
   type PagedDirection,
   pagedDirection,
   releaseAction,
@@ -141,5 +142,14 @@ describe('touch drag (DESIGN §7.1)', () => {
   it('releaseAction springs back when short and slow, or a near-motionless flick', () => {
     expect(releaseAction(-60, 0.15, 400, 'ltr')).toBeNull();
     expect(releaseAction(-8, 2, 400, 'ltr')).toBeNull();
+  });
+});
+
+describe('latinKey', () => {
+  it('reads a letter by its place on an Arabic keyboard, and leaves everything else alone', () => {
+    expect(latinKey({ key: 'ب', code: 'KeyF' })).toBe('f');
+    expect(latinKey({ key: 'ة', code: 'KeyM' })).toBe('m');
+    expect(latinKey({ key: 'f', code: 'KeyU' })).toBe('f');
+    expect(latinKey({ key: 'ArrowLeft', code: 'ArrowLeft' })).toBe('ArrowLeft');
   });
 });

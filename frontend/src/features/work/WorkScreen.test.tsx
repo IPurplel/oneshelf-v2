@@ -1058,3 +1058,36 @@ describe('WorkScreen downloads (phase 3)', () => {
     expect(screen.getByRole('button', { name: 'Download all' }).parentElement).not.toContainElement(del);
   });
 });
+
+describe('WorkScreen on a desktop', () => {
+  const screenWidth = (width: number) =>
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          matches: width >= Number(/min-width: (\d+)px/.exec(query)?.[1] ?? 0),
+          media: query,
+          addEventListener() {},
+          removeEventListener() {},
+        }) as never,
+    );
+  afterEach(() => vi.restoreAllMocks());
+
+  it('leads with the title and the way in, beside the cover', async () => {
+    screenWidth(1440);
+    api();
+    mount('en');
+    const title = await screen.findByRole('heading', { level: 1, name: 'ون بيس' });
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(title.closest('aside')).toBeNull();
+    expect((await screen.findByRole('button', { name: 'Start' })).closest('aside')).toBeNull();
+    expect(document.querySelector('aside [style*="os-cover"]')).not.toBeNull();
+  });
+
+  it('lists many chapters in two columns on a wide screen', async () => {
+    screenWidth(1440);
+    api({ units: unitList(Array.from({ length: 30 }, (_, i) => unit(i + 1))) });
+    mount('en');
+    const link = await screen.findByRole('link', { name: /Chapter 30\b/ });
+    expect(link.closest('ul')).toHaveClass('grid-cols-2');
+  });
+});

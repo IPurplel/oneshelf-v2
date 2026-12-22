@@ -8,7 +8,9 @@ import SmartShelfScreen from '../features/smart/SmartShelfScreen';
 import { renderWithProviders } from '../test';
 import { routes } from './routes';
 
-const shellChildren = () => routes.find((r) => r.children?.some((c) => c.path === 'shelf'))?.children ?? [];
+const screens = () => routes.flatMap((r) => r.children ?? []);
+const shellChildren = () =>
+  screens().find((r) => r.children?.some((c) => c.path === 'shelf'))?.children ?? [];
 
 describe('phase-5 routes (P5-0)', () => {
   it('serves the organise screens inside the shell, under /shelf and the work page', () => {

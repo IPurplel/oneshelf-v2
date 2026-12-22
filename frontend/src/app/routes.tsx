@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import type { RouteObject } from 'react-router';
 import { RequireProfile } from './RequireProfile';
+import { NotFoundScreen, RouteError } from './RouteFallback';
 import Shell from './Shell';
 
 type Loader = () => Promise<{ default: ComponentType }>;
@@ -35,7 +36,7 @@ export function preloadScreens(): void {
   else setTimeout(load, 1000); // Safari
 }
 
-export const routes: RouteObject[] = [
+const screens: RouteObject[] = [
   { path: '/setup', lazy: page(() => import('../features/profiles/SetupScreen')) },
   { path: '/profiles', lazy: page(() => import('../features/profiles/ProfilePickerScreen')) },
   {
@@ -68,9 +69,12 @@ export const routes: RouteObject[] = [
       { path: 'settings/:section', lazy: page(() => import('../features/settings/SettingsScreen')) },
       { path: 'updates', lazy: page(() => import('../features/updates/UpdatesScreen')) },
       { path: 'following', lazy: page(() => import('../features/following/FollowingScreen')) },
+      { path: '*', element: <NotFoundScreen /> },
     ],
   },
   { path: '/read/:unitId', lazy: guarded(() => import('../features/reader/ReaderRoute')) },
   // Dev builds only: Vite replaces import.meta.env.DEV with false, so production drops the route and its chunk.
   ...(import.meta.env.DEV ? [{ path: '/dev/design', lazy: page(() => import('./dev/DesignPage')) }] : []),
 ];
+
+export const routes: RouteObject[] = [{ errorElement: <RouteError />, children: screens }];

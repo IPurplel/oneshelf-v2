@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link } from 'react-router';
 import { member, mockApi, owner, renderWithProviders, sessionFor } from '../test';
@@ -319,5 +319,41 @@ describe('Shell review fixes', () => {
     } finally {
       delete (document as { startViewTransition?: unknown }).startViewTransition;
     }
+  });
+});
+
+describe('«/» goes to search', () => {
+  const setup = () => {
+    mockApi([summary(0)]);
+    renderWithProviders(<Shell />, {
+      route: '/shelf',
+      path: '/',
+      language: 'en',
+      session: sessionFor(member),
+      routes: [
+        {
+          element: <Shell />,
+          children: [
+            { path: '/shelf', element: <input aria-label="filter" /> },
+            { path: '/search', element: <input aria-label="query" data-search-field /> },
+          ],
+        },
+      ],
+    });
+  };
+
+  it('opens search, also with an Arabic keyboard, and then puts the cursor in the field', async () => {
+    setup();
+    await screen.findByLabelText('filter');
+    fireEvent.keyDown(document.body, { key: 'ظ', code: 'Slash' });
+    const field = await screen.findByLabelText('query');
+    fireEvent.keyDown(document.body, { key: '/', code: 'Slash' });
+    expect(field).toHaveFocus();
+  });
+
+  it('is an ordinary character while typing', async () => {
+    setup();
+    fireEvent.keyDown(await screen.findByLabelText('filter'), { key: '/', code: 'Slash' });
+    expect(screen.queryByLabelText('query')).toBeNull();
   });
 });

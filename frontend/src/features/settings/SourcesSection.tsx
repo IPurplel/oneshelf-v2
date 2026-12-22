@@ -112,8 +112,8 @@ function SourceRow({
   return (
     <li className="flex flex-col">
       <div data-source-header className="relative flex min-h-14 items-center py-2">
-        <div className="flex min-w-0 max-w-md flex-1 items-center gap-3">
-          <div className="flex min-w-0 flex-col gap-0.5">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <Heading className="text-body font-medium">
               <bdi>{labels.name}</bdi>
             </Heading>

@@ -13,6 +13,7 @@ function setup(
     dir?: PagedDirection;
     fit?: 'width' | 'height' | 'original';
     language?: 'en' | 'ar';
+    pairWith?: readonly [number, number];
   } = {},
 ) {
   const onAction = vi.fn();
@@ -21,6 +22,7 @@ function setup(
     <PagedView
       pages={list.pages}
       index={over.index ?? 2}
+      pairWith={over.pairWith ?? null}
       dir={over.dir ?? 'ltr'}
       fit={over.fit ?? 'width'}
       urlFor={(i) => `/p/${i}`}
@@ -193,5 +195,46 @@ describe('TapZoneHint in PagedView', () => {
     fireEvent.keyDown(document, { key: 'ArrowRight' });
     expect(screen.queryByRole('button', { name: /Got it/ })).toBeNull();
     expect(localStorage.getItem('oneshelf.readerHint.v1')).toBe('1');
+  });
+});
+
+describe('two facing pages', () => {
+  it('shows both in the reading direction of the work, each with its own name', () => {
+    setup({ fit: 'height', index: 1, pairWith: [1, 2], dir: 'rtl' });
+    expect(screen.getAllByRole('img').map((x) => x.getAttribute('alt'))).toEqual([
+      'Page 2 of 5',
+      'Page 3 of 5',
+    ]);
+    expect(screen.getByTestId('paged-pair')).toHaveAttribute('dir', 'rtl');
+  });
+});
+
+describe('mouse wheel', () => {
+  let now = 0;
+  beforeEach(() => {
+    now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('turns one page per gesture when the whole page is on screen', () => {
+    const { stage, onAction } = setup({ fit: 'height' });
+    fireEvent.wheel(stage, { deltaY: 100 });
+    now += 30;
+    fireEvent.wheel(stage, { deltaY: 100 });
+    expect(onAction.mock.calls).toEqual([['next']]);
+    now += 400;
+    fireEvent.wheel(stage, { deltaY: -100 });
+    expect(onAction.mock.calls).toEqual([['next'], ['prev']]);
+  });
+
+  it('scrolls instead when the page is taller than the screen, and never leaves the chapter', () => {
+    const tall = setup({ fit: 'width' });
+    fireEvent.wheel(tall.stage, { deltaY: 100 });
+    expect(tall.onAction).not.toHaveBeenCalled();
+    cleanup();
+    const end = setup({ fit: 'height', index: 5 });
+    fireEvent.wheel(end.stage, { deltaY: 100 });
+    expect(end.onAction).not.toHaveBeenCalled();
   });
 });

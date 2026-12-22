@@ -29,6 +29,12 @@ function useCoverTint(coverId: string | null): string | null {
   return tint;
 }
 
+/** «التالي: الفصل 6»: which chapter comes next, by number when it has one. */
+export const nextLabel = (item: ContinueItem, t: ReturnType<typeof useT>['t']): string =>
+  item.next_unit?.number
+    ? t('home.continue.nextChapter', { chapter: item.next_unit.number })
+    : t('home.continue.next');
+
 /** The first Continue item as a resume card: wide row on desktop, stacked on phones, with the screen's one primary
  * button. A functional resume card, not a hero (DESIGN §7 Home, S-9). */
 export function LeadItem({
@@ -62,7 +68,7 @@ export function LeadItem({
     <div
       data-lead
       className={cx(
-        'rounded-control p-4 sm:col-span-full md:p-5 lg:col-span-4',
+        'rounded-control p-4 sm:col-span-full md:p-5 lg:col-span-4 xl:col-span-3',
         tint ? 'os-tint' : 'bg-surface-sunk',
       )}
       {...(tint ? { style: { '--cover-tint': tint } as React.CSSProperties } : {})}
@@ -76,7 +82,7 @@ export function LeadItem({
           aria-hidden="true"
           onPointerDown={onArm}
           onClick={onArm}
-          className="block w-24 shrink-0 md:w-40"
+          className="block w-24 shrink-0 md:w-40 xl:w-44"
         >
           <Cover
             coverId={item.work.cover_id}
@@ -86,7 +92,7 @@ export function LeadItem({
             {...(armed ? { transitionName: 'os-cover' } : {})}
           />
         </Link>
-        <div data-lead-text className="flex min-w-0 max-w-[36ch] flex-1 flex-col gap-2">
+        <div data-lead-text className="flex min-w-0 max-w-[44ch] flex-1 flex-col gap-2">
           <Link
             to={to}
             viewTransition
@@ -98,7 +104,7 @@ export function LeadItem({
               <bdi>{item.work.title}</bdi>
             </span>
             {item.state === 'read' ? (
-              <span className="text-small text-text-muted">{t('home.continue.next')}</span>
+              <span className="text-small text-text-muted">{nextLabel(item, t)}</span>
             ) : chapter ? (
               <span className="text-small text-text-muted">
                 <bdi>{chapter}</bdi>

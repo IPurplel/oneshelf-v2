@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Settings } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Maximize, Minimize, Settings } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { api } from '../../api/client';
@@ -14,7 +14,7 @@ import { AnnotationsButton, BookmarkToggle } from '../annotations/ReaderButtons'
 import { RegionLayer } from '../annotations/RegionLayer';
 import { ChromeIconButton, ChromeIconLink } from './ChromeControls';
 import { ConflictDialog } from './ConflictDialog';
-import { type FitMode, keyAction, pagedDirection, resolveFit, resolveMode } from './direction';
+import { type FitMode, keyAction, latinKey, pagedDirection, resolveFit, resolveMode } from './direction';
 import { EndCard } from './EndCard';
 import { PagedView } from './PagedView';
 import { debugEnabled, measureFirstPage } from './perf';
@@ -24,10 +24,12 @@ import { fetchBook, fetchPages, isPreparing, readerContextQuery } from './reader
 import { Scrubber } from './Scrubber';
 import { PagesSettingsSheet } from './SettingsSheet';
 import { StripView } from './StripView';
+import { buildSpreads, spreadAt } from './spreads';
 import { unitLabel } from './unitLabel';
 import { useThrottledText } from './useAnnouncer';
 import { useBookResource } from './useBookResource';
 import { useChrome } from './useChrome';
+import { toggleFullscreen, useFullscreen } from './useFullscreen';
 import { useMediaQuery } from './useMediaQuery';
 import { usePagePreloader } from './usePagePreloader';
 import { useProgressSync } from './useProgressSync';
@@ -40,7 +42,9 @@ const NONE: never[] = [];
 
 function restoredIndex(progress: Progress | null | undefined, count: number): number {
   const locator = progress?.locator;
-  if (locator?.type !== 'pages' || progress?.state === 'read') return 0;
+  if (locator?.type !== 'pages') return 0;
+  // A finished chapter opens from the start; one being read again goes on from where the reader is.
+  if (progress?.state === 'read' && (progress.fraction ?? 1) >= 1) return 0;
   return Math.min(Math.max(0, locator.page_index), Math.max(0, count - 1));
 }
 
@@ -91,6 +95,8 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
   const backTo = `/works/${ctx.work.id}`;
   const base = stored ?? DEFAULT_PAGES;
   const wide = useMediaQuery('(min-width: 1024px), (orientation: landscape)');
+  const roomForTwo = useMediaQuery('(min-width: 1024px) and (min-aspect-ratio: 5/4)');
+  const landscape = useMediaQuery('(orientation: landscape)');
 
   const [local, setLocal] = useState<Partial<Pages>>({});
   const mode = resolveMode(local.mode ?? base.mode, ctx.reading_direction);
@@ -114,6 +120,7 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
 
   const pageUrls = useMemo(() => list.pages.map((p) => p.url), [list]);
   const preloader = usePagePreloader(pageUrls, Math.min(index, count - 1));
+  const fullscreen = useFullscreen();
   const chrome = useChrome(settingsOpen || annOpen);
   const drawingRef = useRef(drawing);
   drawingRef.current = drawing;
@@ -122,8 +129,37 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
   const userMoved = useRef(false);
   const restored = useRef(sync.initial !== undefined || atIndex !== null);
   const measured = useRef(new Map<number, number>());
+  const [aspects, setAspects] = useState<ReadonlyMap<number, number>>(() => new Map());
   const lastAspect = useRef(FALLBACK_ASPECT);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Two facing pages on a wide screen, as in a printed volume. Marking part of a page works on one page.
+  const spreadPref = local.spread ?? base.spread;
+  const paired =
+    mode === 'paged' &&
+    fit === 'height' &&
+    !drawing &&
+    (spreadPref === 'double' ? landscape : spreadPref === 'auto' && roomForTwo);
+  const spreads = useMemo(
+    () => (paired ? buildSpreads(count, (i) => (aspects.get(i) ?? list.pages[i]?.aspect ?? 0) > 1) : NONE),
+    [paired, count, aspects, list],
+  );
+  const current = Math.min(index, count - 1);
+  const [firstPage, lastPage] = spreadAt(spreads, current);
+  const shownRef = useRef({ firstPage, lastPage, spreads });
+  shownRef.current = { firstPage, lastPage, spreads };
+
+  // Switching to the strip opens it at the page on screen.
+  const [seenMode, setSeenMode] = useState(mode);
+  if (mode !== seenMode) {
+    setSeenMode(mode);
+    if (mode === 'strip') {
+      setIndex(Math.max(0, current));
+      setStripStart(Math.max(0, current));
+      setStripKey((k) => k + 1);
+      setEndReached(false);
+    }
+  }
 
   const showEnd = mode === 'paged' ? index >= count : endReached;
   const lastLocator = useMemo(
@@ -151,9 +187,8 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
       void flush();
       return;
     }
-    const page = Math.min(index, count - 1);
-    save({ type: 'pages', page_index: page, page_count: count }, (page + 1) / count, 'partial');
-  }, [index, showEnd, count, lastLocator, save, flush]);
+    save({ type: 'pages', page_index: firstPage, page_count: count }, (lastPage + 1) / count, 'partial');
+  }, [firstPage, lastPage, showEnd, count, lastLocator, save, flush]);
 
   // Next chapter: its context and pages are warmed cheaply once the end card shows (server-side warm).
   const nextId = ctx.next_unit_id;
@@ -175,10 +210,12 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
       });
   }, [nextId, nextKind, queryClient]);
 
+  const { adopt } = sync;
   const markRead = useMutation({
     mutationFn: () => api.post<Progress>(`/api/progress/units/${ctx.unit.id}/read`, { read: true }),
     onSuccess: (progress) => {
       setMarked(true);
+      adopt(progress); // our own write, not another device's: no conflict on the next save
       queryClient.setQueryData(keys.progressUnit(ctx.unit.id), progress);
       void queryClient.invalidateQueries({ queryKey: keys.progressWork(ctx.work.id) });
       void queryClient.invalidateQueries({ queryKey: keys.continue });
@@ -206,10 +243,12 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
       if (action === 'next') {
         if (i >= count) return openUnit(ctx.next_unit_id);
         userMoved.current = true;
-        setIndex(i + 1);
+        setIndex(shownRef.current.lastPage + 1);
       } else if (i > 0) {
+        const before = i >= count ? count - 1 : shownRef.current.firstPage - 1;
+        if (before < 0) return;
         userMoved.current = true;
-        setIndex(i - 1);
+        setIndex(spreadAt(shownRef.current.spreads, before)[0]);
       }
     },
     [count, ctx.next_unit_id, openUnit],
@@ -222,10 +261,10 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest('input, select, textarea')) return;
       if (document.querySelector('dialog[open]')) return;
-      if (event.key === 'f') {
+      const key = latinKey(event);
+      if (key === 'f') {
         event.preventDefault();
-        if (document.fullscreenElement) void document.exitFullscreen?.();
-        else void document.documentElement.requestFullscreen?.();
+        toggleFullscreen();
         return;
       }
       if (event.key === 'Escape' && drawingRef.current) {
@@ -233,7 +272,7 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
         return;
       }
       if ((event.key === ' ' || event.key === 'Enter') && target?.closest('button, a')) return;
-      const action = keyAction(event.key, event.shiftKey, pagedDir, mode);
+      const action = keyAction(key, event.shiftKey, pagedDir, mode);
       if (!action) return;
       event.preventDefault();
       const box = scrollRef.current;
@@ -273,6 +312,7 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
   const onNatural = useCallback((i: number, aspect: number) => {
     measured.current.set(i, aspect);
     lastAspect.current = aspect;
+    setAspects((prev) => (prev.get(i) === aspect ? prev : new Map(prev).set(i, aspect)));
   }, []);
 
   const onStripIndex = useCallback((i: number) => {
@@ -288,9 +328,12 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
     if (Object.keys(stored_).length > 0) patch({ reader_pages: stored_ });
   };
 
-  const current = Math.min(index, count - 1);
+  const pageNumbers =
+    lastPage > firstPage
+      ? `${formatNumber(firstPage + 1)}–${formatNumber(lastPage + 1)}`
+      : formatNumber(current + 1);
   const announce = useThrottledText(
-    t('reader.page.announce', { n: formatNumber(current + 1), total: formatNumber(count) }),
+    t('reader.page.announce', { n: pageNumbers, total: formatNumber(count) }),
   );
 
   // Bookmarks and highlights load only after the first page is on screen (P-6).
@@ -298,7 +341,10 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
   const mutations = useAnnotationMutations();
   const bookmarks = annotations.data?.bookmarks ?? NONE;
   const highlights = annotations.data?.highlights ?? NONE;
-  const here = bookmarks.find((b) => b.locator.type === 'pages' && b.locator.page_index === current);
+  const here = bookmarks.find(
+    ({ locator }) =>
+      locator.type === 'pages' && locator.page_index >= firstPage && locator.page_index <= lastPage,
+  );
   const bookmarkBusy = mutations.createBookmark.isPending || mutations.deleteBookmark.isPending;
   const toggleBookmark = () => {
     if (bookmarkBusy) return;
@@ -372,6 +418,7 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
           <PagedView
             pages={list.pages}
             index={index}
+            pairWith={lastPage > firstPage && index < count ? [firstPage, lastPage] : null}
             dir={pagedDir}
             fit={fit}
             urlFor={preloader.urlFor}
@@ -403,6 +450,7 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
             endCard={endReached ? endCard : null}
             measured={measured}
             dir={uiDir}
+            wide={(local.fit ?? base.fit) === 'width'}
             renderOverlay={(i, aspect) => overlayFor(i, aspect, false)}
           />
         )}
@@ -416,6 +464,13 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
         </p>
         <BookmarkToggle set={here !== undefined} busy={bookmarkBusy} onToggle={toggleBookmark} />
         <AnnotationsButton onClick={() => setAnnOpen(true)} />
+        {fullscreen.available ? (
+          <ChromeIconButton
+            label={t(fullscreen.on ? 'reader.fullscreen.exit' : 'reader.fullscreen.enter')}
+            icon={fullscreen.on ? Minimize : Maximize}
+            onClick={toggleFullscreen}
+          />
+        ) : null}
         <ChromeIconButton
           label={t('reader.settings.open')}
           icon={Settings}
@@ -437,11 +492,11 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
             count={count}
             dir={layoutDir}
             label={t('reader.page.scrubber')}
-            valueText={t('reader.page.alt', { n: formatNumber(current + 1), total: formatNumber(count) })}
+            valueText={t('reader.page.alt', { n: pageNumbers, total: formatNumber(count) })}
             onChange={jump}
           />
           <bdi dir="ltr" className="min-w-14 text-center text-small tabular-nums">
-            {t('reader.page.counter', { n: formatNumber(current + 1), total: formatNumber(count) })}
+            {t('reader.page.counter', { n: pageNumbers, total: formatNumber(count) })}
           </bdi>
           {ctx.next_unit_id ? (
             <ChromeIconButton
@@ -480,6 +535,7 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
         mode={local.mode ?? base.mode}
         direction={local.direction ?? base.direction}
         fit={local.fit ?? base.fit}
+        spread={spreadPref}
         onChange={changeSettings}
       />
       <AnnotationsSheet
