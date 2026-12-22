@@ -253,6 +253,9 @@ def create_app(
             warm_on_start(config.db_path, caches, local_index=local_index, local_pages=fetcher.local_pages)
         except NotImplementedError:  # P3 not merged yet
             log.debug("reader warm-up not implemented yet")
+        from oneshelf.sources.registry import resume_interrupted_builds
+
+        resume_interrupted_builds(reg)  # background threads; a half-built catalogue continues after a restart
         follows_runtime.start(app, config, reg)  # phase 4: event bus, release sink, follow scheduler
         app.state.ready = not getattr(app.state, "ready_blocked", False)
         try:

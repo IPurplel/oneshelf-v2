@@ -7,6 +7,7 @@ its ``host_classes`` (policy -> robots -> governor -> pool) and binds it. Noor B
 
 from __future__ import annotations
 
+import logging
 from typing import Protocol
 
 from oneshelf.config import Config
@@ -15,7 +16,7 @@ from oneshelf.settings import defaults
 from oneshelf.sources.aco import AcoAdapter
 from oneshelf.sources.archive import ArchiveAdapter
 from oneshelf.sources.arxiv import ArxivAdapter
-from oneshelf.sources.base import HostClass, SourceAdapter, SourceRegistry
+from oneshelf.sources.base import HostClass, SourceAdapter, SourceError, SourceRegistry
 from oneshelf.sources.fadedpage import FadedPageAdapter
 from oneshelf.sources.fake import FakeAdapter
 from oneshelf.sources.governor import ungoverned_probes
@@ -105,3 +106,27 @@ def build_registry(
     if config.fake_sources:
         adapters.append(FakeAdapter())
     return SimpleRegistry(adapters)
+
+
+log = logging.getLogger(__name__)
+
+
+def resume_interrupted_builds(registry: SourceRegistry) -> list[str]:
+    """Startup: let each enabled source continue a catalogue harvest that a restart cut off (OAPEN's is
+    ~60 000 records at its daily budget, so an idle index stayed half built until someone searched). Sources that
+    never started a harvest make no requests. Returns the ids that resumed; a failure is logged, never raised."""
+    resumed: list[str] = []
+    for source_id in registry.ids():
+        if not registry.is_enabled(source_id):
+            continue
+        hook = getattr(registry.get(source_id), "resume_interrupted_build", None)
+        if hook is None:
+            continue
+        try:
+            if hook():
+                resumed.append(source_id)
+        except SourceError as e:
+            log.warning("could not resume the %s catalogue build: %s", source_id, e.code)
+    if resumed:
+        log.info("resumed catalogue builds: %s", ", ".join(resumed))
+    return resumed
