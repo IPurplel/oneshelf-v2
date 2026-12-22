@@ -400,6 +400,8 @@ WIKISOURCE_CATALOG_MAX_AGE_S = 30 * 24 * 3600
 WIKISOURCE_FAILURE_RETRY_S = 600  # after a failed build with nothing to answer from
 # after a failed refresh of an existing index, or a bad export (which is itself not fetched again for MAX_AGE)
 WIKISOURCE_STALE_RETRY_S = 6 * 3600
+WIKISOURCE_BOOK_MAX_SECTIONS = 2000  # pages of one work in one EPUB (also held under BOOK_MAX_BYTES)
+WIKISOURCE_BOOK_MAX_TEXT_BYTES = 3 * BOOK_MAX_BYTES  # raw wikitext read into memory for one EPUB
 # <<< P2d-1 wikisource
 # >>> P2d-2 oapen
 # OAPEN: open-access academic books (PDF, licence per book). Metadata via OAI-PMH /oai/request, files via
@@ -450,6 +452,38 @@ XKCD_NO_IMAGE_STRIPS = frozenset({404, 1608, 1663})
 XKCD_COVER_URL = "https://imgs.xkcd.com/comics/barrel_cropped_(1).jpg"  # strip 1
 # <<< P2d-5 xkcd
 
+# ---- phase 2e sources (docs/plan/phase-2e.md). Each block is owned by its package. Caps. ----
+# >>> P2e-1 openstax
+# OpenStax: CC-licensed textbooks; catalogue JSON on openstax.org/apps/cms/api, PDFs on assets.openstax.org
+# (its robots.txt answers 403 = no rules published, RFC 9309 2.3.1.3, as robots.py now treats it).
+OPENSTAX_CATALOG_TTL_S = 24 * 3600  # the whole catalogue (~130 pages, ~1 MiB) kept in memory
+OPENSTAX_HOSTS = ("openstax.org", "assets.openstax.org")
+OPENSTAX_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"hosts": ("openstax.org",), "rate_per_s": 0.5, "burst": 2, "concurrency": 1},
+    "files": {"hosts": ("assets.openstax.org",), "rate_per_s": 0.2, "burst": 1, "concurrency": 1},
+}
+# <<< P2e-1 openstax
+# >>> P2e-2 dadd
+# DADD Initiative (حكايات ض): Arabic illustrated children's stories, CC licence per story. Catalogue in the static
+# data files /assets/js/stories{1,2}-data.js; PDFs and covers on an Azure blob host (robots 401 = no rules).
+DADD_CATALOG_TTL_S = 86_400  # the two data files are static; kept in memory, re-read at most daily
+DADD_SEARCH_PAGE_SIZE = 20
+# Licences listed (a story with any other value is left out). Collection 2 has no per-story field: its page says
+# every story is CC BY-SA 4.0.
+DADD_LICENSES = ("CC BY-SA 4.0", "CC BY-NC-SA 4.0")
+DADD_COLLECTION2_LICENSE = "CC BY-SA 4.0"
+DADD_HOSTS = ("dadd-initiative.org", "daddwebmedia.blob.core.windows.net")
+DADD_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"hosts": ("dadd-initiative.org",), "rate_per_s": 0.5, "burst": 2, "concurrency": 1},
+    "files": {
+        "hosts": ("daddwebmedia.blob.core.windows.net",),
+        "rate_per_s": 0.5,
+        "burst": 1,
+        "concurrency": 1,
+    },
+}
+# <<< P2e-2 dadd
+
 # Source access levels (WEBTOON, Tapas): link = paste a URL and open on the source; catalog = also list the
 # episodes (each opens on the source); read = also show free episodes' images in OneShelf.
 SOURCE_ACCESS_LEVELS = ("link", "catalog", "read")
@@ -466,6 +500,8 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "openiti": {},
     "aco": {},
     "peppercarrot": {},
+    "openstax": {},
+    "dadd": {},
     "wikisource": {},
     "oapen": {},
     "fadedpage": {},
@@ -484,10 +520,12 @@ SOURCE_ORDER = (
     "wikisource",
     "archive",
     "peppercarrot",
+    "dadd",
     "gutenberg",
     "standardebooks",
     "fadedpage",
     "oapen",
+    "openstax",
     "xkcd",
     "arxiv",
     "webtoon",
@@ -552,6 +590,8 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "openiti": True,  # CC BY-NC-SA 4.0, household non-commercial use
     "aco": True,  # public domain
     "peppercarrot": True,  # CC BY 4.0
+    "openstax": True,  # CC licences
+    "dadd": True,  # CC BY-SA / BY-NC-SA, household non-commercial use
     "wikisource": True,  # CC BY-SA 4.0
     "oapen": True,  # open-access licences
     "fadedpage": True,  # public domain in Canada

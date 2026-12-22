@@ -1,0 +1,103 @@
+<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/" version="0.11" xml:lang="ar">
+  <page>
+    <title>كتاب المقدمة</title>
+    <ns>0</ns>
+    <id>100</id>
+    <revision>
+      <id>1100</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">توطئة الكتاب العامة.
+* [[/الفصل الثالث]]
+* [[كتاب المقدمة/الفصل الأول|الأول]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>كتاب المقدمة/الفصل الأول</title>
+    <ns>0</ns>
+    <id>101</id>
+    <revision>
+      <id>1101</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">نص الفصل الأول.</text>
+    </revision>
+  </page>
+  <page>
+    <title>كتاب المقدمة/الفصل الثالث</title>
+    <ns>0</ns>
+    <id>102</id>
+    <revision>
+      <id>1102</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">نص الفصل الثالث.</text>
+    </revision>
+  </page>
+  <page>
+    <title>كتاب المقدمة/ملحق 10</title>
+    <ns>0</ns>
+    <id>103</id>
+    <revision>
+      <id>1103</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">نص الملحق العاشر.</text>
+    </revision>
+  </page>
+  <page>
+    <title>كتاب المقدمة/ملحق 2</title>
+    <ns>0</ns>
+    <id>104</id>
+    <revision>
+      <id>1104</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">نص الملحق الثاني.</text>
+    </revision>
+  </page>
+  <page>
+    <title>كتاب المقدمة/الفصل الثالث/مبحث</title>
+    <ns>0</ns>
+    <id>105</id>
+    <revision>
+      <id>1105</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">نص المبحث الفرعي.</text>
+    </revision>
+  </page>
+  <page>
+    <title>مجموع بلا صدر/قطعة 10</title>
+    <ns>0</ns>
+    <id>200</id>
+    <revision>
+      <id>1200</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">نص القطعة العاشرة.</text>
+    </revision>
+  </page>
+  <page>
+    <title>مجموع بلا صدر/قطعة 9</title>
+    <ns>0</ns>
+    <id>201</id>
+    <revision>
+      <id>1201</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">نص القطعة التاسعة.</text>
+    </revision>
+  </page>
+  <page>
+    <title>رسالة قصيرة</title>
+    <ns>0</ns>
+    <id>300</id>
+    <revision>
+      <id>1300</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">نص الرسالة القصيرة.</text>
+    </revision>
+  </page>
+</mediawiki>

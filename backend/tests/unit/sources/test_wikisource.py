@@ -2,18 +2,25 @@ from __future__ import annotations
 
 import bz2
 import hashlib
+import sqlite3
 import zipfile
+import zlib
+from contextlib import closing
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+from oneshelf.db.connection import transaction
+from oneshelf.library import catalog_read, catalog_write
 from oneshelf.reader.books import validate_epub
 from oneshelf.settings import defaults
-from oneshelf.sources.base import FileRef, Priority, SourceError, Ticket
+from oneshelf.sources.base import CatalogResult, FileRef, Priority, SourceError, Ticket, UnitMeta, WorkMeta
 from oneshelf.sources.governor import check_caps
 from oneshelf.sources.wikisource import WikisourceAdapter, export
 from oneshelf.sources.wikisource.catalog_index import CatalogIndex
 from oneshelf.sources.wikisource.wikitext import to_blocks
+from tests import factories
 from tests.fakes.source_http import FakeResponse, FakeSourceHttp
 
 FX = Path(__file__).resolve().parents[2] / "fixtures" / "sources" / "wikisource"
@@ -23,6 +30,7 @@ SUMS = f"{BASE}2026-12-01/xml/bzip2/SHA256SUMS"
 PART = f"{BASE}2026-12-01/xml/bzip2/{NAME}"
 EXPORT = bz2.compress((FX / "export_sample.xml").read_bytes())
 I = Ticket(Priority.INTERACTIVE)  # noqa: E741
+TRUNCATED = "تتمة النص على ويكي مصدر"
 
 
 def routes(*, export: bytes = EXPORT, sha: str | None = None) -> dict[tuple[str, str], FakeResponse]:
@@ -142,14 +150,121 @@ def test_search_and_work(tmp_path: Path) -> None:
         ad.get_work("999999")
 
 
-def test_subpages_are_units_in_link_order(tmp_path: Path) -> None:
+def test_a_split_work_is_one_unit_keyed_by_the_work(tmp_path: Path) -> None:
     ad, _ = built(tmp_path)
-    units = ad.list_units(keys(ad, "الرحلة")[0], "ar").units
-    assert [u.title for u in units] == ["الباب الثاني", "الباب الأول"]  # the root is only a table of contents
-    assert [u.number for u in units] == ["1", "2"]
-    dest = tmp_path / "u.epub"
-    ad.fetch_book(ad.book_file(units[1].source_key), dest, max_bytes=10**7, ticket=I)
-    assert "هذا نص الباب الأول." in epub_text(dest)
+    key = keys(ad, "الرحلة")[0]
+    (unit,) = ad.list_units(key, "ar").units
+    assert (unit.source_key, unit.title, unit.number, unit.unit_type) == (
+        f"b{key[1:]}",
+        "كتاب الرحلة",
+        None,
+        "one_shot",
+    )
+    want = ["كتاب الرحلة", "هذا نص الباب الثاني.", "هذا نص الباب الأول."]
+    for any_key in (unit.source_key, "p22", "p21"):  # keys stored earlier open the same, whole book
+        text = book(ad, tmp_path, any_key)
+        assert [text.index(w) for w in want] == sorted(text.index(w) for w in want)
+    assert ad.book_file("p21") == ad.book_file("p22") == ad.book_file(unit.source_key)
+    for page in ("كتاب_الرحلة", "كتاب_الرحلة/الباب_الأول"):
+        assert ad.resolve_url(f"https://ar.wikisource.org/wiki/{page}") == key
+    for bad in ("b999999", "bx", "b", f"w{key[1:]}"):
+        with pytest.raises(SourceError) as e:
+            ad.book_file(bad)
+        assert e.value.code == "not_found"
+
+
+def book(ad: WikisourceAdapter, tmp_path: Path, unit_key: str, max_bytes: int = 10**7) -> str:
+    dest = tmp_path / "book.epub"
+    ad.fetch_book(ad.book_file(unit_key), dest, max_bytes=max_bytes, ticket=I)
+    validate_epub(dest)
+    return epub_text(dest)
+
+
+def built_book(data_dir: Path) -> tuple[WikisourceAdapter, FakeSourceHttp]:
+    ad, http = make(data_dir, routes(export=bz2.compress((FX / "export_book.xml").read_bytes())))
+    ad.start_build()
+    assert ad.wait_built(10)
+    return ad, http
+
+
+def only_unit(ad: WikisourceAdapter, q: str) -> str:
+    (unit,) = ad.list_units(keys(ad, q)[0], "ar").units
+    return unit.source_key
+
+
+PARTS = [
+    "توطئة الكتاب العامة.",
+    "<h2 id=",
+    "نص الفصل الثالث.",
+    "نص المبحث الفرعي.",  # nested: follows its parent
+    "نص الفصل الأول.",
+    "نص الملحق الثاني.",  # unlinked: natural order, after the linked ones
+    "نص الملحق العاشر.",
+    "المصدر: ويكي مصدر",
+]
+
+
+def assert_order(text: str, parts: list[str]) -> None:
+    at = [text.index(p) for p in parts]
+    assert at == sorted(at)
+
+
+def test_book_holds_every_part_in_order(tmp_path: Path) -> None:
+    ad, http = built_book(tmp_path)
+    key = only_unit(ad, "المقدمة")
+    assert key == "b100"
+    index = tmp_path / "wikisource_catalog.sqlite"
+    before, calls = index.read_bytes(), len(http.calls)
+    text = book(ad, tmp_path, key)
+    assert_order(text, PARTS)
+    for heading in ("الفصل الثالث", "مبحث", "الفصل الأول", "ملحق 2", "ملحق 10"):
+        assert f">{heading}</h" in text
+    with zipfile.ZipFile(tmp_path / "book.epub") as z:
+        assert len([n for n in z.namelist() if n.startswith("OEBPS/s")]) == 6
+    assert index.read_bytes() == before and len(http.calls) == calls
+
+
+def test_book_without_a_top_page_and_with_one_page(tmp_path: Path) -> None:
+    ad, _ = built_book(tmp_path)
+    key = only_unit(ad, "مجموع")
+    assert key == "b200"
+    assert_order(book(ad, tmp_path, key), ["<h1>مجموع بلا صدر</h1>", "القطعة التاسعة", "القطعة العاشرة"])
+    text = book(ad, tmp_path, only_unit(ad, "رسالة"))
+    assert "نص الرسالة القصيرة." in text and "<h2" not in text
+
+
+def test_a_table_of_contents_root_comes_first(tmp_path: Path) -> None:
+    ad, _ = built(tmp_path)
+    assert_order(book(ad, tmp_path, "p22"), ["<p>الباب الثاني</p>", "هذا نص الباب الثاني."])
+
+
+def test_an_index_from_the_previous_version_still_builds_the_whole_book(tmp_path: Path) -> None:
+    ad, _ = built(tmp_path)
+    with closing(sqlite3.connect(tmp_path / "wikisource_catalog.sqlite")) as db:
+        db.execute("DROP TABLE IF EXISTS tops")
+    assert_order(book(ad, tmp_path, "p22"), ["هذا نص الباب الثاني.", "هذا نص الباب الأول."])
+
+
+def test_sections_that_do_not_fit_are_left_out(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    ad, _ = built_book(tmp_path)
+    ref = ad.book_file("b100")
+    dest = tmp_path / "c.epub"
+    full = ad.fetch_book(ref, dest, max_bytes=10**7, ticket=I)
+    size = ad.fetch_book(ref, dest, max_bytes=full - 100, ticket=I)
+    text = epub_text(dest)
+    assert size <= full - 100 and "نص الملحق العاشر." not in text
+    assert "نص الفصل الأول." in text and "المصدر: ويكي مصدر" in text
+    assert TRUNCATED in text and text.index(TRUNCATED) < text.index("المصدر: ويكي مصدر")
+    ad.fetch_book(ref, dest, max_bytes=10**7, ticket=I)
+    assert TRUNCATED not in epub_text(dest)
+    with pytest.raises(SourceError) as e:
+        ad.fetch_book(ref, dest, max_bytes=100, ticket=I)
+    assert e.value.code == "too_large" and not dest.exists()
+    monkeypatch.setattr(defaults, "WIKISOURCE_BOOK_MAX_SECTIONS", 2)
+    ad.fetch_book(ref, dest, max_bytes=10**7, ticket=I)
+    text = epub_text(dest)
+    assert "نص الفصل الثالث." in text and "نص المبحث الفرعي." not in text
+    assert TRUNCATED in text
 
 
 def test_fetch_book_builds_a_sanitized_rtl_epub_without_requests(tmp_path: Path) -> None:
@@ -306,3 +421,87 @@ def test_close_removes_the_temporary_directory() -> None:
     directory = ad._idx().path.parent
     ad.close()
     assert not directory.exists()
+
+
+def test_a_unit_opened_before_the_change_gets_a_new_row(tmp_path: Path, conn: Any) -> None:
+    # the book cache, the EPUB derivatives and downloads are keyed by the unit row id
+    ad, _ = built_book(tmp_path)
+    work = keys(ad, "المقدمة")[0]
+    factories.ensure_source(conn, "wikisource")
+    meta = WorkMeta(source_key=work, title="كتاب المقدمة", content_type="book")
+    old = UnitMeta(source_key="p100", title="كتاب المقدمة", availability="available")
+    with transaction(conn):
+        w = catalog_write.insert_work(conn, meta)
+        tid = catalog_write.insert_track(conn, w.id, "wikisource", meta, "ar").id
+        catalog_write.apply_catalog(
+            conn, tid, CatalogResult((old,), True), fetched_at="2026-01-01T00:00:00.000Z"
+        )
+    (before,) = catalog_read.list_units(conn, tid)
+    with transaction(conn):
+        catalog_write.apply_catalog(
+            conn, tid, ad.list_units(work, "ar"), fetched_at="2026-01-02T00:00:00.000Z"
+        )
+    rows = {u.source_key: u for u in catalog_read.list_units(conn, tid)}
+    assert rows["b100"].id != before.id and rows["b100"].missing_since is None
+    assert rows["p100"].missing_since is not None
+
+
+def test_the_unit_key_survives_a_reordered_table_of_contents(tmp_path: Path) -> None:
+    xml = (FX / "export_book.xml").read_text(encoding="utf-8")
+    first = "* [[/الفصل الثالث]]"
+    second = "* [[كتاب المقدمة/الفصل الأول|الأول]]"
+    reordered = xml.replace(f"{first}\n{second}", f"{second}\n{first}")
+    assert reordered != xml
+    found = []
+    for name, text in (("a", xml), ("b", reordered)):
+        ad, _ = make(tmp_path / name, routes(export=bz2.compress(text.encode())))
+        ad.start_build()
+        assert ad.wait_built(10)
+        found.append(only_unit(ad, "المقدمة"))
+    assert found[0] == found[1] == "b100"
+
+
+def test_book_text_is_bounded_by_bytes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    ad, _ = built_book(tmp_path)
+    dest = tmp_path / "c.epub"
+    ref = ad.book_file("b100")
+    monkeypatch.setattr(defaults, "WIKISOURCE_BOOK_MAX_TEXT_BYTES", 250)
+    ad.fetch_book(ref, dest, max_bytes=10**7, ticket=I)
+    text = epub_text(dest)
+    assert "توطئة الكتاب العامة." in text and "نص الملحق العاشر." not in text and TRUNCATED in text
+    monkeypatch.setattr(defaults, "WIKISOURCE_BOOK_MAX_TEXT_BYTES", 1)
+    with pytest.raises(SourceError) as e:
+        ad.fetch_book(ref, dest, max_bytes=10**7, ticket=I)
+    assert e.value.code == "too_large"
+
+
+def test_building_a_book_does_not_open_the_index_once_per_page(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ad, _ = built_book(tmp_path)
+    ref = ad.book_file("b100")
+    opened = []
+    real = sqlite3.connect
+    monkeypatch.setattr(sqlite3, "connect", lambda *a, **kw: opened.append(1) or real(*a, **kw))
+    ad.fetch_book(ref, tmp_path / "c.epub", max_bytes=10**7, ticket=I)
+    assert len(opened) <= 4  # the book has six parts
+
+
+@pytest.mark.parametrize("unit_key", ["b100", "p101"])
+def test_a_work_that_vanishes_between_two_reads_is_not_found(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, unit_key: str
+) -> None:
+    ad, _ = built_book(tmp_path)
+    monkeypatch.setattr(CatalogIndex, "units", lambda self, work: [])  # the index was swapped
+    with pytest.raises(SourceError) as e:
+        ad.book_file(unit_key)
+    assert e.value.code == "not_found"
+
+
+def test_a_page_that_parses_to_nothing_gets_no_heading_only_file(tmp_path: Path) -> None:
+    ad, _ = built_book(tmp_path)
+    with closing(sqlite3.connect(tmp_path / "wikisource_catalog.sqlite")) as db:
+        db.execute("UPDATE units SET body = ? WHERE key = 'p103'", (zlib.compress(b""),))
+        db.commit()
+    text = book(ad, tmp_path, "b100")
+    assert "ملحق 10" not in text and "ملحق 2" in text

@@ -1,0 +1,613 @@
+{
+ "meta": {
+  "total_count": 8
+ },
+ "items": [
+  {
+   "id": 873,
+   "meta": {
+    "slug": "additive-manufacturing-essentials",
+    "type": "books.Book",
+    "detail_url": "https://openstax.org/apps/cms/api/v2/pages/873/",
+    "html_url": "https://openstax.org/details/books/additive-manufacturing-essentials",
+    "first_published_at": "2025-02-18T15:26:43.439000-06:00",
+    "locale": "en"
+   },
+   "title": "Additive Manufacturing Essentials",
+   "book_state": "live",
+   "book_subjects": [
+    {
+     "id": 393,
+     "meta": {
+      "type": "books.BookSubjects"
+     },
+     "subject_name": "Science",
+     "subject_page_content": "",
+     "subject_search_description": "Science"
+    },
+    {
+     "id": 394,
+     "meta": {
+      "type": "books.BookSubjects"
+     },
+     "subject_name": "Business",
+     "subject_page_content": "",
+     "subject_search_description": "Business"
+    }
+   ],
+   "description": "Additive Manufacturing Essentials is an introduction to the core principles, technologies, and methods in the field of additive manufacturing. Rooted in industry practice and innovation, the material presents examples and approaches from an array of companies, equipment producers, and software devel",
+   "authors": [
+    {
+     "type": "author",
+     "value": {
+      "name": "John E. Barnes",
+      "university": "The Barnes Global Advisors",
+      "country": "",
+      "senior_author": true,
+      "display_at_top": true
+     },
+     "id": "2cdfbaaa-afdc-4f4f-8ba2-ed91f9b07cc5"
+    },
+    {
+     "type": "author",
+     "value": {
+      "name": "Timothy E. Simpson, Ph.D.",
+      "university": "Pennsylvania State University and The Barnes Global Advisors",
+      "country": "",
+      "senior_author": true,
+      "display_at_top": false
+     },
+     "id": "f93f2118-84e9-4d13-99c2-408f0f20b7f7"
+    },
+    {
+     "type": "author",
+     "value": {
+      "name": "Kirk Rogers, Ph.D.",
+      "university": "The Barnes Global Advisors",
+      "country": "",
+      "senior_author": false,
+      "display_at_top": false
+     },
+     "id": "dd26dced-f9c0-40bd-a5cb-440ac7bab232"
+    },
+    {
+     "type": "author",
+     "value": {
+      "name": "Laura Ely",
+      "university": "The Barnes Global Advisors",
+      "country": "",
+      "senior_author": false,
+      "display_at_top": false
+     },
+     "id": "6014d279-10c6-4707-b0f0-06950980dd48"
+    }
+   ],
+   "license_name": "Creative Commons Attribution-NonCommercial-ShareAlike License",
+   "license_version": "4.0",
+   "license_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+   "pdf_url": "https://assets.openstax.org/oscms-prodcms/media/documents/Additive_Manufacturing_Essentials_-_WEB.pdf",
+   "high_resolution_pdf_url": "https://assets.openstax.org/oscms-prodcms/media/documents/Additive_Manufacturing_Essentials_-_WEB.pdf"
+  },
+  {
+   "id": 74,
+   "meta": {
+    "slug": "calculus-volume-1",
+    "type": "books.Book",
+    "detail_url": "https://openstax.org/apps/cms/api/v2/pages/74/",
+    "html_url": "https://openstax.org/details/books/calculus-volume-1",
+    "first_published_at": "2016-03-10T14:37:26.063000-06:00",
+    "locale": "en"
+   },
+   "title": "Calculus Volume 1",
+   "book_state": "live",
+   "book_subjects": [
+    {
+     "id": 218,
+     "meta": {
+      "type": "books.BookSubjects"
+     },
+     "subject_name": "Math",
+     "subject_page_content": "",
+     "subject_search_description": "Math"
+    }
+   ],
+   "description": "Calculus is designed for the typical two- or three-semester general calculus course, incorporating innovative features to enhance student learning. The book guides students through the core concepts of calculus and helps them understand how those concepts apply to their lives and the world around th",
+   "authors": [
+    {
+     "type": "author",
+     "value": {
+      "name": "Gilbert Strang",
+      "university": "Massachusetts Institute of Technology",
+      "country": "",
+      "senior_author": true,
+      "display_at_top": true
+     },
+     "id": "845fc674-e2bd-41d6-833a-09605def9d8b"
+    },
+    {
+     "type": "author",
+     "value": {
+      "name": "Joseph Lakey",
+      "university": "New Mexico State University",
+      "country": "",
+      "senior_author": false,
+      "display_at_top": false
+     },
+     "id": "da1be78c-f4f8-47ae-86ac-9f1e00d503dd"
+    },
+    {
+     "type": "author",
+     "value": {
+      "name": "Elaine A. Terry",
+      "university": "Saint Joseph’s University",
+      "country": "",
+      "senior_author": false,
+      "display_at_top": false
+     },
+     "id": "fbe6dac0-450f-4905-a8ae-d1993e6671e4"
+    },
+    {
+     "type": "author",
+     "value": {
+      "name": "Alfred K. Mulzet",
+      "university": "Florida State College at Jacksonville",
+      "country": "",
+      "senior_author": false,
+      "display_at_top": false
+     },
+     "id": "7607fb35-68d4-4416-915a-5ffdd0d16dc9"
+    }
+   ],
+   "license_name": "Creative Commons Attribution-NonCommercial-ShareAlike License",
+   "license_version": "4.0",
+   "license_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+   "pdf_url": "https://assets.openstax.org/oscms-prodcms/media/documents/calculus-volume-1_-_WEB.pdf",
+   "high_resolution_pdf_url": "https://assets.openstax.org/oscms-prodcms/media/documents/calculus-volume-1_-_WEB.pdf"
+  },
+  {
+   "id": 489,
+   "meta": {
+    "slug": "introduction-intellectual-property",
+    "type": "books.Book",
+    "detail_url": "https://openstax.org/apps/cms/api/v2/pages/489/",
+    "html_url": "https://openstax.org/details/books/introduction-intellectual-property",
+    "first_published_at": "2021-01-29T10:11:30.829000-06:00",
+    "locale": "en"
+   },
+   "title": "Introduction to Intellectual Property",
+   "book_state": "live",
+   "book_subjects": [
+    {
+     "id": 178,
+     "meta": {
+      "type": "books.BookSubjects"
+     },
+     "subject_name": "Business",
+     "subject_page_content": "",
+     "subject_search_description": "Business"
+    }
+   ],
+   "description": "Introduction to Intellectual Property provides a clear, effective introduction to patents, copyright, trademarks, and trade secrets. The text may be used by students and instructors in formal courses, as well as those applying intellectual property considerations to entrepreneurship, marketing, law,",
+   "authors": [
+    {
+     "type": "author",
+     "value": {
+      "name": "David Kline",
+      "university": "Pulitzer Prize-nominated journalist",
+      "country": "",
+      "senior_author": true,
+      "display_at_top": false
+     },
+     "id": "b85103fc-b21e-4d2e-8a7f-9fc4636bd6f0"
+    },
+    {
+     "type": "author",
+     "value": {
+      "name": "David Kappos",
+      "university": "Former Director, United States Patent and Trademark Office",
+      "country": "",
+      "senior_author": true,
+      "display_at_top": false
+     },
+     "id": "4e56823e-8eac-42ef-86d4-ea5af32a6a91"
+    },
+    {
+     "type": "author",
+     "value": {
+      "name": "Kerry L. Bundy",
+      "university": "Faegre Drinker",
+      "country": "",
+      "senior_author": false,
+      "display_at_top": false
+     },
+     "id": "2dfc2884-f7f3-4c80-a94c-8cb2c9624704"
+    },
+    {
+     "type": "author",
+     "value": {
+      "name": "Randall E. Kahnke",
+      "university": "Faegre Drinker",
+      "country": "",
+      "senior_author": false,
+      "display_at_top": false
+     },
+     "id": "8945937f-4466-4d54-8436-f9081b8fe9e1"
+    }
+   ],
+   "license_name": "Creative Commons Attribution License",
+   "license_version": "4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "pdf_url": "https://assets.openstax.org/oscms-prodcms/media/documents/introduction-intellectual-property_-_WEB.pdf",
+   "high_resolution_pdf_url": "https://assets.openstax.org/oscms-prodcms/media/documents/introduction-intellectual-property_-_WEB.pdf"
+  },
+  {
+   "id": 207,
+   "meta": {
+    "slug": "biology-2e",
+    "type": "books.Book",
+    "detail_url": "https://openstax.org/apps/cms/api/v2/pages/207/",
+    "html_url": "https://openstax.org/details/books/biology-2e",
+    "first_published_at": "2018-03-09T15:44:46.846000-06:00",
+    "locale": "en"
+   },
+   "title": "Biology 2e",
+   "book_state": "live",
+   "book_subjects": [
+    {
+     "id": 220,
+     "meta": {
+      "type": "books.BookSubjects"
+     },
+     "subject_name": "Science",
+     "subject_page_content": "",
+     "subject_search_description": "Science"
+    }
+   ],
+   "description": "Biology 2e is designed to cover the scope and sequence requirements of a typical two-semester biology course for science majors. The text provides comprehensive coverage of foundational research and core biology concepts through an evolutionary lens. Biology includes rich features that engage studen",
+   "authors": [
+    {
+     "type": "author",
+     "value": {
+      "name": "Mary Ann Clark",
+      "university": "Texas Wesleyan University",
+      "country": "",
+      "senior_author": true,
+      "display_at_top": true
+     },
+     "id": "272afdff-9859-4bb1-9507-f0fbd1e767e8"
+    },
+    {
+     "type": "author",
+     "value": {
+      "name": "Matthew Douglas",
+      "university": "Grand Rapids Community College",
+      "country": "",
+      "senior_author": true,
+      "display_at_top": true
+     },
+     "id": "bb8c61c6-2734-4bb6-ab9f-4880bdb03af7"
+    },
+    {
+     "type": "author",
+     "value": {
+      "name": "Jung Choi",
+      "university": "Georgia Institute of Technology",
+      "country": "",
+      "senior_author": true,
+      "display_at_top": true
+     },
+     "id": "93cfb77d-acc6-441e-9db5-87129579972a"
+    }
+   ],
+   "license_name": "Creative Commons Attribution-NonCommercial-ShareAlike License",
+   "license_version": "4.0",
+   "license_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+   "pdf_url": "https://assets.openstax.org/oscms-prodcms/media/documents/Biology-2e_-_WEB.pdf",
+   "high_resolution_pdf_url": "https://assets.openstax.org/oscms-prodcms/media/documents/Biology-2e_-_WEB.pdf"
+  },
+  {
+   "id": 534,
+   "meta": {
+    "slug": "física-universitaria-volumen-1",
+    "type": "books.Book",
+    "detail_url": "https://openstax.org/apps/cms/api/v2/pages/534/",
+    "html_url": "https://openstax.org/details/books/física-universitaria-volumen-1",
+    "first_published_at": "2021-09-10T14:30:10.653341-05:00",
+    "locale": "es"
+   },
+   "title": "Física universitaria volumen 1",
+   "book_state": "live",
+   "book_subjects": [
+    {
+     "id": 261,
+     "meta": {
+      "type": "books.BookSubjects"
+     },
+     "subject_name": "Ciencia",
+     "subject_page_content": "",
+     "subject_search_description": null
+    }
+   ],
+   "description": "Física universitaria es una colección de tres volúmenes que cumple con los requisitos de alcance y secuencia para los cursos de física de dos y tres semestres con base en el cálculo. El volumen 1 abarca la mecánica, el sonido, las oscilaciones y las ondas. El volumen 2 abarca la termodinámica, la el",
+   "authors": [
+    {
+     "type": "author",
+     "value": {
+      "name": "Stephen D. Druger",
+      "university": "",
+      "country": "",
+      "senior_author": false,
+      "display_at_top": false
+     },
+     "id": "ce000c33-bb05-44aa-b16d-567990f0eb1b"
+    },
+    {
+     "type": "author",
+     "value": {
+      "name": "William Moebs",
+      "university": "Formerly of Loyola Marymount University",
+      "country": "",
+      "senior_author": true,
+      "display_at_top": true
+     },
+     "id": "300a35d4-26b9-459f-9205-b5003b6c80bb"
+    },
+    {
+     "type": "author",
+     "value": {
+      "name": "Samuel J. Ling",
+      "university": "Truman State University",
+      "country": "",
+      "senior_author": true,
+      "display_at_top": true
+     },
+     "id": "8f957e32-74a5-4283-a373-7cf82517a2c2"
+    },
+    {
+     "type": "author",
+     "value": {
+      "name": "Jeff Sanny",
+      "university": "Loyola Marymount University",
+      "country": "",
+      "senior_author": true,
+      "display_at_top": true
+     },
+     "id": "a359d973-66c0-419e-ac0e-b951922f8d57"
+    }
+   ],
+   "license_name": "Creative Commons Attribution License",
+   "license_version": "4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "pdf_url": "https://assets.openstax.org/oscms-prodcms/media/documents/FisicaUniversitariaVolumen1-WEB_JDl3rTk.pdf",
+   "high_resolution_pdf_url": "https://assets.openstax.org/oscms-prodcms/media/documents/FisicaUniversitariaVolumen1-WEB_JDl3rTk.pdf"
+  },
+  {
+   "id": 38,
+   "meta": {
+    "slug": "algebra-and-trigonometry",
+    "type": "books.Book",
+    "detail_url": "https://openstax.org/apps/cms/api/v2/pages/38/",
+    "html_url": "https://openstax.org/details/books/algebra-and-trigonometry",
+    "first_published_at": "2016-03-09T09:53:01.890636-06:00",
+    "locale": "en"
+   },
+   "title": "Algebra and Trigonometry",
+   "book_state": "retired",
+   "book_subjects": [
+    {
+     "id": 214,
+     "meta": {
+      "type": "books.BookSubjects"
+     },
+     "subject_name": "Math",
+     "subject_page_content": "",
+     "subject_search_description": "Math"
+    }
+   ],
+   "description": "Algebra and Trigonometry provides a comprehensive exploration of algebraic principles and meets scope and sequence requirements for a typical introductory algebra and trigonometry course. The modular approach and the richness of content ensure that the book meets the needs of a variety of courses. A",
+   "authors": [
+    {
+     "type": "author",
+     "value": {
+      "name": "Jay Abramson",
+      "university": "Arizona State University",
+      "country": "",
+      "senior_author": true,
+      "display_at_top": true
+     },
+     "id": "fda520dc-b9da-49f8-aa28-c5371cfe5267"
+    },
+    {
+     "type": "author",
+     "value": {
+      "name": "Valeree Falduto",
+      "university": "Palm Beach State College",
+      "country": "",
+      "senior_author": false,
+      "display_at_top": true
+     },
+     "id": "dbcc5721-22fa-458d-99bb-a637c613c246"
+    },
+    {
+     "type": "author",
+     "value": {
+      "name": "Rachael Gross",
+      "university": "Towson University",
+      "country": "",
+      "senior_author": false,
+      "display_at_top": true
+     },
+     "id": "3c754820-8b8a-41c3-aa1e-44b27f9cab1a"
+    },
+    {
+     "type": "author",
+     "value": {
+      "name": "David Lippman",
+      "university": "Pierce College",
+      "country": "",
+      "senior_author": false,
+      "display_at_top": true
+     },
+     "id": "42c97bd5-de88-4b55-ac7a-40bb7a4d0109"
+    }
+   ],
+   "license_name": "Creative Commons Attribution License",
+   "license_version": "4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "pdf_url": "https://assets.openstax.org/oscms-prodcms/media/documents/AlgebraAndTrigonometry-OP_1tE6R5r.pdf",
+   "high_resolution_pdf_url": "https://assets.openstax.org/oscms-prodcms/media/documents/AlgebraAndTrigonometry-OP_1tE6R5r.pdf"
+  },
+  {
+   "id": 578,
+   "meta": {
+    "slug": "cálculo-volumen-1",
+    "type": "books.Book",
+    "detail_url": "https://openstax.org/apps/cms/api/v2/pages/578/",
+    "html_url": "https://openstax.org/details/books/cálculo-volumen-1",
+    "first_published_at": "2022-02-28T13:39:36.855000-06:00",
+    "locale": "es"
+   },
+   "title": "Cálculo volumen 1",
+   "book_state": "live",
+   "book_subjects": [
+    {
+     "id": 270,
+     "meta": {
+      "type": "books.BookSubjects"
+     },
+     "subject_name": "Matemáticas",
+     "subject_page_content": "",
+     "subject_search_description": null
+    }
+   ],
+   "description": "Cálculo está diseñado para el curso típico de cálculo general de dos o tres semestres, e incorpora características innovadoras que refuerzan el aprendizaje. El libro guía a los estudiantes a través de los conceptos básicos del cálculo y los ayuda a comprender cómo se aplican a sus vidas y al mundo q",
+   "authors": [
+    {
+     "type": "author",
+     "value": {
+      "name": "Gilbert Strang",
+      "university": "Massachusetts Institute of Technology",
+      "country": "",
+      "senior_author": true,
+      "display_at_top": true
+     },
+     "id": "9246e231-7e4b-441f-b65c-f5a7da98b1a7"
+    },
+    {
+     "type": "author",
+     "value": {
+      "name": "Edwin “Jed” Herman",
+      "university": "University of Wisconsin-Stevens Point",
+      "country": "",
+      "senior_author": true,
+      "display_at_top": true
+     },
+     "id": "1c06e2ee-bc42-4ce1-a814-736c61c8964a"
+    },
+    {
+     "type": "author",
+     "value": {
+      "name": "Joseph Lakey",
+      "university": "New Mexico State University",
+      "country": "",
+      "senior_author": false,
+      "display_at_top": false
+     },
+     "id": "209407b4-f52f-4534-b36b-82bef18ace4b"
+    },
+    {
+     "type": "author",
+     "value": {
+      "name": "Elaine A. Terry",
+      "university": "Saint Joseph’s University",
+      "country": "",
+      "senior_author": false,
+      "display_at_top": false
+     },
+     "id": "56e67f20-5092-4e75-8ac3-7b9e35dabe5d"
+    }
+   ],
+   "license_name": null,
+   "license_version": null,
+   "license_url": null,
+   "pdf_url": "https://assets.openstax.org/oscms-prodcms/media/documents/Calculo_volumen_1_-_WEB_vGHB4xK.pdf",
+   "high_resolution_pdf_url": "https://assets.openstax.org/oscms-prodcms/media/documents/Calculo_volumen_1_-_WEB_vGHB4xK.pdf"
+  },
+  {
+   "id": 190,
+   "meta": {
+    "slug": "fizyka-dla-szkół-wyższych-tom-1",
+    "type": "books.Book",
+    "detail_url": "https://openstax.org/apps/cms/api/v2/pages/190/",
+    "html_url": "https://openstax.org/details/books/fizyka-dla-szkół-wyższych-tom-1",
+    "first_published_at": "2017-12-05T14:46:42.214000-06:00",
+    "locale": "en"
+   },
+   "title": "Fizyka dla szkół wyższych. Tom 1",
+   "book_state": "unlisted",
+   "book_subjects": [
+    {
+     "id": 4,
+     "meta": {
+      "type": "books.BookSubjects"
+     },
+     "subject_name": "Science",
+     "subject_page_content": "",
+     "subject_search_description": "Science"
+    }
+   ],
+   "description": "Fizyka dla szkół wyższych. Tom 1 dopasowana jest pod względem zakresu i układu treści do typowych kursów wprowadzających z fizyki ogólnej opartych na analizie matematycznej. Podręcznik kładzie nacisk na powiązania między teorią a praktycznymi zastosowaniami, wyjaśniając zagadnienia fizyczne w ciekaw",
+   "authors": [
+    {
+     "type": "author",
+     "value": {
+      "name": "William Moebs",
+      "university": "Formerly of Loyola Marymount University",
+      "country": "",
+      "senior_author": true,
+      "display_at_top": true
+     },
+     "id": "17faeabb-13e4-46ea-8ff5-e2950db1bc46"
+    },
+    {
+     "type": "author",
+     "value": {
+      "name": "Anna Błachowicz",
+      "university": "Politechnika Śląska",
+      "country": "",
+      "senior_author": false,
+      "display_at_top": false
+     },
+     "id": "0271fc77-ed0e-4475-9848-bd6b8ac1084b"
+    },
+    {
+     "type": "author",
+     "value": {
+      "name": "Tomasz Błachowicz",
+      "university": "Politechnika Śląska",
+      "country": "",
+      "senior_author": false,
+      "display_at_top": false
+     },
+     "id": "c3c7172a-7138-4877-989a-54a3955f721d"
+    },
+    {
+     "type": "author",
+     "value": {
+      "name": "Beata Bochentyn",
+      "university": "Politechnika Gdańska",
+      "country": "",
+      "senior_author": false,
+      "display_at_top": false
+     },
+     "id": "91663e09-c3a8-4e5b-be81-37fa482aabc2"
+    }
+   ],
+   "license_name": "Creative Commons Attribution-NonCommercial-ShareAlike License",
+   "license_version": "4.0",
+   "license_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+   "pdf_url": "https://assets.openstax.org/oscms-prodcms/media/documents/Fizyka_dla_szko%C5%82_wyzszych_Tom_1_6Ok9XZL.pdf",
+   "high_resolution_pdf_url": "https://assets.openstax.org/oscms-prodcms/media/documents/Fizyka_dla_szko%C5%82_wyzszych_Tom_1_6Ok9XZL.pdf"
+  }
+ ]
+}

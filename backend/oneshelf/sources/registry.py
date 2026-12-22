@@ -17,6 +17,7 @@ from oneshelf.sources.aco import AcoAdapter
 from oneshelf.sources.archive import ArchiveAdapter
 from oneshelf.sources.arxiv import ArxivAdapter
 from oneshelf.sources.base import HostClass, SourceAdapter, SourceError, SourceRegistry
+from oneshelf.sources.dadd import DaddAdapter
 from oneshelf.sources.fadedpage import FadedPageAdapter
 from oneshelf.sources.fake import FakeAdapter
 from oneshelf.sources.governor import ungoverned_probes
@@ -27,6 +28,7 @@ from oneshelf.sources.mangadex import MangaDexAdapter
 from oneshelf.sources.noorbook import NoorBookAdapter
 from oneshelf.sources.oapen import OapenAdapter
 from oneshelf.sources.openiti import OpenItiAdapter
+from oneshelf.sources.openstax import OpenStaxAdapter
 from oneshelf.sources.peppercarrot import PepperCarrotAdapter
 from oneshelf.sources.registry_core import SimpleRegistry
 from oneshelf.sources.safahat import SafahatAdapter
@@ -94,6 +96,8 @@ def build_registry(
             FadedPageAdapter(data_dir=config.sources_dir), "fadedpage", config, defaults.FADEDPAGE_HOSTS
         ),
         "xkcd": _bound(XkcdAdapter(), "xkcd", config, defaults.XKCD_HOSTS),
+        "openstax": _bound(OpenStaxAdapter(), "openstax", config, defaults.OPENSTAX_HOSTS),
+        "dadd": _bound(DaddAdapter(), "dadd", config, defaults.DADD_HOSTS),
         "webtoon": _bound(WebtoonAdapter(), "webtoon", config, defaults.WEBTOON_HOSTS),
         "tapas": _bound(TapasAdapter(), "tapas", config, defaults.TAPAS_HOSTS),
         "mangadex": MangaDexAdapter(config),

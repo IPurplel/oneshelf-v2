@@ -1,4 +1,5 @@
-"""Text blocks (``wikitext.parse``) -> a small RTL EPUB 3. Every string is XML-escaped."""
+"""Sections of text blocks (``wikitext.parse``), each starting its own file -> a small RTL EPUB 3.
+Every string is XML-escaped."""
 
 from __future__ import annotations
 
@@ -27,7 +28,7 @@ def _xhtml(title: str, body: str) -> str:
     )
 
 
-def _sections(title: str, blocks: list[tuple[str, str]]) -> tuple[list[str], list[tuple[str, str]]]:
+def _sections(title: str, sections: list[list[tuple[str, str]]]) -> tuple[list[str], list[tuple[str, str]]]:
     files: list[str] = []
     nav: list[tuple[str, str]] = [("s0001.xhtml", title)]
     parts: list[str] = [f"<h1>{escape(title)}</h1>"]
@@ -39,9 +40,10 @@ def _sections(title: str, blocks: list[tuple[str, str]]) -> tuple[list[str], lis
             parts.append("</div>")
             in_verse = False
 
-    for kind, text in blocks:
+    blocks = [(i > 0 and j == 0, b) for i, section in enumerate(sections) for j, b in enumerate(section)]
+    for new_section, (kind, text) in blocks:
         heading = kind.startswith("h")
-        if chars >= _SPLIT_ANYWHERE or (heading and chars >= _SPLIT_AT_HEADING):
+        if new_section or chars >= _SPLIT_ANYWHERE or (heading and chars >= _SPLIT_AT_HEADING):
             close_verse()
             files.append("".join(parts))
             parts, chars = [], 0
@@ -66,7 +68,7 @@ def _sections(title: str, blocks: list[tuple[str, str]]) -> tuple[list[str], lis
 
 def write_epub(
     dest: Path,
-    blocks: list[tuple[str, str]],
+    sections: list[list[tuple[str, str]]],
     *,
     title: str,
     author: str | None,
@@ -74,7 +76,7 @@ def write_epub(
     source_url: str,
 ) -> int:
     credit = f"المصدر: ويكي مصدر، {LICENCE}. {source_url}"
-    files, nav = _sections(title, [*blocks, ("p", credit)])
+    files, nav = _sections(title, [*sections[:-1], [*sections[-1], ("p", credit)]])
     names = [f"s{i:04d}.xhtml" for i in range(1, len(files) + 1)]
     items = "".join(f'<li><a href="{escape(h)}">{escape(t)}</a></li>' for h, t in nav)
     manifest = "".join(

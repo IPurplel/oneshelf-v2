@@ -49,6 +49,8 @@ def test_phase3_defaults_match_the_plan() -> None:
         "openiti": True,
         "aco": True,
         "peppercarrot": True,
+        "openstax": True,
+        "dadd": True,
         "wikisource": True,
         "oapen": True,
         "fadedpage": True,
