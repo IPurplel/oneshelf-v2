@@ -48,3 +48,13 @@ def test_a_failing_source_does_not_stop_startup() -> None:
     bad, good = _Resumable(SourceError("unavailable", "down")), _Resumable()
     reg = _Reg({"bad": bad, "good": good}, enabled={"bad", "good"})
     assert resume_interrupted_builds(reg) == ["good"]  # type: ignore[arg-type]
+
+
+def test_mangadex_reports_image_loads_as_its_docs_require(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    # MangaDex's retrieving-chapter docs ask every reader to report each image fetched from a volunteer node;
+    # it ships together with the owner-approved /at-home/server/ robots exception (2026-12-22)
+    from oneshelf.config import Config
+    from oneshelf.sources.registry import build_registry
+
+    reg = build_registry(Config(data_dir=tmp_path))
+    assert reg.get("mangadex")._report is True  # type: ignore[attr-defined]

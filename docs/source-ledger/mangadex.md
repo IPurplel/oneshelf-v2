@@ -92,3 +92,11 @@ Allowed (O-16). Chapter images are fetched at BACKGROUND priority through `Sourc
   page URLs are obtained, so **MangaDex reading is absent** under the robots rule (search, covers, chapter lists
   work). Not worked around. `uploads.mangadex.org/robots.txt` is the 200 HTML app page (= no robots file).
 - `includeExternalUrl=1` on `/manga/{id}/feed` returns only externally hosted chapters; the parameter is removed.
+
+## 2026-12-22 — owner-approved robots exception for the official reader API
+
+- `api.mangadex.org/robots.txt` (34 bytes): `User-agent: *` / `Disallow: /at-home/`. MangaDex's API docs (Acceptable Usage Policy, "2-limitations", "retrieving-chapter", read from the home network 2026-12-22) tell reader apps to call `GET /at-home/server/{chapterId}` for page links and to POST every volunteer-node image load to `api.mangadex.network/report`.
+- The owner approved one exception on a decision card ("Approve the MangaDex reading exception in OneShelf's code?", 2026-12-22): `defaults.ROBOTS_OWNER_EXCEPTIONS` = `https://api.mangadex.org/at-home/server/`, `https://api.mangadex.network/report`. Every other path keeps the robots rule; an unreadable robots.txt still blocks.
+- Image reports are now on (`registry.py`: `report_images=True`), closing O-4.
+- Conditions we follow from the docs: credit MangaDex and the scanlation group; no ads or paid access; honour a group's removal request; about 5 req/s on the API (we use 4/s) and 40/min for at-home; honest User-Agent, no Via header; images proxied, not hotlinked; base URL used as returned and refreshed after a failure; no auth headers on image requests.
+- Not read: mangadex.org/about/terms (JavaScript-only page; the site's robots.txt disallows /terms).

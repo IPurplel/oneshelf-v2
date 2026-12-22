@@ -90,7 +90,10 @@ class RobotsGate:
                 raise SourceError("unavailable", f"robots.txt unreachable: {entry.reason}", retry_after=wait)
             raise SourceError("robots_disallowed", f"robots.txt unreadable: {entry.reason}")
         target = url.raw_path.decode()
-        if not entry.rules.can_fetch(f"{origin}{target}", self._ua):
+        full = f"{origin}{target}"
+        if not entry.rules.can_fetch(full, self._ua):
+            if full.startswith(defaults.ROBOTS_OWNER_EXCEPTIONS):
+                return  # owner-approved official-API exception (defaults.ROBOTS_OWNER_EXCEPTIONS)
             raise SourceError("robots_disallowed", f"robots.txt disallows {url.path}")
 
     # ---- fetching --------------------------------------------------------------------------

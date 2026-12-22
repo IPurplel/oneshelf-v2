@@ -162,6 +162,14 @@ ROBOTS_FAILURE_RETRY_S = 3600  # robots.txt refused (401/403/429/other 4xx) or n
 # robots.txt could not be read at all (network or DNS failure, 5xx): try again sooner; nothing is fetched meanwhile
 ROBOTS_UNREACHABLE_RETRY_S = 300
 USER_AGENT = "OneShelf/2.0 (self-hosted personal reader; +https://github.com/IPurplel/oneshelf-v2)"
+# The only exceptions to "never fetch a path robots.txt disallows", approved by the owner on 2026-12-22 (decision
+# card "Approve the MangaDex reading exception in OneShelf's code?"). MangaDex's own API docs tell reader apps to
+# call /at-home/server/{chapter} for page links (40/min) and to report every volunteer-node image load, while
+# api.mangadex.org/robots.txt disallows /at-home/ for crawlers. URL prefixes; an unreadable robots.txt still blocks.
+ROBOTS_OWNER_EXCEPTIONS: tuple[str, ...] = (
+    "https://api.mangadex.org/at-home/server/",
+    "https://api.mangadex.network/report",
+)
 ROBOTS_UA_TOKEN = "OneShelf"  # noqa: S105  (a robots.txt user-agent token, not a secret)
 
 # Host-class budgets (ARCHITECTURE 7.3). Each is also the CAP for its adapter.
