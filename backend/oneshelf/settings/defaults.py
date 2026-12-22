@@ -461,6 +461,12 @@ OPENSTAX_CLASSES: dict[str, dict[str, object]] = {
 # >>> P2e-2 dadd
 # DADD Initiative (حكايات ض): Arabic illustrated children's stories, CC licence per story. Catalogue in the static
 # data files /assets/js/stories{1,2}-data.js; PDFs and covers on an Azure blob host (robots 401 = no rules).
+DADD_CATALOG_TTL_S = 86_400  # the two data files are static; kept in memory, re-read at most daily
+DADD_SEARCH_PAGE_SIZE = 20
+# Licences listed (a story with any other value is left out). Collection 2 has no per-story field: its page says
+# every story is CC BY-SA 4.0.
+DADD_LICENSES = ("CC BY-SA 4.0", "CC BY-NC-SA 4.0")
+DADD_COLLECTION2_LICENSE = "CC BY-SA 4.0"
 DADD_HOSTS = ("dadd-initiative.org", "daddwebmedia.blob.core.windows.net")
 DADD_CLASSES: dict[str, dict[str, object]] = {
     "site": {"hosts": ("dadd-initiative.org",), "rate_per_s": 0.5, "burst": 2, "concurrency": 1},

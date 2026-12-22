@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /docs/
+Disallow: /admin/
+Disallow: /qodwa/jury-review/
+
+Sitemap: https://dadd-initiative.org/sitemap.xml
