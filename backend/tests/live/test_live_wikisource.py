@@ -85,7 +85,7 @@ def test_index_search_and_epub(tmp_path: Path) -> None:
         print(f"{page}: {verses} verses")
         assert verses >= MIN_VERSES, page
         # one work split over sub-pages, one whose sub-pages only transclude scans
-        for n, title in enumerate(("ألف ليلة وليلة", "ديوان الهوى والشباب")):
+        for n, title in enumerate(("ألف ليلة وليلة", "ديوان الهوى والشباب (1953)")):
             key = a.resolve_url(f"https://ar.wikisource.org/wiki/{title.replace(' ', '_')}")
             assert key is not None, title
             unit = a.list_units(key, "ar").units[0]
