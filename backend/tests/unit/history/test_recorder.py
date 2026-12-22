@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from oneshelf.core import clock
 from oneshelf.db.connection import connect
 from oneshelf.db.migrate import migrate
 from oneshelf.history import history_repo
@@ -46,6 +47,13 @@ class Env:
         r = Recorder(self.db_path)
         self.recorders.append(r)
         return r
+
+
+@pytest.fixture(autouse=True)
+def _frozen_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The notes below are stamped on 2026-12-20; ``Recorder._drop_idle`` compares them with ``clock.now()``.
+    Freeze the clock on that day so the tests do not depend on the real date."""
+    monkeypatch.setattr(clock, "now", lambda: clock.from_iso(at(60)))
 
 
 @pytest.fixture
