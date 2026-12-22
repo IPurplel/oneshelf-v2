@@ -252,8 +252,15 @@ class DownloadEngine:
                 out = jobs_repo.transition(conn, job_id, "cancelled")
             else:
                 with run.lock:  # no commit can interleave: the worker checks ``cancel`` under this lock
+                    row = jobs_repo.get(conn, job_id)  # the worker may have settled it while we waited
+                    if row is None:
+                        raise KeyError(job_id)
+                    if row.state not in ("queued", "running", "waiting"):
+                        return row
                     run.cancel.set()
                     out = jobs_repo.transition(conn, job_id, "cancelled")
+                    if row.state != "running":
+                        run = None  # it already left ``running``: nobody else will discard the staging
         if run is None:
             self._discard(job_id)
         return out
@@ -512,29 +519,40 @@ class DownloadEngine:
         self._discard(job.id)
 
     # ---- pages --------------------------------------------------------------------------------------
-    def _descriptor(self, ref: UnitRef, adapter: Any, ticket: Ticket) -> PageDescriptor:
+    def _descriptor(self, ref: UnitRef, adapter: Any, ticket: Ticket) -> tuple[PageDescriptor, bool]:
+        """(descriptor, came from the cache)."""
         raw = self._caches.descriptors.get_json(desc_key(ref))
         if raw is not None:
             try:
-                return PageDescriptor.from_json(raw)
+                return PageDescriptor.from_json(raw), True
             except (KeyError, TypeError, ValueError):
                 pass
-        return adapter.page_descriptor(ref.unit_key, ticket=ticket)
+        return adapter.page_descriptor(ref.unit_key, ticket=ticket), False
 
     def _pages_job(self, run: _Run, u: _Unit, staging: Path) -> StagedFile:
         source = u.track.source_id
         ref = UnitRef(u.unit.id, source, u.unit.source_key, _quality(self._registry, source))
         ticket = Ticket(Priority.BACKGROUND)
         adapter = self._registry.get(source)
-        desc = self._descriptor(ref, adapter, ticket)
-        _reconcile_staging(staging, desc)
-        count = desc.count
-        run.pages_total, run.pages_done = count, 0
-        for i in range(count):
-            self._interrupt(run)
-            if _page_file(staging, i) is None:
-                self._fetch_page(ref, adapter, desc, i, ticket, staging)
-            run.pages_done = i + 1
+        desc, cached = self._descriptor(ref, adapter, ticket)
+        while True:
+            _reconcile_staging(staging, desc)
+            count = desc.count
+            run.pages_total, run.pages_done = count, 0
+            try:
+                for i in range(count):
+                    self._interrupt(run)
+                    if _page_file(staging, i) is None:
+                        self._fetch_page(ref, adapter, desc, i, ticket, staging)
+                    run.pages_done = i + 1
+                break
+            except SourceError as e:
+                if e.code != "not_found" or not cached:
+                    raise
+                # the source says this version of the unit is gone (as in the reader): refetch it once
+                self._caches.descriptors.evict(desc_key(ref))
+                desc, cached = adapter.page_descriptor(ref.unit_key, ticket=ticket), False
+                self._caches.descriptors.put_json(desc_key(ref), desc.to_json())
         self._interrupt(run)
         pages = [p for i in range(count) if (p := _page_file(staging, i)) is not None]
         if len(pages) != count:
