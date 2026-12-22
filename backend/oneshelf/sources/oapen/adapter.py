@@ -37,7 +37,7 @@ from oneshelf.sources.base import (
 )
 from oneshelf.sources.http import HttpStack
 from oneshelf.sources.oapen.budget import RequestBudget
-from oneshelf.sources.oapen.catalog_index import BUILDING_RETRY_AFTER_S, CatalogIndex
+from oneshelf.sources.oapen.catalog_index import BUILDING_RETRY_AFTER_S, CatalogIndex, old_harvest_count
 from oneshelf.sources.oapen.oai import HOST, KEY_PAT, PREFIX, Book, pdf_key, thumb_key
 
 _KEY = re.compile(KEY_PAT)
@@ -113,10 +113,13 @@ class OapenAdapter:
         if self._data_dir is None:
             self._tmp = tempfile.TemporaryDirectory(prefix="oapen-")
         directory = self._data_dir or Path(self._tmp.name)  # type: ignore[union-attr]
-        self._budget = RequestBudget(directory / "oapen_requests.json", clock=self._clock)
-        self._index = CatalogIndex(
-            directory / "oapen_catalog.sqlite", http, budget=self._budget, clock=self._clock
+        index = directory / "oapen_catalog.sqlite"
+        self._budget = RequestBudget(
+            directory / "oapen_requests.json",
+            clock=self._clock,
+            earlier=lambda day: old_harvest_count(index, day),
         )
+        self._index = CatalogIndex(index, http, budget=self._budget, clock=self._clock)
 
     def bind_stack(self, stack: HttpStack) -> None:
         self._stack = stack

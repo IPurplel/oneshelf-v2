@@ -3,7 +3,8 @@
 The site allows 1000 requests per address per day and then refuses reading too. The harvest (one request a page) and
 the covers (two each, the link redirects) share what is left above ``OAPEN_DAILY_READING_RESERVE``; only opening a
 book may use the reserve, and it is never refused here. Written by the harvest and cover threads, and by a book
-download; never on a path that serves cached data.
+download; never on a path that serves cached data. A file that does not exist yet starts from ``earlier``: the harvest
+requests already counted for the day before this file held the count.
 """
 
 from __future__ import annotations
@@ -25,8 +26,15 @@ _REDIRECTED = 2  # a bitstream link answers with one redirect
 
 
 class RequestBudget:
-    def __init__(self, path: Path, *, clock: Callable[[], float] = time.time) -> None:
+    def __init__(
+        self,
+        path: Path,
+        *,
+        clock: Callable[[], float] = time.time,
+        earlier: Callable[[str], int] = lambda day: 0,
+    ) -> None:
         self.path = path
+        self._earlier = earlier
         self._clock = clock
         self._lock = threading.Lock()
 
@@ -57,14 +65,18 @@ class RequestBudget:
             return True
 
     def _load(self) -> dict[str, int]:
-        day = datetime.fromtimestamp(self._clock(), UTC).date().toordinal()
+        today = datetime.fromtimestamp(self._clock(), UTC).date()
+        day = today.toordinal()
+        used = 0
         try:
             raw = json.loads(self.path.read_text(encoding="utf-8"))
             if raw["day"] == day:
                 return {k: int(raw[k]) for k in ("day", "total", "harvest", "covers")}
+        except FileNotFoundError:
+            used = self._earlier(today.isoformat())
         except (OSError, ValueError, KeyError, TypeError):
             pass
-        return {"day": day, "total": 0, "harvest": 0, "covers": 0}
+        return {"day": day, "total": used, "harvest": used, "covers": 0}
 
     def _save(self, state: dict[str, int]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)

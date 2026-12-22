@@ -20,13 +20,16 @@ EPUB = f"{ORIGIN}/link.php?file=20140519.epub"
 I = Ticket(Priority.INTERACTIVE)  # noqa: E741
 
 
+RECENT = f"{ORIGIN}/recentbooks.php"
+
+
 def html(name: str) -> FakeResponse:
     return FakeResponse((FX / name).read_bytes(), media_type="text/html")
 
 
 def routes() -> dict[tuple[str, str], FakeResponse]:
     return {
-        ("GET", f"{ORIGIN}/"): html("home.html"),
+        ("GET", RECENT): html("recentbooks.html"),
         ("GET", LIST_1): html("allbooks_1.html"),
         ("GET", LIST_2): html("allbooks_2.html"),
         ("GET", FLAT): html("showbook_20140519.html"),
@@ -299,25 +302,26 @@ def test_close_removes_the_temporary_directory() -> None:
     assert not directory.exists()
 
 
-def test_latest_is_the_home_pages_latest_additions(tmp_path: Path) -> None:
+def test_latest_is_the_recent_books_fragment(tmp_path: Path) -> None:
     a, http = make(tmp_path)
     res = a.latest(1)
-    assert [i.source_key for i in res.items] == [f"202612{n:02d}" for n in (10, 9, 8, 7, 6)]
+    assert [i.source_key for i in res.items] == [f"202612{n:02d}" for n in (10, 9, 8, 7, 6)] + ["20261137"]
+    assert res.items[-1].creator == "Albert Anderton"  # the pseudonym after the author link is not read
     first = res.items[0]
     assert first.title == "Spawn of the Comet" and first.creator == "Otis Adelbert Kline"
     assert first.cover_url == f"{ORIGIN}/books/20261210/cover-small.jpg"
     assert first.source_url == f"{ORIGIN}/showbook.php?pid=20261210"
-    assert res.next_page is None and [c.url for c in http.calls] == [f"{ORIGIN}/"]
+    assert res.next_page is None and [c.url for c in http.calls] == [RECENT]
 
 
 def test_latest_pages_with_the_latest_defaults(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(defaults, "LATEST_ROW_LIMIT", 3)
+    monkeypatch.setattr(defaults, "LATEST_ROW_LIMIT", 4)
     a, _ = make(tmp_path)
     assert a.latest(1).next_page == 2 and len(a.latest(2).items) == 2 and a.latest(2).next_page is None
 
 
-def test_latest_on_another_page_is_a_parse_error(tmp_path: Path) -> None:
-    a, _ = make(tmp_path, {("GET", f"{ORIGIN}/"): html("allbooks_1.html")})
+def test_latest_without_books_is_a_parse_error(tmp_path: Path) -> None:
+    a, _ = make(tmp_path, {("GET", RECENT): html("allbooks_1.html")})
     with pytest.raises(SourceError) as e:
         a.latest(1)
     assert e.value.code == "parse_error"
