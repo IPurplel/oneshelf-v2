@@ -99,7 +99,16 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
   const landscape = useMediaQuery('(orientation: landscape)');
 
   const [local, setLocal] = useState<Partial<Pages>>({});
-  const mode = resolveMode(local.mode ?? base.mode, ctx.reading_direction);
+  const [aspects, setAspects] = useState<ReadonlyMap<number, number>>(() => new Map());
+  // The narrowest page known so far (server-reported or measured on load): a long strip opens as a strip
+  // in `auto` mode even when the source did not label the work a webtoon.
+  const narrowest = useMemo(() => {
+    let min: number | null = null;
+    for (const p of list.pages) if (p.aspect && (min === null || p.aspect < min)) min = p.aspect;
+    for (const a of aspects.values()) if (a > 0 && (min === null || a < min)) min = a;
+    return min;
+  }, [list, aspects]);
+  const mode = resolveMode(local.mode ?? base.mode, ctx.reading_direction, narrowest);
   const pagedDir = pagedDirection(local.direction ?? base.direction, ctx.reading_direction);
   const fit: FitMode = resolveFit(local.fit ?? base.fit, { pdf, wide });
   const layoutDir = mode === 'strip' ? uiDir : pagedDir;
@@ -129,7 +138,6 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
   const userMoved = useRef(false);
   const restored = useRef(sync.initial !== undefined || atIndex !== null);
   const measured = useRef(new Map<number, number>());
-  const [aspects, setAspects] = useState<ReadonlyMap<number, number>>(() => new Map());
   const lastAspect = useRef(FALLBACK_ASPECT);
   const scrollRef = useRef<HTMLDivElement>(null);
 

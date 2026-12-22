@@ -107,9 +107,23 @@ export function pagedDirection(pref: 'auto' | 'ltr' | 'rtl', work: Direction): P
   return work === 'rtl' ? 'rtl' : 'ltr';
 }
 
-/** `auto` (the stored default) opens vertical works as a strip and everything else as pages; explicit wins. */
-export function resolveMode(pref: 'auto' | 'vertical' | 'paged', work: Direction): ViewMode {
-  if (pref === 'auto') return work === 'vertical' ? 'strip' : 'paged';
+/** A page at least this many times taller than wide is a long webtoon strip, not a printed page (about 0.7). */
+export const STRIP_MAX_ASPECT = 1 / 3;
+
+/**
+ * `auto` (the stored default) opens vertical works as a strip and everything else as pages; explicit wins.
+ * `pageAspect` (width / height of a loaded page) catches webtoons a source did not label: a strip
+ * 1080 px wide and 60 000 px tall would show as a thin line in paged mode.
+ */
+export function resolveMode(
+  pref: 'auto' | 'vertical' | 'paged',
+  work: Direction,
+  pageAspect: number | null = null,
+): ViewMode {
+  if (pref === 'auto') {
+    const tall = pageAspect !== null && pageAspect > 0 && pageAspect < STRIP_MAX_ASPECT;
+    return work === 'vertical' || tall ? 'strip' : 'paged';
+  }
   return pref === 'vertical' ? 'strip' : 'paged';
 }
 
