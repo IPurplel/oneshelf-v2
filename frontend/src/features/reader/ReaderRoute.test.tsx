@@ -262,7 +262,7 @@ describe('PagesReader', () => {
       readerRoutes({
         ctx: context({ reading_direction: 'vertical' }),
         pages: pageList(60),
-        settings: settings({ reader_pages: { mode: 'vertical', direction: 'auto', fit: 'width' } }),
+        settings: settings({ reader_pages: { mode: 'vertical', direction: 'auto', fit: 'width', spread: 'auto' } }),
       }),
     );
     const { container } = open('en');
@@ -318,7 +318,7 @@ describe('PagesReader', () => {
     const api = mockApi([
       ...readerRoutes({
         pages: pageList(18),
-        settings: settings({ reader_pages: { mode: 'vertical', direction: 'auto', fit: 'width' } }),
+        settings: settings({ reader_pages: { mode: 'vertical', direction: 'auto', fit: 'width', spread: 'auto' } }),
       }),
       { method: 'PATCH', path: '/api/me/settings', body: settings() },
     ]);
@@ -345,7 +345,7 @@ describe('PagesReader', () => {
     mockApi(
       readerRoutes({
         pages: pageList(18),
-        settings: settings({ reader_pages: { mode: 'paged', direction: 'auto', fit: 'width' } }),
+        settings: settings({ reader_pages: { mode: 'paged', direction: 'auto', fit: 'width', spread: 'auto' } }),
       }),
     );
     open('en');
@@ -359,7 +359,7 @@ describe('PagesReader', () => {
     mockApi(
       readerRoutes({
         pages: pageList(18),
-        settings: settings({ reader_pages: { mode: 'auto', direction: 'auto', fit: 'auto' } }),
+        settings: settings({ reader_pages: { mode: 'auto', direction: 'auto', fit: 'auto', spread: 'auto' } }),
       }),
     );
     open('en');
@@ -539,7 +539,7 @@ describe('PDF', () => {
       readerRoutes({
         ctx: pdfCtx(),
         pages: pageList(12, 0.75),
-        settings: settings({ reader_pages: { mode: 'paged', direction: 'auto', fit: 'original' } }),
+        settings: settings({ reader_pages: { mode: 'paged', direction: 'auto', fit: 'original', spread: 'auto' } }),
       }),
     );
     open('en');

@@ -33,8 +33,8 @@ const wp = (units: WorkProgress['units'] = {}, last: string | null = null): Work
 });
 const settings = {
   content_languages: ['ar', 'en'],
-  reader_pages: { mode: 'paged', direction: 'auto', fit: 'width' },
-  reader_book: { theme: 'light', font: 'serif', font_scale: 1, line_height: 1.6 },
+  reader_pages: { mode: 'paged', direction: 'auto', fit: 'width', spread: 'auto' },
+  reader_book: { theme: 'light', font: 'serif', font_scale: 1, line_height: 1.6, measure: 'normal' },
   content_filter: { mangadex: ['safe', 'suggestive'] },
 };
 const chapters = [unit(1), unit(2), unit(3)];

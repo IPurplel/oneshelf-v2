@@ -133,12 +133,16 @@ export interface ProfileSettings {
     mode: 'auto' | 'vertical' | 'paged';
     direction: 'auto' | 'ltr' | 'rtl';
     fit: 'auto' | 'width' | 'height' | 'original';
+    /** two facing pages on a wide landscape screen; auto = on there */
+    spread: 'auto' | 'single' | 'double';
   };
   reader_book: {
     theme: 'light' | 'sepia' | 'dark';
     font: 'serif' | 'sans';
     font_scale: number;
     line_height: number;
+    /** the text column on a desktop */
+    measure: 'normal' | 'wide';
   };
   auto_download: AutoDownloadSettings;
   /** Discover: the sources this profile's Discover draws from, in order. `null` = every visible source with the
@@ -359,6 +363,8 @@ export interface ContinueItem {
   fraction: number | null;
   updated_at: Iso;
   next_unit_id: Id | null;
+  /** the same unit as `next_unit_id`, with its number and title for the label */
+  next_unit: { id: Id; track_id: Id; title: string | null; number: string | null } | null;
 }
 export interface ContinueList {
   items: ContinueItem[];

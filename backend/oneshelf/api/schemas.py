@@ -197,6 +197,8 @@ class ReaderPagesSettings(_Strict):
     mode: Literal["auto", "vertical", "paged"]
     direction: Literal["auto", "ltr", "rtl"]
     fit: Literal["auto", "width", "height", "original"]
+    # two facing pages on a wide landscape screen; auto = on there, off elsewhere (DESIGN 11)
+    spread: Literal["auto", "single", "double"]
 
 
 class ReaderBookSettings(_Strict):
@@ -204,6 +206,7 @@ class ReaderBookSettings(_Strict):
     font: Literal["serif", "sans"]
     font_scale: float = Field(ge=0.8, le=2.0)
     line_height: float = Field(ge=1.2, le=2.2)
+    measure: Literal["normal", "wide"]  # the text column on a desktop
 
 
 class AutoDownloadSettings(_Strict):
@@ -523,6 +526,7 @@ class ContinueItem(_Model):
     fraction: float | None = None
     updated_at: Iso
     next_unit_id: Id | None = None
+    next_unit: ContinueUnit | None = None  # the same unit, with its number and title for the label
 
 
 class ContinueList(_Model):

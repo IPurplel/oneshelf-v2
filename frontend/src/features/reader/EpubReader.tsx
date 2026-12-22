@@ -33,7 +33,7 @@ import { useReaderSettings } from './useReaderSettings';
 
 const NONE: never[] = [];
 type Book = ProfileSettings['reader_book'];
-const DEFAULT_BOOK: Book = { theme: 'light', font: 'serif', font_scale: 1, line_height: 1.6 };
+const DEFAULT_BOOK: Book = { theme: 'light', font: 'serif', font_scale: 1, line_height: 1.6, measure: 'normal' };
 
 /** The frame is a separate document: copy the parent's @font-face rules so the reading faces apply inside it. */
 function collectFontFaces(): string {

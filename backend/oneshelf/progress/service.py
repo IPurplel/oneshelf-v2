@@ -145,6 +145,7 @@ def continue_items(
         if r["source_id"] in hidden:
             continue  # a work reachable through another source stays, but not through the hidden one
         next_id: str | None = None
+        next_unit: ContinueUnit | None = None
         if r["state"] == "read":
             units = units_by_track.get(r["track_id"])
             if units is None:
@@ -155,6 +156,11 @@ def continue_items(
             next_id = neighbours(units, r["unit_id"], prefs)[1]
             if next_id is None:
                 continue  # finished and nothing follows
+            following = next((u for u in units if u.id == next_id), None)
+            if following is not None:
+                next_unit = ContinueUnit(
+                    id=following.id, track_id=r["track_id"], title=following.title, number=following.number
+                )
         cover = catalog_read.cover_id_for(r["source_id"], r["cover_url"]) if r["cover_url"] else None
         items.append(
             ContinueItem(
@@ -172,6 +178,7 @@ def continue_items(
                 fraction=r["fraction"],
                 updated_at=r["updated_at"],
                 next_unit_id=next_id,
+                next_unit=next_unit,
             )
         )
         if len(items) >= limit:

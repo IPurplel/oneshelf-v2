@@ -34,7 +34,7 @@ import { useProgressSync } from './useProgressSync';
 import { useReaderSettings } from './useReaderSettings';
 
 type Pages = ProfileSettings['reader_pages'];
-const DEFAULT_PAGES: Pages = { mode: 'auto', direction: 'auto', fit: 'auto' };
+const DEFAULT_PAGES: Pages = { mode: 'auto', direction: 'auto', fit: 'auto', spread: 'auto' };
 const FALLBACK_ASPECT = 2 / 3;
 const NONE: never[] = [];
 
