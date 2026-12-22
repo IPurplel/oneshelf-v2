@@ -491,7 +491,7 @@ export default function WorkScreen() {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto w-full max-w-300 px-4 py-6 md:px-5 lg:px-6 lg:py-7">{children}</div>;
+  return <div className="mx-auto w-full max-w-(--page-max) px-4 py-6 md:px-5 lg:px-8 lg:py-7">{children}</div>;
 }
 
 function Title({ data }: { data: { title: string; original_title: string | null; creator: string | null } }) {

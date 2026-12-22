@@ -85,7 +85,7 @@ export default function UpdatesScreen() {
   const groups = groupByDay(items);
 
   return (
-    <div className="mx-auto flex w-full max-w-220 flex-col gap-5 px-4 py-6 md:px-5 lg:px-6 lg:py-7">
+    <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-title-2 font-semibold">{t('updates.title')}</h1>
         <Link to="/following" className="inline-flex min-h-11 items-center text-body">

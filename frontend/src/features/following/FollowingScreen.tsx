@@ -34,7 +34,7 @@ export default function FollowingScreen() {
   const showRows = items.length > 0 || removed.length > 0;
 
   return (
-    <div className="mx-auto flex w-full max-w-220 flex-col gap-5 px-4 py-6 md:px-5 lg:px-6 lg:py-7">
+    <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
       <div className="flex items-baseline justify-between gap-3">
         <h1 className="text-title-2 font-semibold">{t('following.title')}</h1>
         <Link to="/updates" className="text-body">

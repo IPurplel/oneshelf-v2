@@ -58,7 +58,7 @@ export default function HomeScreen() {
   const shelf = (recent.data?.items ?? []).slice(0, 12);
 
   return (
-    <div className="mx-auto flex w-full max-w-300 flex-col gap-7 px-4 py-6 md:px-5 lg:gap-8 lg:px-6 lg:py-7">
+    <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-7 px-4 py-6 md:px-5 lg:gap-8 lg:px-8 lg:py-7">
       <h1 className="text-title-2 font-semibold">
         <bdi>{profile?.name}</bdi>
       </h1>

@@ -105,7 +105,7 @@ export default function DownloadsScreen() {
   const failed = active.isError ? active : finished.isError ? finished : null;
 
   return (
-    <div className="mx-auto flex w-full max-w-180 flex-col gap-6 px-4 py-6 md:px-5 lg:px-6 lg:py-7">
+    <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-6 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
       <h1 className="text-title-2 font-semibold">{t('downloads.title')}</h1>
       <LiveAnnouncer message={message} />
 

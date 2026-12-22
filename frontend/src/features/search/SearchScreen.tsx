@@ -112,7 +112,7 @@ export default function SearchScreen() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-220 flex-col gap-5 px-4 py-6 md:px-5 lg:py-7">
+    <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-6 md:px-5 lg:py-7">
       <h1 className="text-title-2 font-semibold">{t('search.title')}</h1>
       <search className="sticky top-0 z-(--layer-sticky) -mx-4 bg-bg px-4 py-2 md:-mx-5 md:px-5">
         <form onSubmit={submit} className="flex flex-col gap-1">

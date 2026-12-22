@@ -123,6 +123,9 @@
   --space-7: 48px;
   --space-8: 64px;
 
+  /* §5.6 the content column: it fills a desktop window up to this width */
+  --page-max: 1760px;
+
   /* §5.5 layers */
   --layer-sticky: 10;
   --layer-nav: 20;
