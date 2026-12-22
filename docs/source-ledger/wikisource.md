@@ -38,8 +38,14 @@ Honest User-Agent and `Accept`. No cookie, no token.
 `{sources_dir}/wikisource_catalog.sqlite`. The export is downloaded to `{sources_dir}/wikisource-export/`
 (preemptible, resumable), checked against its SHA-256, parsed, then deleted.
 
-- Work = a main-namespace title without `/`; sub-pages are its units, ordered by the root page's links, then by
-  natural title order. A root that is only a list of links is not a unit.
+- Work = a main-namespace title without `/`, together with its sub-pages. It is **one unit** (`one_shot`) and one
+  EPUB: the top page's text, then each sub-page as its own section, in the order the top page links them, then
+  by natural title order; nested sub-pages follow their parent. The unit key is the first key the work had when
+  each page was a unit; the other page keys open the same book. Bounds: `WIKISOURCE_BOOK_MAX_SECTIONS` pages and
+  the book size cap (later sections are left out). Fixed 2026-12-22 after a live test on the home server found
+  EPUBs holding only the top page (usually a table of contents).
+- An index built before this change lacks the text of table-of-contents top pages (table `tops`) until the next
+  export is indexed; all sub-pages are already in it.
 - Skipped: other namespaces, redirects, disambiguation pages, pages with no renderable text.
 - **Known gap:** texts that only transclude scans (`<pages index=...>`, ProofreadPage) have no text of their own
   and are left out. How many is not measured.
@@ -55,6 +61,8 @@ quoted in the research notes). Each EPUB carries `dc:rights`, `dc:source` and a 
 - `export_sample.xml`: **hand-made**, invented titles and text, shaped after the MediaWiki `export-0.11` XML
   format as remembered, not copied from any file. The directory listing and `SHA256SUMS` in the test are invented
   too. No real capture: this build session could not reach `dumps.wikimedia.org` (network policy).
+- `export_book.xml`: **hand-made**, invented text: works split over sub-pages (linked out of id order, unlinked,
+  nested, no top page) and a one-page work.
 
 ## 8. Open items
 - Run `ONESHELF_LIVE=1 uv run pytest -m live tests/live/test_live_wikisource.py -s` on the home server. It checks

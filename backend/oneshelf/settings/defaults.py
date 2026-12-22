@@ -398,6 +398,7 @@ WIKISOURCE_CATALOG_MAX_AGE_S = 30 * 24 * 3600
 WIKISOURCE_FAILURE_RETRY_S = 600  # after a failed build with nothing to answer from
 # after a failed refresh of an existing index, or a bad export (which is itself not fetched again for MAX_AGE)
 WIKISOURCE_STALE_RETRY_S = 6 * 3600
+WIKISOURCE_BOOK_MAX_SECTIONS = 2000  # pages of one work in one EPUB (also held under BOOK_MAX_BYTES)
 # <<< P2d-1 wikisource
 # >>> P2d-2 oapen
 # OAPEN: open-access academic books (PDF, licence per book). Metadata via OAI-PMH /oai/request, files via
