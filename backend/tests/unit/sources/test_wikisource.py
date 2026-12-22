@@ -598,3 +598,10 @@ def test_a_version_3_index_is_rebuilt_from_a_still_present_export(tmp_path: Path
     assert SUMS in urls(http) and PART not in urls(http)
     with closing(sqlite3.connect(tmp_path / "wikisource_catalog.sqlite")) as db:
         assert db.execute("PRAGMA user_version").fetchone()[0] == 4
+
+
+def test_abyat_subtemplate_reads_as_abyat() -> None:
+    """``{{أبيات/ملعب|…}}`` (Imru' al-Qais's mu'allaqa) uses the same rows as ``{{أبيات}}``."""
+    blocks = to_blocks("{{أبيات/ملعب|قفا نبك \\\\ من ذكرى حبيب ومنزل\nبسقط اللوى \\\\ بين الدخول فحومل}}")
+    text = " ".join(t for _, t in blocks)
+    assert "قفا نبك" in text and "فحومل" in text
