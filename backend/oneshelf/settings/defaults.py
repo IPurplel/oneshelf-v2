@@ -448,6 +448,31 @@ XKCD_NO_IMAGE_STRIPS = frozenset({404, 1608, 1663})
 XKCD_COVER_URL = "https://imgs.xkcd.com/comics/barrel_cropped_(1).jpg"  # strip 1
 # <<< P2d-5 xkcd
 
+# ---- phase 2e sources (docs/plan/phase-2e.md). Each block is owned by its package. Caps. ----
+# >>> P2e-1 openstax
+# OpenStax: CC-licensed textbooks; catalogue JSON on openstax.org/apps/cms/api, PDFs on assets.openstax.org
+# (its robots.txt answers 403 = no rules published, RFC 9309 2.3.1.3, as robots.py now treats it).
+OPENSTAX_HOSTS = ("openstax.org", "assets.openstax.org")
+OPENSTAX_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"hosts": ("openstax.org",), "rate_per_s": 0.5, "burst": 2, "concurrency": 1},
+    "files": {"hosts": ("assets.openstax.org",), "rate_per_s": 0.2, "burst": 1, "concurrency": 1},
+}
+# <<< P2e-1 openstax
+# >>> P2e-2 dadd
+# DADD Initiative (حكايات ض): Arabic illustrated children's stories, CC licence per story. Catalogue in the static
+# data files /assets/js/stories{1,2}-data.js; PDFs and covers on an Azure blob host (robots 401 = no rules).
+DADD_HOSTS = ("dadd-initiative.org", "daddwebmedia.blob.core.windows.net")
+DADD_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"hosts": ("dadd-initiative.org",), "rate_per_s": 0.5, "burst": 2, "concurrency": 1},
+    "files": {
+        "hosts": ("daddwebmedia.blob.core.windows.net",),
+        "rate_per_s": 0.5,
+        "burst": 1,
+        "concurrency": 1,
+    },
+}
+# <<< P2e-2 dadd
+
 # Source access levels (WEBTOON, Tapas): link = paste a URL and open on the source; catalog = also list the
 # episodes (each opens on the source); read = also show free episodes' images in OneShelf.
 SOURCE_ACCESS_LEVELS = ("link", "catalog", "read")
@@ -464,6 +489,8 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "openiti": {},
     "aco": {},
     "peppercarrot": {},
+    "openstax": {},
+    "dadd": {},
     "wikisource": {},
     "oapen": {},
     "fadedpage": {},
@@ -482,10 +509,12 @@ SOURCE_ORDER = (
     "wikisource",
     "archive",
     "peppercarrot",
+    "dadd",
     "gutenberg",
     "standardebooks",
     "fadedpage",
     "oapen",
+    "openstax",
     "xkcd",
     "arxiv",
     "webtoon",
@@ -550,6 +579,8 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "openiti": True,  # CC BY-NC-SA 4.0, household non-commercial use
     "aco": True,  # public domain
     "peppercarrot": True,  # CC BY 4.0
+    "openstax": True,  # CC licences
+    "dadd": True,  # CC BY-SA / BY-NC-SA, household non-commercial use
     "wikisource": True,  # CC BY-SA 4.0
     "oapen": True,  # open-access licences
     "fadedpage": True,  # public domain in Canada

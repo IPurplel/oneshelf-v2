@@ -32,10 +32,12 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'wikisource',
         'archive',
         'peppercarrot',
+        'dadd',
         'gutenberg',
         'standardebooks',
         'fadedpage',
         'oapen',
+        'openstax',
         'xkcd',
         'webtoon',
         'tapas',
@@ -48,6 +50,7 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'fadedpage',
         'archive',
         'oapen',
+        'openstax',
         'arxiv',
         'xkcd',
         'webtoon',
@@ -59,6 +62,7 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'openiti',
         'wikisource',
         'peppercarrot',
+        'dadd',
       ];
 }
 
