@@ -52,7 +52,7 @@ export function useUpdateSettings() {
   });
 }
 
-/** E8-E10: every profile change invalidates `profiles` and `me`. */
+/** E8-E10: every profile change invalidates `profiles`, `me` and the session (it may be your own profile). */
 function useProfileMutation<V, R>(fn: (v: V) => Promise<R>) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -61,6 +61,7 @@ function useProfileMutation<V, R>(fn: (v: V) => Promise<R>) {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: keys.profiles }),
         queryClient.invalidateQueries({ queryKey: keys.me }),
+        queryClient.invalidateQueries({ queryKey: keys.session }),
       ]),
   });
 }

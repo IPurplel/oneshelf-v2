@@ -222,8 +222,11 @@ def put_content_filter(
     data: ContentFilter,
     _: ProfileRow = Depends(require_owner),
     conn: LazyConnection = Depends(get_conn),
+    fetcher: ReaderFetcher = Depends(get_fetcher),
 ) -> ContentFilter:
-    return service.set_content_filter(conn, profile_id, data)
+    out = service.set_content_filter(conn, profile_id, data)
+    fetcher.unit_memo.clear()  # as for hidden sources: the new filter applies to the reader at once
+    return out
 
 
 @router.get("/profiles/{profile_id}/hidden-sources", response_model=HiddenSources)

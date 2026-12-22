@@ -6,6 +6,7 @@ import { fetchLatest } from '../../api/multiSource';
 import type { Listing, SourceInfo } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Chip } from '../../components/Chip';
+import { COVER_GRID } from '../../components/coverGrid';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
@@ -16,9 +17,6 @@ import { Pending } from '../shelf/Pending';
 import { WorkTile } from '../shelf/WorkTile';
 import { ChooseSitesSheet } from './ChooseSitesSheet';
 import { useDiscoverSources } from './hooks';
-
-const GRID =
-  'm-0 grid list-none grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-3 p-0 lg:grid-cols-[repeat(auto-fill,minmax(152px,1fr))] lg:gap-4';
 
 /** One source's E43 list, page after page. Pages share cache keys with the Home row (page 1). */
 function Feed({ source }: { source: SourceInfo }) {
@@ -48,7 +46,7 @@ function Feed({ source }: { source: SourceInfo }) {
   if (results[0]?.isPending) {
     return (
       <Pending>
-        <div aria-hidden="true" className={GRID}>
+        <div aria-hidden="true" className={COVER_GRID}>
           {Array.from({ length: 12 }, (_, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton blocks
             <Skeleton key={i} className="aspect-[2/3] w-full" />
@@ -66,7 +64,7 @@ function Feed({ source }: { source: SourceInfo }) {
 
   return (
     <>
-      <ul className={GRID}>
+      <ul className={COVER_GRID}>
         {items.map((item) => (
           <li key={item.source_key} className="min-w-0">
             <WorkTile
@@ -136,7 +134,7 @@ export default function DiscoverScreen() {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-300 flex-col gap-5 px-4 py-6 md:px-5 lg:px-6 lg:py-7">
+    <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-title-2 font-semibold">{t('discover.title')}</h1>
         {settled && available.length > 0 ? (

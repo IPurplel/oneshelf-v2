@@ -23,6 +23,8 @@ export const en = {
   'search.url.unknown':
     "That link isn't from a source OneShelf knows. Paste a link to a work on one of the sources.",
   'search.sources.error': "Couldn't load the list of sources.",
+  'search.index.label': 'Sources in this search',
+  'search.index.failed': 'No answer',
   'search.lang.title': 'Choose a language',
   'search.lang.body': '“{title}” is available in more than one language.',
   'search.lang.open': 'Open',
@@ -56,6 +58,8 @@ export const ar: { [K in keyof typeof en]: string } = {
   'search.more': 'المزيد من {source}',
   'search.url.unknown': 'هذا الرابط ليس من مصدر يعرفه OneShelf. الصق رابط عمل من أحد المصادر.',
   'search.sources.error': 'تعذّر تحميل قائمة المصادر.',
+  'search.index.label': 'مصادر هذا البحث',
+  'search.index.failed': 'لم يُجب',
   'search.lang.title': 'اختر اللغة',
   'search.lang.body': '«{title}» متوفّر بأكثر من لغة.',
   'search.lang.open': 'افتح',

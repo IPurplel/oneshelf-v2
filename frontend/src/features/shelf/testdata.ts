@@ -46,6 +46,7 @@ export const continueItems: ContinueItem[] = [
     fraction: 0.42,
     updated_at: at(18),
     next_unit_id: 'u-op-1090',
+    next_unit: null,
   },
   {
     work: works.solo as WorkSummary,
@@ -54,6 +55,7 @@ export const continueItems: ContinueItem[] = [
     fraction: 1,
     updated_at: at(17),
     next_unit_id: 'u-sl-180',
+    next_unit: { id: 'u-sl-180', track_id: 't-sl', title: null, number: '180' },
   },
   {
     work: works.ayyam as WorkSummary,
@@ -62,6 +64,7 @@ export const continueItems: ContinueItem[] = [
     fraction: 0.18,
     updated_at: at(15),
     next_unit_id: null,
+    next_unit: null,
   },
 ];
 

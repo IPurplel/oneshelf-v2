@@ -13,6 +13,7 @@ from oneshelf.config import Config
 from oneshelf.core import clock
 from oneshelf.files.content import ContentStoreImpl
 from oneshelf.files.types import StagedFile
+from oneshelf.library import catalog_local
 from oneshelf.profiles.models import ProfileRow
 from oneshelf.settings import defaults
 from tests import factories
@@ -143,3 +144,61 @@ def test_e50_counts_files_and_bytes(setup: Setup, as_owner: Callable[[TestClient
     body = setup.client.get("/api/storage").json()
     assert body["content_files"] == 2 and body["content_bytes"] == 2 * 14
     assert body["roots"][2]["state"] == "ok"
+
+
+_REFERENCES = {
+    "tags": ("put", "/api/works/{work}/tags", {"names": ["x"]}),
+    "note": ("put", "/api/works/{work}/note", {"text": "hi", "base_revision": 0}),
+    "collection": ("put", "/api/collections/{collection}/items/{work}", None),
+    "correction": ("put", "/api/works/{work}/correction", {"title": "Mine"}),
+    "bookmark": (
+        "post",
+        "/api/units/{unit}/bookmarks",
+        {"op_id": "op-000000000001", "locator": {"type": "pages", "page_index": 0, "page_count": 1}},
+    ),
+}
+
+
+@pytest.mark.parametrize("reference", [*_REFERENCES, "reading_history"])
+def test_deleting_a_referenced_local_file_keeps_the_catalogue_rows(
+    setup: Setup, owner: ProfileRow, as_owner: Callable[[TestClient], str], reference: str
+) -> None:
+    """A local work nobody shelved or read still has other rows pointing at it: no FK failure, rows stay."""
+    work = factories.make_work(setup.conn)
+    track = factories.make_track(setup.conn, work.id, source_id="local")
+    unit = factories.make_units(setup.conn, track.id, 1)[0]
+    setup.add_file(unit.id, 1)
+    as_owner(setup.client)
+    if reference == "reading_history":
+        now = clock.now_iso()
+        setup.conn.execute(
+            "INSERT INTO reading_history(profile_id, id, unit_id, work_id, started_at, ended_at, active_s)"
+            " VALUES (?,?,?,?,?,?,1)",
+            (owner.id, "h1", unit.id, work.id, now, now),
+        )
+    else:
+        method, url, body = _REFERENCES[reference]
+        collection = ""
+        if reference == "collection":
+            made = setup.client.post("/api/collections", json={"op_id": "op-000000000002", "name": "c"})
+            collection = made.json()["id"]
+        url = url.format(work=work.id, unit=unit.id, collection=collection)
+        r = setup.client.request(method, url, json=body)
+        assert r.status_code < 300, r.text
+    r = setup.client.delete(f"/api/files/works/{work.id}")
+    assert r.status_code == 200, r.text
+    assert setup.conn.execute("SELECT 1 FROM units WHERE id = ?", (unit.id,)).fetchone() is not None
+
+
+def test_remove_created_keeps_rows_a_profile_references(setup: Setup, owner: ProfileRow) -> None:
+    """The undo of a failed import must not trip over a tag on the work."""
+    work = factories.make_work(setup.conn)
+    track = factories.make_track(setup.conn, work.id, source_id="local")
+    unit = factories.make_units(setup.conn, track.id, 1)[0]
+    setup.conn.execute(
+        "INSERT INTO work_corrections(profile_id, work_id, content_type, updated_at) VALUES (?,?,'book',?)",
+        (owner.id, work.id, clock.now_iso()),
+    )
+    catalog_local.remove_created(setup.conn, unit.id)
+    assert setup.conn.execute("SELECT 1 FROM units WHERE id = ?", (unit.id,)).fetchone() is None
+    assert setup.conn.execute("SELECT 1 FROM works WHERE id = ?", (work.id,)).fetchone() is not None

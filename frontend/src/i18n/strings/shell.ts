@@ -20,6 +20,12 @@ export const en = {
   'shell.profile.menu': 'Profile menu for {name}',
   'shell.profile.switch': 'Switch profile',
   'shell.toast.dismiss': 'Dismiss',
+  'shell.notFound.title': 'This page does not exist',
+  'shell.notFound.body': 'The address may be wrong, or the page was removed.',
+  'shell.notFound.home': 'Go to Home',
+  'shell.crash.title': 'This page could not open',
+  'shell.crash.body': 'Your library and your place are safe. Reload to try again.',
+  'shell.crash.reload': 'Reload',
 } as const;
 
 export const ar: { [K in keyof typeof en]: string } = {
@@ -43,4 +49,10 @@ export const ar: { [K in keyof typeof en]: string } = {
   'shell.profile.menu': 'قائمة ملف {name}',
   'shell.profile.switch': 'تبديل الملف',
   'shell.toast.dismiss': 'إخفاء',
+  'shell.notFound.title': 'هذه الصفحة غير موجودة',
+  'shell.notFound.body': 'قد يكون العنوان خاطئًا، أو أن الصفحة حُذفت.',
+  'shell.notFound.home': 'إلى الرئيسية',
+  'shell.crash.title': 'تعذّر فتح هذه الصفحة',
+  'shell.crash.body': 'مكتبتك وموضع قراءتك محفوظان. أعد التحميل للمحاولة من جديد.',
+  'shell.crash.reload': 'أعد تحميل الصفحة',
 };

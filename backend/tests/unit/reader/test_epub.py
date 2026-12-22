@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import zipfile
+import zlib
 from pathlib import Path
 
 import pytest
@@ -148,3 +150,65 @@ def test_open_zip_handles_are_bounded(rig: Rig) -> None:
         store.manifest(f"b{i}")
     assert len(store._zips) <= defaults.EPUB_OPEN_HANDLES  # type: ignore[attr-defined]
     store.close()
+
+
+@pytest.mark.parametrize(
+    ("head", "body"),
+    [
+        ("<title/>", "<p>TEXT</p>"),
+        ('<script type="text/javascript" src="a.js"/>', "<p>TEXT</p>"),
+        ("<style/>", "<p>TEXT</p>"),
+        ("", '<div><svg xmlns="http://www.w3.org/2000/svg"><path d="M0"/></svg></div><p>TEXT</p>'),
+        ("", '<p><iframe src="x"/></p><p>TEXT</p>'),
+        ("", '<p><a id="a>b/"/><textarea />TEXT</p>'),
+    ],
+)
+def test_self_closed_xhtml_tags_do_not_swallow_the_chapter(head: str, body: str) -> None:
+    out = _sanitize(
+        f'<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head>{head}</head>'
+        f"<body>{body}</body></html>"
+    )
+    assert "TEXT" in out
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '<p>a</p><script>var s = "<script/>";alert(1)</script><p>b</p>',
+        '<p>a</p><!-- <script/> --><p>b</p><style>x{content:"<style/>"}</style>',
+        "<p>a</p><script/><script>alert(1)</script><p onclick='x()'>b</p>",
+        '<p title="<iframe/>">a</p><iframe src="javascript:alert(1)">alert(1)</iframe><p>b</p>',
+    ],
+)
+def test_expanding_self_closed_tags_does_not_weaken_the_sanitiser(raw: str) -> None:
+    out = _sanitize(raw)
+    body = out.split("<body>", 1)[1]
+    assert "<script" not in body and "onclick" not in body
+    assert "alert" not in body and "javascript:" not in body
+    assert ">a</p>" in body and ">b</p>" in body
+
+
+def _sanitize(raw: str) -> str:
+    return epub_mod.sanitize_xhtml(
+        raw,
+        unit_id="u",
+        index=0,
+        item_dir="",
+        lang="ar",
+        direction="rtl",
+        resources={},
+        spine_index={},
+    )
+
+
+@pytest.mark.parametrize("error", [zlib.error("bad"), zipfile.BadZipFile("crc"), RuntimeError("encrypted")])
+def test_a_corrupt_member_is_book_invalid(error: Exception) -> None:
+    class Broken:
+        def getinfo(self, name: str) -> zipfile.ZipInfo:
+            return zipfile.ZipInfo(name)
+
+        def read(self, info: zipfile.ZipInfo) -> bytes:
+            raise error
+
+    with pytest.raises(BookInvalid):
+        epub_mod._read(Broken(), "chapter.xhtml")  # type: ignore[arg-type]

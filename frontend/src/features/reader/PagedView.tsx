@@ -1,4 +1,4 @@
-import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type PointerEvent, type ReactNode, useEffect, useRef, useState, type WheelEvent } from 'react';
 import type { PageList } from '../../api/types';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
@@ -13,12 +13,15 @@ import {
   turnForDx,
 } from './direction';
 import { PageImage } from './PageImage';
+import type { Spread } from './spreads';
 import { TapZoneHint } from './TapZoneHint';
 
 interface PagedViewProps {
   pages: PageList['pages'];
   /** 0-based; `pages.length` means the end-of-chapter card */
   index: number;
+  /** the two facing pages to show together instead of `index` alone (fit = whole page only) */
+  pairWith?: Spread | null;
   dir: PagedDirection;
   fit: FitMode;
   urlFor: (index: number) => string;
@@ -38,6 +41,8 @@ interface PagedViewProps {
 const DOUBLE_TAP_MS = 300;
 const DOUBLE_TAP_PX = 32;
 const VELOCITY_WINDOW_MS = 100;
+/** a pause this long ends one wheel gesture: a notch or a trackpad flick turns one page, not ten */
+const WHEEL_QUIET_MS = 120;
 
 interface Press {
   id: number;
@@ -49,10 +54,11 @@ interface Press {
   samples: { x: number; t: number }[];
 }
 
-/** One page at a time. Page turns are instant: no slide, no crossfade (DESIGN §6). */
+/** One page at a time, or two facing pages (`pairWith`). Page turns are instant: no slide, no crossfade (DESIGN §6). */
 export function PagedView({
   pages,
   index,
+  pairWith = null,
   dir,
   fit,
   urlFor,
@@ -72,15 +78,18 @@ export function PagedView({
   const swiped = useRef(false);
   const lastMiddle = useRef<{ t: number; x: number; y: number } | null>(null);
   const [zoom, setZoom] = useState<{ fx: number; fy: number } | null>(null);
-  const [naturalAspect, setNaturalAspect] = useState<{ index: number; aspect: number } | null>(null);
+  const [natural, setNatural] = useState<Readonly<Record<number, number>>>({});
+  const lastWheel = useRef(0);
   const atEnd = index >= pages.length;
   const page = pages[index];
+  const aspectOf = (i: number) => natural[i] ?? pages[i]?.aspect ?? fallbackAspect;
+  const shownFirst = pairWith?.[0] ?? index;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new page starts at the top, unzoomed
   useEffect(() => {
     setZoom(null);
     if (stage.current) stage.current.scrollTop = 0;
-  }, [index]);
+  }, [shownFirst]);
 
   useEffect(() => {
     const el = stage.current;
@@ -98,7 +107,7 @@ export function PagedView({
     }, 300);
   };
   // On the end card `next` is let through: PagesReader opens the next chapter in place (DESIGN §11).
-  const canTurnTo = (turn: 'next' | 'prev' | null) => (turn === 'prev' ? index > 0 : true);
+  const canTurnTo = (turn: 'next' | 'prev' | null) => (turn === 'prev' ? shownFirst > 0 : true);
   const stageWidth = () => stage.current?.getBoundingClientRect().width || window.innerWidth;
   const eligible = () => !drawing && !zoom && fit !== 'original' && !pinchZoomed();
   /** `spring`: animate back to rest; otherwise snap (a committed turn shows the new page instantly) */
@@ -233,6 +242,38 @@ export function PagedView({
     onAction('chrome');
   };
 
+  // The wheel turns pages when there is nothing to scroll. It never leaves the chapter: that takes a click or key.
+  const onWheel = (event: WheelEvent<HTMLDivElement>) => {
+    const now = performance.now();
+    const quiet = now - lastWheel.current > WHEEL_QUIET_MS;
+    lastWheel.current = now;
+    if (!quiet || event.ctrlKey || drawing || zoom || fit !== 'height' || pinchZoomed()) return;
+    if (Math.abs(event.deltaY) <= Math.abs(event.deltaX) || event.deltaY === 0) return;
+    const turn = event.deltaY > 0 ? 'next' : 'prev';
+    if ((turn === 'next' && atEnd) || (turn === 'prev' && shownFirst <= 0)) return;
+    onAction(turn);
+  };
+
+  const image = (i: number, options: { fill: boolean; aspect: number | null; className?: string }) => (
+    <PageImage
+      src={urlFor(i)}
+      alt={t('reader.page.alt', { n: formatNumber(i + 1), total: formatNumber(pages.length) })}
+      priority
+      {...options}
+      onSettled={(ok, size) => {
+        if (size && size.height > 0) {
+          const aspect = size.width / size.height;
+          onNatural(i, aspect);
+          setNatural((prev) => (prev[i] === aspect ? prev : { ...prev, [i]: aspect }));
+        }
+        onSettled(i, ok);
+      }}
+      onRetry={() => onRetry(i)}
+    >
+      {renderOverlay?.(i, aspectOf(i))}
+    </PageImage>
+  );
+
   const scrolls = fit !== 'height' || zoom !== null;
   return (
     <div className="relative size-full">
@@ -246,6 +287,7 @@ export function PagedView({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
         onClick={onClick}
+        onWheel={onWheel}
         className={cx(
           'flex size-full flex-col bg-reader-canvas',
           scrolls ? 'overflow-auto' : 'overflow-hidden',
@@ -255,6 +297,23 @@ export function PagedView({
         <div ref={slide} data-testid="paged-slide" className="flex size-full flex-col">
           {atEnd ? (
             endCard
+          ) : pairWith ? (
+            <div
+              dir={dir}
+              data-testid="paged-pair"
+              className={cx('flex justify-center', !zoom && 'size-full')}
+              style={zoom ? { inlineSize: '200%' } : undefined}
+            >
+              {pairWith.map((i) => (
+                <div
+                  key={pages[i]?.index ?? i}
+                  className={zoom ? 'w-1/2' : 'h-full max-w-1/2'}
+                  style={zoom ? undefined : { aspectRatio: String(aspectOf(i)) }}
+                >
+                  {image(i, { fill: !zoom, aspect: zoom ? aspectOf(i) : null })}
+                </div>
+              ))}
+            </div>
           ) : page ? (
             <div
               key={page.index}
@@ -265,27 +324,11 @@ export function PagedView({
               )}
               style={zoom ? { inlineSize: '200%' } : undefined}
             >
-              <PageImage
-                src={urlFor(index)}
-                alt={t('reader.page.alt', { n: formatNumber(index + 1), total: formatNumber(pages.length) })}
-                priority
-                fill={fit === 'height' && !zoom}
-                aspect={fit === 'height' && !zoom ? null : (page.aspect ?? fallbackAspect)}
-                className={fit === 'original' && !zoom ? '[&>img]:size-auto [&>img]:max-w-none' : undefined}
-                onSettled={(ok, natural) => {
-                  if (natural && natural.height > 0) {
-                    onNatural(index, natural.width / natural.height);
-                    setNaturalAspect({ index, aspect: natural.width / natural.height });
-                  }
-                  onSettled(index, ok);
-                }}
-                onRetry={() => onRetry(index)}
-              >
-                {renderOverlay?.(
-                  index,
-                  naturalAspect?.index === index ? naturalAspect.aspect : (page.aspect ?? fallbackAspect),
-                )}
-              </PageImage>
+              {image(index, {
+                fill: fit === 'height' && !zoom,
+                aspect: fit === 'height' && !zoom ? null : (page.aspect ?? fallbackAspect),
+                className: fit === 'original' && !zoom ? '[&>img]:size-auto [&>img]:max-w-none' : undefined,
+              })}
             </div>
           ) : null}
         </div>

@@ -221,7 +221,7 @@ describe('HistoryScreen', () => {
     mockApi(routes());
     const { container } = mount();
     await screen.findAllByRole('heading', { level: 3 });
-    expect((container.firstElementChild as HTMLElement).className).toContain('max-w-300');
+    expect((container.firstElementChild as HTMLElement).className).toContain('max-w-(--page-max)');
   });
 
   it('pause history toggles', async () => {

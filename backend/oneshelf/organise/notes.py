@@ -17,7 +17,7 @@ def _empty(work_id: str) -> schemas.Note:
 
 
 def _note(row: notes_repo.NoteRow | None, work_id: str) -> schemas.Note:
-    if row is None:
+    if row is None or row.body == notes_repo.TOMBSTONE:
         return _empty(work_id)
     return schemas.Note(work_id=work_id, text=row.body, revision=row.revision, updated_at=row.updated_at)
 
@@ -38,17 +38,18 @@ def put(conn: Any, profile_id: str, work_id: str, body: schemas.NoteWrite) -> sc
     base = body.base_revision
     with transaction(conn):
         current = notes_repo.get(conn, profile_id, work_id)
-        if (current.revision if current else 0) != base:
+        deleted = current is not None and current.body == notes_repo.TOMBSTONE
+        if (0 if current is None or deleted else current.revision) != base:
             raise _conflict()
         if blank:
-            if current is not None:
+            if current is not None and not deleted:
                 notes_repo.delete(conn, profile_id, work_id, base)
             return _empty(work_id)
         now = clock.now_iso()
         ok = (
             notes_repo.insert(conn, profile_id, work_id, text, now)
             if current is None
-            else notes_repo.update(conn, profile_id, work_id, text, base, now)
+            else notes_repo.update(conn, profile_id, work_id, text, current.revision, now)
         )
         if not ok:
             raise _conflict()

@@ -201,3 +201,16 @@ describe('EPUB bookmarks', () => {
     expect(await within(dialog).findByText('Section 1 · 50%')).toBeInTheDocument();
   });
 });
+
+describe('EPUB highlight that is too long', () => {
+  it('says so in the bar and sends nothing', async () => {
+    const { server, doc } = await openBook();
+    const p = doc.querySelector('p') as HTMLElement;
+    p.textContent = 'x'.repeat(2001);
+    select(doc, 0, 2001);
+    await userEvent.click(await screen.findByRole('button', { name: 'Highlight' }));
+    const bar = screen.getByRole('toolbar');
+    expect(within(bar.parentElement as HTMLElement).getByText(/Too long to highlight/)).toBeInTheDocument();
+    expect(server.posted).toHaveLength(0);
+  });
+});

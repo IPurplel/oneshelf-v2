@@ -108,7 +108,7 @@ VERIFY_PER_S = 4
 READER_CLIENT_PRELOAD_AHEAD = 3
 READER_CLIENT_PRELOAD_BEHIND = 1
 READER_CLIENT_MAX_INFLIGHT = 3
-SANITIZER_VERSION = 1
+SANITIZER_VERSION = 2  # 2: self-closed XHTML tags no longer blank a chapter
 EPUB_OPEN_HANDLES = 4
 TARGET_FIRST_PAGE_COLD_S = 2.0
 TARGET_CACHED_OPEN_MS = 150
@@ -432,8 +432,14 @@ TARGET_SEARCH_FIRST_ANSWER_ARXIV_S = 4.0
 
 PROFILE_CONTENT_LANGUAGES_BY_UI: dict[str, list[str]] = {"ar": ["ar", "en"], "en": ["en"]}
 PROFILE_SETTINGS_DEFAULTS: dict[str, object] = {
-    "reader_pages": {"mode": "auto", "direction": "auto", "fit": "auto"},
-    "reader_book": {"theme": "light", "font": "serif", "font_scale": 1.0, "line_height": 1.6},
+    "reader_pages": {"mode": "auto", "direction": "auto", "fit": "auto", "spread": "auto"},
+    "reader_book": {
+        "theme": "light",
+        "font": "serif",
+        "font_scale": 1.0,
+        "line_height": 1.6,
+        "measure": "normal",
+    },
     "content_filter": PROFILE_CONTENT_FILTER_DEFAULT,
     "auto_download": {"next_units": 0},  # O-20 / INV-8: off by default
 }

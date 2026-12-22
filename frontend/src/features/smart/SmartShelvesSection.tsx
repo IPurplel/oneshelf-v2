@@ -38,7 +38,7 @@ export function SmartShelvesSection() {
   };
 
   return (
-    <section aria-labelledby="smart-shelves-heading" className="flex max-w-220 flex-col gap-3">
+    <section aria-labelledby="smart-shelves-heading" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="smart-shelves-heading" className="text-title-3 font-semibold">
           {t('smart.title')}
@@ -58,7 +58,7 @@ export function SmartShelvesSection() {
       ) : shelves.length === 0 ? (
         <EmptyState title={t('smart.empty.title')} body={t('smart.empty.body')} />
       ) : (
-        <ul className="m-0 flex list-none flex-col p-0">
+        <ul className="m-0 flex list-none flex-col p-0 xl:grid xl:grid-cols-2 xl:gap-x-8">
           {shelves.map((shelf, index) => {
             const items = counts[index]?.data;
             const count = items

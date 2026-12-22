@@ -159,9 +159,49 @@ def register_local_cover(conn: Any, track_id: str, url: str) -> str | None:
     return catalog_write.register_cover(conn, LOCAL_SOURCE_ID, url)
 
 
+# every table with a reference to works / tracks / units that the import did not write itself; all but the last
+# three of the work list are per profile
+_WORK_REFS = (
+    "shelf_entries",
+    "reading_state",
+    "collection_items",
+    "work_tags",
+    "work_notes",
+    "bookmarks",
+    "highlights",
+    "reading_history",
+    "work_corrections",
+    "follows",
+    "notifications",
+)
+_UNIT_REFS = ("reading_state", "bookmarks", "highlights", "reading_history")
+_TRACK_PROFILE_REFS = ("track_preferences", "follows", "notifications")
+_TRACK_REFS = ("track_watch", "release_batches", "release_units", "catalog_trust")
+
+
+def _referenced(conn: Any, column: str, value: str, tables: tuple[str, ...]) -> bool:
+    """Does ANY profile reference it? (read-only, no profile's data is returned; names are the literals above)"""
+    return any(
+        conn.execute(
+            f"SELECT 1 FROM {t} WHERE profile_id IS NOT NULL AND {column} = ? LIMIT 1",  # noqa: S608
+            (value,),
+        ).fetchone()
+        is not None
+        for t in tables
+    )
+
+
+def _track_referenced(conn: Any, track_id: str) -> bool:
+    return _referenced(conn, "track_id", track_id, _TRACK_PROFILE_REFS) or any(
+        conn.execute(f"SELECT 1 FROM {t} WHERE track_id = ? LIMIT 1", (track_id,)).fetchone()  # noqa: S608
+        is not None
+        for t in _TRACK_REFS
+    )
+
+
 def remove_created(conn: Any, unit_id: str) -> None:
     """Undo ``create_local_unit`` after a failed commit: the unit, and its track, work and cover row when it was the
-    last unit. Never touches a unit that has a ``local_files`` row."""
+    last unit. Never touches a unit that has a ``local_files`` row, nor a row that anything else references."""
     row = conn.execute(
         "SELECT u.track_id, t.work_id, t.cover_url FROM units u JOIN tracks t ON t.id = u.track_id WHERE u.id = ?",
         (unit_id,),
@@ -170,25 +210,29 @@ def remove_created(conn: Any, unit_id: str) -> None:
         return
     if conn.execute("SELECT 1 FROM local_files WHERE unit_id = ?", (unit_id,)).fetchone() is not None:
         return
+    if _referenced(conn, "unit_id", unit_id, _UNIT_REFS):
+        return
     conn.execute("DELETE FROM units WHERE id = ?", (unit_id,))
-    if conn.execute("SELECT 1 FROM units WHERE track_id = ? LIMIT 1", (row["track_id"],)).fetchone() is None:
+    if conn.execute(
+        "SELECT 1 FROM units WHERE track_id = ? LIMIT 1", (row["track_id"],)
+    ).fetchone() is None and not _track_referenced(conn, row["track_id"]):
         conn.execute("DELETE FROM tracks WHERE id = ?", (row["track_id"],))
         if row["cover_url"]:
             conn.execute(
                 "DELETE FROM covers WHERE id = ?",
                 (catalog_read.cover_id_for(LOCAL_SOURCE_ID, row["cover_url"]),),
             )
-        if (
-            conn.execute("SELECT 1 FROM tracks WHERE work_id = ? LIMIT 1", (row["work_id"],)).fetchone()
-            is None
-        ):
+        if conn.execute(
+            "SELECT 1 FROM tracks WHERE work_id = ? LIMIT 1", (row["work_id"],)
+        ).fetchone() is None and not _referenced(conn, "work_id", row["work_id"], _WORK_REFS):
             conn.execute("DELETE FROM works WHERE id = ?", (row["work_id"],))
 
 
 def prune_after_file_delete(conn: Any, unit_id: str) -> str | None:
     """E52/E53 for an imported file: nothing else can open that unit (the ``local`` source has no network), so the
-    catalogue rows made by the import go with it - but only when no profile references them. A unit with progress, or
-    a work on any shelf, stays (INV-10: shelf and progress rows are never touched; it is merely unreadable now).
+    catalogue rows made by the import go with it - but only when no profile references them. A unit with progress or
+    annotations, or a work on a shelf, in a collection, tagged, noted or corrected, stays (INV-10: per-profile rows
+    are never touched; it is merely unreadable now).
     Returns the local track's ``source_key`` (the caller reloads that work in ``LocalTitles``), or None when the
     unit is not a local one."""
     row = conn.execute(
@@ -199,22 +243,10 @@ def prune_after_file_delete(conn: Any, unit_id: str) -> str | None:
     if row is None:
         return None
     key = str(row["source_key"])
-    # the three checks below ask "does ANY profile reference it" (read-only, no profile's data is returned)
     if conn.execute("SELECT 1 FROM local_files WHERE unit_id = ?", (unit_id,)).fetchone() is not None:
         return key  # a newer file of the unit exists
-    if (
-        conn.execute(
-            "SELECT 1 FROM reading_state WHERE profile_id IS NOT NULL AND unit_id = ? LIMIT 1", (unit_id,)
-        ).fetchone()
-        is not None
-    ):
-        return key
-    if (
-        conn.execute(
-            "SELECT 1 FROM shelf_entries WHERE profile_id IS NOT NULL AND work_id = ? LIMIT 1",
-            (row["work_id"],),
-        ).fetchone()
-        is not None
+    if _referenced(conn, "unit_id", unit_id, _UNIT_REFS) or _referenced(
+        conn, "work_id", row["work_id"], _WORK_REFS
     ):
         return key
     with transaction(conn):

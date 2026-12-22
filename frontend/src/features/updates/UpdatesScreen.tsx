@@ -85,7 +85,7 @@ export default function UpdatesScreen() {
   const groups = groupByDay(items);
 
   return (
-    <div className="mx-auto flex w-full max-w-220 flex-col gap-5 px-4 py-6 md:px-5 lg:px-6 lg:py-7">
+    <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-title-2 font-semibold">{t('updates.title')}</h1>
         <Link to="/following" className="inline-flex min-h-11 items-center text-body">
@@ -129,7 +129,7 @@ export default function UpdatesScreen() {
               <h2 id={`day-${group.key}`} className="pb-2 text-title-3 font-semibold">
                 <DayLabel iso={group.iso} />
               </h2>
-              <ul className="os-stagger m-0 flex list-none flex-col p-0">
+              <ul className="os-stagger m-0 flex list-none flex-col p-0 xl:grid xl:grid-cols-2 xl:gap-x-8">
                 {group.items.map((n) => (
                   <UpdateRow key={n.id} item={n} index={stagger.get(n.id) ?? 0} />
                 ))}

@@ -69,6 +69,8 @@ export function DialogShell({
   initialFocusRef.current = initialFocus;
 
   const drag = useRef<Drag | null>(null);
+  // a press that starts inside and ends on the backdrop (selecting text) must not discard the input
+  const pressedBackdrop = useRef(false);
   const moveTo = (value: string, transition: string) => {
     const dialog = ref.current;
     if (!dialog) return;
@@ -157,8 +159,12 @@ export function DialogShell({
           onCloseRef.current();
         }
       }}
+      onPointerDown={(event) => {
+        pressedBackdrop.current = event.target === event.currentTarget;
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onCloseRef.current();
+        if (event.target === event.currentTarget && pressedBackdrop.current) onCloseRef.current();
+        pressedBackdrop.current = false;
       }}
     >
       {open ? (

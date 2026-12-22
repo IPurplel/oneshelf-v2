@@ -4,7 +4,9 @@ import UpdatesScreen from '../features/updates/UpdatesScreen';
 import { renderWithProviders } from '../test';
 import { routes } from './routes';
 
-const shellChildren = () => routes.find((r) => r.children?.some((c) => c.path === 'shelf'))?.children ?? [];
+const screens = () => routes.flatMap((r) => r.children ?? []);
+const shellChildren = () =>
+  screens().find((r) => r.children?.some((c) => c.path === 'shelf'))?.children ?? [];
 
 describe('phase-4 routes (P4-0)', () => {
   it('serves /updates and /following inside the shell', () => {

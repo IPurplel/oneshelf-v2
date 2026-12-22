@@ -124,12 +124,15 @@ def _like(q: str) -> str:
     return "%" + key.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" if key else ""
 
 
-_LAST_READ = "(SELECT MAX(rs.updated_at) FROM reading_state rs WHERE rs.profile_id = e.profile_id AND rs.work_id = w.id)"
+_LAST_READ = (  # here and below: a unit marked unread is not reading activity
+    "(SELECT MAX(rs.updated_at) FROM reading_state rs WHERE rs.profile_id = e.profile_id AND rs.work_id = w.id"
+    " AND rs.state <> 'unread')"
+)
 _VIEW_SQL: dict[str, str] = {
     "all": "1=1",
     "reading": (
         "(e.completed_at IS NULL AND EXISTS (SELECT 1 FROM reading_state rs"
-        " WHERE rs.profile_id = e.profile_id AND rs.work_id = w.id))"
+        " WHERE rs.profile_id = e.profile_id AND rs.work_id = w.id AND rs.state <> 'unread'))"
     ),
     "completed": "e.completed_at IS NOT NULL",
     "favorites": "e.is_favorite = 1",
@@ -164,7 +167,7 @@ def list_shelf(
         " COALESCE(c.title, w.title) AS title, COALESCE(c.content_type, w.content_type) AS content_type, w.creator,"
         f" {_LAST_READ} AS last_read_at,"
         " (SELECT rs.unit_id FROM reading_state rs WHERE rs.profile_id = e.profile_id AND rs.work_id = w.id"
-        "  ORDER BY rs.updated_at DESC, rs.unit_id LIMIT 1) AS last_unit_id,"
+        "  AND rs.state <> 'unread' ORDER BY rs.updated_at DESC, rs.unit_id LIMIT 1) AS last_unit_id,"
         " (SELECT count(*) FROM reading_state rs WHERE rs.profile_id = e.profile_id AND rs.work_id = w.id"
         "  AND rs.state = 'read') AS read_units,"
         " (SELECT count(*) FROM units u JOIN tracks t ON t.id = u.track_id WHERE t.work_id = w.id"

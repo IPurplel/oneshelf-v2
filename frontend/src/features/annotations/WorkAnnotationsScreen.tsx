@@ -22,7 +22,7 @@ export default function WorkAnnotationsScreen() {
   const mutations = useAnnotationMutations();
 
   return (
-    <div className="mx-auto flex w-full max-w-180 flex-col gap-5 px-4 py-6 md:px-5 lg:px-6 lg:py-7">
+    <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
       <div className="flex flex-col gap-1">
         <Link
           to={`/works/${workId}`}

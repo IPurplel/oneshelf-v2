@@ -4,9 +4,11 @@ import { Link } from 'react-router';
 import { keys } from '../../api/keys';
 import { fetchLatest } from '../../api/multiSource';
 import type { Listing, ResolveRequest, SourceInfo } from '../../api/types';
+import { COVER_COLUMN } from '../../components/coverGrid';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
+import { DESKTOP, WIDE } from '../../lib/useMediaQuery';
 import { useResolve } from '../search/hooks';
 import { Pending } from '../shelf/Pending';
 import { HomeTile } from './HomeTile';
@@ -26,11 +28,7 @@ export const toResolveRequest = (listing: Listing): ResolveRequest => ({
   ...(listing.languages[0] ? { language: listing.languages[0] } : {}),
 });
 
-const SHELF_MIN = 152; // px: `minmax(152px, 1fr)` of the Home and shelf grids at lg (HomeScreen.tsx, ShelfScreen.tsx)
-const SHELF_GAP = 16; // px: `lg:gap-4`
-const LG = '(min-width: 1024px)';
-
-/** The width of one column of the Home grids at lg, for a container of the same width: the grid fits as many 152 px
+/** The width of one column of the Home grids at lg, for a container of the same width: the grid fits as many minimum-width
  * columns as it can and stretches them to fill, so a fixed tile width could never match. null below lg (the row keeps
  * the Continue row's `w-30`, which is already the same there). */
 function useShelfTileWidth(row: React.RefObject<HTMLElement | null>, active: boolean): number | null {
@@ -39,11 +37,12 @@ function useShelfTileWidth(row: React.RefObject<HTMLElement | null>, active: boo
     const el = row.current;
     if (!active || !el) return;
     const measure = () => {
-      if (!window.matchMedia(LG).matches) return setWidth(null);
+      if (!window.matchMedia(DESKTOP).matches) return setWidth(null);
+      const min = window.matchMedia(WIDE).matches ? COVER_COLUMN.xl : COVER_COLUMN.lg;
       const total = el.clientWidth;
       if (!total) return setWidth(null);
-      const columns = Math.max(1, Math.floor((total + SHELF_GAP) / (SHELF_MIN + SHELF_GAP)));
-      setWidth((total - (columns - 1) * SHELF_GAP) / columns);
+      const columns = Math.max(1, Math.floor((total + COVER_COLUMN.gap) / (min + COVER_COLUMN.gap)));
+      setWidth((total - (columns - 1) * COVER_COLUMN.gap) / columns);
     };
     measure();
     const observer = new ResizeObserver(measure);

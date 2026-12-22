@@ -4,7 +4,7 @@ import { Field } from '../../components/Field';
 import { Sheet } from '../../components/Sheet';
 import { useT } from '../../i18n';
 import { ChromeButton } from '../reader/ChromeControls';
-import { HIGHLIGHT_NOTE_MAX_CHARS } from './constants';
+import { HIGHLIGHT_NOTE_MAX_CHARS, HIGHLIGHT_QUOTE_MAX_CHARS } from './constants';
 
 /**
  * The small action bar above an EPUB text selection, in the chrome colours (DESIGN §7). Positioned in the
@@ -12,18 +12,21 @@ import { HIGHLIGHT_NOTE_MAX_CHARS } from './constants';
  */
 export function SelectionBar({
   top,
+  tooLong = false,
   onHighlight,
   onHighlightWithNote,
 }: {
   top: number;
+  /** the passage is over the server's limit: said here, where the reader pressed */
+  tooLong?: boolean;
   onHighlight: () => void;
   onHighlightWithNote: () => void;
 }) {
-  const { t } = useT();
+  const { t, formatNumber } = useT();
   return (
     <div
       style={{ top }}
-      className="pointer-events-none fixed inset-x-0 z-(--layer-reader-chrome) flex justify-center"
+      className="pointer-events-none fixed inset-x-0 z-(--layer-reader-chrome) flex flex-col items-center gap-1 px-4"
     >
       <div
         role="toolbar"
@@ -35,6 +38,18 @@ export function SelectionBar({
         <ChromeButton onClick={onHighlight}>{t('annotations.highlight.action')}</ChromeButton>
         <ChromeButton onClick={onHighlightWithNote}>{t('annotations.highlight.withNote')}</ChromeButton>
       </div>
+      <p
+        role="status"
+        className={
+          tooLong
+            ? 'rounded-control bg-reader-chrome-bg/94 px-3 py-2 text-small text-reader-chrome-text shadow-overlay'
+            : 'sr-only'
+        }
+      >
+        {tooLong
+          ? t('annotations.highlight.tooLong', { max: formatNumber(HIGHLIGHT_QUOTE_MAX_CHARS) })
+          : null}
+      </p>
     </div>
   );
 }
@@ -51,8 +66,13 @@ export function NoteSheet({
 }) {
   const { t } = useT();
   const [text, setText] = useState('');
+  // a cancelled note must not turn up on the next highlight
+  const close = () => {
+    setText('');
+    onClose();
+  };
   return (
-    <Sheet open={open} onClose={onClose} title={t('annotations.note.title')}>
+    <Sheet open={open} onClose={close} title={t('annotations.note.title')}>
       <form
         className="flex flex-col gap-3"
         onSubmit={(event) => {
@@ -74,7 +94,7 @@ export function NoteSheet({
           <Button type="submit" variant="secondary">
             {t('annotations.save')}
           </Button>
-          <Button variant="quiet" onClick={onClose}>
+          <Button variant="quiet" onClick={close}>
             {t('annotations.cancel')}
           </Button>
         </div>

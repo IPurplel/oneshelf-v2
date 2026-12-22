@@ -3,6 +3,7 @@ import { useParams } from 'react-router';
 import { keys } from '../../api/keys';
 import type { CollectionItem } from '../../api/types';
 import { useToast } from '../../app/toast';
+import { COVER_GRID } from '../../components/coverGrid';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
@@ -33,7 +34,7 @@ export default function CollectionScreen() {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-300 flex-col gap-5 px-4 py-6 md:px-5 lg:px-6 lg:py-7">
+    <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
       <h1 className="text-title-2 font-semibold">
         <bdi>{data?.name ?? t('collections.title')}</bdi>
       </h1>
@@ -49,10 +50,7 @@ export default function CollectionScreen() {
 
       {query.isPending ? (
         <Pending>
-          <div
-            aria-hidden="true"
-            className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-4 lg:grid-cols-[repeat(auto-fill,minmax(152px,1fr))]"
-          >
+          <div aria-hidden="true" className={COVER_GRID}>
             {Array.from({ length: 6 }, (_, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
               <Skeleton key={i} className="aspect-[2/3]" />
@@ -65,7 +63,7 @@ export default function CollectionScreen() {
         <>
           {data && data.items.length === 0 ? <EmptyState title={t('collections.detail.empty')} /> : null}
           {data && data.items.length > 0 ? (
-            <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-x-3 gap-y-5 p-0 lg:grid-cols-[repeat(auto-fill,minmax(152px,1fr))] lg:gap-x-4">
+            <ul className={COVER_GRID}>
               {data.items.map((item, index) => (
                 <MemberCell
                   key={item.work.id}

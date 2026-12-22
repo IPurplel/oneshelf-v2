@@ -239,3 +239,122 @@ describe('sameLocator', () => {
     expect(sameLocator(null, loc(1))).toBe(false);
   });
 });
+
+const conflictError = (current: Progress) =>
+  new ApiError(409, 'PROGRESS_CONFLICT', '', {
+    type: '',
+    title: '',
+    status: 409,
+    code: 'PROGRESS_CONFLICT',
+    detail: '',
+    current,
+  });
+/** a put that stays in flight until the test settles it */
+function deferred() {
+  const calls: { body: ProgressWrite; ok: (p: Progress) => void; fail: (e: unknown) => void }[] = [];
+  const put = (body: ProgressWrite) =>
+    new Promise<Progress>((ok, fail) => {
+      calls.push({ body, ok, fail });
+    });
+  return { calls, put };
+}
+
+describe('ProgressSyncCore: own writes and failures', () => {
+  it('adopt takes over the revision of an own mark-read, so the next save is not stale', async () => {
+    const { core, writes, conflicts } = setup(progress(2, 6));
+    await core.load();
+    core.adopt(progress(3, 6, { state: 'read', fraction: 1, client_id: null }));
+    core.save(loc(7), 0.4);
+    await core.flush();
+    expect(writes[0]?.base_revision).toBe(3);
+    expect(conflicts).toEqual([]);
+  });
+
+  it('a save in flight during a mark-read is resent, not shown as a conflict', async () => {
+    const { core, conflicts, setPut } = setup(progress(2, 6));
+    const d = deferred();
+    setPut(d.put);
+    await core.load();
+    core.save(loc(7), 0.4);
+    await vi.advanceTimersByTimeAsync(1500);
+    const marked = progress(3, 6, { state: 'read', client_id: null });
+    core.adopt(marked);
+    d.calls[0]?.fail(conflictError(marked));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(d.calls[1]?.body).toMatchObject({ base_revision: 3, locator: loc(7) });
+    expect(conflicts.filter(Boolean)).toEqual([]);
+  });
+
+  it('keeps one PUT in flight, then sends only the latest position', async () => {
+    const { core, setPut } = setup();
+    const d = deferred();
+    setPut(d.put);
+    await core.load();
+    core.save(loc(1), 0.1);
+    await vi.advanceTimersByTimeAsync(1500);
+    core.save(loc(2), 0.2);
+    await vi.advanceTimersByTimeAsync(1500);
+    core.save(loc(3), 0.3);
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(d.calls).toHaveLength(1);
+    d.calls[0]?.ok(progress(1, 1, { client_id: 'me' }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(d.calls).toHaveLength(2);
+    expect(d.calls[1]?.body).toMatchObject({ base_revision: 1, locator: loc(3) });
+  });
+
+  it('a beacon while a PUT is in flight builds on the revision that PUT will produce', async () => {
+    const { core, beacons, setPut } = setup(progress(2, 6));
+    setPut(deferred().put);
+    await core.load();
+    core.save(loc(7), 0.4);
+    await vi.advanceTimersByTimeAsync(1500);
+    core.save(loc(8), 0.5);
+    core.flushBeacon();
+    expect(beacons[0]).toMatchObject({ base_revision: 3, locator: loc(8) });
+  });
+
+  it('a failed write is kept and retried on the next flush, without looping', async () => {
+    const { core, writes, setPut } = setup();
+    setPut(async () => {
+      throw new TypeError('offline');
+    });
+    await core.load();
+    core.save(loc(5), 0.5);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(writes).toHaveLength(1);
+    await core.flush();
+    expect(writes).toHaveLength(2);
+    expect(writes[1]?.locator).toEqual(loc(5));
+  });
+
+  it('a failed write does not replace a newer one', async () => {
+    const { core, setPut } = setup();
+    const d = deferred();
+    setPut(d.put);
+    await core.load();
+    core.save(loc(1), 0.1);
+    await vi.advanceTimersByTimeAsync(1500);
+    core.save(loc(2), 0.2);
+    d.calls[0]?.fail(new TypeError('offline'));
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(d.calls[1]?.body.locator).toEqual(loc(2));
+  });
+
+  it('a conflict with our own earlier write (lost response or beacon) is resent silently', async () => {
+    const { core, writes, conflicts, setPut } = setup(progress(2, 6));
+    let first = true;
+    setPut(async (body) => {
+      if (first) {
+        first = false;
+        throw conflictError(progress(3, 6, { client_id: 'me' }));
+      }
+      return progress(body.base_revision + 1, 7, { client_id: 'me' });
+    });
+    await core.load();
+    core.save(loc(7), 0.4);
+    await core.flush();
+    expect(writes[1]?.base_revision).toBe(3);
+    expect(conflicts).toEqual([]);
+  });
+});

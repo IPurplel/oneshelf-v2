@@ -423,3 +423,27 @@ def test_items_of_a_large_library_are_fast(
     elapsed = time.perf_counter() - start
     assert r.status_code == 200 and r.json()["truncated"] is True
     assert elapsed < 1.0, elapsed
+
+
+def test_unread_rows_are_not_reading_activity(library: Library, as_alice: Callable[[], TestClient]) -> None:
+    c = as_alice()
+    unit = library.units[0].id
+    collection = c.post("/api/collections", json={"op_id": op(90), "name": "c"}).json()["id"]
+    c.put(f"/api/collections/{collection}/items/{library.work.id}")
+    c.post(f"/api/progress/units/{unit}/read", json={"read": True})
+    c.post(f"/api/progress/units/{unit}/read", json={"read": False})
+    item = c.get(f"/api/collections/{collection}").json()["items"][0]
+    assert item["progress"]["last_unit_id"] is None and item["progress"]["last_read_at"] is None
+
+    def matches(n: int, states: list[str]) -> list[dict]:  # type: ignore[type-arg]
+        made = c.post(
+            "/api/smart-shelves", json={"op_id": op(n), "name": f"s{n}", "query": {"states": states}}
+        )
+        assert made.status_code == 201, made.text
+        return c.get(f"/api/smart-shelves/{made.json()['id']}/items").json()["items"]  # type: ignore[no-any-return]
+
+    assert matches(91, ["reading"]) == []
+    [row] = matches(92, ["unread"])
+    assert row["progress"]["last_unit_id"] is None and row["progress"]["last_read_at"] is None
+    c.delete(f"/api/collections/{collection}")
+    assert matches(93, ["unread"]) == []  # an unread row alone does not put a work in the library

@@ -88,10 +88,11 @@ export function useResolve() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: ResolveRequest) => api.post<ResolveResponse>('/api/works/resolve', body),
-    onSuccess: (result) => {
+    mutationFn: ({ replace: _replace, ...body }: ResolveRequest & { replace?: boolean }) =>
+      api.post<ResolveResponse>('/api/works/resolve', body),
+    onSuccess: (result, { replace = false }) => {
       void queryClient.invalidateQueries({ queryKey: keys.work(result.work_id) });
-      navigate(`/works/${result.work_id}`);
+      navigate(`/works/${result.work_id}`, { replace });
     },
   });
 }

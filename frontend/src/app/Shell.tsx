@@ -41,9 +41,32 @@ function pageKey(pathname: string): string {
   return pathname.split('/').slice(0, 2).join('/');
 }
 
+/** «/» goes to the search field from any screen, on a Latin or an Arabic keyboard layout. */
+function useSearchShortcut() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (event.key !== '/' && event.code !== 'Slash') return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target?.isContentEditable || target?.closest('input, select, textarea')) return;
+      if (document.querySelector('dialog[open]')) return;
+      event.preventDefault();
+      const field = document.querySelector<HTMLInputElement>('[data-search-field]');
+      if (field) {
+        field.focus();
+        field.select();
+      } else navigate('/search');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [navigate]);
+}
+
 /** DESIGN §7, §7.1: bottom bar below 640 px, an 80 px rail from 640, a 232 px sidebar from 1024 px. Six destinations, always labelled; Updates carries the unread count. */
 export default function Shell() {
   const { t, tn, dir } = useT();
+  useSearchShortcut();
   const { pathname } = useLocation();
   const active = activeIndex(pathname);
   const sign = dir === 'rtl' ? '-' : '';

@@ -197,6 +197,8 @@ class ReaderPagesSettings(_Strict):
     mode: Literal["auto", "vertical", "paged"]
     direction: Literal["auto", "ltr", "rtl"]
     fit: Literal["auto", "width", "height", "original"]
+    # two facing pages on a wide landscape screen; auto = on there, off elsewhere (DESIGN 11)
+    spread: Literal["auto", "single", "double"]
 
 
 class ReaderBookSettings(_Strict):
@@ -204,6 +206,7 @@ class ReaderBookSettings(_Strict):
     font: Literal["serif", "sans"]
     font_scale: float = Field(ge=0.8, le=2.0)
     line_height: float = Field(ge=1.2, le=2.2)
+    measure: Literal["normal", "wide"]  # the text column on a desktop
 
 
 class AutoDownloadSettings(_Strict):
@@ -526,6 +529,7 @@ class ContinueItem(_Model):
     fraction: float | None = None
     updated_at: Iso
     next_unit_id: Id | None = None
+    next_unit: ContinueUnit | None = None  # the same unit, with its number and title for the label
 
 
 class ContinueList(_Model):
@@ -956,6 +960,14 @@ def _clean_text(v: str, *, max_chars: int, what: str) -> str:
     return out
 
 
+def _clean_name(v: str, *, max_chars: int, what: str) -> str:
+    """``_clean_text`` for a name that is looked up by its key: it must not fold away to nothing (only tatweel)."""
+    out = _clean_text(v, max_chars=max_chars, what=what)
+    if not normalize_key(out):
+        raise ValueError(f"{what} must not be empty")
+    return out
+
+
 def _optional_text(v: str | None, *, max_chars: int, what: str) -> str | None:
     """None or blank -> None; otherwise as ``_clean_text``."""
     if v is None or not v.strip():
@@ -980,7 +992,7 @@ class CollectionCreate(_Strict):
     @field_validator("name")
     @classmethod
     def _name(cls, v: str) -> str:
-        return _clean_text(v, max_chars=defaults.COLLECTION_NAME_MAX_CHARS, what="name")
+        return _clean_name(v, max_chars=defaults.COLLECTION_NAME_MAX_CHARS, what="name")
 
     @field_validator("description")
     @classmethod
@@ -998,7 +1010,7 @@ class CollectionPatch(_Strict):
     @classmethod
     def _name(cls, v: str | None) -> str | None:
         return (
-            None if v is None else _clean_text(v, max_chars=defaults.COLLECTION_NAME_MAX_CHARS, what="name")
+            None if v is None else _clean_name(v, max_chars=defaults.COLLECTION_NAME_MAX_CHARS, what="name")
         )
 
     @field_validator("description")
@@ -1072,7 +1084,7 @@ class TagCreate(_Strict):
     @field_validator("name")
     @classmethod
     def _name(cls, v: str) -> str:
-        return _clean_text(v, max_chars=defaults.TAG_NAME_MAX_CHARS, what="tag")
+        return _clean_name(v, max_chars=defaults.TAG_NAME_MAX_CHARS, what="tag")
 
 
 class TagPatch(_Strict):
@@ -1081,7 +1093,7 @@ class TagPatch(_Strict):
     @field_validator("name")
     @classmethod
     def _name(cls, v: str) -> str:
-        return _clean_text(v, max_chars=defaults.TAG_NAME_MAX_CHARS, what="tag")
+        return _clean_name(v, max_chars=defaults.TAG_NAME_MAX_CHARS, what="tag")
 
 
 class WorkTags(_Model):
@@ -1100,7 +1112,7 @@ class WorkTagsWrite(_Strict):
         out: list[str] = []
         seen: set[str] = set()
         for raw in v:
-            name = _clean_text(raw, max_chars=defaults.TAG_NAME_MAX_CHARS, what="tag")
+            name = _clean_name(raw, max_chars=defaults.TAG_NAME_MAX_CHARS, what="tag")
             key = normalize_key(name)
             if key not in seen:
                 seen.add(key)
@@ -1374,7 +1386,7 @@ class SmartShelfCreate(_Strict):
     @field_validator("name")
     @classmethod
     def _name(cls, v: str) -> str:
-        return _clean_text(v, max_chars=defaults.SMART_SHELF_NAME_MAX_CHARS, what="name")
+        return _clean_name(v, max_chars=defaults.SMART_SHELF_NAME_MAX_CHARS, what="name")
 
 
 class SmartShelfPatch(_Strict):
@@ -1385,7 +1397,7 @@ class SmartShelfPatch(_Strict):
     @classmethod
     def _name(cls, v: str | None) -> str | None:
         return (
-            None if v is None else _clean_text(v, max_chars=defaults.SMART_SHELF_NAME_MAX_CHARS, what="name")
+            None if v is None else _clean_name(v, max_chars=defaults.SMART_SHELF_NAME_MAX_CHARS, what="name")
         )
 
 

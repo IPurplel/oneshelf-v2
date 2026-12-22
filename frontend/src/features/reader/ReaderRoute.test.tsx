@@ -262,7 +262,9 @@ describe('PagesReader', () => {
       readerRoutes({
         ctx: context({ reading_direction: 'vertical' }),
         pages: pageList(60),
-        settings: settings({ reader_pages: { mode: 'vertical', direction: 'auto', fit: 'width' } }),
+        settings: settings({
+          reader_pages: { mode: 'vertical', direction: 'auto', fit: 'width', spread: 'auto' },
+        }),
       }),
     );
     const { container } = open('en');
@@ -318,7 +320,9 @@ describe('PagesReader', () => {
     const api = mockApi([
       ...readerRoutes({
         pages: pageList(18),
-        settings: settings({ reader_pages: { mode: 'vertical', direction: 'auto', fit: 'width' } }),
+        settings: settings({
+          reader_pages: { mode: 'vertical', direction: 'auto', fit: 'width', spread: 'auto' },
+        }),
       }),
       { method: 'PATCH', path: '/api/me/settings', body: settings() },
     ]);
@@ -345,7 +349,9 @@ describe('PagesReader', () => {
     mockApi(
       readerRoutes({
         pages: pageList(18),
-        settings: settings({ reader_pages: { mode: 'paged', direction: 'auto', fit: 'width' } }),
+        settings: settings({
+          reader_pages: { mode: 'paged', direction: 'auto', fit: 'width', spread: 'auto' },
+        }),
       }),
     );
     open('en');
@@ -359,7 +365,9 @@ describe('PagesReader', () => {
     mockApi(
       readerRoutes({
         pages: pageList(18),
-        settings: settings({ reader_pages: { mode: 'auto', direction: 'auto', fit: 'auto' } }),
+        settings: settings({
+          reader_pages: { mode: 'auto', direction: 'auto', fit: 'auto', spread: 'auto' },
+        }),
       }),
     );
     open('en');
@@ -539,7 +547,9 @@ describe('PDF', () => {
       readerRoutes({
         ctx: pdfCtx(),
         pages: pageList(12, 0.75),
-        settings: settings({ reader_pages: { mode: 'paged', direction: 'auto', fit: 'original' } }),
+        settings: settings({
+          reader_pages: { mode: 'paged', direction: 'auto', fit: 'original', spread: 'auto' },
+        }),
       }),
     );
     open('en');
@@ -578,4 +588,111 @@ describe('accessibility', () => {
     const live = document.querySelector('[aria-live="polite"]') as HTMLElement;
     await waitFor(() => expect(live).toHaveTextContent('Page 1 of 18'));
   });
+});
+
+describe('two pages side by side', () => {
+  const auto = settings({
+    reader_pages: { mode: 'paged', direction: 'auto', fit: 'height', spread: 'auto' },
+  });
+  const alts = async () => {
+    await screen.findAllByRole('img');
+    return screen.getAllByRole('img').map((x) => x.getAttribute('alt'));
+  };
+
+  it('auto on a wide screen: the cover alone, then pairs, turned together and back', async () => {
+    mockApi(readerRoutes({ pages: pageList(18), settings: auto }));
+    open();
+    expect(await alts()).toEqual(['Page 1 of 18']);
+    press(' ');
+    expect(await alts()).toEqual(['Page 2 of 18', 'Page 3 of 18']);
+    press(' ');
+    expect(await alts()).toEqual(['Page 4 of 18', 'Page 5 of 18']);
+    expect(screen.getByText('4–5 / 18')).toBeInTheDocument();
+    press('PageUp');
+    expect(await alts()).toEqual(['Page 2 of 18', 'Page 3 of 18']);
+  });
+
+  it('a page drawn across both sides is shown alone once its size is known', async () => {
+    mockApi(readerRoutes({ pages: pageList(18), settings: auto }));
+    open();
+    await alts();
+    press(' ');
+    await alts();
+    const second = screen.getAllByRole('img')[1] as HTMLImageElement;
+    Object.defineProperty(second, 'naturalWidth', { value: 1600 });
+    Object.defineProperty(second, 'naturalHeight', { value: 1100 });
+    fireEvent.load(second);
+    expect(await alts()).toEqual(['Page 2 of 18']);
+    press(' ');
+    expect(await alts()).toEqual(['Page 3 of 18']);
+    press(' ');
+    expect(await alts()).toEqual(['Page 4 of 18', 'Page 5 of 18']);
+  });
+
+  it('restores inside a pair, and saves the first page with the share read of both', async () => {
+    const api = mockApi(
+      readerRoutes({
+        pages: pageList(18),
+        settings: auto,
+        progress: progress({
+          state: 'partial',
+          revision: 3,
+          locator: { type: 'pages', page_index: 6, page_count: 18 },
+        }),
+      }),
+    );
+    open();
+    expect(await alts()).toEqual(['Page 6 of 18', 'Page 7 of 18']);
+    press(' ');
+    await waitFor(
+      () => {
+        const put = api.calls.find((c) => c.method === 'PUT' && c.path.startsWith('/api/progress/units/'));
+        expect(put?.body).toMatchObject({ locator: { page_index: 7, page_count: 18 }, fraction: 9 / 18 });
+      },
+      { timeout: 3000 },
+    );
+  });
+});
+
+describe('reading a finished chapter again', () => {
+  const again = (fraction: number) =>
+    readerRoutes({
+      pages: pageList(18),
+      progress: progress({
+        state: 'read',
+        fraction,
+        revision: 3,
+        locator: { type: 'pages', page_index: 9, page_count: 18 },
+      }),
+    });
+
+  it('goes on from where the second reading is', async () => {
+    mockApi(again(10 / 18));
+    open();
+    await waitFor(async () => expect(await alt()).toBe('Page 10 of 18'));
+  });
+
+  it('starts at the first page when the last reading reached the end', async () => {
+    mockApi(again(1));
+    open();
+    await pageImg();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(await alt()).toBe('Page 1 of 18');
+  });
+});
+
+it('switching to the strip opens it at the page on screen', async () => {
+  Element.prototype.scrollIntoView ??= () => {};
+  mockApi([
+    ...readerRoutes({ pages: pageList(18) }),
+    { method: 'PATCH', path: '/api/me/settings', body: settings() },
+  ]);
+  open();
+  await pageImg();
+  for (let i = 0; i < 6; i++) press(' ');
+  expect(await alt()).toBe('Page 7 of 18');
+  await userEvent.click(screen.getByRole('button', { name: 'Reading settings', hidden: true }));
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('radio', { name: 'Long strip' }));
+  await waitFor(() => expect(document.querySelector('[data-strip-index="6"] img')).not.toBeNull());
+  expect(document.querySelector('[data-strip-index="0"]')).toBeNull();
 });

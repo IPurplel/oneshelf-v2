@@ -130,3 +130,24 @@ def test_a_work_outside_the_filter_cannot_be_added(
     as_profile(client, member)
     assert client.put(f"/api/shelf/{w.id}", json={}).status_code == 404
     assert conn.execute("SELECT count(*) FROM shelf_entries").fetchone()[0] == 0
+
+
+def test_a_new_filter_applies_to_pages_already_being_read(
+    client: TestClient,
+    conn: Any,
+    owner: ProfileRow,
+    member: ProfileRow,
+    as_owner: Callable[[TestClient], str],
+    as_profile: Callable[..., str],
+) -> None:
+    """The reader memoises its per-unit verdict; the owner's change must drop it."""
+    work, _, units = factories.seed_fake(conn)
+    conn.execute("UPDATE works SET content_rating = 'suggestive' WHERE id = ?", (work.id,))
+    page = f"/api/reader/units/{units[0].id}/pages/0"
+    as_profile(client, member)
+    assert client.get(page).status_code == 200
+    as_owner(client)
+    r = client.put(f"/api/profiles/{member.id}/content-filter", json={"mangadex": ["safe"]})
+    assert r.status_code == 200
+    as_profile(client, member)
+    assert client.get(page).status_code == 404

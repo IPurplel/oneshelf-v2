@@ -211,8 +211,14 @@ sheets, menus and the toast — things that truly float.
 ### 5.6 Breakpoints [DS-PATTERN-010, DS-PATTERN-017]
 
 Tailwind 4 defaults, read from the same tokens [DS-TOKEN-013]: phone < 640 · tablet 640–1023 · desktop ≥ 1024
-(sidebar appears) · wide ≥ 1280 (content stays capped: lists 880 px, shelf grid 1200 px). Components prefer
+(sidebar appears) · wide ≥ 1280. Components prefer
 container queries for their own layout.
+
+**A desktop is not a wide phone** (owner request 2026-12-22: «كل شيء ضيق»). Every screen shares one page width,
+`--page-max` (1760 px), with 32 px side padding; only running text keeps a reading measure (`max-w-prose`), and only
+the setup steps and the note editor stay narrow. Width is spent on content, not on stretched rows: covers use the
+shared grid in `components/coverGrid.ts` (152 px minimum, 176 px at wide), plain lists go to two columns at wide, and a
+screen with a summary or an index puts it in a sticky side column.
 
 ---
 
@@ -330,7 +336,10 @@ inside `<bdi dir="ltr">`; the 3×4 keypad (1–9, then empty · 0 · backspace) 
   Arabic profile; MangaDex, Gutenberg, 3asq, Noor Book for English — the profile's first content language
   first), each with its own header row (source name + result count or status) and its own loading/error state
   [UX-ERROR-005]. Results are a **list**, not a card grid: 56 × 80 px cover, title (reading face), creator,
-  language chips; rows separated by hairlines. Desktop: the same list, max 880 px, start-aligned.
+  language chips; rows separated by hairlines. Sources that did not answer sink below the ones that did, their
+  message and "try again" on one line. Desktop: a sticky 14rem index of the sources (count, or "لم يُجب" / "No answer")
+  beside the results, which take as many 22rem columns as fit. A failed "More" keeps the rows already shown.
+- `/` moves to the search field from any screen, on Latin and Arabic keyboard layouts.
 - "المزيد من {source}" / "More from {source}" loads the next page inside that section [UX-SEARCH-010].
 
 **Work page**
@@ -339,8 +348,9 @@ inside `<bdi dir="ltr">`; the 3×4 keypad (1–9, then empty · 0 · backspace) 
   button "ابدأ القراءة" / "Start" or "تابع: الفصل 12" / "Continue: Ch. 12"; then a row of secondary text
   buttons (إلى الرف / Add to shelf, مفضّل / Favourite, أُكمل / Completed); language chips per source; the
   description collapsed to 4 lines with "المزيد" / "More".
-- Desktop: two columns — a 300 px sticky inline-start column (large cover, actions, metadata) and the chapter
-  list in the main column.
+- Desktop: a 280 px sticky inline-start column (cover, attribution, organise) and a main column that leads with the
+  title, the description, the primary action, then tracks and follow, then the chapters, in two columns at wide when
+  no chapter has several uploads.
 - Chapter list = a printed table of contents: each row is number (tabular, muted, fixed width) · title · groups
   (caption, muted) · date at inline-end; read rows show a check icon + "مقروء" in the accessible name, partial
   rows a 2 px progress line under the row; external rows show an "external link" icon and the label "عند الناشر" /
@@ -353,12 +363,13 @@ inside `<bdi dir="ltr">`; the 3×4 keypad (1–9, then empty · 0 · backspace) 
   sort as a compact select at inline-end; a local filter field.
 - Grid of covers, `minmax(104px, 1fr)` on phones (3 columns at 390 px), `minmax(152px, 1fr)` on desktop; cover
   2 px radius + hairline, no shadow; title below in the reading face (2 lines); a 2 px progress line under the
-  cover; the bookmark ribbon when in progress. Long-press / right-click / a "⋯" icon button opens the row menu
+  cover; the bookmark ribbon when in progress. The "⋯" sits on its own small surface in the cover's end corner (always
+  on touch; on hover or focus with a mouse), and the ribbon then moves to the start corner. Long-press / right-click / a "⋯" icon button opens the row menu
   (keyboard reachable) [UX-CM-004]. A followed work with new chapters carries the `new` Badge ("12 جديد" / "12 new")
   on its cover (phase 4); the same tile on Home shows it too.
 
-**Updates** ("التحديثات" / "Updates", `/updates`, phase 4) — the notification inbox [UX-FB-010]. Single column, max
-880 px, start-aligned; the header row holds the title and a quiet link "المتابَعة" / "Following". Notifications are
+**Updates** ("التحديثات" / "Updates", `/updates`, phase 4) — the notification inbox [UX-FB-010]. Single column,
+two at wide; the header row holds the title and a quiet link "المتابَعة" / "Following". Notifications are
 grouped by local day under `--text-title-3` headings ("اليوم" · "أمس" · "17 ديسمبر 2026", Western digits), each a
 hairline-separated row: cover (56 × 80 px), the work title in the reading face, one line of what arrived ("3 فصول
 جديدة" with the first chapter numbers in `<bdi>`, "…" when cut) and the time at inline-end. Unread is bold + a small
@@ -417,7 +428,7 @@ the chapter list ("3 فصول جديدة" with links that open the reader).
   automated access", "لا يمكن الوصول إليه من هذا الخادم" / "Not reachable from this server") and the attribution
   line; the detailed controls of a source open on demand (disclosure per row, UX-NAV-010), never all at once.
 
-**Downloads** ("التنزيلات" / "Downloads", `/downloads`, phase 3) — single column, max 720 px, reached from Settings and
+**Downloads** ("التنزيلات" / "Downloads", `/downloads`, phase 3) — single column, the two sections side by side at wide, reached from Settings and
 from the work page when the profile has jobs. Two sections with `--text-title-3` headings, "جارٍ" / "Active" and
 "انتهى" / "Finished", each a hairline-separated list (no cards, no shadows): work title in the reading face, chapter
 label, source name, state in words (never colour alone), a 2 px progress line under a running row, quiet "إلغاء" /
@@ -451,7 +462,7 @@ inline-start, control at inline-end).
   Sheet of this chapter's bookmarks and highlights. EPUB selection shows a small action bar above the selection
   (Highlight · Highlight with note), in the chrome colours; page images offer "Highlight this page" and, with a
   pointer, a drawn rectangle.
-- *History*: single column (max 720 px). Stats first as plain figures in text (time read, days, current and
+- *History*: single column; on desktop the stats are a sticky 22rem side column. Stats first as plain figures in text (time read, days, current and
   longest streak, chapters finished, top works) with a range `Segmented`; no charts, rings or gauges. Then the
   list grouped by day headings; each row a 56 px cover, title, chapter, time and minutes. "مسح السجل" / "Clear
   history" is a danger button whose dialog says what is kept.
@@ -595,11 +606,14 @@ the UI language.
   Native pinch-zoom is never disabled (`touch-action` allows it); double-tap toggles 2× at the tap point in paged
   mode.
 - **Long strip** (default for manhwa/manhua/webtoons, `reading_direction = vertical`): pages stacked with **no
-  gap** (webtoons are drawn as one continuous strip), width capped at 720 px on desktop and centred on the black
+  gap** (webtoons are drawn as one continuous strip), width capped at 720 px on desktop (1120 px with fit = width) and centred on the black
   canvas, height placeholders reserve the last known aspect ratio (default 2:3 manga / 1:4 strips) so nothing jumps
   [PERF-FRONTEND-004]. Only a window of pages is mounted (3 before, 6 after) [PERF-FRONTEND-013].
-- **Paged manga**: one page at a time; a two-page spread on wide landscape screens is a later option (Kavita has
-  it [LIB-MANGA-006]), not phase 1.
+- **Paged manga**: one page at a time, and two facing pages on a wide landscape screen when the whole page fits
+  (`spread = auto`; "One" and "Two" are the other choices). The first page and any page wider than tall stand alone,
+  the rest pair up in the work's direction and turn together; the counter reads "4–5 / 18", the first of the two is
+  saved, and a drawn highlight works on one page. When nothing scrolls, the mouse wheel turns one page per gesture, but
+  never leaves the chapter. A full screen button sits in the top bar where the browser has it (key `f`).
 - **PDF** (Noor Book): paged, fit = whole page, direction from the book (`rtl` for Arabic books); the same chrome as
   manga; while the file is downloading the reader shows `reader.book.preparing` with a determinate bar.
 - **EPUB**: vertical scrolling inside the sandboxed iframe, chapter navigation buttons in the chrome, TOC in a

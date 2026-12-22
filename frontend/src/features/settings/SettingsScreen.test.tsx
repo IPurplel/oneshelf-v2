@@ -317,6 +317,8 @@ describe('Settings sections', () => {
   it('delete asks first and says what is deleted', async () => {
     const a = mockApi([
       ...ownerRoutes,
+      // a profile change may be your own: the session is read again
+      { method: 'GET', path: '/api/session', body: sessionFor(owner) },
       { method: 'DELETE', path: `/api/profiles/${member.id}`, status: 204 },
     ]);
     mount(owner, 'en', '/settings/profiles');
@@ -333,6 +335,8 @@ describe('Settings sections', () => {
   it('adds a profile', async () => {
     const a = mockApi([
       ...ownerRoutes,
+      // a profile change may be your own: the session is read again
+      { method: 'GET', path: '/api/session', body: sessionFor(owner) },
       { method: 'POST', path: '/api/profiles', status: 201, body: { ...member, id: 'p-new', name: 'Lina' } },
     ]);
     mount(owner, 'en', '/settings/profiles');
@@ -441,13 +445,13 @@ describe('Settings layout fixes (review E1-E3)', () => {
     expect(container.querySelector('section')?.className).toContain('@container');
   });
 
-  it('E2: the desktop two-pane block starts at the inline-start edge, not centred', async () => {
+  it('E2: the desktop two-pane block uses the same page width as every other screen', async () => {
     useDesktop();
     mockApi(ownerRoutes);
     const { container } = mount(owner, 'en', '/settings/reading');
     await screen.findByRole('heading', { name: 'Reading' });
     const grid = container.querySelector('[class*="grid-cols"]');
-    expect(grid?.className).not.toContain('mx-auto');
+    expect(grid?.className).toContain('max-w-(--page-max)');
   });
 
   it('E3: a phone section page has the section title as h1, groups as h2', async () => {
