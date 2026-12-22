@@ -13,9 +13,10 @@ import type {
   WorkCorrectionWrite,
   WorkTags,
 } from '../../api/types';
+import { uuid } from '../../lib/uuid';
 
 /** One id per user action; reuse it on retry so a replay never makes a second row (plan §0.1). */
-export const newOpId = (): string => crypto.randomUUID();
+export const newOpId = (): string => uuid();
 
 /** E80 with `?work_id=`: every collection with `has_work` for this work. */
 export function useWorkCollections(workId: string) {

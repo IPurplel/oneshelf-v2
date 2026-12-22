@@ -13,6 +13,7 @@ import type {
   SourceList,
   TagList,
 } from '../../api/types';
+import { uuid } from '../../lib/uuid';
 
 /** The shelf's own debounce for the editor preview (plan P5-10 step 2). */
 export const PREVIEW_DEBOUNCE_MS = 300;
@@ -35,7 +36,7 @@ export const emptyQuery = (): SmartQuery => ({
 });
 
 /** A fresh client operation id (8-64 of [A-Za-z0-9_-]) for a create. */
-export const newOpId = (): string => crypto.randomUUID();
+export const newOpId = (): string => uuid();
 
 /** E97 */
 export function useSmartShelves() {

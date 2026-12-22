@@ -10,9 +10,10 @@ import type {
   CollectionPatch,
   CollectionSummary,
 } from '../../api/types';
+import { uuid } from '../../lib/uuid';
 
 /** A fresh operation id for one user action; reuse it on retry (API-REL-001). */
-export const newOpId = (): string => crypto.randomUUID();
+export const newOpId = (): string => uuid();
 
 /** E80 */
 export function useCollections() {
