@@ -30,9 +30,11 @@ sandbox proxy refuses `library.oapen.org`). Live verification on the home server
   detected an unusually high rate of requests from your IP address, and access has been temporarily limited for 30
   seconds. Please reduce your usage or sign in here: /password-login . Continued violations may result in a 24 hours
   restriction or permanent ban. Daily request limit is 1000." We never sign in.
-- Kept by: one request per 10 s (Crawl-delay), a harvest cap of `OAPEN_DAILY_HARVEST_REQUESTS` = 700 per day
-  (counted in the index database, so it survives restarts), at least 60 s wait after a failed harvest request, and
-  the shared 429/`Retry-After` cool-down. Reading a book costs two requests (the link redirects once).
+- Kept by: one request per 10 s (Crawl-delay), one per-day count of our requests in
+  `{sources_dir}/oapen_requests.json` (survives restarts), at least 60 s wait after a failed harvest request, and
+  the shared 429/`Retry-After` cool-down. The harvest charges 1 per page (cap `OAPEN_DAILY_HARVEST_REQUESTS` = 700),
+  a cover 2 (cap `OAPEN_DAILY_COVER_FETCHES` = 50 covers); both stop `OAPEN_DAILY_READING_RESERVE` = 200 short of
+  `OAPEN_DAILY_REQUEST_LIMIT` = 1000. Opening a book charges 2 and is never refused by the count.
 - Consequences: a cold book open can wait up to 10 s for its slot and 10 s more for the redirect hop before the
   download starts; while a book downloads the harvest waits.
 - The REST API answered **403 "You address is not allowed to access this API"** during research: never used.
@@ -55,11 +57,13 @@ The honest User-Agent from the shared client; `Accept` defaults. No cookies, no 
   `/bitstream/handle/...` (with a `;jsessionid` path parameter).
 - latest: from the local index, no request, newest added first (handle number, descending). The OAI datestamp is
   only the last change (on the recorded page, a book added in 2023 carries a 2026-11 datestamp), so it is not used.
-  While the first harvest runs, the list holds what has been harvested so far.
+  While the first harvest runs, the list holds what has been harvested so far. Discover asks every source for its
+  latest list, so the first Discover view starts the OAPEN harvest (before, only a search did).
 - covers: the record's `THUMBNAIL` bitstream (`/bitstream/20.500.12657/{id}/{n}/{name}.pdf.jpg`, robots-allowed),
-  host and path checked. A cover takes two request slots (redirect) of the 10 s Crawl-delay, so covers fill in
-  slowly; at most `OAPEN_DAILY_COVER_FETCHES` = 100 a day (counted in memory), then `rate_limited`. No thumbnail
-  has been fetched live yet.
+  host and path checked. A cover takes two request slots (redirect) of the 10 s Crawl-delay, so only work pages and
+  the first page of latest offer one (search results do not), it is fetched at BACKGROUND priority whatever the
+  caller asks, and not while the host is marked unreachable. A book opened while a cover request is in flight can
+  still wait for that one slot. Over budget: `rate_limited`. No thumbnail has been fetched live yet.
 - The index gained a `thumb_url` column (schema 2): an older index is harvested again from the start, once,
   while its old rows keep answering.
 

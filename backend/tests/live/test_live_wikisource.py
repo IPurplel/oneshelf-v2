@@ -48,6 +48,8 @@ def test_index_search_and_epub(tmp_path: Path) -> None:
         a.start_build()
         assert a.wait_built(3600)
         print(f"index build: {time.monotonic() - t0:.0f}s, {a.index_count()} works")
+        hidden = a._idx().count(listed=False) - a.index_count()  # noqa: SLF001
+        print(f"short works kept but not listed: {hidden}")
         assert a.search("المعلقات", 1, languages=["ar"]).items
         # one work split over sub-pages, one whose sub-pages only transclude scans
         for n, title in enumerate(("ألف ليلة وليلة", "ديوان الهوى والشباب")):

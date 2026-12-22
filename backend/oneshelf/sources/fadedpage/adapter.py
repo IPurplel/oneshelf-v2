@@ -155,6 +155,7 @@ class FadedPageAdapter:
         self._clock = clock
         self._mono = monotonic
         self._down: tuple[str, float] | None = None
+        self._no_cover: dict[str, float] = {}  # cover URL the site answered "not found" for -> when
         self._index: CatalogIndex | None = None
         self.book_progress: Callable[[int, int | None], None] | None = None
         if http is not None:
@@ -382,7 +383,20 @@ class FadedPageAdapter:
         clean = self._cover(h.clean_url(url, ORIGIN + "/", (_HOST,)))
         if clean is None:
             raise SourceError("forbidden_host", "cover is not a Faded Page book cover")
-        res = self._call(lambda c: c.get_bytes(clean, priority=ticket, max_bytes=defaults.COVER_MAX_BYTES))
+        # search results assume every book has a cover.jpg; do not ask again on each view for one that has none
+        missed = self._no_cover.get(clean)
+        if missed is not None and self._mono() - missed < defaults.FADEDPAGE_COVER_MISSING_TTL_S:
+            raise SourceError("not_found", "this book has no cover")
+        try:
+            res = self._call(
+                lambda c: c.get_bytes(clean, priority=ticket, max_bytes=defaults.COVER_MAX_BYTES)
+            )
+        except SourceError as e:
+            if e.code == "not_found":
+                self._no_cover[clean] = self._mono()
+                while len(self._no_cover) > defaults.FADEDPAGE_COVER_MISSING_MAX:
+                    self._no_cover.pop(next(iter(self._no_cover)), None)
+            raise
         return FetchedImage(res.data, res.media_type)
 
     # ---- not supported ---------------------------------------------------------------------

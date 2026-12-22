@@ -3,14 +3,14 @@
 Search, work and catalogue are answered from a local index of the OAI-PMH metadata (see ``catalog_index``); the only
 reader-time request is the PDF bitstream, which goes through the server-side PDF renderer. The site's REST API
 refuses us and is never used. A cover is the record's thumbnail bitstream; each costs request slots at the 10 s
-Crawl-delay and counts against the site's daily limit, so they are capped per day.
+Crawl-delay and counts against the site's daily limit (``budget``), so covers are offered only on work pages and on
+the first page of latest, and are fetched at BACKGROUND priority.
 """
 
 from __future__ import annotations
 
 import re
 import tempfile
-import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
@@ -27,6 +27,7 @@ from oneshelf.sources.base import (
     HttpClientLike,
     Listing,
     PageDescriptor,
+    Priority,
     SearchResult,
     SourceError,
     SourceInfo,
@@ -35,6 +36,7 @@ from oneshelf.sources.base import (
     WorkMeta,
 )
 from oneshelf.sources.http import HttpStack
+from oneshelf.sources.oapen.budget import RequestBudget
 from oneshelf.sources.oapen.catalog_index import BUILDING_RETRY_AFTER_S, CatalogIndex
 from oneshelf.sources.oapen.oai import HOST, KEY_PAT, PREFIX, Book, pdf_key, thumb_key
 
@@ -50,7 +52,7 @@ def _source_url(key: str) -> str:
     return f"https://{HOST}/handle/{PREFIX}/{key}"
 
 
-def _listing(b: Book) -> Listing:
+def _listing(b: Book, *, cover: bool = False) -> Listing:
     facts = " · ".join(x for x in (b.licence, b.publisher, b.year) if x)
     return Listing(
         source_key=b.key,
@@ -61,7 +63,7 @@ def _listing(b: Book) -> Listing:
         content_type="book",
         original_language=b.languages[0] if b.languages else None,
         languages=b.languages,
-        cover_url=b.thumb_url,
+        cover_url=b.thumb_url if cover else None,
         source_url=_source_url(b.key),
     )
 
@@ -99,8 +101,7 @@ class OapenAdapter:
         self._down: tuple[str, float] | None = None
         self._index: CatalogIndex | None = None
         self.book_progress: Callable[[int, int | None], None] | None = None
-        self._covers_day = (0, 0)  # (day number, cover requests made that day)
-        self._covers_lock = threading.Lock()
+        self._budget: RequestBudget | None = None
         if http is not None:
             self.bind_http(http)
 
@@ -112,7 +113,10 @@ class OapenAdapter:
         if self._data_dir is None:
             self._tmp = tempfile.TemporaryDirectory(prefix="oapen-")
         directory = self._data_dir or Path(self._tmp.name)  # type: ignore[union-attr]
-        self._index = CatalogIndex(directory / "oapen_catalog.sqlite", http, clock=self._clock)
+        self._budget = RequestBudget(directory / "oapen_requests.json", clock=self._clock)
+        self._index = CatalogIndex(
+            directory / "oapen_catalog.sqlite", http, budget=self._budget, clock=self._clock
+        )
 
     def bind_stack(self, stack: HttpStack) -> None:
         self._stack = stack
@@ -195,13 +199,13 @@ class OapenAdapter:
 
     def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
         """From the local index, no request."""
-        idx = self._idx()
-        idx.ensure()
         if not 1 <= page <= defaults.LATEST_MAX_PAGE:
             return SearchResult((), None)
+        idx = self._idx()
+        idx.ensure()
         books, more = idx.latest(page, defaults.LATEST_ROW_LIMIT)
         more = more and page < defaults.LATEST_MAX_PAGE
-        return SearchResult(tuple(_listing(b) for b in books), page + 1 if more else None)
+        return SearchResult(tuple(_listing(b, cover=page == 1) for b in books), page + 1 if more else None)
 
     def _book(self, key: str) -> Book:
         if not isinstance(key, str) or not _KEY.fullmatch(key):
@@ -218,7 +222,7 @@ class OapenAdapter:
         return book
 
     def get_work(self, source_key: str) -> WorkMeta:
-        lst = _listing(self._book(source_key))
+        lst = _listing(self._book(source_key), cover=True)
         rtl = lst.original_language in _RTL
         return WorkMeta(
             **{f: getattr(lst, f) for f in lst.__dataclass_fields__},
@@ -252,9 +256,10 @@ class OapenAdapter:
         http = self._http
         if http is None:
             raise SourceError("unavailable", "OAPEN has no HTTP client bound")
-        if self._down is not None and self._mono() - self._down[1] < _RECHECK_S:
-            raise SourceError("unavailable", f"OAPEN unreachable ({self._down[0]})")
+        self._check_reachable()
         cap = min(max_bytes, defaults.PDF_MAX_BYTES)
+        if self._budget is not None:
+            self._budget.charge_book()
         try:
             size = http.download(
                 ref.url, dest, priority=ticket, max_bytes=cap, on_progress=self.book_progress
@@ -273,22 +278,25 @@ class OapenAdapter:
             raise SourceError("unavailable", "the download was not a PDF")
         return size
 
-    # ---- not supported ---------------------------------------------------------------------
+    def _check_reachable(self) -> None:
+        if self._down is not None and self._mono() - self._down[1] < _RECHECK_S:
+            raise SourceError("unavailable", f"OAPEN unreachable ({self._down[0]})")
+
+    # ---- covers ----------------------------------------------------------------------------
     def fetch_cover(self, url: str, *, ticket: Ticket) -> FetchedImage:
         if thumb_key(url) is None:
             raise SourceError("forbidden_host", "not an OAPEN thumbnail link")
         http = self._http
         if http is None:
             raise SourceError("unavailable", "OAPEN has no HTTP client bound")
-        with self._covers_lock:
-            day = int(self._clock() // 86_400)
-            used = self._covers_day[1] if self._covers_day[0] == day else 0
-            if used >= defaults.OAPEN_DAILY_COVER_FETCHES:
-                raise SourceError("rate_limited", "today's OAPEN cover budget is used up", retry_after=3600)
-            self._covers_day = (day, used + 1)
-        res = http.get_bytes(url, priority=ticket, max_bytes=defaults.COVER_MAX_BYTES)
+        self._check_reachable()
+        if self._budget is None or not self._budget.take_cover():
+            raise SourceError("rate_limited", "today's OAPEN cover budget is used up", retry_after=3600)
+        # whatever the caller's priority: a book being opened must not wait for pictures
+        res = http.get_bytes(url, priority=Ticket(Priority.BACKGROUND), max_bytes=defaults.COVER_MAX_BYTES)
         return FetchedImage(res.data, res.media_type)
 
+    # ---- not supported ---------------------------------------------------------------------
     def page_descriptor(self, unit_key: str, *, ticket: Ticket) -> PageDescriptor:
         raise SourceError("capability", "OAPEN is read as a PDF, not as page images")
 

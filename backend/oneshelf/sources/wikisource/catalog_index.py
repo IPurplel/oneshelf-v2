@@ -7,7 +7,8 @@ keeps answering while a newer one is built.
 A work is a title without "/"; it and its sub-pages are the parts of one book, kept in ``units`` in order. A
 root without prose (a table of contents) is not a part of its own; its text is kept in ``tops``. Text that a
 page transcludes from scans is put in its place at build time (``transclude``). Pages with no renderable text
-are left out, and so is a work with less than ``WIKISOURCE_MIN_TEXT_CHARS``.
+are left out. A work with less than ``WIKISOURCE_MIN_TEXT_CHARS`` that is not mostly verse is kept but not listed:
+search does not show it, its keys still open it.
 """
 
 from __future__ import annotations
@@ -41,7 +42,7 @@ BUILDING_RETRY_AFTER_S = 120
 _SKIP_PREFIXES = ("مؤلف:", "بوابة:", "فهرس:")
 _DIGITS = re.compile(r"(\d+)")
 # PRAGMA user_version of the index; an older index is rebuilt once (it keeps answering meanwhile)
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3  # 3: works.listed; section forms of the transclusion
 # a list line that is only a link: a table of contents is not text
 _TOC_LINE = re.compile(r"^[ \t]*[*#:;]+[ \t]*\[\[[^\[\]\n]*\]\][ \t]*$", re.MULTILINE)
 
@@ -50,11 +51,12 @@ CREATE TABLE raw (id INTEGER PRIMARY KEY, title TEXT NOT NULL, body BLOB NOT NUL
 CREATE TABLE scans (title TEXT PRIMARY KEY, body BLOB NOT NULL) WITHOUT ROWID;
 CREATE TABLE pages (id INTEGER PRIMARY KEY, root TEXT NOT NULL, title TEXT NOT NULL, author TEXT,
                     links TEXT NOT NULL, prose INTEGER NOT NULL, chars INTEGER NOT NULL,
-                    body BLOB NOT NULL);
+                    verse INTEGER NOT NULL, body BLOB NOT NULL);
 """
 _SCHEMA = """
 CREATE TABLE meta (run TEXT NOT NULL);
-CREATE TABLE works (id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, title TEXT NOT NULL, author TEXT);
+CREATE TABLE works (id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, title TEXT NOT NULL, author TEXT,
+                    listed INTEGER NOT NULL);
 CREATE TABLE units (key TEXT PRIMARY KEY, work TEXT NOT NULL, seq INTEGER NOT NULL, title TEXT NOT NULL,
                     page TEXT NOT NULL UNIQUE, body BLOB NOT NULL);
 CREATE INDEX units_work ON units(work, seq);
@@ -82,11 +84,13 @@ def _natural(s: str) -> list[object]:
     return [int(t) if t.isdigit() else t for t in _DIGITS.split(s)]
 
 
-def _text_chars(text: str, blocks: list[tuple[str, str]]) -> int:
+def _text_chars(text: str, blocks: list[tuple[str, str]]) -> tuple[int, int]:
+    """``(characters of text, of which verse)``; lines that are only a link do not count."""
     stripped, n = _TOC_LINE.subn("", text)
     if n:
         blocks = parse(stripped).blocks
-    return sum(len(t) for k, t in blocks if k in ("p", "v", "li"))
+    verse = sum(len(t) for k, t in blocks if k == "v")
+    return verse + sum(len(t) for k, t in blocks if k in ("p", "li")), verse
 
 
 def _sha256(path: Path) -> str:
@@ -320,16 +324,29 @@ class CatalogIndex:
 
     def _resolve(self, src: sqlite3.Connection) -> None:
         """Put the scanned text in place and keep the pages that have something to read."""
+        left = defaults.WIKISOURCE_EXPANDED_TOTAL_MAX_BYTES
         for pid, title, blob in src.execute("SELECT id, title, body FROM raw"):
             if self._stop.is_set():
                 raise SourceError("preempted", "shutting down")
-            text = transclude.expand(src, zlib.decompress(blob).decode())
+            text = raw = zlib.decompress(blob).decode()
+            if left > 0:
+                expanded = transclude.expand(src, raw)
+                if expanded != raw:
+                    size = len(expanded.encode())
+                    if size <= left:
+                        text = expanded
+                        left -= size
+                    else:
+                        log.warning(
+                            "wikisource: expanded text limit reached; later pages are not transcluded"
+                        )
+                        left = 0
             parsed = parse(text)
             kinds = {k for k, _ in parsed.blocks}
             if parsed.disambiguation or not kinds & {"p", "v", "li"}:
                 continue
             src.execute(
-                "INSERT OR REPLACE INTO pages VALUES (?,?,?,?,?,?,?,?)",
+                "INSERT OR REPLACE INTO pages VALUES (?,?,?,?,?,?,?,?,?)",
                 (
                     pid,
                     title.split("/", 1)[0],
@@ -337,7 +354,7 @@ class CatalogIndex:
                     parsed.author,
                     json.dumps(parsed.links, ensure_ascii=False),
                     1 if kinds & {"p", "v"} else 0,
-                    _text_chars(text, parsed.blocks),
+                    *_text_chars(text, parsed.blocks),
                     zlib.compress(text.encode()),
                 ),
             )
@@ -346,12 +363,17 @@ class CatalogIndex:
         src.execute("CREATE INDEX pages_root ON pages(root)")
         src.row_factory = sqlite3.Row
         cursor = src.execute("SELECT * FROM pages ORDER BY root, id")
+        hidden = 0
         for root, group in groupby(cursor, key=lambda r: str(r["root"])):
             if self._stop.is_set():
                 raise SourceError("preempted", "shutting down")
             rows = list(group)
-            if sum(r["chars"] for r in rows) < defaults.WIKISOURCE_MIN_TEXT_CHARS:
-                continue  # never list a book that would open empty
+            chars = sum(r["chars"] for r in rows)
+            if not chars:
+                continue  # never keep a book that would open empty
+            poem = 2 * sum(r["verse"] for r in rows) >= chars
+            listed = poem or chars >= defaults.WIKISOURCE_MIN_TEXT_CHARS
+            hidden += not listed
             head = next((r for r in rows if r["title"] == root), None)
             subs = [r for r in rows if r is not head]
             title = root if head is not None or len(subs) > 1 else str(subs[0]["title"])
@@ -375,7 +397,10 @@ class CatalogIndex:
                 subs.sort(key=lambda r: _natural(r["title"]))
             if head is not None and head not in subs:
                 db.execute("INSERT INTO tops VALUES (?,?)", (key, head["body"]))
-            cur = db.execute("INSERT INTO works(key, title, author) VALUES (?,?,?)", (key, title, author))
+            cur = db.execute(
+                "INSERT INTO works(key, title, author, listed) VALUES (?,?,?,?)",
+                (key, title, author, int(listed)),
+            )
             db.execute(
                 "INSERT INTO works_fts(rowid, title, author) VALUES (?,?,?)",
                 (cur.lastrowid, norm(title), norm(author or "")),
@@ -387,6 +412,7 @@ class CatalogIndex:
                     "INSERT INTO units VALUES (?,?,?,?,?,?)",
                     (f"p{r['id']}", key, seq, short, name, r["body"]),
                 )
+        log.info("wikisource: %d short works are kept but not listed", hidden)
 
     # ---- reading ---------------------------------------------------------------------------
     @contextmanager
@@ -398,9 +424,14 @@ class CatalogIndex:
         finally:
             db.close()
 
-    def count(self) -> int:
+    def _listed_only(self) -> str:
+        """An index of an older schema, still answering while it is rebuilt, holds listed works only."""
+        return "works.listed" if self._has_current_schema() else "1"
+
+    def count(self, *, listed: bool = True) -> int:
+        where = self._listed_only() if listed else "1"
         with self._reader() as db:
-            return int(db.execute("SELECT count(*) FROM works").fetchone()[0])
+            return int(db.execute(f"SELECT count(*) FROM works WHERE {where}").fetchone()[0])  # noqa: S608
 
     def work(self, key: str) -> WorkRow | None:
         with self._reader() as db:
@@ -448,8 +479,9 @@ class CatalogIndex:
             return [], False
         match = " ".join(f'"{t}"*' for t in ts)
         sql = (
-            "SELECT works.key, works.title, works.author FROM works_fts JOIN works ON works.id = works_fts.rowid"
-            " WHERE works_fts MATCH ? ORDER BY bm25(works_fts, 5.0, 1.0), works.key LIMIT ? OFFSET ?"
+            "SELECT works.key, works.title, works.author FROM works_fts JOIN works ON works.id = works_fts.rowid"  # noqa: S608
+            f" WHERE works_fts MATCH ? AND {self._listed_only()}"
+            " ORDER BY bm25(works_fts, 5.0, 1.0), works.key LIMIT ? OFFSET ?"
         )
         with self._reader() as db:
             rows = db.execute(sql, (match, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE)).fetchall()

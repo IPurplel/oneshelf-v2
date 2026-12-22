@@ -29,12 +29,41 @@ _ATTR = re.compile(r"""(?<![A-Za-z])([A-Za-z]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^
 _SECTION = re.compile(
     r"""<section\s{1,9}(begin|end)\s{0,9}=\s{0,9}["']?([^"'/<>]{0,200})["']?\s{0,9}/?>""", re.IGNORECASE
 )
+_NOT_IN_A_NAME = re.compile(r"""["'/<>]""")
 _RANGE = re.compile(r"\s*(\d{1,6})\s*(?:-\s*(\d{1,6})\s*)?")
 
 
 def body(text: str) -> str:
-    """What a Page-namespace page transcludes: without its running header and footer (``noinclude``)."""
-    return _INCLUDEONLY.sub("", _NOINCLUDE.sub("", _COMMENT.sub("", text))).strip()
+    """What a Page-namespace page transcludes: without its running header and footer (``noinclude``), and with
+    ``## name ##`` section markers written as ``<section>`` tags."""
+    return _hash_sections(_INCLUDEONLY.sub("", _NOINCLUDE.sub("", _COMMENT.sub("", text)))).strip()
+
+
+def _section_name(s: str) -> str:
+    return _NOT_IN_A_NAME.sub("", s).strip()
+
+
+def _hash_sections(text: str) -> str:
+    """ProofreadPage's short form: a ``## name ##`` line starts a section, which ends at the next such line or
+    at the end of the page."""
+    if "##" not in text:
+        return text
+    out: list[str] = []
+    current = ""
+    for line in text.split("\n"):
+        s = line.strip()
+        if len(s) > 4 and len(s) <= 204 and s.startswith("##") and s.endswith("##"):
+            name = _section_name(s[2:-2]) if s[2] != "#" and s[-3] != "#" else ""
+            if name:
+                if current:
+                    out.append(f'<section end="{current}"/>')
+                out.append(f'<section begin="{name}"/>')
+                current = name
+                continue
+        out.append(line)
+    if current:
+        out.append(f'<section end="{current}"/>')
+    return "\n".join(out)
 
 
 def _name(s: str) -> str:
@@ -53,7 +82,7 @@ def _ranges(spec: str) -> list[tuple[int, int]]:
 
 
 def _numbers(db: sqlite3.Connection, index: str, attrs: dict[str, str]) -> Iterator[int]:
-    """The leaf numbers a tag names, in order; missing leaves are not looked up past the last one there is."""
+    """The leaf numbers a tag names, each once, in page order (as ProofreadPage does); missing leaves are not looked up past the last one there is."""
     spans = _ranges(attrs.get("include", ""))[: defaults.WIKISOURCE_TAG_MAX_PAGES]
     first, last = _ranges(attrs.get("from", "")), _ranges(attrs.get("to", ""))
     if first or last:
@@ -66,10 +95,9 @@ def _numbers(db: sqlite3.Connection, index: str, attrs: dict[str, str]) -> Itera
     tails = (str(r[0])[len(index) + 1 :] for r in rows)
     present = sorted(int(t) for t in tails if t.isdecimal() and len(t) <= 6)
     excluded = _ranges(attrs.get("exclude", ""))[: defaults.WIKISOURCE_TAG_MAX_PAGES]
-    for a, b in spans:
-        for n in present:
-            if a <= n <= b and not any(x <= n <= y for x, y in excluded):
-                yield n
+    for n in present:  # each leaf is tested once
+        if any(a <= n <= b for a, b in spans) and not any(x <= n <= y for x, y in excluded):
+            yield n
 
 
 def _marks(text: str, kind: str, name: str) -> list[re.Match[str]]:
@@ -77,10 +105,10 @@ def _marks(text: str, kind: str, name: str) -> list[re.Match[str]]:
 
 
 def _only(text: str, name: str) -> str:
-    """The parts of a leaf inside section ``name``; the whole leaf when it has no such marker."""
+    """The parts of a leaf inside section ``name``; nothing when it has no such section."""
     begins = _marks(text, "begin", name)
     if not begins:
-        return text
+        return ""
     ends = _marks(text, "end", name)
     out: list[str] = []
     done = 0
@@ -143,13 +171,13 @@ def expand(db: sqlite3.Connection, text: str) -> str:
             leaf = take(f"{index}/{n}")
             if leaf is None:
                 break
-            if only := attrs.get("onlysection"):
+            if only := _section_name(attrs.get("onlysection", "")):
                 leaf = _only(leaf, only)
             else:
                 leaf = _cut(
                     leaf,
-                    attrs.get("fromsection", "") if i == 0 else "",
-                    attrs.get("tosection", "") if i == len(numbers) - 1 else "",
+                    _section_name(attrs.get("fromsection", "")) if i == 0 else "",
+                    _section_name(attrs.get("tosection", "")) if i == len(numbers) - 1 else "",
                 )
             out.append(leaf)
         return "\n" + "\n".join(out) + "\n"

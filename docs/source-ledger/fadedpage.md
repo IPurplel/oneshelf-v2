@@ -58,6 +58,8 @@ suggestion and error forms; the adapter submits no form and runs no script.
   the index cannot answer this. "Recently Downloaded" on the same page is not read.
 - search result covers: `/books/<pid>/cover.jpg` is filled in without a request (seen on every book page and latest
   entry looked at; not guaranteed for every book, a missing one shows the placeholder).
+  A book without that file costs one request; the "not found" is then remembered for
+  `FADEDPAGE_COVER_MISSING_TTL_S` (a day, in memory).
 - catalog: one `one_shot` unit; `external` when the page has no EPUB link.
 - book_file: the page's `link.php?file=<pid>.epub` link. **Not verified:** the link was seen on two real pages but
   the file itself was never fetched (the build sandbox cannot reach the host). Whether it answers directly or

@@ -406,7 +406,10 @@ WIKISOURCE_BOOK_MAX_TEXT_BYTES = 3 * BOOK_MAX_BYTES  # raw wikitext read into me
 WIKISOURCE_TAG_MAX_PAGES = 1500  # one tag
 WIKISOURCE_TRANSCLUDE_MAX_PAGES = 3000  # all tags of one wiki page
 WIKISOURCE_EXPANDED_MAX_BYTES = 16 * MiB  # one wiki page after transclusion
-# a work with less text than this (headings and link lists aside) is not listed
+# all transcluded pages of one build together (the index stores a copy of the text for every page that uses it)
+WIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 4 * GiB
+# A work with less text than this (headings and link lists aside) is not listed in search, unless at least half of
+# its text is verse lines (a short poem). It still opens by its key; only a work with no text at all does not.
 WIKISOURCE_MIN_TEXT_CHARS = 100
 # <<< P2d-1 wikisource
 # >>> P2d-2 oapen
@@ -428,8 +431,9 @@ OAPEN_MAX_FAILURES = 8
 OAPEN_FAILURE_RETRY_S = 600.0
 OAPEN_DESCRIPTION_MAX_CHARS = 1000
 OAPEN_PAGE_SIZE = 20
-# A cover is two requests (the link redirects) of the site's 1000 a day, beside the harvest's 700 and reading.
-OAPEN_DAILY_COVER_FETCHES = 100
+OAPEN_DAILY_REQUEST_LIMIT = 1000  # the site's own, per address
+OAPEN_DAILY_READING_RESERVE = 200  # the harvest and covers stop this far below it
+OAPEN_DAILY_COVER_FETCHES = 50  # each is two requests (the link redirects)
 # <<< P2d-2 oapen
 # >>> P2d-4 fadedpage
 # Faded Page: DRM-free EPUBs of books public domain in Canada (life+50 at publication time, like Saudi law).
@@ -443,6 +447,8 @@ FADEDPAGE_CATALOG_RETRY_S = 300  # after a failed build, wait this long before a
 FADEDPAGE_CATALOG_MAX_BOOKS = 100_000  # a list claiming more is not the list we know
 FADEDPAGE_SEARCH_PAGE_SIZE = 20
 FADEDPAGE_CATALOG_MAX_PAGES = 1000  # requests per walk (the site shows 250 rows a page)
+FADEDPAGE_COVER_MISSING_TTL_S = 24 * 3600  # a book without cover.jpg is not asked again for this long
+FADEDPAGE_COVER_MISSING_MAX = 1000  # remembered misses
 FADEDPAGE_CATALOG_MIN_COVERAGE = 0.95  # of the claimed total; a walk that collects fewer books fails
 # <<< P2d-4 fadedpage
 # >>> P2d-5 xkcd

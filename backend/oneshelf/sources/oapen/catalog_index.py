@@ -3,7 +3,7 @@
 The harvest is long (hundreds of pages at the site's Crawl-delay), so the index answers searches while it grows.
 Each page and its resumption token are committed together: a restart continues where it stopped. After a complete
 harvest, a stale index is refreshed with ``from=`` (changed and deleted records only). OAPEN limits requests per day,
-so the harvest stops at ``OAPEN_DAILY_HARVEST_REQUESTS`` and goes on the next day. Only the harvest thread writes.
+so the harvest stops when the shared ``RequestBudget`` says so and goes on the next day. Only the harvest thread writes.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from urllib.parse import quote
 from oneshelf.core.text import normalize_key
 from oneshelf.settings import defaults
 from oneshelf.sources.base import HttpClientLike, Priority, SourceError, Ticket
+from oneshelf.sources.oapen.budget import RequestBudget
 from oneshelf.sources.oapen.oai import HOST, Book, Page, parse_page
 
 log = logging.getLogger("oneshelf.oapen")
@@ -57,8 +58,16 @@ def _book(r: sqlite3.Row) -> Book:
 
 
 class CatalogIndex:
-    def __init__(self, path: Path, http: HttpClientLike, *, clock: Callable[[], float] = time.time) -> None:
+    def __init__(
+        self,
+        path: Path,
+        http: HttpClientLike,
+        *,
+        budget: RequestBudget,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
         self.path = path
+        self._budget = budget
         self._http = http
         self._clock = clock
         self._lock = threading.Lock()
@@ -177,12 +186,9 @@ class CatalogIndex:
                     if "since" in meta:
                         url += f"&from={meta['since']}"
                     self._set(db, run_started=self._today())
-                today = self._today()
-                used = int(meta.get("day_count", "0")) if meta.get("day") == today else 0
-                if used >= defaults.OAPEN_DAILY_HARVEST_REQUESTS:
-                    self._paused_day = today
+                if not self._budget.take_harvest():
+                    self._paused_day = self._today()
                     return
-                self._set(db, day=today, day_count=str(used + 1))
                 try:
                     page = self._fetch(url)
                 except SourceError as e:

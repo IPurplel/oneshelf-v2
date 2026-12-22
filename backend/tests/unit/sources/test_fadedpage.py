@@ -36,11 +36,11 @@ def routes() -> dict[tuple[str, str], FakeResponse]:
 
 
 def make(
-    data_dir: Path | None, extra: dict[tuple[str, str], FakeResponse] | None = None
+    data_dir: Path | None, extra: dict[tuple[str, str], FakeResponse] | None = None, **kw: object
 ) -> tuple[FadedPageAdapter, FakeSourceHttp]:
     probe = FadedPageAdapter()
     http = FakeSourceHttp({**routes(), **(extra or {})}, classes=probe.host_classes)
-    return FadedPageAdapter(data_dir=data_dir, http=http), http
+    return FadedPageAdapter(data_dir=data_dir, http=http, **kw), http  # type: ignore[arg-type]
 
 
 def built(data_dir: Path | None) -> tuple[FadedPageAdapter, FakeSourceHttp]:
@@ -213,6 +213,21 @@ def test_fetch_cover_only_from_the_books_folder(tmp_path: Path) -> None:
     with pytest.raises(SourceError) as e:
         ad.fetch_cover(f"{ORIGIN}/uploads/a.jpg", ticket=I)
     assert e.value.code == "forbidden_host"
+
+
+def test_a_missing_cover_is_not_asked_for_again_for_a_day(tmp_path: Path) -> None:
+    url = f"{ORIGIN}/books/20140519/cover.jpg"
+    now = [1000.0]
+    ad, http = make(tmp_path, {("GET", url): FakeResponse(status=404)}, monotonic=lambda: now[0])
+    for _ in range(3):
+        with pytest.raises(SourceError) as e:
+            ad.fetch_cover(url, ticket=I)
+        assert e.value.code == "not_found"
+    assert len(http.calls) == 1
+    now[0] += defaults.FADEDPAGE_COVER_MISSING_TTL_S + 1
+    with pytest.raises(SourceError):
+        ad.fetch_cover(url, ticket=I)
+    assert len(http.calls) == 2
 
 
 def test_unsupported_methods(tmp_path: Path) -> None:
