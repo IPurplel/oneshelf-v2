@@ -44,6 +44,21 @@ describe('collapseUploads', () => {
   });
 });
 
+describe('collapseUploads with volumes', () => {
+  const vol = (id: string, order: number, volume: string | null) =>
+    unit(1, { id, order, volume, groups: ['Group A'] });
+
+  it('the same number in another volume is another chapter', () => {
+    const rows = collapseUploads([vol('v1', 1, '1'), vol('v2', 2, '2'), vol('v3', 3, '3')], []);
+    expect(rows.map((r) => r.rep.id)).toEqual(['v1', 'v2', 'v3']);
+  });
+
+  it('an upload that names no volume still merges by number', () => {
+    const rows = collapseUploads([vol('v1', 1, '1'), vol('none', 2, null)], []);
+    expect(rows.map((r) => [r.rep.id, r.others.map((o) => o.id)])).toEqual([['v1', ['none']]]);
+  });
+});
+
 describe('groupNames', () => {
   it('lists each distinct group once, most uploads first', () => {
     expect(groupNames([a(1), a(2), b(2, 3)])).toEqual(['Group A', dawn]);

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 from oneshelf.library.catalog_read import UnitRow
 from oneshelf.reader.navigation import neighbours
 
@@ -62,3 +64,15 @@ def test_never_numeric_source_order_wins() -> None:
 
 def test_unknown_current_unit() -> None:
     assert neighbours([unit("a", "1")], "zzz") == (None, None)
+
+
+def test_the_same_number_in_another_volume_is_another_chapter() -> None:
+    units = [replace(unit(str(v), "1"), volume=str(v)) for v in (1, 2, 3)]
+    assert neighbours(units, "1") == (None, "2")
+    assert neighbours(units, "3") == ("2", None)
+
+
+def test_a_missing_volume_still_matches_the_number() -> None:
+    units = [replace(unit("a", "1"), volume="1"), unit("b", "1"), replace(unit("c", "2"), volume="1")]
+    assert neighbours(units, "a") == (None, "c")
+    assert neighbours(units, "b") == (None, "c")
