@@ -12,6 +12,7 @@ import os
 import re
 import stat
 import zipfile
+import zlib
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -107,8 +108,11 @@ def read_member(z: zipfile.ZipFile, name: str, *, max_bytes: int) -> bytes:
         raise CbzInvalid("missing_member") from None
     if info.file_size > max_bytes:
         raise CbzInvalid("member_too_large")
-    with z.open(info) as f:
-        data = f.read(max_bytes + 1)
+    try:
+        with z.open(info) as f:
+            data = f.read(max_bytes + 1)
+    except (zipfile.BadZipFile, zlib.error, EOFError):  # damaged bytes: bad checksum or a cut-off member
+        raise CbzInvalid("damaged_member") from None
     if len(data) > max_bytes:
         raise CbzInvalid("member_too_large")
     return data
