@@ -30,7 +30,7 @@ from oneshelf.core.caches import Caches
 from oneshelf.core.diskcache import CachedFile
 from oneshelf.core.errors import ApiError, storage_unavailable
 from oneshelf.files.local_index import LocalIndex
-from oneshelf.files.types import LocalFile, StorageUnavailable
+from oneshelf.files.types import CbzInvalid, LocalFile, StorageUnavailable
 from oneshelf.library import catalog_read, track_prefs_repo
 from oneshelf.library.catalog_read import TrackRow, UnitRow, WorkRow
 from oneshelf.profiles import settings_repo
@@ -239,6 +239,8 @@ def _require(ctx: UnitCtx, *kinds: Kind) -> None:
 def _book_error(err: BaseException | None) -> Exception:
     if isinstance(err, BookInvalid):
         return ApiError(502, "BOOK_INVALID", err.detail)
+    if isinstance(err, CbzInvalid):  # a saved comic damaged on the content disk
+        return ApiError(502, "BOOK_INVALID", f"CBZ {err.reason}")
     if isinstance(err, PdfError):
         if err.code in ("timeout", "crashed"):  # transient worker trouble: the book itself is fine
             return SourceError("unavailable", f"PDF {err.code}", retry_after=2.0)
@@ -432,7 +434,7 @@ def page(
             priority,
             timeout_s=defaults.GOVERNOR_MAX_WAIT_S[priority] + defaults.HTTP_READ_TIMEOUT_S,
         )
-    except (PdfError, BookInvalid) as e:
+    except (PdfError, BookInvalid, CbzInvalid) as e:
         raise _book_error(e) from e
     except StorageUnavailable as e:  # the permanent file is gone from the content disk
         raise storage_unavailable() from e

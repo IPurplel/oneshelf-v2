@@ -5,6 +5,7 @@ import zipfile
 from collections.abc import Callable
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from oneshelf.files.types import StagedFile
@@ -186,3 +187,22 @@ def test_a_missing_local_file_is_storage_unavailable(
     (signed_in.app.state.config.content_dir / "library/a.cbz").unlink()  # type: ignore[attr-defined]
     r = signed_in.get(f"/api/reader/units/{unit.id}/pages/0")
     assert (r.status_code, r.json()["code"]) == (503, "STORAGE_UNAVAILABLE")
+
+
+@pytest.mark.parametrize("damage", ["not_a_zip", "bad_page"])
+def test_a_damaged_local_file_says_so_instead_of_failing(
+    signed_in: TestClient, conn: Any, seed: Callable[..., Seeded], damage: str
+) -> None:
+    unit = seed("fake-manga").units[0]
+    store = signed_in.app.state.content_store  # type: ignore[attr-defined]
+    path = store.staging_dir("j") / "x.cbz"
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("0001.jpg", next(IMAGES.glob("*.jpg")).read_bytes())
+    data = path.read_bytes()
+    staged = StagedFile(path, "cbz", len(data), hashlib.sha256(data).hexdigest(), ("0001.jpg",), 1)
+    store.commit(conn, staged, unit_id=unit.id, target_rel="library/a.cbz", origin="download")
+    broken = bytearray(b"\0" * len(data) if damage == "not_a_zip" else data)
+    broken[200] ^= 0xFF  # inside the page's bytes: its checksum no longer matches
+    (signed_in.app.state.config.content_dir / "library/a.cbz").write_bytes(broken)  # type: ignore[attr-defined]
+    r = signed_in.get(f"/api/reader/units/{unit.id}/pages/0")
+    assert (r.status_code, r.json()["code"]) == (502, "BOOK_INVALID")
