@@ -118,6 +118,13 @@ class CatalogIndex:
                 )
         return done
 
+    def resume_interrupted(self) -> bool:
+        """Continue a harvest that a restart cut off (a resumption token is stored). A never-started or finished
+        index is left alone, so an unused source makes no requests at boot. True when a harvest was started."""
+        if "token" not in self._meta() or self._paused_day == self._today():
+            return False
+        return self.start()
+
     def start(self, *, force: bool = False) -> bool:
         with self._lock:
             if self._stop.is_set() or self.building or (not force and self._recent_failure()):

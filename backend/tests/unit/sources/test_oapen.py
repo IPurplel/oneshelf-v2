@@ -384,3 +384,27 @@ def test_preempted_download_keeps_the_partial_file(make, tmp_path: Path) -> None
     with pytest.raises(SourceError) as e:
         a.fetch_book(FileRef(f"{PDF}a.pdf", "pdf"), dest, max_bytes=100, ticket=Ticket(Priority.VIEW))
     assert e.value.code == "preempted" and dest.read_bytes() == b"%PDF"
+
+
+def test_an_interrupted_harvest_resumes_at_startup_without_a_search(make) -> None:  # type: ignore[no-untyped-def]
+    # live 2026-12-22: after a container restart the harvest sat idle at record 22,300 until someone searched
+    a, _ = make({("GET", FIRST): fx("list_p1.xml"), ("GET", NEXT): FakeResponse(status=404)})
+    a.start_build()
+    a.wait_built(5)
+    a.close()
+    b, http = make()
+    assert b.resume_interrupted_build() is True
+    assert b.wait_built(5)
+    assert [c.url for c in http.calls] == [NEXT]
+    assert b.has("900001")
+
+
+def test_startup_resume_does_nothing_for_a_new_or_finished_index(make) -> None:  # type: ignore[no-untyped-def]
+    fresh, http = make()
+    assert fresh.resume_interrupted_build() is False  # never searched: no traffic at boot
+    assert http.calls == []
+    build(fresh)
+    fresh.close()
+    done, http2 = make()
+    assert done.resume_interrupted_build() is False
+    assert http2.calls == []
