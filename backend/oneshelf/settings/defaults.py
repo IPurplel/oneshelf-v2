@@ -422,6 +422,8 @@ OAPEN_MAX_FAILURES = 8
 OAPEN_FAILURE_RETRY_S = 600.0
 OAPEN_DESCRIPTION_MAX_CHARS = 1000
 OAPEN_PAGE_SIZE = 20
+# A cover is two requests (the link redirects) of the site's 1000 a day, beside the harvest's 700 and reading.
+OAPEN_DAILY_COVER_FETCHES = 100
 # <<< P2d-2 oapen
 # >>> P2d-4 fadedpage
 # Faded Page: DRM-free EPUBs of books public domain in Canada (life+50 at publication time, like Saudi law).

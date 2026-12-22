@@ -28,11 +28,12 @@ log = logging.getLogger("oneshelf.oapen")
 _LIST = f"https://{HOST}/oai/request?verb=ListRecords"
 _TRANSIENT = ("unavailable", "rate_limited", "preempted")
 BUILDING_RETRY_AFTER_S = 30
+_SCHEMA_VERSION = "2"  # 2: thumb_url
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS books (
     id INTEGER PRIMARY KEY, title TEXT NOT NULL, alt_title TEXT, authors TEXT, languages TEXT NOT NULL,
-    description TEXT, publisher TEXT, year TEXT, licence TEXT NOT NULL, pdf_url TEXT NOT NULL, size INTEGER);
+    description TEXT, publisher TEXT, year TEXT, licence TEXT NOT NULL, pdf_url TEXT NOT NULL, size INTEGER, thumb_url TEXT);
 CREATE VIRTUAL TABLE IF NOT EXISTS books_fts USING fts5(title, author, tokenize='unicode61 remove_diacritics 2');
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
@@ -51,6 +52,7 @@ def _book(r: sqlite3.Row) -> Book:
         licence=r["licence"],
         pdf_url=r["pdf_url"],
         size=r["size"],
+        thumb_url=r["thumb_url"] if "thumb_url" in r.keys() else None,  # noqa: SIM118  (sqlite3.Row)
     )
 
 
@@ -102,7 +104,8 @@ class CatalogIndex:
         meta = self._meta()
         done = "completed_at" in meta
         stale = done and self._clock() - float(meta["completed_at"]) > defaults.OAPEN_CATALOG_MAX_AGE_S
-        if (not done or stale or "token" in meta) and self._paused_day != self._today():
+        outdated = bool(meta) and meta.get("schema") != _SCHEMA_VERSION
+        if (not done or stale or outdated or "token" in meta) and self._paused_day != self._today():
             self.start()
         if not done and not self._has_rows:
             self._has_rows = self.count() > 0
@@ -152,6 +155,12 @@ class CatalogIndex:
         db = sqlite3.connect(self.path)
         db.execute("PRAGMA journal_mode=WAL")
         db.executescript(_SCHEMA)
+        with db:
+            if "thumb_url" not in {r[1] for r in db.execute("PRAGMA table_info(books)")}:
+                # an index from before thumbnails: harvest it all again (old rows keep answering meanwhile)
+                db.execute("ALTER TABLE books ADD COLUMN thumb_url TEXT")
+                db.execute("DELETE FROM meta WHERE key IN ('token', 'since', 'completed_at')")
+            db.execute("INSERT OR REPLACE INTO meta VALUES ('schema', ?)", (_SCHEMA_VERSION,))
         return db
 
     def _harvest(self) -> None:
@@ -214,10 +223,11 @@ class CatalogIndex:
             for b in page.books:
                 db.execute(
                     "INSERT INTO books(id, title, alt_title, authors, languages, description, publisher, year,"
-                    " licence, pdf_url, size) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    " licence, pdf_url, size, thumb_url) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                     (
                         int(b.key), b.title, b.alt_title, b.authors, ";" + ";".join(b.languages) + ";",
                         b.description, b.publisher, b.year, b.licence, b.pdf_url, b.size,
+                        b.thumb_url,
                     ),
                 )  # fmt: skip
                 db.execute(
@@ -275,6 +285,17 @@ class CatalogIndex:
         with self._reader() as db:
             r = db.execute("SELECT * FROM books WHERE id = ?", (int(key),)).fetchone()
             return None if r is None else _book(r)
+
+    def latest(self, page: int, size: int) -> tuple[list[Book], bool]:
+        """Newest added first. The handle number is given when a book enters the library; the OAI datestamp is
+        only the last change (bulk edits would push old books to the top)."""
+        if not self.path.exists():
+            return [], False
+        with self._reader() as db:
+            rows = db.execute(
+                "SELECT * FROM books ORDER BY id DESC LIMIT ? OFFSET ?", (size + 1, (page - 1) * size)
+            ).fetchall()
+        return [_book(r) for r in rows[:size]], len(rows) > size
 
     def search(self, query: str, languages: Sequence[str], page: int) -> tuple[list[Book], bool]:
         """Matches in the profile's languages, in the profile's language order (Arabic first when it is first)."""

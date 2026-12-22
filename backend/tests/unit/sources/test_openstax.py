@@ -49,7 +49,7 @@ def with_book(**changes: Any) -> dict[str, Any]:
 def test_info_and_host_classes() -> None:
     a = OpenStaxAdapter()
     assert a.info.id == "openstax" and a.info.book_format == "pdf" and a.info.languages == ("en",)
-    assert a.info.capabilities == {"search", "work", "catalog", "book_file"}
+    assert a.info.capabilities == {"search", "work", "catalog", "book_file", "latest"}
     assert {c.name for c in a.host_classes} == {"site", "files"}
     check_caps("openstax", a.host_classes)
 
@@ -252,7 +252,6 @@ def test_unsupported_capabilities() -> None:
     a, _ = make()
     t = Ticket(Priority.VIEW)
     for fn in (
-        lambda: a.latest(1),
         lambda: a.fetch_cover("https://x", ticket=t),
         lambda: a.page_descriptor(KEY, ticket=t),
     ):
@@ -313,3 +312,18 @@ def test_a_running_refresh_does_not_block_readers_of_the_old_copy() -> None:
         t.start()
         t.join(2)
         assert got == ["Calculus Volume 1"]
+
+
+def test_latest_is_newest_published_first(monkeypatch: pytest.MonkeyPatch) -> None:
+    a, http = make()
+    res = a.latest(1)
+    assert [i.source_key for i in res.items] == [
+        "additive-manufacturing-essentials",
+        "introduction-intellectual-property",
+        "biology-2e",
+        "calculus-volume-1",
+    ]
+    assert res.next_page is None and len(http.calls) == 1 and "publish_date" in http.calls[0].url
+    monkeypatch.setattr(defaults, "LATEST_ROW_LIMIT", 3)
+    assert a.latest(1).next_page == 2
+    assert [i.source_key for i in a.latest(2).items] == ["calculus-volume-1"]

@@ -53,7 +53,15 @@ The honest User-Agent from the shared client; `Accept` defaults. No cookies, no 
 - book_file: the bitstream URL from the record, host and path checked; `%PDF-` magic required. One 376 KB
   bitstream was fetched on 2026-12-22 and served `application/pdf` on the same host after a redirect to
   `/bitstream/handle/...` (with a `;jsessionid` path parameter).
-- No covers (the THUMBNAIL bitstream exists, but each would cost a request slot).
+- latest: from the local index, no request, newest added first (handle number, descending). The OAI datestamp is
+  only the last change (on the recorded page, a book added in 2023 carries a 2026-11 datestamp), so it is not used.
+  While the first harvest runs, the list holds what has been harvested so far.
+- covers: the record's `THUMBNAIL` bitstream (`/bitstream/20.500.12657/{id}/{n}/{name}.pdf.jpg`, robots-allowed),
+  host and path checked. A cover takes two request slots (redirect) of the 10 s Crawl-delay, so covers fill in
+  slowly; at most `OAPEN_DAILY_COVER_FETCHES` = 100 a day (counted in memory), then `rate_limited`. No thumbnail
+  has been fetched live yet.
+- The index gained a `thumb_url` column (schema 2): an older index is harvested again from the start, once,
+  while its old rows keep answering.
 
 ## 6. Fixtures (`backend/tests/fixtures/sources/oapen/`)
 | file | source | notes |
