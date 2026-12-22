@@ -72,7 +72,9 @@ def _strip_tags(text: str) -> str:
 
 
 def _template_name(body: str) -> str:
-    return _NAME_GAP.sub("", body.split("|", 1)[0]).lower()
+    name = _NAME_GAP.sub("", body.split("|", 1)[0]).lower()
+    # Sub-templates such as ``أبيات/ملعب`` (Imru' al-Qais's mu'allaqa) take the same rows as ``أبيات``.
+    return _VERSE_ROWS if name.startswith(_VERSE_ROWS + "/") else name
 
 
 def _verses(name: str, args: list[str]) -> list[list[str]]:

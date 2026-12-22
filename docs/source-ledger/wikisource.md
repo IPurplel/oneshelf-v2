@@ -98,3 +98,5 @@ quoted in the research notes). Each EPUB carries `dc:rights`, `dc:source` and a 
 
 ## 9. Downloads (phase 3)
 Allowed by the licence (`defaults` entry `wikisource: True`, set by the lead).
+
+- 2026-12-22: `{{أبيات/…}}` sub-templates (only `أبيات/ملعب`, Imru' al-Qais's mu'allaqa w64436) are read as `أبيات`. No schema bump: the work is listed after the next monthly export refresh rebuilds the index.
