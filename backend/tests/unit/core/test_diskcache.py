@@ -344,3 +344,22 @@ def test_contains_known_never_touches_the_disk_and_is_none_before_the_scan(
     assert other.contains_known("a") is None and other.contains_known("zzz") is None
     other.start_index_scan().join(5)
     assert other.contains_known("a") is True and other.contains_known("zzz") is False
+
+
+@pytest.mark.parametrize("with_ram", [False, True])
+def test_a_file_removed_from_disk_is_forgotten_so_it_is_fetched_again(tmp_path: Path, with_ram: bool) -> None:
+    # live 2026-12-22: cached books deleted while the app ran kept answering contains() == True from the index,
+    # so the reader served 503 and never downloaded them again until a restart
+    mem = MemCache(1_000_000) if with_ram else None
+    c = make(tmp_path, mem=mem, ns="books")
+    c.start_index_scan().join(5)
+    c.put_bytes("k", PNG, "image/png")
+    if mem is not None:
+        mem.discard("books", "k")  # only the disk copy is left, as after a RAM eviction
+    before = c.total_bytes()
+    h = hashlib.sha256(b"k").hexdigest()
+    (tmp_path / "c" / h[:2] / h[2:4] / h).unlink()
+    assert c.get("k") is None
+    assert c.contains("k") is False
+    assert c.contains_known("k") is False
+    assert c.total_bytes() == before - len(PNG)

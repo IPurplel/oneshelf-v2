@@ -264,6 +264,13 @@ class DiskCache:
                 size = len(data)
                 media = sniff_media_type(data)
         except FileNotFoundError:
+            # removed behind our back (by hand, or a disk swap): forget it, so contains() says False and the
+            # caller fetches it again instead of trusting a stale index entry until the next restart
+            with self._lock:
+                old = self._index.pop(h, None)
+                if old is not None:
+                    self._bytes -= int(old[0])
+                self._touched.discard(h)
             return None
         disk_ms = (time.perf_counter() - t0) * 1000
         with self._lock:
