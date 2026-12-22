@@ -222,7 +222,14 @@ class SourceHttp:
         for _hop in range(defaults.HTTP_MAX_REDIRECTS + 1):
             checked = self._policy.check_url(str(url))
             self._policy.check_resolved(checked.host)
-            self._robots.check(checked, ticket)
+            try:
+                self._robots.check(checked, ticket)
+            except SourceError as e:
+                if (
+                    e.code == "unavailable"
+                ):  # robots.txt unreachable: the site is, too (source status follows it)
+                    self._transport_error = "connect"
+                raise
             client = self._pool.client_for(checked.host, max_connections=self._max_connections)
             with self._governor.slot(checked, ticket):
                 try:

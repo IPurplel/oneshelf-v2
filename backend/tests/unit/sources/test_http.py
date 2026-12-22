@@ -269,3 +269,15 @@ def test_policy_blocks_before_any_request(tmp_path: Path) -> None:
         r.http.get_json("https://evil.test/x", priority=I)
     assert e.value.code == "forbidden_host"
     assert r.requests == []
+
+
+def test_unreachable_robots_counts_as_a_transport_failure(tmp_path: Path) -> None:
+    # Settings must not say "working" for a site whose robots.txt (and so everything) cannot be reached.
+    def boom(req: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("reset by peer")
+
+    r = Rig(tmp_path, boom)
+    with pytest.raises(SourceError) as e:
+        r.http.get_json("https://api.mangadex.org/x", priority=I)
+    assert e.value.code == "unavailable"
+    assert r.http.last_transport_error() == "connect"
