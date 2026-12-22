@@ -452,6 +452,7 @@ XKCD_COVER_URL = "https://imgs.xkcd.com/comics/barrel_cropped_(1).jpg"  # strip 
 # >>> P2e-1 openstax
 # OpenStax: CC-licensed textbooks; catalogue JSON on openstax.org/apps/cms/api, PDFs on assets.openstax.org
 # (its robots.txt answers 403 = no rules published, RFC 9309 2.3.1.3, as robots.py now treats it).
+OPENSTAX_CATALOG_TTL_S = 24 * 3600  # the whole catalogue (~130 pages, ~1 MiB) kept in memory
 OPENSTAX_HOSTS = ("openstax.org", "assets.openstax.org")
 OPENSTAX_CLASSES: dict[str, dict[str, object]] = {
     "site": {"hosts": ("openstax.org",), "rate_per_s": 0.5, "burst": 2, "concurrency": 1},
