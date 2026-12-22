@@ -100,7 +100,7 @@ def build_registry(
         "dadd": _bound(DaddAdapter(), "dadd", config, defaults.DADD_HOSTS),
         "webtoon": _bound(WebtoonAdapter(), "webtoon", config, defaults.WEBTOON_HOSTS),
         "tapas": _bound(TapasAdapter(), "tapas", config, defaults.TAPAS_HOSTS),
-        "mangadex": MangaDexAdapter(config),
+        "mangadex": MangaDexAdapter(config, report_images=True),  # docs: report volunteer-node image loads
         "3asq": threeasq,
         "noorbook": noorbook,
         "gutenberg": GutenbergAdapter(config),

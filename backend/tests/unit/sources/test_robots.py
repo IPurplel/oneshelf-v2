@@ -232,3 +232,34 @@ def test_gzip_encoded_robots_is_read(tmp_path: Path) -> None:
     r = rig(tmp_path, resp)
     assert allowed(r, "https://api.mangadex.org/manga")
     assert not allowed(r, "https://api.mangadex.org/private/x")
+
+
+# ---- the one owner-approved exception (2026-12-22): MangaDex's official reader API ------------------------------
+MANGADEX_ROBOTS = "User-agent: *\nDisallow: /at-home/\nDisallow: /private/\n"
+
+
+def test_owner_exception_allows_only_mangadex_at_home(tmp_path: Path) -> None:
+    r = rig(tmp_path, MANGADEX_ROBOTS)
+    assert allowed(r, "https://api.mangadex.org/at-home/server/0b4a4b1e-1b2c-4d5e-8f90-1234567890ab")
+    # the rest of the same robots.txt still binds
+    assert not allowed(r, "https://api.mangadex.org/private/x")
+    assert not allowed(r, "https://api.mangadex.org/at-home/other")  # only the documented path
+    assert not allowed(r, "https://api.mangadex.org/at-home/server")  # prefix needs the trailing slash
+
+
+def test_owner_exception_does_not_reach_other_hosts(tmp_path: Path) -> None:
+    r = rig(tmp_path, "User-agent: *\nDisallow: /at-home/\n")
+    assert not allowed(r, "https://www.gutenberg.org/at-home/server/x")
+
+
+def test_owner_exception_still_needs_a_readable_robots_txt(tmp_path: Path) -> None:
+    # an unreachable robots.txt is still "unavailable": the exception only overrides an explicit rule
+    r = rig(tmp_path, httpx.Response(503))
+    assert code_of(r, "https://api.mangadex.org/at-home/server/x") == "unavailable"
+
+
+def test_exceptions_are_listed_in_defaults_with_a_reason() -> None:
+    assert defaults.ROBOTS_OWNER_EXCEPTIONS == (
+        "https://api.mangadex.org/at-home/server/",
+        "https://api.mangadex.network/report",
+    )
