@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
@@ -200,6 +201,35 @@ def test_daily_request_budget_stops_and_resumes_next_day(make, monkeypatch: pyte
     a.search("x", 1, languages=[])
     a.wait_built(5)
     assert [c.url for c in http.calls] == [FIRST, NEXT]
+
+
+def old_index(directory: Path, day: str, count: int) -> None:
+    """An index as the previous harvest code left it: its own request count in the meta table."""
+    with closing(sqlite3.connect(directory / "oapen_catalog.sqlite")) as db, db:
+        db.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        db.executemany("INSERT INTO meta VALUES (?, ?)", [("day", day), ("day_count", str(count))])
+
+
+@pytest.mark.parametrize(("day", "carried"), [("2027-01-15", 7), ("2027-01-14", 0)])
+def test_a_new_request_counter_starts_from_the_old_harvest_count(  # type: ignore[no-untyped-def]
+    make, tmp_path: Path, day: str, carried: int
+) -> None:
+    old_index(tmp_path, day, 7)
+    a, http = make(clock=Clock())  # 2027-01-15
+    build(a)
+    state = json.loads((tmp_path / "oapen_requests.json").read_text(encoding="utf-8"))
+    assert len(http.calls) == 2
+    assert (state["harvest"], state["total"], state["covers"]) == (carried + 2, carried + 2, 0)
+
+
+def test_the_old_count_stops_the_harvest_at_the_daily_cap(  # type: ignore[no-untyped-def]
+    make, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(defaults, "OAPEN_DAILY_HARVEST_REQUESTS", 7)
+    old_index(tmp_path, "2027-01-15", 7)
+    a, http = make(clock=Clock())
+    build(a)
+    assert http.calls == []
 
 
 def test_stale_index_is_refreshed_incrementally_and_deletions_apply(make) -> None:  # type: ignore[no-untyped-def]

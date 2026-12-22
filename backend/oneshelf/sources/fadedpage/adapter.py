@@ -2,7 +2,8 @@
 
 Plain HTTP through the injected ``HttpClientLike``. Search is answered from the local index of ``allbooks.php``
 (``/csearc2.php`` is robots-disallowed and never requested); the work, its one unit and its EPUB link come from
-``showbook.php?pid=``; the EPUB is ``link.php?file=<pid>.epub``; ``latest`` is the home page's "Latest Additions". See ``docs/source-ledger/fadedpage.md``.
+``showbook.php?pid=``; the EPUB is ``link.php?file=<pid>.epub``; ``latest`` is ``recentbooks.php``, the fragment the home
+page's script loads as "Latest Additions". See ``docs/source-ledger/fadedpage.md``.
 """
 
 from __future__ import annotations
@@ -87,7 +88,7 @@ def _listing(r: BookRow) -> Listing:
 
 
 def _latest_additions(doc: Any) -> list[Listing]:
-    """The home page's "Latest Additions" (newest posted first), covers included."""
+    """The "Latest Additions" tables of ``recentbooks.php`` (newest posted first), covers included."""
     out: list[Listing] = []
     for table in doc.css("table.recent"):
         link = table.css_first("a[href*='showbook.php?pid=']")
@@ -259,14 +260,16 @@ class FadedPageAdapter:
 
     # ---- work / catalogue ------------------------------------------------------------------
     def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
-        """One request for the home page, which lists about thirty new books."""
+        """One request for the recent-books fragment, which lists about thirty new books."""
         if not 1 <= page <= defaults.LATEST_MAX_PAGE:
             return SearchResult((), None)
         priority = ticket or Priority.INTERACTIVE
-        body = self._call(lambda c: c.get_text(f"{ORIGIN}/", priority=priority, accept="text/html"))
+        body = self._call(
+            lambda c: c.get_text(f"{ORIGIN}/recentbooks.php", priority=priority, accept="text/html")
+        )
         items = _latest_additions(h.parse(body))
         if not items:
-            raise SourceError("parse_error", "no Latest Additions on the Faded Page home page")
+            raise SourceError("parse_error", "no books in Faded Page's Latest Additions")
         size = defaults.LATEST_ROW_LIMIT
         more = page < defaults.LATEST_MAX_PAGE and len(items) > page * size
         return SearchResult(tuple(items[(page - 1) * size : page * size]), page + 1 if more else None)

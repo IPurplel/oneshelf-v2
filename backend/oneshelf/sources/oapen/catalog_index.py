@@ -57,6 +57,18 @@ def _book(r: sqlite3.Row) -> Book:
     )
 
 
+def old_harvest_count(path: Path, day: str) -> int:
+    """The harvest requests an earlier version counted for ``day`` in the index meta; 0 when there are none."""
+    if not path.exists():
+        return 0
+    try:
+        with closing(sqlite3.connect(f"{path.absolute().as_uri()}?mode=ro", uri=True)) as db:
+            meta = dict(db.execute("SELECT key, value FROM meta WHERE key IN ('day', 'day_count')"))
+        return int(meta["day_count"]) if meta.get("day") == day else 0
+    except (sqlite3.DatabaseError, KeyError, ValueError):
+        return 0
+
+
 class CatalogIndex:
     def __init__(
         self,

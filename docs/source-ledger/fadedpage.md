@@ -28,7 +28,7 @@ Disallow: /csearc2.php
 | `/showbook.php?pid=` | work, catalog, book_file | allowed |
 | `/link.php?file=<pid>.epub` | book_file | allowed |
 | `/books/<pid>/cover.jpg`, `cover-small.jpg` | cover | allowed |
-| `/` | latest | allowed |
+| `/recentbooks.php` | latest | allowed |
 | `/csearc2.php` | (site search) | **disallowed: never requested** |
 
 No Crawl-delay. `csearch.php` links on the pages are read as text only and never requested.
@@ -53,9 +53,10 @@ suggestion and error forms; the adapter submits no form and runs no script.
 - search: local SQLite index of the list (title, author, year not kept); every word must occur in title or author,
   title matches first, 20 per page. The list has no language column, so search results carry no language.
 - work: title, author, description, language (the page names it only when not English), cover.
-- latest: the home page's "Latest Additions" block (about thirty books, newest posted first, with
+- latest: `/recentbooks.php`, the fragment the home page's jQuery loads into `div.result-container` as "Latest
+  Additions" (the raw home page has no book table; about thirty books, newest posted first, with
   `cover-small.jpg`); one request per results page, cached by the service. `allbooks.php` is ordered by author, so
-  the index cannot answer this. "Recently Downloaded" on the same page is not read.
+  the index cannot answer this.
 - search result covers: `/books/<pid>/cover.jpg` is filled in without a request (seen on every book page and latest
   entry looked at; not guaranteed for every book, a missing one shows the placeholder).
   A book without that file costs one request; the "not found" is then remembered for
@@ -67,14 +68,15 @@ suggestion and error forms; the adapter submits no form and runs no script.
   `www.fadedpage.com` would be refused by the egress policy.
 
 ## 6. Fixture provenance (`backend/tests/fixtures/sources/fadedpage/`)
-All captured 2026-12-22 with Firecrawl (rendered HTML).
+All captured 2026-12-22 with Firecrawl (rendered HTML, except `recentbooks.html`).
 - `allbooks_1.html`, `allbooks_2.html`: eight real rows of `allbooks.php` split into two pages; the total (8), the
   page size (4) and the range links are rewritten.
 - `showbook_20140519.html`, `showbook_20220141.html`: `showbook.php?pid=`; kept from the title to the licence
   lines; scripts, injected reCAPTCHA markup, the author biography, the Kindle form and one long tooltip removed.
 - `robots.txt`: as above (read again 2026-12-22 before adding latest: unchanged).
-- `home.html`: the home page (raw HTML), cut to the two headings, two "Recently Downloaded" entries and the first
-  five "Latest Additions" tables.
+- `recentbooks.html`: the raw response of `recentbooks.php` (Firecrawl `rawHtml`, basic proxy, HTTP 200,
+  `text/html; charset=UTF-8`; `robots.txt` read just before, unchanged), cut to the first five books and one with a
+  pseudonym; markup of each kept as received.
 - `book.epub`: synthetic minimal EPUB written for the tests; not from the site.
 
 ## 7. Live bench numbers
