@@ -240,11 +240,15 @@ class CatalogIndex:
         db.row_factory = sqlite3.Row
         try:
             yield db
-        except (
-            sqlite3.OperationalError
-        ) as e:  # the harvest thread has created the file but not the tables yet
+        except sqlite3.DatabaseError as e:
+            if "no such table" in str(e):  # the harvest thread has created the file but not the tables yet
+                raise SourceError(
+                    "catalog_building", "building the catalogue index", retry_after=BUILDING_RETRY_AFTER_S
+                ) from e
             raise SourceError(
-                "catalog_building", "building the catalogue index", retry_after=BUILDING_RETRY_AFTER_S
+                "unavailable",
+                "the OAPEN catalogue index could not be read",
+                retry_after=defaults.OAPEN_FAILURE_RETRY_S,
             ) from e
         finally:
             db.close()
@@ -271,7 +275,7 @@ class CatalogIndex:
         if not terms or not self.path.exists():
             return [], False
         langs = list(dict.fromkeys(x.lower().split("-")[0] for x in languages if x))
-        likes = [f"%;{x}%" for x in langs]
+        likes = [f"%;{x};%" for x in langs]
         where = "books_fts MATCH ?"
         order = ""
         if langs:

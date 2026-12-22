@@ -36,7 +36,6 @@ log = logging.getLogger("oneshelf.wikisource")
 
 PAGE_SIZE = 20
 BUILDING_RETRY_AFTER_S = 120
-FAILURE_RETRY_AFTER_S = 600
 _SKIP_PREFIXES = ("مؤلف:", "بوابة:", "فهرس:")
 _DIGITS = re.compile(r"(\d+)")
 
@@ -87,12 +86,14 @@ class CatalogIndex:
     ) -> None:
         self.path = directory / "wikisource_catalog.sqlite"
         self._work_dir = directory / "wikisource-export"
+        self._bad_run = directory / "wikisource_failed.json"  # outside _work_dir, which builds clean up
         self._http = http
         self._clock = clock
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._failed_at: float | None = None
+        self._bad_export = False  # the last failure was the export itself (see _bad_run)
 
     def close(self) -> None:
         self._stop.set()
@@ -114,8 +115,13 @@ class CatalogIndex:
     def failed(self) -> bool:
         return self._failed_at is not None
 
+    def _retry_after(self) -> int:
+        if self.ready or self._bad_export:
+            return defaults.WIKISOURCE_STALE_RETRY_S
+        return defaults.WIKISOURCE_FAILURE_RETRY_S
+
     def _recent_failure(self) -> bool:
-        return self._failed_at is not None and self._clock() - self._failed_at < FAILURE_RETRY_AFTER_S
+        return self._failed_at is not None and self._clock() - self._failed_at < self._retry_after()
 
     def ensure(self) -> None:
         """Start a build when the index is missing or a month old; raise when there is nothing to answer from."""
@@ -126,7 +132,7 @@ class CatalogIndex:
             return
         if self._recent_failure():
             raise SourceError(
-                "unavailable", "the Wikisource export could not be read", retry_after=FAILURE_RETRY_AFTER_S
+                "unavailable", "the Wikisource export could not be read", retry_after=self._retry_after()
             )
         raise SourceError(
             "catalog_building", "building the catalogue index", retry_after=BUILDING_RETRY_AFTER_S
@@ -148,6 +154,7 @@ class CatalogIndex:
 
     # ---- building --------------------------------------------------------------------------
     def _build_safely(self) -> None:
+        self._bad_export = False
         try:
             self._build()
             self._failed_at = None
@@ -188,13 +195,31 @@ class CatalogIndex:
                 )
                 break
             except SourceError as e:
+                if e.code == "too_large":
+                    self._remember_bad_export(run)
                 if e.code != "preempted" or self._stop.wait(0.1):
                     raise  # an unavailable download also keeps the .part; the next build resumes it
         if _sha256(part) != digest:
             part.unlink(missing_ok=True)
+            self._remember_bad_export(run)
             raise SourceError("unavailable", "export checksum mismatch")
         os.replace(part, dest)
         return dest
+
+    def _remember_bad_export(self, run: str) -> None:
+        """Persisted, so that a run which failed its checksum (or the size cap) is not fetched again for a
+        month, not even after a restart."""
+        self._bad_export = True
+        self._bad_run.parent.mkdir(parents=True, exist_ok=True)
+        self._bad_run.write_text(json.dumps({"run": run, "at": self._clock()}), encoding="utf-8")
+
+    def _is_bad_export(self, run: str) -> bool:
+        try:
+            record = json.loads(self._bad_run.read_text(encoding="utf-8"))
+            age = self._clock() - float(record["at"])
+            return bool(record["run"] == run and age < defaults.WIKISOURCE_CATALOG_MAX_AGE_S)
+        except (OSError, ValueError, KeyError, TypeError):
+            return False
 
     def _indexed_run(self) -> str | None:
         if not self.ready:
@@ -209,6 +234,9 @@ class CatalogIndex:
             now = self._clock()
             os.utime(self.path, (now, now))
             return
+        if self._is_bad_export(run):
+            self._bad_export = True
+            raise SourceError("unavailable", f"export run {run} failed before; not downloading it again yet")
         self._work_dir.mkdir(parents=True, exist_ok=True)
         for old in self._work_dir.iterdir():
             if not old.name.startswith(f"arwikisource-{run}-"):
@@ -238,6 +266,7 @@ class CatalogIndex:
             tmp.unlink(missing_ok=True)
             staging.unlink(missing_ok=True)
         shutil.rmtree(self._work_dir, ignore_errors=True)
+        self._bad_run.unlink(missing_ok=True)
 
     def _stage(self, src: sqlite3.Connection, path: Path) -> None:
         for page in export.pages(path, max_bytes=defaults.WIKISOURCE_XML_MAX_BYTES):
@@ -262,12 +291,13 @@ class CatalogIndex:
                 ),
             )
 
-    @staticmethod
-    def _fill(db: sqlite3.Connection, src: sqlite3.Connection) -> None:
+    def _fill(self, db: sqlite3.Connection, src: sqlite3.Connection) -> None:
         src.execute("CREATE INDEX pages_root ON pages(root)")
         src.row_factory = sqlite3.Row
         cursor = src.execute("SELECT * FROM pages ORDER BY root, id")
         for root, group in groupby(cursor, key=lambda r: str(r["root"])):
+            if self._stop.is_set():
+                raise SourceError("preempted", "shutting down")
             rows = list(group)
             head = next((r for r in rows if r["title"] == root), None)
             subs = [r for r in rows if r is not head]
@@ -306,7 +336,7 @@ class CatalogIndex:
     # ---- reading ---------------------------------------------------------------------------
     @contextmanager
     def _reader(self) -> Iterator[sqlite3.Connection]:
-        db = sqlite3.connect(f"file:{self.path}?mode=ro", uri=True)
+        db = sqlite3.connect(f"{self.path.absolute().as_uri()}?mode=ro", uri=True)
         db.row_factory = sqlite3.Row
         try:
             yield db

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, date, datetime
@@ -117,6 +118,9 @@ class XkcdAdapter:
         self._clock = clock
         self._cached: tuple[float, _Index] | None = None  # (expiry, index)
         self._images: dict[int, str] = {}  # strip number -> image URL (a few thousand short strings at most)
+        self._no_image: set[int] = set(defaults.XKCD_NO_IMAGE_STRIPS)  # grows as fetches find more
+        self._index_lock = threading.Lock()  # single-flight for /archive/
+        self._index_holder: Ticket | None = None
 
     # ---- plumbing --------------------------------------------------------------------------
     def configure(self, settings: Mapping[str, object]) -> None:
@@ -150,6 +154,23 @@ class XkcdAdapter:
 
     # ---- strip index -----------------------------------------------------------------------
     def _index(self, ticket: Ticket | Priority) -> _Index:
+        """The strip list, fetched once however many callers want it. A caller that has to wait raises the
+        fetching ticket to its own priority, so a VIEW never waits behind background work (P-6)."""
+        cached = self._cached
+        if cached is not None and self._clock() < cached[0]:
+            return cached[1]
+        mine = Ticket.of(ticket)
+        holder = self._index_holder
+        if holder is not None:
+            holder.raise_to(mine.priority)
+        with self._index_lock:
+            self._index_holder = mine
+            try:
+                return self._load_index(mine)
+            finally:
+                self._index_holder = None
+
+    def _load_index(self, ticket: Ticket) -> _Index:
         cached = self._cached
         if cached is not None and self._clock() < cached[0]:
             return cached[1]
@@ -168,7 +189,7 @@ class XkcdAdapter:
         return index
 
     def _strips(self, volume: int, ticket: Ticket | Priority) -> list[int]:
-        strips = [n for n in self._index(ticket) if _in_volume(n, volume)]
+        strips = [n for n in self._index(ticket) if _in_volume(n, volume) and n not in self._no_image]
         if not strips:
             raise SourceError("not_found", "xkcd has no such volume")
         return strips
@@ -190,7 +211,9 @@ class XkcdAdapter:
 
     def _matches(self, query: str) -> bool:
         want = h.normalize_title(query).split()
-        if all(tok in "xkcd" for tok in want):
+        if not want:
+            return False
+        if all(tok == "xkcd" for tok in want):
             return True
         number = "".join(want).lstrip("#")
         index = self._index(Priority.INTERACTIVE)
@@ -201,7 +224,8 @@ class XkcdAdapter:
     def search(
         self, query: str, page: int, *, languages: Sequence[str], content_ratings: Sequence[str] | None = None
     ) -> SearchResult:
-        if page > 1 or "en" not in languages or not self._matches(query):
+        english = "en" in {x.lower().split("-")[0] for x in languages}
+        if page > 1 or not english or not self._matches(query):
             return SearchResult((), None)
         return SearchResult((self._listing(),), None)
 
@@ -235,7 +259,8 @@ class XkcdAdapter:
         _check_work(source_key)
         volumes: dict[int, list[tuple[int, str | None]]] = {}
         for n, (_, published) in self._index(ticket or Priority.INTERACTIVE).items():
-            volumes.setdefault((n - 1) // defaults.XKCD_VOLUME_SIZE + 1, []).append((n, published))
+            if n not in self._no_image:
+                volumes.setdefault((n - 1) // defaults.XKCD_VOLUME_SIZE + 1, []).append((n, published))
         units = tuple(
             UnitMeta(
                 source_key=f"v{volume}",
@@ -276,7 +301,7 @@ class XkcdAdapter:
             raise SourceError("not_found", f"page {index} out of range")
         item = desc.items[index]
         number = int(item) if item.isascii() and item.isdecimal() else 0
-        if str(number) != item or not _in_volume(number, volume) or number in defaults.XKCD_NO_IMAGE_STRIPS:
+        if str(number) != item or not _in_volume(number, volume) or number in self._no_image:
             raise SourceError("not_found", "not a strip of this volume")
         url = self._images.get(number)
         if url is None:
@@ -284,7 +309,10 @@ class XkcdAdapter:
             raw = meta.get("img") if isinstance(meta, dict) else None
             url = _image_url(raw) if isinstance(raw, str) else None
             if url is None:
-                raise SourceError("unavailable", "this strip has no static image")
+                if not isinstance(meta, dict):
+                    raise SourceError("parse_error", "unexpected strip metadata")
+                self._no_image.add(number)  # interactive: the next descriptor leaves it out
+                raise SourceError("not_found", "this strip has no static image")
             self._images[number] = url
         res = self._client().get_bytes(
             url,

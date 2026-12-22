@@ -50,7 +50,7 @@ None asked. Honest User-Agent; `Accept`, and `Referer` (the strip's page) on pag
 - pages: strip JSON opened for 1, 1416, 1506, 1525, 1608, 1663, 2198, 2765, 2916 and the current one (3340); 404
   answers 404. 1608 and 1663 have `"img": "https://imgs.xkcd.com/comics/"` (interactive, no file): left out with 404
   (`XKCD_NO_IMAGE_STRIPS`). The others above carry a static image despite having `extra_parts`. A strip with no
-  image file that is not in the list is refused at fetch time (`unavailable`). The full catalogue was not scanned
+  image file that is not in the list is refused at fetch time (`not_found`) and left out until restart. The full catalogue was not scanned
   for more of them.
 - image bytes: not fetched (robots of the image host not determined).
 - cover: strip 1's image (`XKCD_COVER_URL`).

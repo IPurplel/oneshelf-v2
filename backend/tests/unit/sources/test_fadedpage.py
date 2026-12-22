@@ -220,3 +220,64 @@ def test_unsupported_methods(tmp_path: Path) -> None:
         with pytest.raises(SourceError) as e:
             call()
         assert e.value.code == "capability"
+
+
+def list_page(first: int, last: int, total: int, pids: list[int]) -> FakeResponse:
+    rows = "".join(f'<tr><td><a href="showbook.php?pid={p}">T{p}</a></td></tr>' for p in pids)
+    text = f"<html><p>rows {first} through {last} of {total} total books</p><table>{rows}</table></html>"
+    return FakeResponse(text.encode(), media_type="text/html")
+
+
+def test_walk_step_is_the_sites_page_size_not_the_parsed_row_count(tmp_path: Path) -> None:
+    first = list(range(20000000, 20000019))  # 19 of 20 rows parse
+    second = list(range(20000100, 20000120))
+    ad, http = make(
+        tmp_path,
+        {
+            ("GET", LIST_1): list_page(1, 20, 40, first),
+            ("GET", f"{ORIGIN}/allbooks.php?range=20&n=40"): list_page(21, 40, 40, second),
+        },
+    )
+    ad.start_build()
+    assert ad.wait_built(10)
+    assert len(http.calls) == 2 and ad.index_count() == 39
+
+
+def test_a_walk_that_collects_too_few_books_fails(tmp_path: Path) -> None:
+    ad, _ = make(
+        tmp_path,
+        {
+            ("GET", LIST_1): list_page(1, 4, 8, [20000001, 20000002, 20000003, 20000004]),
+            ("GET", LIST_2): list_page(5, 8, 8, [20000001, 20000002]),  # repeats only
+        },
+    )
+    ad.start_build()
+    assert not ad.wait_built(10)
+
+
+def test_a_list_claiming_a_tiny_page_size_is_refused_after_one_request(tmp_path: Path) -> None:
+    ad, http = make(tmp_path, {("GET", LIST_1): list_page(1, 1, 9000, [20000001])})
+    ad.start_build()
+    assert not ad.wait_built(10)
+    assert len(http.calls) == 1
+
+
+def test_preempted_download_keeps_the_partial_file(tmp_path: Path) -> None:
+    ad, http = make(tmp_path)
+    dest = tmp_path / "b.epub"
+
+    def preempted(url: str, dest: Path, **kw: object) -> int:
+        dest.write_bytes(b"PK")
+        raise SourceError("preempted", "yield")
+
+    http.download = preempted  # type: ignore[method-assign]
+    with pytest.raises(SourceError) as e:
+        ad.fetch_book(FileRef(EPUB, "epub"), dest, max_bytes=10**6, ticket=I)
+    assert e.value.code == "preempted" and dest.read_bytes() == b"PK"
+
+
+def test_close_removes_the_temporary_directory() -> None:
+    ad, _ = built(None)
+    directory = ad._idx().path.parent
+    ad.close()
+    assert not directory.exists()

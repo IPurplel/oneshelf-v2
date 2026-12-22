@@ -96,6 +96,7 @@ class WikisourceAdapter:
             book_format="epub",
         )
         self._data_dir = data_dir
+        self._tmp: tempfile.TemporaryDirectory[str] | None = None
         self._http = http
         self._stack: HttpStack | None = None
         self._clock = clock
@@ -107,9 +108,12 @@ class WikisourceAdapter:
     # ---- plumbing --------------------------------------------------------------------------
     def bind_http(self, http: HttpClientLike) -> None:
         self._http = http
-        if self._data_dir is None:
-            self._data_dir = Path(tempfile.mkdtemp(prefix="oneshelf-wikisource-"))
-        self._index = CatalogIndex(self._data_dir, http, clock=self._clock)
+        if self._index is not None:
+            self._index.close()
+        if self._data_dir is None and self._tmp is None:
+            self._tmp = tempfile.TemporaryDirectory(prefix="oneshelf-wikisource-")
+        directory = self._data_dir or Path(self._tmp.name)  # type: ignore[union-attr]
+        self._index = CatalogIndex(directory, http, clock=self._clock)
 
     def bind_stack(self, stack: HttpStack) -> None:
         self._stack = stack
@@ -120,11 +124,14 @@ class WikisourceAdapter:
             raise ValueError("Wikisource has no settings")
 
     def close(self) -> None:
+        if self._stack is not None:
+            self._stack.close()  # first: it unblocks a download in flight
+            self._stack = None
         if self._index is not None:
             self._index.close()
-        if self._stack is not None:
-            self._stack.close()
-            self._stack = None
+        if self._tmp is not None:
+            self._tmp.cleanup()
+            self._tmp = None
 
     def status(self) -> tuple[Literal["ok", "unavailable"], str | None]:
         if self._index is None:

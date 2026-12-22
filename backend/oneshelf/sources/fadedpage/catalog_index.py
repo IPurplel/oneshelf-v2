@@ -9,6 +9,7 @@ is rebuilt. ``path=None`` keeps the index in a temporary directory.
 from __future__ import annotations
 
 import logging
+import math
 import os
 import re
 import sqlite3
@@ -32,7 +33,7 @@ log = logging.getLogger("oneshelf.fadedpage")
 LIST_URL = "https://www.fadedpage.com/allbooks.php"
 BUILDING_RETRY_AFTER_S = 30
 PID = re.compile(r"^[0-9]{8}[0-9A-Za-z]{0,3}$")
-_TOTAL = re.compile(r"rows\s+\d+\s+through\s+\d+\s+of\s+(\d+)\s+total\s+books")
+_TOTAL = re.compile(r"rows\s+(\d+)\s+through\s+(\d+)\s+of\s+(\d+)\s+total\s+books")
 _PUNCT = re.compile(r"[^\w\s]|_")
 _SCHEMA = """
 CREATE TABLE books (pid TEXT PRIMARY KEY, title TEXT NOT NULL, author TEXT NOT NULL,
@@ -54,8 +55,8 @@ def fold(text: str) -> str:
     return " ".join(_PUNCT.sub(" ", normalize_key(plain)).split())
 
 
-def parse_list(html: str) -> tuple[int, list[BookRow]]:
-    """(total books the list claims, rows of this page). Raises ``parse_error`` on any other page."""
+def parse_list(html: str) -> tuple[int, int, list[BookRow]]:
+    """(total books the list claims, rows the page says it shows, rows parsed from it). Raises ``parse_error`` on any other page."""
     doc = h.parse(html)
     found = _TOTAL.search(h.text(doc.body))
     rows: list[BookRow] = []
@@ -70,10 +71,10 @@ def parse_list(html: str) -> tuple[int, list[BookRow]]:
         rows.append(BookRow(pid, title, h.text(tr.css_first("a[href*='csearch.php?author=']"))))
     if found is None or not rows:
         raise SourceError("parse_error", "not a Faded Page book list")
-    total = int(found.group(1))
+    first, last, total = (int(g) for g in found.groups())
     if total > defaults.FADEDPAGE_CATALOG_MAX_BOOKS:
         raise SourceError("parse_error", "implausible Faded Page book count")
-    return total, rows
+    return total, last - first + 1, rows
 
 
 class CatalogIndex:
@@ -95,6 +96,11 @@ class CatalogIndex:
     def close(self) -> None:
         """Stop a running walk after the request in flight."""
         self._stop.set()
+        t = self._thread
+        if t is not None:
+            t.join(5.0)
+        if self._tmp is not None:
+            self._tmp.cleanup()
 
     # ---- state -----------------------------------------------------------------------------
     @property
@@ -153,16 +159,19 @@ class CatalogIndex:
             self._failed_at = self._clock()
             log.warning("faded page catalogue build failed: %s", e)
 
-    def _page(self, url: str) -> tuple[int, list[BookRow]]:
+    def _page(self, url: str) -> tuple[int, int, list[BookRow]]:
         if self._stop.is_set():
             raise SourceError("unavailable", "closing")
         return parse_list(self._http.get_text(url, priority=Ticket(Priority.BACKGROUND), accept="text/html"))
 
     def _build(self) -> None:
-        total, rows = self._page(LIST_URL)
-        step = len(rows)
+        total, step, rows = self._page(LIST_URL)
+        if step < 1 or math.ceil(total / step) > defaults.FADEDPAGE_CATALOG_MAX_PAGES:
+            raise SourceError("parse_error", "implausible Faded Page page size")
         for start in range(step, total, step):
-            rows += self._page(f"{LIST_URL}?range={start}&n={total}")[1]
+            rows += self._page(f"{LIST_URL}?range={start}&n={total}")[2]
+        if len({r.pid for r in rows}) < total * defaults.FADEDPAGE_CATALOG_MIN_COVERAGE:
+            raise SourceError("parse_error", "the Faded Page walk missed too many books")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_name(f"{self.path.name}.tmp.{os.getpid()}")
         tmp.unlink(missing_ok=True)

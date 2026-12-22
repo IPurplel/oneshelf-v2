@@ -27,6 +27,8 @@ The same result is in the research notes (`research/round4/arabic-books.md` sect
   the project URL.
 - One build = listing + `SHA256SUMS` + one file (274,863,537 bytes for 2026-12-01), at most monthly. A run with
   no `SHA256SUMS` is treated as incomplete and the previous one is used.
+- A run whose download fails its checksum or the size cap is recorded (`wikisource_failed.json`) and not fetched
+  again for a month. A failed refresh is retried no sooner than 6 h later (10 minutes when there is no index).
 
 ## 4. Required headers
 Honest User-Agent and `Accept`. No cookie, no token.

@@ -375,6 +375,9 @@ WIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_cur
 WIKISOURCE_EXPORT_MAX_BYTES = 1 * GiB  # one compressed part; the whole export was 275 MB (2026-12)
 WIKISOURCE_XML_MAX_BYTES = 8 * GiB  # decompressed, per part (bomb limit)
 WIKISOURCE_CATALOG_MAX_AGE_S = 30 * 24 * 3600
+WIKISOURCE_FAILURE_RETRY_S = 600  # after a failed build with nothing to answer from
+# after a failed refresh of an existing index, or a bad export (which is itself not fetched again for MAX_AGE)
+WIKISOURCE_STALE_RETRY_S = 6 * 3600
 # <<< P2d-1 wikisource
 # >>> P2d-2 oapen
 # OAPEN: open-access academic books (PDF, licence per book). Metadata via OAI-PMH /oai/request, files via
@@ -407,6 +410,8 @@ FADEDPAGE_CATALOG_MAX_AGE_S = 7 * 24 * 3600  # rebuild the local book list at mo
 FADEDPAGE_CATALOG_RETRY_S = 300  # after a failed build, wait this long before another walk of the list
 FADEDPAGE_CATALOG_MAX_BOOKS = 100_000  # a list claiming more is not the list we know
 FADEDPAGE_SEARCH_PAGE_SIZE = 20
+FADEDPAGE_CATALOG_MAX_PAGES = 1000  # requests per walk (the site shows 250 rows a page)
+FADEDPAGE_CATALOG_MIN_COVERAGE = 0.95  # of the claimed total; a walk that collects fewer books fails
 # <<< P2d-4 fadedpage
 # >>> P2d-5 xkcd
 # xkcd: webcomic, CC BY-NC 2.5; the site invites automated use of its JSON interface (/info.0.json).

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -151,7 +153,7 @@ def test_fetch_page_refuses_a_strip_without_a_static_image(img):
     d = a.page_descriptor("v1", ticket=view())
     with pytest.raises(SourceError) as e:
         a.fetch_page("v1", d, 0, ticket=view())
-    assert e.value.code == "unavailable" and http.calls[-1].url == url
+    assert e.value.code == "not_found" and http.calls[-1].url == url
 
 
 @pytest.mark.parametrize("item", ["101", "1663", "../x", "", "01"])
@@ -219,3 +221,61 @@ def test_latest_and_book_file_are_capability_errors():
         with pytest.raises(SourceError) as e:
             fn()
         assert e.value.code == "capability"
+
+
+@pytest.mark.parametrize("query", ["", "   ", "kc", "xk"])
+def test_empty_or_partial_queries_do_not_match_the_work(query: str):
+    a, _ = make()
+    assert a.search(query, 1, languages=["en"]).items == ()
+
+
+def test_regional_english_profile_language_matches():
+    a, _ = make()
+    assert a.search("xkcd", 1, languages=["en-GB"]).items
+
+
+def test_a_strip_without_an_image_is_left_out_afterwards():
+    url = f"{BASE}/1/info.0.json"
+    a, http = make(
+        {**ROUTES, ("GET", url): FakeResponse.json({"num": 1, "img": "https://imgs.xkcd.com/comics/"})}
+    )
+    d = a.page_descriptor("v1", ticket=view())
+    with pytest.raises(SourceError):
+        a.fetch_page("v1", d, 0, ticket=view())
+    again = a.page_descriptor("v1", ticket=view())
+    assert "1" not in again.items and again.version != d.version
+    assert a.list_units("xkcd", "en").units[0].page_count == len(again.items)
+    n = len(http.calls)
+    with pytest.raises(SourceError) as e:
+        a.fetch_page("v1", d, 0, ticket=view())
+    assert e.value.code == "not_found" and len(http.calls) == n
+
+
+def test_concurrent_callers_fetch_the_archive_once_and_raise_the_holder():
+    a, http = make()
+    entered, release = threading.Event(), threading.Event()
+    real = http.get_text
+    tickets: list[Ticket] = []
+
+    def slow(url: str, **kw):
+        tickets.append(kw["priority"])
+        entered.set()
+        release.wait(5)
+        return real(url, **kw)
+
+    http.get_text = slow
+    first = threading.Thread(
+        target=a.page_descriptor, args=("v1",), kwargs={"ticket": Ticket(Priority.BACKGROUND)}
+    )
+    first.start()
+    assert entered.wait(5)
+    second = threading.Thread(target=a.page_descriptor, args=("v1",), kwargs={"ticket": view()})
+    second.start()
+    deadline = time.monotonic() + 2
+    while tickets[0].priority != Priority.VIEW and time.monotonic() < deadline:
+        time.sleep(0.01)
+    raised = tickets[0].priority
+    release.set()
+    first.join(5)
+    second.join(5)
+    assert len(tickets) == 1 and raised == Priority.VIEW

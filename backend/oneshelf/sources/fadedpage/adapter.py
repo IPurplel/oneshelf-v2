@@ -149,11 +149,11 @@ class FadedPageAdapter:
             raise ValueError("Faded Page has no settings")
 
     def close(self) -> None:
+        if self._stack is not None:
+            self._stack.close()  # first: it unblocks a walk request in flight
+            self._stack = None
         if self._index is not None:
             self._index.close()
-        if self._stack is not None:
-            self._stack.close()
-            self._stack = None
 
     def status(self) -> tuple[Literal["ok", "unavailable"], str | None]:
         if self._http is None:

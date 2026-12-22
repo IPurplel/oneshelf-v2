@@ -333,3 +333,54 @@ def test_hostile_xml_is_refused(make) -> None:  # type: ignore[no-untyped-def]
     with pytest.raises(SourceError) as e:
         a.search("x", 1, languages=[])
     assert e.value.code == "unavailable"
+
+
+def test_language_filter_matches_whole_codes_only(make) -> None:  # type: ignore[no-untyped-def]
+    page = (FIX / "list_last.xml").read_text()
+    assert ">eng<" in page
+    changed = FakeResponse(page.replace(">eng<", ">arm<").encode(), media_type="text/xml")
+    a, _ = make({**routes(), ("GET", NEXT): changed})
+    build(a)
+    assert ids(a, "Licence only", ("arm",)) == ["900002"]
+    assert ids(a, "Licence only", ("ar",)) == []
+
+
+def test_a_corrupt_index_is_unavailable_not_building(make, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    a, _ = make()
+    (tmp_path / "oapen_catalog.sqlite").write_bytes(b"not a database " * 100)
+    with pytest.raises(SourceError) as e:
+        a.search("x", 1, languages=[])
+    assert e.value.code == "unavailable"
+
+
+def test_an_index_without_tables_yet_is_building(make, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    a, _ = make()
+    (tmp_path / "oapen_catalog.sqlite").write_bytes(b"")
+    with pytest.raises(SourceError) as e:
+        a.search("x", 1, languages=[])
+    assert e.value.code == "catalog_building"
+    a.wait_built(5)
+
+
+def test_work_retry_hint_uses_the_building_constant(make, monkeypatch: pytest.MonkeyPatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr("oneshelf.sources.oapen.adapter.BUILDING_RETRY_AFTER_S", 7, raising=False)
+    a, _ = make()
+    build(a)
+    monkeypatch.setattr(a._idx(), "ensure", lambda: False)
+    with pytest.raises(SourceError) as e:
+        a.get_work("999999")
+    assert e.value.code == "catalog_building" and e.value.retry_after == 7
+
+
+def test_preempted_download_keeps_the_partial_file(make, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    a, http = make()
+    dest = tmp_path / "b.pdf"
+
+    def preempted(url: str, dest: Path, **kw: object) -> int:
+        dest.write_bytes(b"%PDF")
+        raise SourceError("preempted", "yield")
+
+    http.download = preempted
+    with pytest.raises(SourceError) as e:
+        a.fetch_book(FileRef(f"{PDF}a.pdf", "pdf"), dest, max_bytes=100, ticket=Ticket(Priority.VIEW))
+    assert e.value.code == "preempted" and dest.read_bytes() == b"%PDF"

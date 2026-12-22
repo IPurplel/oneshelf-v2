@@ -11,7 +11,8 @@ from oneshelf.reader.books import validate_epub
 from oneshelf.settings import defaults
 from oneshelf.sources.base import FileRef, Priority, SourceError, Ticket
 from oneshelf.sources.governor import check_caps
-from oneshelf.sources.wikisource import WikisourceAdapter
+from oneshelf.sources.wikisource import WikisourceAdapter, export
+from oneshelf.sources.wikisource.catalog_index import CatalogIndex
 from oneshelf.sources.wikisource.wikitext import to_blocks
 from tests.fakes.source_http import FakeResponse, FakeSourceHttp
 
@@ -110,11 +111,12 @@ def test_bad_checksum_leaves_no_index_and_no_file(tmp_path: Path) -> None:
     assert e.value.code == "unavailable"
 
 
-def test_doctype_in_export_is_refused(tmp_path: Path) -> None:
+def test_doctype_in_export_is_refused(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     evil = bz2.compress(b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]><mediawiki/>')
     ad, _ = make(tmp_path, routes(export=evil))
     ad.start_build()
     assert not ad.wait_built(10)
+    assert "DTDForbidden" in caplog.text
 
 
 def test_unchanged_run_is_not_downloaded_again(tmp_path: Path) -> None:
@@ -194,3 +196,113 @@ def test_wikitext_never_hangs_on_unbalanced_markup() -> None:
 
 def test_defaults() -> None:
     assert defaults.WIKISOURCE_EXPORT_URL == BASE
+
+
+class Clock:
+    def __init__(self, t: float = 4_000_000_000.0) -> None:
+        self.t = t
+
+    def __call__(self) -> float:
+        return self.t
+
+
+def attempt(ad: WikisourceAdapter) -> str:
+    """One search (which may start a build), waited for; the error code it raised, or "ok"."""
+    try:
+        ad.search("النهر", 1, languages=["ar"])
+    except SourceError as e:
+        ad.wait_built(10)
+        return e.code
+    ad.wait_built(10)
+    return "ok"
+
+
+def urls(http: FakeSourceHttp) -> list[str]:
+    return [c.url for c in http.calls]
+
+
+def test_checksum_mismatch_does_not_download_the_same_run_again(tmp_path: Path) -> None:
+    clock = Clock()
+    ad, http = make(tmp_path, routes(sha="0" * 64), clock=clock)
+    assert attempt(ad) == "catalog_building"
+    assert urls(http).count(PART) == 1
+    clock.t += 601
+    assert attempt(ad) == "unavailable"
+    assert urls(http).count(PART) == 1
+    clock.t += defaults.WIKISOURCE_STALE_RETRY_S  # the listing is looked at again, the export is not fetched
+    attempt(ad)
+    assert urls(http).count(SUMS) == 2 and urls(http).count(PART) == 1
+    # the record outlives a restart
+    ad, http = make(tmp_path, routes(sha="0" * 64), clock=clock)
+    attempt(ad)
+    assert SUMS in urls(http) and PART not in urls(http)
+    # after the catalogue max age the run is tried once more, and success clears the record
+    clock.t += defaults.WIKISOURCE_CATALOG_MAX_AGE_S
+    ad, http = make(tmp_path, clock=clock)
+    attempt(ad)
+    assert PART in urls(http) and ad.index_count() == 2
+    assert not list(tmp_path.glob("*failed*"))
+
+
+def test_failure_with_an_old_index_backs_off_for_hours(tmp_path: Path) -> None:
+    built(tmp_path)
+    clock = Clock()
+    bad = routes()
+    bad[("GET", BASE)] = FakeResponse(status=500)
+    ad, http = make(tmp_path, bad, clock=clock)
+    assert attempt(ad) == "ok" and urls(http) == [BASE]
+    clock.t += 601
+    assert attempt(ad) == "ok" and urls(http) == [BASE]
+    clock.t += defaults.WIKISOURCE_STALE_RETRY_S
+    assert attempt(ad) == "ok" and urls(http) == [BASE, BASE]
+
+
+def test_export_larger_than_the_cap_fails_without_an_index(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(defaults, "WIKISOURCE_XML_MAX_BYTES", 100)
+    ad, _ = make(tmp_path)
+    ad.start_build()
+    assert not ad.wait_built(10)
+    assert "larger than the cap" in caplog.text
+    assert not (tmp_path / "wikisource_catalog.sqlite").exists()
+
+
+def test_doctype_in_utf16_export_is_refused(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    evil = '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE x [<!ENTITY a "b">]><mediawiki/>'
+    ad, _ = make(tmp_path, routes(export=bz2.compress(evil.encode("utf-16"))))
+    ad.start_build()
+    assert not ad.wait_built(10)
+    assert "DTDForbidden" in caplog.text
+
+
+def test_data_dir_with_uri_characters(tmp_path: Path) -> None:
+    ad, _ = built(tmp_path / "a ?#%41 b")
+    assert keys(ad, "قصيدة النهر")
+
+
+def test_runs_accepts_absolute_links() -> None:
+    listing = f'<a href="{BASE}2026-12-01/">x</a><a href="/other/x/2026-11-01/">x</a>'
+    assert export.runs(listing) == ["2026-12-01", "2026-11-01"]
+
+
+def test_fill_stops_when_closing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    ad, _ = make(tmp_path)
+    real = CatalogIndex._stage
+
+    def stage_then_close(self: CatalogIndex, src: object, path: Path) -> None:
+        real(self, src, path)  # type: ignore[arg-type]
+        self._stop.set()
+
+    monkeypatch.setattr(CatalogIndex, "_stage", stage_then_close)
+    ad.start_build()
+    assert not ad.wait_built(10)
+    assert not (tmp_path / "wikisource_catalog.sqlite").exists()
+
+
+def test_close_removes_the_temporary_directory() -> None:
+    ad = WikisourceAdapter(http=FakeSourceHttp(routes(), classes=WikisourceAdapter().host_classes))
+    assert ad.start_build() and ad.wait_built(10)
+    directory = ad._idx().path.parent
+    ad.close()
+    assert not directory.exists()

@@ -33,7 +33,7 @@ from oneshelf.sources.base import (
     WorkMeta,
 )
 from oneshelf.sources.http import HttpStack
-from oneshelf.sources.oapen.catalog_index import CatalogIndex
+from oneshelf.sources.oapen.catalog_index import BUILDING_RETRY_AFTER_S, CatalogIndex
 from oneshelf.sources.oapen.oai import HOST, KEY_PAT, PREFIX, Book, pdf_key
 
 _KEY = re.compile(KEY_PAT)
@@ -196,7 +196,9 @@ class OapenAdapter:
         book = idx.get(key)
         if book is None:
             if not complete:
-                raise SourceError("catalog_building", "building the catalogue index", retry_after=30)
+                raise SourceError(
+                    "catalog_building", "building the catalogue index", retry_after=BUILDING_RETRY_AFTER_S
+                )
             raise SourceError("not_found", "no such OAPEN book")
         return book
 
