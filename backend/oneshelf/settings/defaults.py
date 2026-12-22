@@ -395,6 +395,12 @@ XKCD_CLASSES: dict[str, dict[str, object]] = {
     "api": {"hosts": ("xkcd.com",), "rate_per_s": 1.0, "burst": 3, "concurrency": 2},
     "images": {"hosts": ("imgs.xkcd.com",), "rate_per_s": 1.0, "burst": 3, "concurrency": 2},
 }
+XKCD_INDEX_TTL_S = 6 * 3600  # how long the /archive/ strip list is reused (xkcd posts three times a week)
+XKCD_VOLUME_SIZE = 100  # strips per unit
+# Strips with no static image: 404 does not exist; 1608 and 1663 are interactive ("img" names no file).
+# Any other such strip is refused when its page is fetched.
+XKCD_NO_IMAGE_STRIPS = frozenset({404, 1608, 1663})
+XKCD_COVER_URL = "https://imgs.xkcd.com/comics/barrel_cropped_(1).jpg"  # strip 1
 # <<< P2d-5 xkcd
 
 # Source access levels (WEBTOON, Tapas): link = paste a URL and open on the source; catalog = also list the
