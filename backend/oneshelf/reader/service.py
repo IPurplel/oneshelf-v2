@@ -28,9 +28,9 @@ from oneshelf.api.schemas import (
 )
 from oneshelf.core.caches import Caches
 from oneshelf.core.diskcache import CachedFile
-from oneshelf.core.errors import ApiError
+from oneshelf.core.errors import ApiError, storage_unavailable
 from oneshelf.files.local_index import LocalIndex
-from oneshelf.files.types import LocalFile
+from oneshelf.files.types import LocalFile, StorageUnavailable
 from oneshelf.library import catalog_read, track_prefs_repo
 from oneshelf.library.catalog_read import TrackRow, UnitRow, WorkRow
 from oneshelf.profiles import settings_repo
@@ -434,6 +434,8 @@ def page(
         )
     except (PdfError, BookInvalid) as e:
         raise _book_error(e) from e
+    except StorageUnavailable as e:  # the permanent file is gone from the content disk
+        raise storage_unavailable() from e
     if hint == "view":
         if ctx.page_source == "pdf" or ref.local is not None:
             window = range(max(0, index - 1), min(desc.count, index + defaults.PDF_AHEAD_PAGES))
