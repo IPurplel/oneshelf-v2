@@ -362,6 +362,50 @@ PEPPERCARROT_LANGS = ("ar", "en")
 # <<< P2c-1 peppercarrot
 # <<< P2c-1 peppercarrot
 
+# ---- phase 2d sources (docs/plan/phase-2d.md). Each block is owned by its package. Caps. ----
+# >>> P2d-1 wikisource
+# Arabic Wikisource: public-domain Arabic texts from the monthly MediaWiki content export on dumps.wikimedia.org
+# (CC BY-SA 4.0). The live /w/ API stays off (robots). The adapter downloads the export, keeps a local index and
+# builds an EPUB per text on the server.
+WIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
+WIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1},
+}
+# <<< P2d-1 wikisource
+# >>> P2d-2 oapen
+# OAPEN: open-access academic books (PDF, licence per book). Metadata via OAI-PMH /oai/request, files via
+# /bitstream/. robots Crawl-delay 10 (2026-12-22), so the metadata is harvested into a local index.
+OAPEN_HOSTS = ("library.oapen.org",)
+OAPEN_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.1, "burst": 1, "concurrency": 1},
+}
+# <<< P2d-2 oapen
+# >>> P2d-3 openstax
+# OpenStax: CC-licensed textbooks; catalogue JSON on openstax.org/apps/cms/api, PDFs on the assets host
+# (verify that host's robots in the ledger; a 401/403 robots answer means the files are unavailable).
+OPENSTAX_HOSTS = ("openstax.org", "assets.openstax.org")
+OPENSTAX_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"hosts": ("openstax.org",), "rate_per_s": 0.5, "burst": 2, "concurrency": 1},
+    "files": {"hosts": ("assets.openstax.org",), "rate_per_s": 0.2, "burst": 1, "concurrency": 1},
+}
+# <<< P2d-3 openstax
+# >>> P2d-4 fadedpage
+# Faded Page: DRM-free EPUBs of books public domain in Canada (life+50 at publication time, like Saudi law).
+# The full list is HTML (allbooks.php); /csearc2.php is disallowed, so search runs over a local index.
+FADEDPAGE_HOSTS = ("www.fadedpage.com",)
+FADEDPAGE_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1},
+}
+# <<< P2d-4 fadedpage
+# >>> P2d-5 xkcd
+# xkcd: webcomic, CC BY-NC 2.5; the site invites automated use of its JSON interface (/info.0.json).
+XKCD_HOSTS = ("xkcd.com", "imgs.xkcd.com")
+XKCD_CLASSES: dict[str, dict[str, object]] = {
+    "api": {"hosts": ("xkcd.com",), "rate_per_s": 1.0, "burst": 3, "concurrency": 2},
+    "images": {"hosts": ("imgs.xkcd.com",), "rate_per_s": 1.0, "burst": 3, "concurrency": 2},
+}
+# <<< P2d-5 xkcd
+
 # Source access levels (WEBTOON, Tapas): link = paste a URL and open on the source; catalog = also list the
 # episodes (each opens on the source); read = also show free episodes' images in OneShelf.
 SOURCE_ACCESS_LEVELS = ("link", "catalog", "read")
@@ -378,6 +422,11 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "openiti": {},
     "aco": {},
     "peppercarrot": {},
+    "wikisource": {},
+    "oapen": {},
+    "openstax": {},
+    "fadedpage": {},
+    "xkcd": {},
     "webtoon": {"access": "link"},
     "tapas": {"access": "link"},
     "fake": {},
@@ -389,10 +438,15 @@ SOURCE_ORDER = (
     "safahat",
     "aco",
     "openiti",
+    "wikisource",
     "archive",
     "peppercarrot",
     "gutenberg",
     "standardebooks",
+    "fadedpage",
+    "oapen",
+    "openstax",
+    "xkcd",
     "arxiv",
     "webtoon",
     "tapas",
@@ -450,6 +504,11 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "openiti": True,  # CC BY-NC-SA 4.0, household non-commercial use
     "aco": True,  # public domain
     "peppercarrot": True,  # CC BY 4.0
+    "wikisource": True,  # CC BY-SA 4.0
+    "oapen": True,  # open-access licences
+    "openstax": True,  # CC licences
+    "fadedpage": True,  # public domain in Canada
+    "xkcd": True,  # CC BY-NC 2.5, household non-commercial use
     "local": False,
     "fake": True,
 }

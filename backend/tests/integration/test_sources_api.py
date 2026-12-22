@@ -67,6 +67,11 @@ def test_rated_only_for_mangadex_and_fake(tmp_path: Path) -> None:
         "openiti": False,
         "aco": False,
         "peppercarrot": False,
+        "wikisource": False,
+        "oapen": False,
+        "openstax": False,
+        "fadedpage": False,
+        "xkcd": False,
         "local": False,
         "fake": True,
     }
