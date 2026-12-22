@@ -61,8 +61,15 @@ Honest User-Agent and `Accept`. No cookie, no token.
 - A work with no paragraph, verse or list text (lines that are only a link do not count) is left out and its keys
   answer `not_found`. A work with less than `WIKISOURCE_MIN_TEXT_CHARS` is kept but not listed in search, unless at
   least half of its text is verse lines (a short poem); it still opens by its key or page address.
-- The index carries a schema version (`PRAGMA user_version`, now 3). An older index keeps answering while the
-  same or a newer export is downloaded and indexed again, once.
+- The index carries a schema version (`PRAGMA user_version`, now 4; 4 reads the `أبيات` and `قصيدة1` verse templates). An older index keeps answering while the
+  same or a newer export is downloaded and indexed again, once (a still-present, checksum-matching export file is
+  reused; a successful build deletes it, so normally it is downloaded again). A version 3 index is not corrected
+  in place: pages that held only verse templates were left out of it.
+- **Verse templates** (one verse per line in the EPUB, both hemistichs): `بيت`, `بيت شعر` (arguments are the
+  hemistichs); `أبيات` (one row per line, hemistichs split by `\\`); `قصيدة1` (positional arguments, taken in
+  pairs; empty ones skipped). Named parameters are ignored; a template inside a line is reduced to its last
+  positional argument. Found live 2026-12-22: of 43,501 works only 2,740 were listed, because the last two
+  were not read (39,415 hidden pages use `أبيات`, 528 use `قصيدة1`).
 - EPUB: headings, paragraphs, list lines, verse lines. Templates are dropped except a short verse/centring list;
   nothing is expanded or executed; all text is escaped.
 
@@ -83,7 +90,7 @@ quoted in the research notes). Each EPUB carries `dc:rights`, `dc:source` and a 
 ## 8. Open items
 - Run `ONESHELF_LIVE=1 uv run pytest -m live tests/live/test_live_wikisource.py -s` on the home server. It checks
   the listing format, the `SHA256SUMS` location and format, and the XML schema.
-- Check template names against real pages: verse (`بيت`, `بيت شعر`), centring (`مركز`, `وسط`, `توسيط`), author
+- Check template names against real pages: verse (`بيت`, `بيت شعر`; `أبيات` and `قصيدة1` were seen), centring (`مركز`, `وسط`, `توسيط`), author
   parameter (`مؤلف`, `المؤلف`), disambiguation (`توضيح`, `صفحة توضيح`).
 - Check `<pages>`, Page-namespace and section forms against the real export (written from the ProofreadPage
   format as remembered).

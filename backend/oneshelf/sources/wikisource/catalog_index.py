@@ -42,7 +42,9 @@ BUILDING_RETRY_AFTER_S = 120
 _SKIP_PREFIXES = ("مؤلف:", "بوابة:", "فهرس:")
 _DIGITS = re.compile(r"(\d+)")
 # PRAGMA user_version of the index; an older index is rebuilt once (it keeps answering meanwhile)
-SCHEMA_VERSION = 3  # 3: works.listed; section forms of the transclusion
+# 4: the أبيات and قصيدة1 verse templates are read. A version 3 index left out the pages that held nothing else,
+# so it cannot be corrected from its own text: it is built again from the export.
+SCHEMA_VERSION = 4
 # a list line that is only a link: a table of contents is not text
 _TOC_LINE = re.compile(r"^[ \t]*[*#:;]+[ \t]*\[\[[^\[\]\n]*\]\][ \t]*$", re.MULTILINE)
 
@@ -425,7 +427,8 @@ class CatalogIndex:
             db.close()
 
     def _listed_only(self) -> str:
-        """An index of an older schema, still answering while it is rebuilt, holds listed works only."""
+        """An index of an older schema, still answering while it is rebuilt, is not filtered: what it marked as
+        unlisted may have been misread (its books are parsed with the current rules when they are opened)."""
         return "works.listed" if self._has_current_schema() else "1"
 
     def count(self, *, listed: bool = True) -> int:
