@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -84,7 +85,8 @@ def test_units_never_reports_incomplete_and_not_refreshing(
 def test_close_with_4_stuck_workers_returns_within_one_shared_deadline(config: Config) -> None:
     """Phase-2 LATER 11: ``close`` joins against one deadline, not 2 s per worker."""
     stuck = threading.Event()
-    svc = CatalogService(SimpleRegistry([FakeAdapter()]), caches=None, db_path=config.db_path)  # type: ignore[arg-type]
+    caches = SimpleNamespace(covers=None)
+    svc = CatalogService(SimpleRegistry([FakeAdapter()]), caches=caches, db_path=config.db_path)  # type: ignore[arg-type]
     workers = [threading.Thread(target=stuck.wait, daemon=True) for _ in range(4)]
     for w in workers:
         w.start()

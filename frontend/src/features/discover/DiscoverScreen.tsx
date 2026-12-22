@@ -1,9 +1,9 @@
 import { useQueries } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { api } from '../../api/client';
 import { keys } from '../../api/keys';
-import type { Listing, SearchPage, SourceInfo } from '../../api/types';
+import { fetchLatest } from '../../api/multiSource';
+import type { Listing, SourceInfo } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Chip } from '../../components/Chip';
 import { EmptyState } from '../../components/EmptyState';
@@ -28,8 +28,7 @@ function Feed({ source }: { source: SourceInfo }) {
   const results = useQueries({
     queries: Array.from({ length: pages }, (_, i) => ({
       queryKey: keys.sources.latest(source.id, i + 1),
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        api.get<SearchPage>(`/api/sources/${source.id}/latest`, { query: { page: i + 1 }, signal }),
+      queryFn: ({ signal }: { signal: AbortSignal }) => fetchLatest(source.id, i + 1, signal),
     })),
   });
 

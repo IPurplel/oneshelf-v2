@@ -112,10 +112,25 @@ def problem_response(
     return JSONResponse(body, status_code=status, headers=out, media_type=PROBLEM_JSON)
 
 
+def problem_for(exc: Exception) -> JSONResponse:
+    """The answer the handlers below give, for code that reports several outcomes in one response (E100, E101)."""
+    if isinstance(exc, ApiError):
+        return problem_response(exc.status, exc.code, exc.detail, headers=exc.headers, **exc.extra)
+    if isinstance(exc, SourceError):
+        status, code = SOURCE_ERROR_MAP.get(exc.code, (502, "SOURCE_FAILED"))
+        detail = {"not_found": "not found", "disabled": "source disabled"}.get(
+            exc.code, exc.code.replace("_", " ")
+        )
+        return problem_response(status, code, detail, retry_after=exc.retry_after)
+    correlation = uuid.uuid4().hex[:12]
+    log.error("unhandled error %s", correlation, exc_info=exc)
+    return problem_response(500, "INTERNAL", correlation)
+
+
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ApiError)
     async def _api(_: Request, exc: ApiError) -> JSONResponse:
-        return problem_response(exc.status, exc.code, exc.detail, headers=exc.headers, **exc.extra)
+        return problem_for(exc)
 
     @app.exception_handler(RequestValidationError)
     async def _validation(_: Request, exc: RequestValidationError) -> JSONResponse:
@@ -124,11 +139,7 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(SourceError)
     async def _source(_: Request, exc: SourceError) -> JSONResponse:
-        status, code = SOURCE_ERROR_MAP.get(exc.code, (502, "SOURCE_FAILED"))
-        detail = {"not_found": "not found", "disabled": "source disabled"}.get(
-            exc.code, exc.code.replace("_", " ")
-        )
-        return problem_response(status, code, detail, retry_after=exc.retry_after)
+        return problem_for(exc)
 
     @app.exception_handler(StarletteHTTPException)
     async def _http(_: Request, exc: StarletteHTTPException) -> JSONResponse:

@@ -638,13 +638,14 @@ SQL or hostnames in responses `[API-ERROR-007]`.
 | `GET /api/sources` · `PATCH /api/sources/{id}` | profile · owner | list sources (with `access_levels`, §7.4); enable/configure (E19; `settings.access` for WEBTOON/Tapas, §7.4) |
 | `GET /api/sources/{id}/search?q=&page=` | profile | one source's search page, filtered by the caller's content filter; a pasted work URL of that source resolves to that one work; repeated queries are served from a 10-minute in-memory cache |
 | `GET /api/sources/{id}/latest?page=` | profile | **E43 (phase 2)** a source's own "latest" list (3asq: "new on 3asq"), page 1–10, same `SearchPage` shape (`query = ""`), content filter applied; cached 10 minutes in memory under `latest:{id}:{page}`; `409 CAPABILITY_UNAVAILABLE` for a source without `latest` |
+| `GET /api/search?q=&lang=&source=a&source=b` · `GET /api/latest?source=a&source=b` | profile | **E100 / E101** page 1 of E20 / E43 for up to 40 sources over **one** connection: NDJSON, one line per source as soon as it is ready, `{source_id, status, data}` or `{source_id, status, problem}`, each exactly what that source's own endpoint would answer (§8.4a) |
 | `GET/PUT /api/tracks/{id}/preferences` | profile | **E44 (phase 2)** the profile's preferred scanlation groups for one track (`preferred_groups`, ≤ 5) and the groups its units carry (`groups`); another profile never sees them; a track outside the filter → 404 |
 | `GET/PUT /api/profiles/{id}/hidden-sources` | owner | **E45 (phase 2, O-8)** source ids hidden from that profile (§4.5) |
 | `POST /api/sources/gutenberg/catalog/rebuild` | owner | rebuild the local Gutenberg index now |
-| `POST /api/works/resolve` | profile | listing → work + track (idempotent) |
-| `GET /api/works/{id}` · `GET /api/works/{id}/languages` · `POST /api/works/{id}/tracks` | profile | work with tracks; languages the source offers; add a language track |
+| `POST /api/works/resolve` | profile | listing → work + track (idempotent); a work the source just listed is created from the listing, without waiting for its work page (§8.4b) |
+| `GET /api/works/{id}` · `GET /api/works/{id}/languages` · `POST /api/works/{id}/tracks` | profile | work with tracks (`details_pending = true` while the source's work page is still being read, §8.4b: the client polls); languages the source offers; add a language track |
 | `GET /api/tracks/{id}/units` · `POST /api/tracks/{id}/refresh` | profile | chapter list (auto-refresh when stale); force refresh. A long list (3asq) arrives progressively: `catalog.refreshing = true` with the units stored so far, client polls (§7.3) |
-| `GET /api/covers/{cover_id}` | profile | cached cover image |
+| `GET /api/covers/{cover_id}` | profile | cached cover image, or an empty `202` (`no-store`, `Retry-After`) while it is still being fetched (§8.4a) |
 | `GET /api/shelf` · `PUT/PATCH/DELETE /api/shelf/{work_id}` · `GET /api/shelf/{work_id}` | profile | own shelf |
 | `GET /api/reader/units/{id}` | profile | reader context: kind, neighbours, direction; also warms the unit (§8.6) |
 | `GET /api/reader/units/{id}/pages` · `/pages/{index}?v=&hint=` | profile | page list (from the descriptor cache when present); page image bytes, `hint` = view\|near\|ahead sets fetch priority. Also serves PDF books as rendered page images (§8.3a); `202 {status:"preparing", received_bytes, total_bytes}` while the PDF is still downloading |
@@ -1217,6 +1218,32 @@ files are unavailable and never deleted (INV-18); `unadopted` means a new, empty
 local index (§8.7) answers "is this unit a file" from memory, and a disk read of a local file is the same cost as a
 disk-tier cache hit.
 
+### 8.4a The browser's six connections: covers and many-source lists
+
+A browser opens at most six HTTP/1.1 connections to the server (HTTP/2 needs https, which a home LAN without a
+certificate does not have). Measured 2026-12-22 on a simulated set of slow sites: one search request per source plus
+the covers of the first answers held all six, so the next tap waited seconds behind pictures and dead sites, while
+the server itself needs 1–5 ms per answer. Three rules keep connections free `[PERF-NET-005]`:
+
+- **A request never waits long for a cover.** `library/cover_loader.py` fetches covers on background lanes, one lane
+  per source, single flight per cover `[PERF-CACHE-004]`, newest listing first, at the priorities of §7.2 and inside
+  the governor's budgets. A search or latest list queues its first `COVER_WARM_PER_LISTING` covers as soon as it
+  arrives. E28 joins the fetch for at most `COVER_WAIT_S`, then answers `202` and the `Cover` component asks again
+  (the title stands in meanwhile). A failure is remembered for `COVER_FAILURE_TTL_S`. The `covers` rows are written by
+  the lane, `COVER_TOUCH_BATCH` per commit, never on the request (P-7).
+- **Many sources, one connection.** E100/E101 stream one line per source from their own thread pool. The client
+  (`api/multiSource.ts`) joins the calls that one render makes; each section still has its own query, error and retry.
+- **Waiting is not working.** Sync handlers mostly sleep on a site, so `REQUEST_THREADS` is 100 instead of 40.
+
+### 8.4b Opening a work from its listing
+
+A listing already holds the title, cover, languages and rating, so E22 creates the work from it at once (memo of
+`LISTED_MEMO_MAX` listings for `LISTED_MEMO_TTL_S`) and starts the chapter list, which the reader is waiting for. The
+source's work page (full description, larger cover, direction) is read **after** the chapters have had the budget, and
+`details_pending` tells the client to look again. It is not used when the language is unknown or not in the listing, or
+when a rated source gave no rating: the content filter never guesses (§4.5), and the page's rating replaces the
+listing's as soon as it is read. A page that failed is tried again on a visit after `ENRICH_RETRY_S`.
+
 ### 8.5 Progress sync across devices
 
 The server is the source of truth `[LIB-FEATURE-002]`. Each `(profile, unit)` row has a `revision` that
@@ -1270,6 +1297,19 @@ the page file): ≈ 8–15 ms each for seek + rotation plus ~5–15 ms to transf
 Gutenberg index build) is using the same disk, and well under 50 ms when the OS page cache still holds the
 files. That is why S-2/S-3 are defined on the RAM tier and why the disk layout above separates the database,
 the cache and bulk content onto different spindles.
+
+### 8.6a First load of the app
+
+`frontend/scripts/fast-load.ts` (build only) writes a `.gz` beside every text asset `[PERF-FRONTEND-018]` and puts a
+small script at the top of `index.html` that starts `GET /api/session` and the current screen's chunks while the main
+bundle still downloads `[PERF-FRONTEND-005]`. The other main screens are fetched when the browser is idle
+(`preloadScreens`). The server keeps `assets/` in RAM (hashed names never change) and sends the `.gz` as is; whole
+JSON answers of 4 KiB and more are gzipped on the way out `[PERF-BACKEND-005]`, pictures and streams never.
+
+**Measured** (2026-12-22; real app, simulated sites with the real budgets, two of nine sites dead, 12 ms fsync, phone
+at 4× CPU slowdown on 40 Mbit/s; median of 3 runs, before → after): transferred on first load 750 → 353 KB · covers of
+the first results 3.5 → 1.2 s · title opens 1.75 → 0.67 s · chapter list 3.5 → 1.4 s · first page 1.9 → 1.03 s.
+Not improved: the time to the first search result (about 1 s), which is the source's own answer.
 
 ### 8.7 Files: permanent downloads, imports and backups (phase 3)
 
@@ -1581,7 +1621,8 @@ browser receives only sanitized XHTML or validated images.
 | No content filter beyond the source default | Per-profile MangaDex content filter set by the owner | Owner requirement (O-1); several people share one server. |
 | Disk-only caches (on whatever disk `/data` was) | RAM tier (byte-capped LRU) in front of HDD disk caches; no write on any read path | The server has no SSD (O-2): a random HDD read is ~10 ms+ before a byte moves, and every SQLite commit waits for an HDD fsync. |
 | SSE event bus in phase 1 | Not in phase 1 (TanStack Query refetch + progress CAS); phase 4 adds E68 for follows and notifications | Nothing in phase 1 needs push; phase 4's events are thin hints that invalidate queries, never state. |
-| Search over SSE across many sources | One request per source, parallel from the client, each section filling in as it answers | Four sources; simpler and independently retryable per source; a slow 3asq never holds back MangaDex results. |
+| Search over SSE across many sources | One NDJSON stream for the first page of all sources (E100), then one request per source for later pages and retries | With nine sources, one request each filled the browser's six connections (§8.4a); each section still fills in as it answers and retries alone. |
+| — | Stays in Python (asked 2026-12-22: Go or Rust for speed?) | Measured: the server answers in 1–5 ms (p95 under 7 ms); the seconds were spent waiting for sites and for a free connection, which no language changes. A rewrite would save milliseconds and cost every tested adapter. |
 | Gutendex / site search | Local FTS over Gutenberg's offline catalogue | Robots-compliant and much faster (local). |
 | Separate `cache.db`, `secrets.db` | One `oneshelf.db` + disk caches + adapter-owned index file | No source sessions/secrets in v2. |
 | nginx LAN proxy container | None | One process; host networking gives real IPs. |

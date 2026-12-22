@@ -326,7 +326,13 @@ describe('HomeScreen', () => {
       mount('en');
       const region = await screen.findByRole('region', { name: 'New on ⁨العاشق⁩' });
       await userEvent.click(await within(region).findByRole('button', { name: 'Try again' }));
-      expect(await within(region).findByRole('button', { name: /ون بيس/ })).toBeInTheDocument();
+      await vi.waitFor(() =>
+        expect(
+          within(screen.getByRole('region', { name: 'New on ⁨العاشق⁩' })).getByRole('button', {
+            name: /ون بيس/,
+          }),
+        ).toBeInTheDocument(),
+      );
       expect(api.calls.filter((c) => c.path === '/api/sources/3asq/latest')).toHaveLength(2);
     });
 

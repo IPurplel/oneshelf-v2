@@ -384,6 +384,9 @@ class WorkDetail(WorkSummary):
     description: str | None = None
     content_rating: ContentRating | None = None
     tracks: list[Track]
+    # True for a moment after a work is opened from a search result: the source's own page (full description, larger
+    # cover) is still being read; ask again
+    details_pending: bool = False
 
 
 class WorkLanguageItem(_Model):

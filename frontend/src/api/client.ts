@@ -46,7 +46,7 @@ async function toApiError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, 'INTERNAL', '', null);
 }
 
-async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+async function send(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   const headers: Record<string, string> = { accept: 'application/json' };
   const init: RequestInit = { method, credentials: 'same-origin', headers, signal: signal ?? null };
   if (body !== undefined) {
@@ -61,6 +61,11 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
     throw new ApiError(0, 'NETWORK', '', null);
   }
   if (!response.ok) throw await toApiError(response);
+  return response;
+}
+
+async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const response = await send(method, path, body, signal);
   if (response.status === 204) return undefined as T;
   const type = response.headers.get('content-type') ?? '';
   if (!type.includes('json')) return undefined as T;
@@ -70,6 +75,10 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
 export const api = {
   get<T>(path: string, opts: GetOptions = {}): Promise<T> {
     return request<T>('GET', withQuery(path, opts.query), undefined, opts.signal);
+  },
+  /** The raw answer of a GET whose body is read as it arrives (multiSource.ts). */
+  stream(path: string, opts: GetOptions = {}): Promise<Response> {
+    return send('GET', withQuery(path, opts.query), undefined, opts.signal);
   },
   post<T>(path: string, body?: unknown): Promise<T> {
     return request<T>('POST', path, body);

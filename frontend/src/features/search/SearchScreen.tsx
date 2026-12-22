@@ -2,9 +2,10 @@ import { useQueries } from '@tanstack/react-query';
 import { ClipboardPaste, Search, X } from 'lucide-react';
 import { type CSSProperties, type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { ApiError, api } from '../../api/client';
+import { ApiError } from '../../api/client';
 import { keys } from '../../api/keys';
-import type { Listing, SearchPage, SourceInfo } from '../../api/types';
+import { fetchSearch } from '../../api/multiSource';
+import type { Listing, SourceInfo } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Cover } from '../../components/Cover';
 import { ErrorState } from '../../components/ErrorState';
@@ -270,11 +271,7 @@ function SourceSection({ source, q, langs, languageName, onOpen, autoOpen }: Sec
   const queries = useQueries({
     queries: Array.from({ length: pages }, (_, i) => ({
       queryKey: keys.search(source.id, q, i + 1, langs),
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        api.get<SearchPage>(`/api/sources/${source.id}/search`, {
-          query: { q, page: i + 1, lang: langs },
-          signal,
-        }),
+      queryFn: ({ signal }: { signal: AbortSignal }) => fetchSearch(source.id, q, i + 1, langs, signal),
       enabled: !unavailable,
     })),
   });

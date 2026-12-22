@@ -270,6 +270,8 @@ export interface WorkDetail extends WorkSummary {
   description: string | null;
   content_rating: ContentRating | null;
   tracks: Track[];
+  /** the source's own page (full description, larger cover) is still being read; absent = false */
+  details_pending?: boolean;
 }
 export interface WorkLanguages {
   items: { source_id: string; source_key: string; languages: string[] }[];

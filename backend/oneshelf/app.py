@@ -7,14 +7,16 @@ Startup: mkdirs -> migrate -> registry -> sync sources -> caches (index scans in
 from __future__ import annotations
 
 import logging
+import mimetypes
 import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from anyio import to_thread
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, Response
 
 from oneshelf import __version__
 from oneshelf.api import annotations as annotations_api  # phase 5 routers (plan 4.5)
@@ -24,6 +26,7 @@ from oneshelf.api import (
     downloads,
     imports,
     middleware,
+    multi_source,
     profiles,
     progress,
     reader,
@@ -201,6 +204,8 @@ def create_app(
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # a handler waiting for a slow site only sleeps in its thread; it must not use up the threads others need
+        to_thread.current_default_thread_limiter().total_tokens = defaults.REQUEST_THREADS
         for d in (config.data_dir, config.cache_dir, config.snapshots_dir, config.sources_dir):
             d.mkdir(parents=True, exist_ok=True)
         migrate(config.db_path, config.snapshots_dir)
@@ -261,6 +266,9 @@ def create_app(
             app.state.history.close()  # flushes pending reading sessions (phase 5)
             if (catalog := getattr(app.state, "catalog_service", None)) is not None:
                 catalog.close()  # stops the catalogue refresh threads (phase-1 LATER 10)
+            if (pool := getattr(app.state, "multi_source_pool", None)) is not None:
+                pool.shutdown(wait=False, cancel_futures=True)
+                app.state.multi_source_pool = None
             fetcher.close()
             renderer.close()
             reg.close()
@@ -278,6 +286,7 @@ def create_app(
     install_error_handlers(app)
 
     # outermost first: TrustedNetwork, HostGuard, OriginCheck (add_middleware wraps, so add innermost first)
+    app.add_middleware(middleware.CompressJson)
     app.add_middleware(middleware.OriginCheck)
     app.add_middleware(middleware.HostGuard, allowed_hosts=config.allowed_hosts)
     app.add_middleware(middleware.TrustedNetwork, networks=config.trusted_networks)
@@ -287,6 +296,7 @@ def create_app(
         profiles,
         shelf,
         sources,
+        multi_source,
         works,
         covers,
         reader,
@@ -316,17 +326,43 @@ _SPA_HEADERS = {
 
 def _mount_spa(app: FastAPI, web_dir: Path) -> None:
     root = web_dir.resolve()
+    # Built files have their content hash in the name, so one read serves them for good: from RAM (the disks are
+    # HDDs), and as the .gz the build wrote beside each one (browsers take brotli only over https).
+    built: dict[str, tuple[bytes, bytes | None, str]] = {}
+
+    def asset(full_path: str, gzip_ok: bool) -> Response | None:
+        got = built.get(full_path)
+        if got is None:
+            path = (root / full_path).resolve()
+            if not (path.is_relative_to(root / "assets") and path.is_file()):
+                return None
+            packed = path.with_name(path.name + ".gz")
+            got = (
+                path.read_bytes(),
+                packed.read_bytes() if packed.is_file() else None,
+                mimetypes.guess_type(path.name)[0] or "application/octet-stream",
+            )
+            built[full_path] = got
+        data, small, media_type = got
+        headers = {**_SPA_HEADERS, "Cache-Control": "public, max-age=31536000, immutable"}
+        if small is not None:
+            headers["Vary"] = "Accept-Encoding"
+            if gzip_ok:
+                headers["Content-Encoding"] = "gzip"
+                data = small
+        return Response(data, media_type=media_type, headers=headers)
 
     @app.get("/{full_path:path}", include_in_schema=False)
-    def spa(full_path: str) -> Any:
+    def spa(full_path: str, request: Request) -> Any:
         if full_path == "api" or full_path.startswith("api/"):
             raise ApiError(404, "NOT_FOUND", "not found")
+        if full_path.startswith("assets/"):
+            answer = asset(full_path, "gzip" in request.headers.get("accept-encoding", "").lower())
+            if answer is not None:
+                return answer
         candidate = (root / full_path).resolve()
         if full_path and candidate.is_file() and candidate.is_relative_to(root):
-            headers = dict(_SPA_HEADERS)
-            if full_path.startswith("assets/"):
-                headers["Cache-Control"] = "public, max-age=31536000, immutable"
-            return FileResponse(candidate, headers=headers)
+            return FileResponse(candidate, headers=dict(_SPA_HEADERS))
         index = root / "index.html"
         if not index.is_file():
             raise ApiError(404, "NOT_FOUND", "not found")
