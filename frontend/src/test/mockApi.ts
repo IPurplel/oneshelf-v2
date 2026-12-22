@@ -6,6 +6,8 @@ export interface MockRoute {
   path: string | RegExp;
   status?: number;
   body?: unknown;
+  /** the answer waits for this (a slow source); the other sources of a many-source call do not */
+  wait?: Promise<void>;
   handler?: (req: { body: unknown; url: URL }) => { status?: number; body?: unknown };
 }
 export interface Call {
@@ -66,6 +68,40 @@ export function assertNoUnmatchedRequests(): void {
   }
 }
 
+/** E100 / E101 answered from the test's own per-source routes (`/api/sources/{id}/search|latest`), one line each. */
+function manySources(
+  url: URL,
+  kind: string,
+  find: (at: URL) => MockRoute | undefined,
+  missing: string[],
+  calls: Call[],
+): Response {
+  const answer = async (id: string): Promise<string> => {
+    const at = new URL(url.href);
+    at.pathname = `/api/sources/${id}/${kind}`;
+    at.searchParams.delete('source');
+    at.searchParams.set('page', '1');
+    calls.push({ method: 'GET', path: at.pathname, url: at, body: undefined }); // what each source was asked
+    const route = find(at);
+    if (!route) missing.push(`GET ${at.pathname}${at.search}`);
+    await route?.wait;
+    const result = route?.handler?.({ body: undefined, url: at }) ?? {};
+    const status = result.status ?? route?.status ?? 200;
+    const body = 'body' in result ? result.body : route?.body;
+    return `${JSON.stringify({ source_id: id, status, [status < 400 ? 'data' : 'problem']: body })}\n`;
+  };
+  const stream = new ReadableStream<Uint8Array>({
+    async start(out) {
+      const encoder = new TextEncoder();
+      await Promise.all(
+        url.searchParams.getAll('source').map(async (id) => out.enqueue(encoder.encode(await answer(id)))),
+      );
+      out.close();
+    },
+  });
+  return new Response(stream, { headers: { 'content-type': 'application/x-ndjson' } });
+}
+
 export function mockApi(routes: MockRoute[]): { calls: Call[]; restore(): void } {
   const calls: Call[] = [];
   const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -77,15 +113,20 @@ export function mockApi(routes: MockRoute[]): { calls: Call[]; restore(): void }
     let body: unknown;
     if (typeof init?.body === 'string') body = JSON.parse(init.body);
     calls.push({ method, path: url.pathname, url, body });
-    const route = [...routes, ...ambientRoutes].find(
-      (r) =>
-        r.method === method &&
-        (typeof r.path === 'string' ? r.path === url.pathname : r.path.test(url.pathname + url.search)),
-    );
+    const find = (at: URL) =>
+      [...routes, ...ambientRoutes].find(
+        (r) =>
+          r.method === method &&
+          (typeof r.path === 'string' ? r.path === at.pathname : r.path.test(at.pathname + at.search)),
+      );
+    const route = find(url);
+    const many = /^\/api\/(search|latest)$/.exec(url.pathname);
+    if (!route && many) return manySources(url, many[1] as string, find, unmatched, calls);
     if (!route) {
       unmatched.push(`${method} ${url.pathname}${url.search}`);
       throw new TypeError(`Unmatched API request: ${method} ${url.pathname}${url.search}`);
     }
+    await route.wait;
     const result = route.handler ? route.handler({ body, url }) : {};
     const status = result.status ?? route.status ?? 200;
     const payload = 'body' in result ? result.body : route.body;

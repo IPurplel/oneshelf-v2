@@ -26,6 +26,7 @@ export function useWork(workId: string) {
   return useQuery({
     queryKey: keys.work(workId),
     queryFn: ({ signal }) => api.get<WorkDetail>(`/api/works/${workId}`, { signal }),
+    refetchInterval: (query) => (query.state.data?.details_pending ? CATALOG_POLL_INTERVAL_MS : false),
   });
 }
 

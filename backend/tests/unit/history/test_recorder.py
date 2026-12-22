@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from oneshelf.core import clock
 from oneshelf.db.connection import connect
 from oneshelf.db.migrate import migrate
 from oneshelf.history import history_repo
@@ -27,6 +28,12 @@ def at(seconds: int) -> str:
     base = 10 * 3600
     s = base + seconds
     return f"2026-12-20T{s // 3600 % 24:02d}:{s % 3600 // 60:02d}:{s % 60:02d}.000Z"
+
+
+@pytest.fixture(autouse=True)
+def just_after_the_notes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The notes carry fixed times; without this the recorder calls them idle once the real date moves on."""
+    monkeypatch.setattr(clock, "now", lambda: clock.from_iso(at(60)))
 
 
 @dataclass

@@ -17,6 +17,24 @@ const guarded = (load: Loader) => async () => {
   };
 };
 
+/** The screens one tap away. Fetched once the first screen is up and the browser is idle, so that opening them never
+ * waits for code. */
+export function preloadScreens(): void {
+  const load = () => {
+    for (const screen of [
+      () => import('../features/home/HomeScreen'),
+      () => import('../features/search/SearchScreen'),
+      () => import('../features/work/WorkScreen'),
+      () => import('../features/reader/ReaderRoute'),
+      () => import('../features/shelf/ShelfScreen'),
+      () => import('../features/discover/DiscoverScreen'),
+    ])
+      screen().catch(() => {}); // offline: the route asks again when it is opened
+  };
+  if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 3000 });
+  else setTimeout(load, 1000); // Safari
+}
+
 export const routes: RouteObject[] = [
   { path: '/setup', lazy: page(() => import('../features/profiles/SetupScreen')) },
   { path: '/profiles', lazy: page(() => import('../features/profiles/ProfilePickerScreen')) },

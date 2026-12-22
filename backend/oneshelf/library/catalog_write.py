@@ -112,6 +112,15 @@ def update_work_from_meta(conn: Any, work_id: str, meta: WorkMeta) -> None:
     )
 
 
+def update_track_from_meta(conn: Any, track_id: str, meta: WorkMeta) -> None:
+    """A track created from a listing gets what only the source's work page knows; absent values keep the old."""
+    conn.execute(
+        "UPDATE tracks SET title=?, source_url=coalesce(?, source_url), cover_url=coalesce(?, cover_url),"
+        " reading_direction=?, updated_at=? WHERE id=?",
+        (meta.title, meta.source_url, meta.cover_url, meta.reading_direction, clock.now_iso(), track_id),
+    )
+
+
 def insert_track(conn: Any, work_id: str, source_id: str, meta: WorkMeta, language: str) -> TrackRow:
     tid = new_id()
     now = clock.now_iso()

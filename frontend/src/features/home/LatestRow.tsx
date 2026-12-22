@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { api } from '../../api/client';
 import { keys } from '../../api/keys';
-import type { Listing, ResolveRequest, SearchPage, SourceInfo } from '../../api/types';
+import { fetchLatest } from '../../api/multiSource';
+import type { Listing, ResolveRequest, SourceInfo } from '../../api/types';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
@@ -65,8 +65,7 @@ export function LatestRow({ source }: { source: SourceInfo }) {
   const resolve = useResolve();
   const latest = useQuery({
     queryKey: keys.sources.latest(source.id, 1),
-    queryFn: ({ signal }) =>
-      api.get<SearchPage>(`/api/sources/${source.id}/latest`, { query: { page: 1 }, signal }),
+    queryFn: ({ signal }) => fetchLatest(source.id, 1, signal),
   });
   const headingId = `home-latest-${source.id}`;
   const rowRef = useRef<HTMLUListElement>(null);

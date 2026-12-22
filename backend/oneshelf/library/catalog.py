@@ -10,6 +10,7 @@ source's rating scheme and answers 404 for a work outside it. Cover/page bytes a
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import re
 import sqlite3
@@ -18,7 +19,7 @@ import time
 from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from concurrent.futures import Future
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
@@ -29,14 +30,16 @@ from oneshelf.core import clock
 from oneshelf.core.caches import Caches
 from oneshelf.core.diskcache import CachedFile
 from oneshelf.core.errors import ApiError
-from oneshelf.core.imagecheck import check_image
 from oneshelf.db.connection import connect, transaction
 from oneshelf.library import catalog_read, catalog_write, track_prefs, track_prefs_repo
 from oneshelf.library.catalog_read import TrackRow, WorkRow, rating_allowed
+from oneshelf.library.cover_loader import CoverLoader
 from oneshelf.profiles import settings_repo
 from oneshelf.settings import defaults
 from oneshelf.sources.base import (
     CatalogResult,
+    FetchedImage,
+    Listing,
     Priority,
     SourceAdapter,
     SourceError,
@@ -53,6 +56,7 @@ log = logging.getLogger("oneshelf.catalog")
 _URL_LIKE = re.compile(r"^[A-Za-z][A-Za-z0-9+.\-]*://")
 _FIRST_BATCH_WAIT_S = 120.0
 _FAILURE_BACKOFF_S = 30.0
+_COVER_SWAP_WAIT_S = 10.0
 _CONTENT_TYPES = frozenset(
     {"manga", "manhwa", "manhua", "comic", "book", "novel", "paper", "other", "unknown"}
 )
@@ -121,7 +125,11 @@ class CatalogService:
         self._failed: dict[str, tuple[float, SourceError]] = {}
         self._last_full: dict[str, float] = {}
         self._languages: dict[tuple[str, str], tuple[float, tuple[str, ...]]] = {}
-        self._cover_flight = _SingleFlight()
+        self.covers = CoverLoader(caches.covers, db_path, self._fetch_cover)
+        # what a source just listed: enough to open the work at once (``resolve``); its own page is read afterwards
+        self._listed: OrderedDict[tuple[str, str], tuple[float, Listing]] = OrderedDict()
+        self._enriching: dict[str, float | None] = {}  # work id -> None while running, else when it failed
+        self._enriched: set[str] = set()  # works whose page was read since the start
         self.latest_flight = (
             _SingleFlight()
         )  # E43: one adapter call per (source, page) however many cold loads
@@ -147,6 +155,7 @@ class CatalogService:
             self._closed = True
             workers = list(self._workers)
         deadline = time.monotonic() + 2.0  # one shared deadline, not 2 s per stuck worker
+        self.covers.close(deadline)
         for t in workers:
             t.join(timeout=max(0.0, deadline - time.monotonic()))
 
@@ -287,6 +296,16 @@ class CatalogService:
                     self._cover_rank.move_to_end(listing.cover_id)
             while len(self._cover_rank) > _COVER_RANK_MAX:
                 self._cover_rank.popitem(last=False)
+            now = self._mono()
+            for i in items:
+                self._listed[(source_id, i.source_key)] = (now, i)
+                self._listed.move_to_end((source_id, i.source_key))
+            while len(self._listed) > defaults.LISTED_MEMO_MAX:
+                self._listed.popitem(last=False)
+        self.covers.warm(
+            source_id,
+            [(ids[u], u, self.cover_priority(ids[u])) for u in urls[: defaults.COVER_WARM_PER_LISTING]],
+        )
         return listings
 
     def cover_priority(self, cover_id: str) -> Priority:
@@ -320,7 +339,8 @@ class CatalogService:
             )
             if track is not None:
                 return schemas.ResolveResponse(work_id=track.work_id, track_id=track.id, created=False), False
-        meta = adapter.get_work(req.source_key)
+        listed = self._from_listing(info, req.source_key, language)
+        meta = listed if listed is not None else adapter.get_work(req.source_key)
         if not rating_allowed(meta.content_rating, allowed):
             raise not_found()
         lang = self._pick_language(meta, language)
@@ -331,13 +351,109 @@ class CatalogService:
             work_id = catalog_write.find_work_for_source_key(conn, req.source_id, req.source_key)
             if work_id is None:
                 work_id = catalog_write.insert_work(conn, meta).id
-            else:
+            elif listed is None:  # a listing knows less than the work page: never overwrite with it
                 catalog_write.update_work_from_meta(conn, work_id, meta)
             track = catalog_write.insert_track(conn, work_id, req.source_id, meta, lang)
             if meta.cover_url:
                 catalog_write.register_cover(conn, req.source_id, meta.cover_url)
-        self._remember_languages(req.source_id, req.source_key, meta)
+        if listed is None:
+            self._remember_languages(req.source_id, req.source_key, meta)
+            with self._lock:
+                self._enriched.add(work_id)
+        else:
+            rf, _ = self._ensure_refresh(track, adapter, info, force=False)  # the chapters are wanted next
+            self._start_enrich(track, adapter, after=rf)
         return schemas.ResolveResponse(work_id=work_id, track_id=track.id, created=True), True
+
+    # ---- opening a work from its listing ---------------------------------------------------
+    def _from_listing(self, info: SourceInfo, source_key: str, language: str | None) -> WorkMeta | None:
+        """The work as the source listed it a moment ago, or None when that is not enough to create it: an unknown
+        language or, on a rated source, an unknown rating (the content filter never guesses, ARCHITECTURE 4.5)."""
+        with self._lock:
+            hit = self._listed.get((info.id, source_key))
+        if hit is None or self._mono() - hit[0] > defaults.LISTED_MEMO_TTL_S:
+            return None
+        item = hit[1]
+        langs = [x.lower() for x in item.languages]
+        if not item.title or not langs or (language is not None and language not in langs):
+            return None
+        if info.rating_scheme is not None and item.content_rating is None:
+            return None
+        return WorkMeta(**{f.name: getattr(item, f.name) for f in fields(Listing)})
+
+    def _start_enrich(self, track: TrackRow, adapter: SourceAdapter, *, after: _Refresh | None) -> None:
+        with self._lock:
+            if self._closed or self._enriching.get(track.work_id, 0.0) is None:
+                return
+            self._enriching[track.work_id] = None
+            worker = threading.Thread(
+                target=self._run_enrich,
+                args=(track, adapter, after),
+                name=f"enrich-{track.id[:8]}",
+                daemon=True,
+            )
+            self._workers = [t for t in self._workers if t.is_alive()]
+            self._workers.append(worker)
+        worker.start()
+
+    def _run_enrich(self, track: TrackRow, adapter: SourceAdapter, after: _Refresh | None) -> None:
+        """Read the source's own work page (full description, larger cover, direction) once the chapter list, which
+        the reader is waiting for, has had the source's budget first."""
+        done = False
+        try:
+            if after is not None:
+                after.done.wait(_FIRST_BATCH_WAIT_S)
+            if self._closed:
+                return
+            meta = adapter.get_work(track.source_key)
+            if meta.cover_url and meta.cover_url != track.cover_url:
+                self._preload_cover(track.source_id, meta.cover_url)
+            conn = connect(self._db_path)
+            try:
+                with transaction(conn):
+                    catalog_write.update_work_from_meta(conn, track.work_id, meta)
+                    catalog_write.update_track_from_meta(conn, track.id, meta)
+                    if meta.cover_url:
+                        catalog_write.register_cover(conn, track.source_id, meta.cover_url)
+            finally:
+                conn.close()
+            self._remember_languages(track.source_id, track.source_key, meta)
+            done = True
+        except SourceError as e:
+            log.info("work page of %s not read: %s", track.id, e.code)
+        except Exception:
+            log.exception("work page of track %s failed", track.id)
+        finally:
+            with self._lock:
+                if done:
+                    self._enriching.pop(track.work_id, None)
+                    self._enriched.add(track.work_id)
+                else:
+                    self._enriching[track.work_id] = self._mono()
+
+    def _preload_cover(self, source_id: str, url: str) -> None:
+        """Have the new picture ready before the work points at it, so the page never swaps a cover for a blank."""
+        cover_id = catalog_read.cover_id_for(source_id, url)
+        with contextlib.suppress(Exception):
+            self.covers.wait(source_id, cover_id, url, Priority.AHEAD, _COVER_SWAP_WAIT_S)
+
+    def _details_pending(self, work: WorkRow, tracks: Sequence[TrackRow]) -> bool:
+        """True while the source's own work page is still being read; a failed read is retried on a later visit.
+        A work without a description may have been opened from a listing just before a restart: read it once."""
+        for t in tracks[:1]:
+            with self._lock:
+                if t.work_id not in self._enriching:
+                    if work.description is not None or t.work_id in self._enriched:
+                        return False
+                    state: float | None = float("-inf")
+                else:
+                    state = self._enriching[t.work_id]
+            if state is not None and self._mono() - state >= defaults.ENRICH_RETRY_S:
+                with contextlib.suppress(SourceError, ApiError):
+                    self._start_enrich(t, self._adapter(t.source_id)[0], after=None)
+                    return True
+            return state is None
+        return False
 
     @staticmethod
     def _pick_language(meta: WorkMeta, requested: str | None) -> str:
@@ -380,6 +496,10 @@ class CatalogService:
         return out.model_copy(update={"catalog": out.catalog.model_copy(update={"refreshing": refreshing})})
 
     def work_detail(self, conn: Any, profile_id: str, work_id: str) -> schemas.WorkDetail:
+        with (
+            self._lock
+        ):  # sampled before the read: a page saved in between must not leave the client with old text
+            reading = self._enriching.get(work_id, 0.0) is None
         work = self._work_for_profile(conn, profile_id, work_id)
         hidden = settings_repo.get_hidden_sources(conn, profile_id)
         tracks = [t for t in catalog_read.list_tracks(conn, work_id) if t.source_id not in hidden]
@@ -393,6 +513,7 @@ class CatalogService:
             description=work.description,
             content_rating=work.content_rating,
             tracks=[self._track_schema(conn, t, work) for t in tracks],
+            details_pending=self._details_pending(work, tracks) or reading,
         )
 
     def _remember_languages(self, source_id: str, source_key: str, meta: WorkMeta) -> None:
@@ -600,28 +721,21 @@ class CatalogService:
         return self.track_preferences(conn, profile_id, track_id)
 
     # ---- covers (E28) ----------------------------------------------------------------------
-    def cover(self, conn: Any, cover_id: str) -> CachedFile:
+    def cover(self, conn: Any, cover_id: str, *, wait_s: float | None = None) -> CachedFile | None:
+        """The cover, or None when it is still being fetched after ``wait_s`` (default ``COVER_WAIT_S``; E28 answers 202: ask again)."""
         hit = self.caches.covers.get(cover_id)
         if hit is not None:
             return hit  # no database access, no write (P-7)
         row = catalog_write.get_cover(conn, cover_id)
         if row is None:
             raise not_found()
+        self._adapter(row.source_id)  # a disabled source answers at once
+        return self.covers.wait(
+            row.source_id, cover_id, row.url, self.cover_priority(cover_id), wait_s or defaults.COVER_WAIT_S
+        )
 
-        def fetch() -> CachedFile:
-            again = self.caches.covers.get(cover_id)
-            if again is not None:
-                return again
-            adapter, _ = self._adapter(row.source_id)
-            img = adapter.fetch_cover(row.url, ticket=Ticket(self.cover_priority(cover_id)))
-            info = check_image(img.data, max_bytes=defaults.COVER_MAX_BYTES)
-            stored = self.caches.covers.put_bytes(cover_id, img.data, info.media_type)
-            with transaction(conn):
-                catalog_write.touch_cover(conn, cover_id, fetched=stored)
-            return stored
-
-        out: CachedFile = self._cover_flight.do(cover_id, fetch)
-        return out
+    def _fetch_cover(self, source_id: str, url: str, ticket: Ticket) -> FetchedImage:
+        return self._adapter(source_id)[0].fetch_cover(url, ticket=ticket)
 
 
 def _api_code(e: SourceError) -> Any:

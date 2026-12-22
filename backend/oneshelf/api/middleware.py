@@ -3,6 +3,7 @@ the ASGI ``client`` only; X-Forwarded-For is ignored in phase 1."""
 
 from __future__ import annotations
 
+import gzip
 import ipaddress
 from collections.abc import Sequence
 from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network
@@ -113,3 +114,50 @@ class OriginCheck(_Guard):
         if ip is not None and ip.is_loopback:
             return None
         return problem_response(403, "ORIGIN_REJECTED", "cross-origin request refused")
+
+
+_GZIP_MIN_BYTES = 4096
+_GZIP_LEVEL = 3  # about a fifth of the size for under a millisecond
+
+
+class CompressJson:
+    """gzip for complete JSON answers of 4 KiB and more (a long chapter list is 80-90 % smaller on the Wi-Fi).
+    Pictures are already compressed and streamed answers (events, multi-source search) must not be held back:
+    anything that is not one whole JSON body passes through untouched."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or "gzip" not in (_header(scope, b"accept-encoding") or "").lower():
+            await self.app(scope, receive, send)
+            return
+        start: dict[str, Any] | None = None
+
+        async def compressing(message: Any) -> None:
+            nonlocal start
+            if message["type"] == "http.response.start":
+                headers = message.get("headers", [])
+                plain_json = any(
+                    k.lower() == b"content-type" and v.startswith(b"application/json") for k, v in headers
+                ) and not any(k.lower() == b"content-encoding" for k, _ in headers)
+                if plain_json:
+                    start = message  # held until the body shows whether it is worth it
+                    return
+            elif start is not None and message["type"] == "http.response.body":
+                head, start = start, None
+                body = message.get("body", b"")
+                if not message.get("more_body", False) and len(body) >= _GZIP_MIN_BYTES:
+                    body = gzip.compress(body, _GZIP_LEVEL, mtime=0)
+                    head["headers"] = [
+                        (k, v) for k, v in head["headers"] if k.lower() != b"content-length"
+                    ] + [
+                        (b"content-length", str(len(body)).encode()),
+                        (b"content-encoding", b"gzip"),
+                        (b"vary", b"accept-encoding"),
+                    ]
+                    message = {**message, "body": body}
+                await send(head)
+            await send(message)
+
+        await self.app(scope, receive, compressing)
