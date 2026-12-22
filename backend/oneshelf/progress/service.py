@@ -122,10 +122,11 @@ def work_progress(conn: Any, profile_id: str, work_id: str) -> WorkProgress:
     if not repo.work_exists(conn, work_id):
         raise ApiError(404, "NOT_FOUND", "work not found")
     rows = repo.work_rows(conn, profile_id, work_id)
+    last = next((r for r in rows if r["state"] != "unread"), None)  # marking unread is not reading
     return WorkProgress(
         work_id=work_id,
-        last_unit_id=rows[0]["unit_id"] if rows else None,
-        last_read_at=rows[0]["updated_at"] if rows else None,
+        last_unit_id=last["unit_id"] if last is not None else None,
+        last_read_at=last["updated_at"] if last is not None else None,
         units={r["unit_id"]: UnitProgressState(state=r["state"], fraction=r["fraction"]) for r in rows},
     )
 

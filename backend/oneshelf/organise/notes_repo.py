@@ -1,10 +1,15 @@
 """work_notes SQL (P5-2). Per-profile: every statement names profile_id. Writes do not commit (callers wrap them
-in ``transaction``). Compare-and-swap on ``revision`` (DB-TXN-003)."""
+in ``transaction``). Compare-and-swap on ``revision`` (DB-TXN-003).
+
+A deleted note keeps its row with ``body = TOMBSTONE`` so that its revision never starts again at 1 (a stale
+device would overwrite the next note). Real notes are never blank; whatever lists or counts notes skips it."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any
+
+TOMBSTONE = " "
 
 
 @dataclass(frozen=True)
@@ -43,8 +48,10 @@ def update(conn: Any, profile_id: str, work_id: str, body: str, base_revision: i
 
 
 def delete(conn: Any, profile_id: str, work_id: str, base_revision: int) -> bool:
+    """Empty the note; the row and its growing revision stay (see the module doc)."""
     cur = conn.execute(
-        "DELETE FROM work_notes WHERE profile_id = ? AND work_id = ? AND revision = ?",
-        (profile_id, work_id, base_revision),
+        "UPDATE work_notes SET body = ?, revision = revision + 1 WHERE profile_id = ? AND work_id = ?"
+        " AND revision = ?",
+        (TOMBSTONE, profile_id, work_id, base_revision),
     )
     return bool(cur.rowcount)

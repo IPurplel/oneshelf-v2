@@ -197,3 +197,21 @@ def test_deleting_the_profile_cascades_the_shelf(
     as_owner(client)
     assert client.delete(f"/api/profiles/{member.id}").status_code == 204
     assert conn.execute("SELECT count(*) FROM shelf_entries").fetchone()[0] == 0
+
+
+def test_a_unit_marked_unread_is_not_reading_activity(me: TestClient, conn: Any, member: ProfileRow) -> None:
+    work, _, units = factories.seed_fake(conn)
+    add(me, work.id)
+    read(conn, member, work.id, units[2].id, "partial", "2026-01-02T00:00:00.000Z")
+    read(conn, member, work.id, units[0].id, "unread", "2026-01-03T00:00:00.000Z")
+    item = me.get("/api/shelf?view=reading").json()["items"][0]
+    assert item["progress"]["last_unit_id"] == units[2].id
+    assert item["progress"]["last_read_at"] == "2026-01-02T00:00:00.000Z"
+    progress = me.get(f"/api/progress/works/{work.id}").json()
+    assert progress["last_unit_id"] == units[2].id
+    assert progress["last_read_at"] == "2026-01-02T00:00:00.000Z"
+    assert progress["units"][units[0].id]["state"] == "unread"
+
+    me.post(f"/api/progress/units/{units[2].id}/read", json={"read": False})
+    assert me.get("/api/shelf?view=reading").json()["items"] == []
+    assert me.get(f"/api/progress/works/{work.id}").json()["last_unit_id"] is None

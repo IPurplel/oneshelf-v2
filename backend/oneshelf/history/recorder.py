@@ -98,6 +98,7 @@ class Recorder:
         try:
             at = _epoch(note.at)
             key = (note.profile_id, note.unit_id)
+            finished = note.state == "read" if note.finished is None else note.finished
             with self._lock:
                 cur = self._open.get(key)
                 if cur is not None and 0 <= at - cur.last_at <= defaults.HISTORY_SESSION_GAP_S:
@@ -107,7 +108,7 @@ class Recorder:
                         ended_at=note.at,
                         active_s=s.active_s + int(min(at - cur.last_at, defaults.HISTORY_ACTIVE_GAP_CAP_S)),
                         fraction_end=note.fraction,
-                        completed=s.completed or note.state == "read",
+                        completed=s.completed or finished,
                     )
                     cur.last_at = at
                     cur.dirty = True
@@ -126,7 +127,7 @@ class Recorder:
                         active_s=0,
                         fraction_start=note.fraction,
                         fraction_end=note.fraction,
-                        completed=note.state == "read",
+                        completed=finished,
                     ),
                     at,
                 )

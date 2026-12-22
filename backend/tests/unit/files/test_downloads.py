@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import sqlite3
 import threading
+import time
 from collections.abc import Iterator
 from datetime import timedelta
 from pathlib import Path
@@ -13,12 +15,14 @@ import pytest
 
 from oneshelf.core import clock
 from oneshelf.core.diskcache import DiskCache
+from oneshelf.db.connection import connect
 from oneshelf.files import cbz, jobs_repo
+from oneshelf.files.downloads import _quality
 from oneshelf.files.types import StorageUnavailable
 from oneshelf.reader.books import validate_book
-from oneshelf.reader.fetcher import UnitRef, book_key, page_key
+from oneshelf.reader.fetcher import UnitRef, book_key, desc_key, page_key
 from oneshelf.settings import defaults
-from oneshelf.sources.base import FileRef, PageDescriptor, SourceError, Ticket
+from oneshelf.sources.base import FileRef, PageDescriptor, Priority, SourceError, Ticket
 from oneshelf.sources.fake import FakeAdapter, _page_png
 from tests import factories
 from tests.unit.files._dl_rig import Rig, make_rig
@@ -632,3 +636,60 @@ def test_jobs_of_a_deleted_profile_never_run_unfiltered(rig: Rig) -> None:
     row = rig.job(job.id)
     assert row.state == "failed" and row.error_code == "UNIT_NOT_READABLE"
     assert rig.adapter.calls == [] and rig.store.commits == []  # type: ignore[attr-defined]
+
+
+class _Reuploaded(FakeAdapter):
+    """The version named by a cached descriptor is gone: its pages answer not_found."""
+
+    def fetch_page(self, unit_key: str, desc: PageDescriptor, index: int, *, ticket: Ticket):  # type: ignore[no-untyped-def]
+        if desc.version == "stale":
+            raise SourceError("not_found", "chapter was re-uploaded")
+        return super().fetch_page(unit_key, desc, index, ticket=ticket)
+
+
+def test_a_stale_cached_descriptor_is_refetched_once(tmp_path: Path, db: sqlite3.Connection) -> None:
+    r = Rig(tmp_path, db, _Reuploaded())
+    try:
+        _, _, units = factories.seed_fake(db, "fake-long")
+        unit = units[0]
+        ref = UnitRef(unit.id, "fake", unit.source_key, _quality(r.registry, "fake"))
+        fresh = r.adapter.page_descriptor(unit.source_key, ticket=Ticket(Priority.BACKGROUND))
+        r.caches.descriptors.put_json(desc_key(ref), dataclasses.replace(fresh, version="stale").to_json())
+        job = r.job_for(unit.id)
+        r.engine.step()
+        assert (r.job(job.id).state, r.job(job.id).error_code) == ("done", None)
+        assert r.caches.descriptors.get_json(desc_key(ref))["version"] == fresh.version
+    finally:
+        r.engine.stop()
+        r.fetcher.close()
+
+
+def test_cancel_during_the_commit_keeps_the_finished_job(rig: Rig, db: sqlite3.Connection) -> None:
+    _, _, units = factories.seed_fake(db, "fake-long")
+    job = rig.job_for(units[0].id)
+    inside, go = threading.Event(), threading.Event()
+    real = rig.store.commit
+
+    def slow(*args, **kwargs):  # type: ignore[no-untyped-def]
+        inside.set()
+        go.wait(5)
+        return real(*args, **kwargs)
+
+    rig.store.commit = slow  # type: ignore[method-assign]
+    worker = threading.Thread(target=rig.engine.step)
+    worker.start()
+    assert inside.wait(10)
+    seen: list[str] = []
+
+    def cancel() -> None:
+        conn = connect(rig.db_path)
+        seen.append(rig.engine.cancel(conn, job.id).state)
+        conn.close()
+
+    canceller = threading.Thread(target=cancel)
+    canceller.start()
+    time.sleep(0.2)  # let cancel reach the run lock
+    go.set()
+    worker.join()
+    canceller.join()
+    assert seen == ["done"] and rig.job(job.id).state == "done"

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -335,3 +336,43 @@ def test_paging_never_skips_a_stored_entry_behind_invisible_rows(
             break
     assert ids[:2] == ["s1", "s4"]
     assert len(ids) == 4
+
+
+def test_only_the_session_that_finishes_a_chapter_is_completed(
+    library: Library, as_alice: Callable[[], TestClient], rec: Recorder, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = [clock.now()]
+    monkeypatch.setattr(clock, "now", lambda: now[0])
+    c = as_alice()
+    unit = library.units[0].id
+    url = f"/api/progress/units/{unit}"
+    revision = 0
+
+    def turn(page: int, after_s: int = 10) -> None:
+        nonlocal revision
+        now[0] += timedelta(seconds=after_s)
+        body = {
+            "base_revision": revision,
+            "locator": {"type": "pages", "page_index": page, "page_count": 10},
+            "fraction": (page + 1) / 10,
+            "client_id": "c",
+        }
+        r = c.put(url, json=body)
+        assert r.status_code == 200, r.text
+        revision = r.json()["revision"]
+
+    def completed() -> list[bool]:
+        return [e["completed"] for e in c.get("/api/history").json()["items"]]
+
+    turn(0)
+    turn(9)  # finishes it
+    assert completed() == [True]
+    later = 7200
+    turn(8, later)  # turning pages of the finished chapter near its end
+    turn(9)
+    assert completed() == [False, True]
+    turn(0, later)  # reading it again: the chapter was already finished before this session
+    turn(9)
+    assert completed()[0] is False
+    c.post(f"{url}/read", json={"read": True})  # already read: nothing new was finished
+    assert len(completed()) == 3
