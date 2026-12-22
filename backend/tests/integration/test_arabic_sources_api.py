@@ -7,6 +7,7 @@ The adapters run through the real governed stack (egress policy -> robots -> gov
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -181,7 +182,8 @@ def test_crawl_delay_5_is_respected_on_the_fake_clock(
         assert c.get("/api/sources/noorbook/search", params={"q": "white"}).status_code == 200
         c.post("/api/works/resolve", json={"source_id": "3asq", "source_key": "one-piece", "language": "ar"})
         for host in ("3asq.online", "noor-book.com"):
-            times = [t for t, _, _ in world.requests(host)]
+            # covers are their own host class, on their own background lane
+            times = [t for t, _, u in world.requests(host) if not re.search(r"\.(jpe?g|png|webp)", u)]
             assert len(times) >= 1
             gaps = [b - a for a, b in zip(times, times[1:], strict=False)]
             assert all(g >= 5.0 - 1e-6 for g in gaps), (host, gaps)

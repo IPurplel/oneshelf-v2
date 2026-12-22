@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+import threading
+import time
 from collections.abc import Callable
 from typing import Any
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from oneshelf.library import catalog_read, catalog_write
 from oneshelf.profiles.models import ProfileRow
+from oneshelf.settings import defaults
 from oneshelf.sources.base import SourceError
 from tests.integration._catalog_helpers import fake_of
 
@@ -22,6 +26,17 @@ def register(conn: Any, url: str = URL, source: str = "fake") -> str:
         return catalog_write.register_cover(conn, source, url)
 
 
+def recorded(conn: Any, cid: str) -> None:
+    """The ``covers`` row is written off the request path, a moment after the picture was served."""
+    end = time.monotonic() + 5
+    while time.monotonic() < end:
+        row = catalog_write.get_cover(conn, cid)
+        if row is not None and row.fetched_at:
+            return
+        time.sleep(0.01)
+    raise AssertionError("the fetched cover was never recorded")
+
+
 def test_cover_served_with_headers_and_cached(
     client: TestClient, app: FastAPI, conn: Any, member: ProfileRow, as_profile: AsProfile
 ) -> None:
@@ -33,6 +48,7 @@ def test_cover_served_with_headers_and_cached(
     assert r.headers["content-security-policy"] == "sandbox; default-src 'none'"
     assert r.headers["cache-control"] == "private, max-age=604800, immutable"
     assert r.content[:8] == b"\x89PNG\r\n\x1a\n"
+    recorded(conn, cid)
     row = catalog_write.get_cover(conn, cid)
     assert row is not None and row.fetched_at and row.media_type == "image/png" and row.file_name
 
@@ -48,6 +64,7 @@ def test_cover_cache_hit_writes_nothing_and_opens_no_db(
     as_profile(client, member)
     cid = register(conn)
     client.get(f"/api/covers/{cid}")
+    recorded(conn, cid)
     before = catalog_write.get_cover(conn, cid)
     changes = conn.total_changes
     traced: list[str] = []
@@ -89,3 +106,47 @@ def test_cover_source_error_is_a_problem(
 
 def test_cover_requires_a_profile(client: TestClient) -> None:
     assert client.get("/api/covers/x").status_code in (401, 409)
+
+
+def test_slow_cover_answers_202_and_arrives_on_the_next_request(
+    client: TestClient,
+    app: FastAPI,
+    conn: Any,
+    member: ProfileRow,
+    as_profile: AsProfile,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A slow site never holds one of the browser's six connections (ARCHITECTURE 8.4a)."""
+    as_profile(client, member)
+    cid = register(conn)
+    fake = fake_of(app)
+    go = threading.Event()
+    real = fake.fetch_cover
+    asked: list[str] = []
+
+    def slow(url: str, **kw: Any) -> Any:
+        asked.append(url)
+        assert go.wait(10)
+        return real(url, **kw)
+
+    monkeypatch.setattr(fake, "fetch_cover", slow)
+    monkeypatch.setattr(defaults, "COVER_WAIT_S", 0.02)
+    for _ in range(3):
+        r = client.get(f"/api/covers/{cid}")
+        assert r.status_code == 202 and r.content == b""
+        assert r.headers["cache-control"] == "no-store" and r.headers["retry-after"] == "1"
+    go.set()
+    recorded(conn, cid)
+    r = client.get(f"/api/covers/{cid}")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png"
+    assert len(asked) == 1  # one fetch however often the browser asked
+
+
+def test_a_search_fetches_its_covers_before_the_browser_asks(
+    client: TestClient, app: FastAPI, conn: Any, member: ProfileRow, as_profile: AsProfile
+) -> None:
+    as_profile(client, member)
+    items = client.get("/api/sources/fake/search", params={"q": "fake"}).json()["items"]
+    cid = next(i["cover_id"] for i in items if i["cover_id"])
+    recorded(conn, cid)
+    assert client.get(f"/api/covers/{cid}").headers["x-oneshelf-cache"] == "ram"

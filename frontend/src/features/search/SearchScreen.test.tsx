@@ -56,7 +56,7 @@ const mount = (route: string, language: 'ar' | 'en' = 'en') =>
     routes: [{ path: '/works/:id', element: <p>work reached</p> }],
   });
 const searchCalls = (api: { calls: { path: string }[] }) =>
-  api.calls.filter((c) => c.path.includes('/search')).map((c) => c.path.split('/')[3]);
+  api.calls.filter((c) => /^\/api\/sources\/[^/]+\/search$/.test(c.path)).map((c) => c.path.split('/')[3]);
 
 describe('SearchScreen', () => {
   it('shows the hint and sends nothing before a query', async () => {
@@ -138,28 +138,20 @@ describe('SearchScreen', () => {
     const gate = new Promise<void>((r) => {
       release = r;
     });
-    const real = globalThis.fetch;
-    mockApi([
+    const api = mockApi([
       ...base(),
-      search('3asq', page('3asq', [])),
+      { ...search('3asq', page('3asq', [])), wait: gate },
       search('mangadex', page('mangadex', [listing()])),
       search('noorbook', page('noorbook', [])),
       search('gutenberg', page('gutenberg', [])),
     ]);
-    const mocked = globalThis.fetch;
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      if (String(input).includes('/sources/3asq/search')) await gate;
-      return mocked(input, init);
-    }) as typeof fetch;
-    try {
-      mount('/search?q=vagabond');
-      expect(await screen.findByRole('button', { name: /Open Vagabond/ })).toBeInTheDocument();
-      expect(screen.queryByText(/No results for “vagabond” in ⁨العاشق⁩/)).not.toBeInTheDocument();
-      await act(async () => release());
-      expect(await screen.findByText(/No results for “vagabond” in ⁨العاشق⁩/)).toBeInTheDocument();
-    } finally {
-      globalThis.fetch = real;
-    }
+    mount('/search?q=vagabond');
+    expect(await screen.findByRole('button', { name: /Open Vagabond/ })).toBeInTheDocument();
+    expect(screen.queryByText(/No results for “vagabond” in ⁨العاشق⁩/)).not.toBeInTheDocument();
+    await act(async () => release());
+    expect(await screen.findByText(/No results for “vagabond” in ⁨العاشق⁩/)).toBeInTheDocument();
+    // every source travels over one connection (E100), so a slow site never holds one of the browser's six
+    expect(api.calls.filter((c) => c.path === '/api/search')).toHaveLength(1);
   });
 
   it('shows the Gutenberg catalogue message and retries by itself', async () => {

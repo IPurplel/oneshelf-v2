@@ -59,6 +59,21 @@ CATALOG_POLL_INTERVAL_MS = 2000
 SEARCH_CACHE_TTL_S = 600
 SEARCH_CACHE_MAX_ENTRIES = 500
 
+# covers load in the background (ARCHITECTURE 8.4a): a request waits this long, then frees its connection
+COVER_WAIT_S = 0.3
+COVER_WARM_PER_LISTING = 12  # covers queued as soon as a listing arrives (about what the first screens show)
+COVER_WORKERS_PER_SOURCE = 4
+COVER_QUEUE_MAX = 300
+COVER_TOUCH_BATCH = 20
+COVER_FAILURE_TTL_S = 30
+LISTED_MEMO_MAX = (
+    2000  # listings a work can be opened from at once, without waiting for the source's work page
+)
+LISTED_MEMO_TTL_S = 3600
+ENRICH_RETRY_S = 60  # the work page behind such a work could not be read: try again on a later visit
+MULTI_SOURCE_WORKERS = 32  # threads behind the one-connection search / latest streams (they mostly wait)
+REQUEST_THREADS = 100  # sync route handlers that may run (mostly: wait) at once; the framework default is 40
+
 # RAM tier (ARCHITECTURE 8.4)
 RAM_CACHE_MAX_BYTES = 2 * GiB
 RAM_CACHE_MAX_ITEM_BYTES = 16 * MiB
