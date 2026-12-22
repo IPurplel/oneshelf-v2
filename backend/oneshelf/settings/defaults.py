@@ -382,6 +382,72 @@ PEPPERCARROT_LANGS = ("ar", "en")
 # <<< P2c-1 peppercarrot
 # <<< P2c-1 peppercarrot
 
+# ---- phase 2d sources (docs/plan/phase-2d.md). Each block is owned by its package. Caps. ----
+# >>> P2d-1 wikisource
+# Arabic Wikisource: public-domain Arabic texts from the monthly MediaWiki content export on dumps.wikimedia.org
+# (CC BY-SA 4.0). The live /w/ API stays off (robots). The adapter downloads the export, keeps a local index and
+# builds an EPUB per text on the server.
+WIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
+WIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1},
+}
+WIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/arwikisource/"
+WIKISOURCE_EXPORT_MAX_BYTES = 1 * GiB  # one compressed part; the whole export was 275 MB (2026-12)
+WIKISOURCE_XML_MAX_BYTES = 8 * GiB  # decompressed, per part (bomb limit)
+WIKISOURCE_CATALOG_MAX_AGE_S = 30 * 24 * 3600
+WIKISOURCE_FAILURE_RETRY_S = 600  # after a failed build with nothing to answer from
+# after a failed refresh of an existing index, or a bad export (which is itself not fetched again for MAX_AGE)
+WIKISOURCE_STALE_RETRY_S = 6 * 3600
+# <<< P2d-1 wikisource
+# >>> P2d-2 oapen
+# OAPEN: open-access academic books (PDF, licence per book). Metadata via OAI-PMH /oai/request, files via
+# /bitstream/. robots Crawl-delay 10 (2026-12-22), so the metadata is harvested into a local index. The site also
+# limits each address per day (its 429 page: "Daily request limit is 1000"), so the harvest keeps well below that
+# and leaves the rest for reading.
+OAPEN_HOSTS = ("library.oapen.org",)
+OAPEN_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.1, "burst": 1, "concurrency": 1},
+}
+OAPEN_OAI_SET = "com_20.500.12657_5"  # "Books" (chapters are a separate community and are not listed)
+OAPEN_HIDDEN_SETS = ("com_20.500.12657_45647", "col_20.500.12657_45648")  # "Dark archive"
+OAPEN_OAI_MAX_BYTES = 16 * MiB  # one ListRecords page of 100 records is about 1 MiB
+OAPEN_CATALOG_MAX_AGE_S = 30 * 86400
+OAPEN_DAILY_HARVEST_REQUESTS = 700  # ~52,000 books / 100 per page = ~520 pages
+OAPEN_RETRY_S = 60.0
+OAPEN_MAX_FAILURES = 8
+OAPEN_FAILURE_RETRY_S = 600.0
+OAPEN_DESCRIPTION_MAX_CHARS = 1000
+OAPEN_PAGE_SIZE = 20
+# <<< P2d-2 oapen
+# >>> P2d-4 fadedpage
+# Faded Page: DRM-free EPUBs of books public domain in Canada (life+50 at publication time, like Saudi law).
+# The full list is HTML (allbooks.php); /csearc2.php is disallowed, so search runs over a local index.
+FADEDPAGE_HOSTS = ("www.fadedpage.com",)
+FADEDPAGE_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1},
+}
+FADEDPAGE_CATALOG_MAX_AGE_S = 7 * 24 * 3600  # rebuild the local book list at most weekly
+FADEDPAGE_CATALOG_RETRY_S = 300  # after a failed build, wait this long before another walk of the list
+FADEDPAGE_CATALOG_MAX_BOOKS = 100_000  # a list claiming more is not the list we know
+FADEDPAGE_SEARCH_PAGE_SIZE = 20
+FADEDPAGE_CATALOG_MAX_PAGES = 1000  # requests per walk (the site shows 250 rows a page)
+FADEDPAGE_CATALOG_MIN_COVERAGE = 0.95  # of the claimed total; a walk that collects fewer books fails
+# <<< P2d-4 fadedpage
+# >>> P2d-5 xkcd
+# xkcd: webcomic, CC BY-NC 2.5; the site invites automated use of its JSON interface (/info.0.json).
+XKCD_HOSTS = ("xkcd.com", "imgs.xkcd.com")
+XKCD_CLASSES: dict[str, dict[str, object]] = {
+    "api": {"hosts": ("xkcd.com",), "rate_per_s": 1.0, "burst": 3, "concurrency": 2},
+    "images": {"hosts": ("imgs.xkcd.com",), "rate_per_s": 1.0, "burst": 3, "concurrency": 2},
+}
+XKCD_INDEX_TTL_S = 6 * 3600  # how long the /archive/ strip list is reused (xkcd posts three times a week)
+XKCD_VOLUME_SIZE = 100  # strips per unit
+# Strips with no static image: 404 does not exist; 1608 and 1663 are interactive ("img" names no file).
+# Any other such strip is refused when its page is fetched.
+XKCD_NO_IMAGE_STRIPS = frozenset({404, 1608, 1663})
+XKCD_COVER_URL = "https://imgs.xkcd.com/comics/barrel_cropped_(1).jpg"  # strip 1
+# <<< P2d-5 xkcd
+
 # Source access levels (WEBTOON, Tapas): link = paste a URL and open on the source; catalog = also list the
 # episodes (each opens on the source); read = also show free episodes' images in OneShelf.
 SOURCE_ACCESS_LEVELS = ("link", "catalog", "read")
@@ -398,6 +464,10 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "openiti": {},
     "aco": {},
     "peppercarrot": {},
+    "wikisource": {},
+    "oapen": {},
+    "fadedpage": {},
+    "xkcd": {},
     "webtoon": {"access": "link"},
     "tapas": {"access": "link"},
     "fake": {},
@@ -409,10 +479,14 @@ SOURCE_ORDER = (
     "safahat",
     "aco",
     "openiti",
+    "wikisource",
     "archive",
     "peppercarrot",
     "gutenberg",
     "standardebooks",
+    "fadedpage",
+    "oapen",
+    "xkcd",
     "arxiv",
     "webtoon",
     "tapas",
@@ -476,6 +550,10 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "openiti": True,  # CC BY-NC-SA 4.0, household non-commercial use
     "aco": True,  # public domain
     "peppercarrot": True,  # CC BY 4.0
+    "wikisource": True,  # CC BY-SA 4.0
+    "oapen": True,  # open-access licences
+    "fadedpage": True,  # public domain in Canada
+    "xkcd": True,  # CC BY-NC 2.5, household non-commercial use
     "local": False,
     "fake": True,
 }

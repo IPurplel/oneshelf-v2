@@ -1,0 +1,397 @@
+"""Local index of Arabic Wikisource: the content export -> SQLite (titles FTS5 + compressed wikitext).
+
+The export is downloaded at preemptible BACKGROUND priority (resumable ``.part``), checked against SHA256SUMS,
+stream-parsed and deleted; the index is swapped in atomically. One builder thread at a time; an existing index
+keeps answering while a newer one is built.
+
+A work is a title without "/"; its sub-pages are its units. Pages with no renderable text (for example pages that
+only transclude scans) are left out.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import os
+import re
+import shutil
+import sqlite3
+import threading
+import time
+import zlib
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from itertools import groupby
+from pathlib import Path
+
+from oneshelf.settings import defaults
+from oneshelf.sources.base import HttpClientLike, Priority, SourceError, Ticket
+from oneshelf.sources.openiti.normalize import norm, terms
+from oneshelf.sources.wikisource import export
+from oneshelf.sources.wikisource.wikitext import parse
+
+log = logging.getLogger("oneshelf.wikisource")
+
+PAGE_SIZE = 20
+BUILDING_RETRY_AFTER_S = 120
+_SKIP_PREFIXES = ("مؤلف:", "بوابة:", "فهرس:")
+_DIGITS = re.compile(r"(\d+)")
+
+_STAGING = """
+CREATE TABLE pages (id INTEGER PRIMARY KEY, root TEXT NOT NULL, title TEXT NOT NULL, author TEXT,
+                    links TEXT NOT NULL, prose INTEGER NOT NULL, body BLOB NOT NULL);
+"""
+_SCHEMA = """
+CREATE TABLE meta (run TEXT NOT NULL);
+CREATE TABLE works (id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, title TEXT NOT NULL, author TEXT);
+CREATE TABLE units (key TEXT PRIMARY KEY, work TEXT NOT NULL, seq INTEGER NOT NULL, title TEXT NOT NULL,
+                    page TEXT NOT NULL UNIQUE, body BLOB NOT NULL);
+CREATE INDEX units_work ON units(work, seq);
+CREATE VIRTUAL TABLE works_fts USING fts5(title, author, tokenize='unicode61 remove_diacritics 0');
+"""
+
+
+@dataclass(frozen=True)
+class WorkRow:
+    key: str
+    title: str
+    author: str | None
+
+
+@dataclass(frozen=True)
+class UnitRow:
+    key: str
+    work: str
+    title: str
+    page: str  # full page title
+
+
+def _natural(s: str) -> list[object]:
+    return [int(t) if t.isdigit() else t for t in _DIGITS.split(s)]
+
+
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        while chunk := f.read(1 << 20):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+class CatalogIndex:
+    def __init__(
+        self, directory: Path, http: HttpClientLike, *, clock: Callable[[], float] = time.time
+    ) -> None:
+        self.path = directory / "wikisource_catalog.sqlite"
+        self._work_dir = directory / "wikisource-export"
+        self._bad_run = directory / "wikisource_failed.json"  # outside _work_dir, which builds clean up
+        self._http = http
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._failed_at: float | None = None
+        self._bad_export = False  # the last failure was the export itself (see _bad_run)
+
+    def close(self) -> None:
+        self._stop.set()
+        t = self._thread
+        if t is not None:
+            t.join(5)
+
+    # ---- state -----------------------------------------------------------------------------
+    @property
+    def building(self) -> bool:
+        t = self._thread
+        return t is not None and t.is_alive()
+
+    @property
+    def ready(self) -> bool:
+        return self.path.exists()
+
+    @property
+    def failed(self) -> bool:
+        return self._failed_at is not None
+
+    def _retry_after(self) -> int:
+        if self.ready or self._bad_export:
+            return defaults.WIKISOURCE_STALE_RETRY_S
+        return defaults.WIKISOURCE_FAILURE_RETRY_S
+
+    def _recent_failure(self) -> bool:
+        return self._failed_at is not None and self._clock() - self._failed_at < self._retry_after()
+
+    def ensure(self) -> None:
+        """Start a build when the index is missing or a month old; raise when there is nothing to answer from."""
+        ready = self.ready
+        if not ready or self._clock() - self.path.stat().st_mtime > defaults.WIKISOURCE_CATALOG_MAX_AGE_S:
+            self.start()
+        if ready:
+            return
+        if self._recent_failure():
+            raise SourceError(
+                "unavailable", "the Wikisource export could not be read", retry_after=self._retry_after()
+            )
+        raise SourceError(
+            "catalog_building", "building the catalogue index", retry_after=BUILDING_RETRY_AFTER_S
+        )
+
+    def start(self, *, force: bool = False) -> bool:
+        with self._lock:
+            if self.building or self._stop.is_set() or (not force and self._recent_failure()):
+                return False
+            self._thread = threading.Thread(target=self._build_safely, name="wikisource-index", daemon=True)
+            self._thread.start()
+            return True
+
+    def wait(self, timeout: float) -> bool:
+        t = self._thread
+        if t is not None:
+            t.join(timeout)
+        return self.ready and not self.building
+
+    # ---- building --------------------------------------------------------------------------
+    def _build_safely(self) -> None:
+        self._bad_export = False
+        try:
+            self._build()
+            self._failed_at = None
+        except Exception as e:  # noqa: BLE001  (a failed build must not kill the server; reported via search)
+            self._failed_at = self._clock()
+            log.warning("wikisource catalogue build failed: %s", e)
+
+    def _text(self, url: str, accept: str) -> str:
+        return self._http.get_text(url, priority=Ticket(Priority.BACKGROUND), accept=accept)
+
+    def _newest_run(self) -> tuple[str, list[tuple[str, str]]]:
+        base = defaults.WIKISOURCE_EXPORT_URL
+        for run in export.runs(self._text(base, "text/html"))[:3]:
+            try:
+                sums = self._text(f"{base}{run}/xml/bzip2/SHA256SUMS", "text/plain")
+            except SourceError as e:
+                if e.code != "not_found":
+                    raise
+                continue  # no checksums yet: the run is not complete
+            found = export.parts(sums, run)
+            if found:
+                return run, found
+        raise SourceError("unavailable", "no complete export run found")
+
+    def _fetch(self, run: str, name: str, digest: str) -> Path:
+        dest = self._work_dir / name
+        if dest.exists() and _sha256(dest) == digest:
+            return dest
+        part = dest.with_name(name + ".part")
+        ticket = Ticket(Priority.BACKGROUND, preemptible=True, should_abort=self._stop.is_set)
+        while True:
+            try:
+                self._http.download(
+                    f"{defaults.WIKISOURCE_EXPORT_URL}{run}/xml/bzip2/{name}",
+                    part,
+                    priority=ticket,
+                    max_bytes=defaults.WIKISOURCE_EXPORT_MAX_BYTES,
+                )
+                break
+            except SourceError as e:
+                if e.code == "too_large":
+                    self._remember_bad_export(run)
+                if e.code != "preempted" or self._stop.wait(0.1):
+                    raise  # an unavailable download also keeps the .part; the next build resumes it
+        if _sha256(part) != digest:
+            part.unlink(missing_ok=True)
+            self._remember_bad_export(run)
+            raise SourceError("unavailable", "export checksum mismatch")
+        os.replace(part, dest)
+        return dest
+
+    def _remember_bad_export(self, run: str) -> None:
+        """Persisted, so that a run which failed its checksum (or the size cap) is not fetched again for a
+        month, not even after a restart."""
+        self._bad_export = True
+        self._bad_run.parent.mkdir(parents=True, exist_ok=True)
+        self._bad_run.write_text(json.dumps({"run": run, "at": self._clock()}), encoding="utf-8")
+
+    def _is_bad_export(self, run: str) -> bool:
+        try:
+            record = json.loads(self._bad_run.read_text(encoding="utf-8"))
+            age = self._clock() - float(record["at"])
+            return bool(record["run"] == run and age < defaults.WIKISOURCE_CATALOG_MAX_AGE_S)
+        except (OSError, ValueError, KeyError, TypeError):
+            return False
+
+    def _indexed_run(self) -> str | None:
+        if not self.ready:
+            return None
+        with self._reader() as db:
+            r = db.execute("SELECT run FROM meta").fetchone()
+        return None if r is None else str(r[0])
+
+    def _build(self) -> None:
+        run, found = self._newest_run()
+        if run == self._indexed_run():
+            now = self._clock()
+            os.utime(self.path, (now, now))
+            return
+        if self._is_bad_export(run):
+            self._bad_export = True
+            raise SourceError("unavailable", f"export run {run} failed before; not downloading it again yet")
+        self._work_dir.mkdir(parents=True, exist_ok=True)
+        for old in self._work_dir.iterdir():
+            if not old.name.startswith(f"arwikisource-{run}-"):
+                old.unlink()
+        files = [self._fetch(run, name, digest) for name, digest in found]
+        staging = self._work_dir / "staging.sqlite"
+        tmp = self.path.with_name(self.path.name + ".tmp")
+        try:
+            staging.unlink(missing_ok=True)
+            tmp.unlink(missing_ok=True)
+            src = sqlite3.connect(staging)
+            db = sqlite3.connect(tmp)
+            try:
+                src.executescript(_STAGING)
+                for f in files:
+                    self._stage(src, f)
+                src.commit()
+                db.executescript(_SCHEMA)
+                db.execute("INSERT INTO meta(run) VALUES (?)", (run,))
+                self._fill(db, src)
+                db.commit()
+            finally:
+                src.close()
+                db.close()
+            os.replace(tmp, self.path)  # atomic swap
+        finally:
+            tmp.unlink(missing_ok=True)
+            staging.unlink(missing_ok=True)
+        shutil.rmtree(self._work_dir, ignore_errors=True)
+        self._bad_run.unlink(missing_ok=True)
+
+    def _stage(self, src: sqlite3.Connection, path: Path) -> None:
+        for page in export.pages(path, max_bytes=defaults.WIKISOURCE_XML_MAX_BYTES):
+            if self._stop.is_set():
+                raise SourceError("preempted", "shutting down")
+            if page.title.startswith(_SKIP_PREFIXES):
+                continue
+            parsed = parse(page.text)
+            kinds = {k for k, _ in parsed.blocks}
+            if parsed.disambiguation or not kinds & {"p", "v", "li"}:
+                continue
+            src.execute(
+                "INSERT OR REPLACE INTO pages VALUES (?,?,?,?,?,?,?)",
+                (
+                    page.id,
+                    page.title.split("/", 1)[0],
+                    page.title,
+                    parsed.author,
+                    json.dumps(parsed.links, ensure_ascii=False),
+                    1 if kinds & {"p", "v"} else 0,
+                    zlib.compress(page.text.encode()),
+                ),
+            )
+
+    def _fill(self, db: sqlite3.Connection, src: sqlite3.Connection) -> None:
+        src.execute("CREATE INDEX pages_root ON pages(root)")
+        src.row_factory = sqlite3.Row
+        cursor = src.execute("SELECT * FROM pages ORDER BY root, id")
+        for root, group in groupby(cursor, key=lambda r: str(r["root"])):
+            if self._stop.is_set():
+                raise SourceError("preempted", "shutting down")
+            rows = list(group)
+            head = next((r for r in rows if r["title"] == root), None)
+            subs = [r for r in rows if r is not head]
+            title = root if head is not None or len(subs) > 1 else str(subs[0]["title"])
+            key = f"w{head['id'] if head is not None else rows[0]['id']}"
+            author = (head["author"] if head is not None else None) or next(
+                (r["author"] for r in rows if r["author"]), None
+            )
+            if head is not None and subs:
+                wanted = [
+                    t.split("#")[0].replace("_", " ").strip().rstrip("/") for t in json.loads(head["links"])
+                ]
+                order = {
+                    (root + t if t.startswith("/") else t): i for i, t in reversed(list(enumerate(wanted)))
+                }
+                subs.sort(key=lambda r: (order.get(r["title"], len(order)), _natural(r["title"])))
+                if head["prose"]:  # a root that is only a table of contents is not a unit
+                    subs.insert(0, head)
+            elif head is not None:
+                subs = [head]
+            else:
+                subs.sort(key=lambda r: _natural(r["title"]))
+            cur = db.execute("INSERT INTO works(key, title, author) VALUES (?,?,?)", (key, title, author))
+            db.execute(
+                "INSERT INTO works_fts(rowid, title, author) VALUES (?,?,?)",
+                (cur.lastrowid, norm(title), norm(author or "")),
+            )
+            for seq, r in enumerate(subs, 1):
+                name = str(r["title"])
+                short = title if name == title else name.split("/", 1)[-1]
+                db.execute(
+                    "INSERT INTO units VALUES (?,?,?,?,?,?)",
+                    (f"p{r['id']}", key, seq, short, name, r["body"]),
+                )
+
+    # ---- reading ---------------------------------------------------------------------------
+    @contextmanager
+    def _reader(self) -> Iterator[sqlite3.Connection]:
+        db = sqlite3.connect(f"{self.path.absolute().as_uri()}?mode=ro", uri=True)
+        db.row_factory = sqlite3.Row
+        try:
+            yield db
+        finally:
+            db.close()
+
+    def count(self) -> int:
+        with self._reader() as db:
+            return int(db.execute("SELECT count(*) FROM works").fetchone()[0])
+
+    def work(self, key: str) -> WorkRow | None:
+        with self._reader() as db:
+            r = db.execute("SELECT key, title, author FROM works WHERE key = ?", (key,)).fetchone()
+        return None if r is None else WorkRow(r["key"], r["title"], r["author"])
+
+    def units(self, work: str) -> list[UnitRow]:
+        with self._reader() as db:
+            rows = db.execute(
+                "SELECT key, work, title, page FROM units WHERE work = ? ORDER BY seq", (work,)
+            ).fetchall()
+        return [UnitRow(r["key"], r["work"], r["title"], r["page"]) for r in rows]
+
+    def unit(self, *, key: str | None = None, page: str | None = None) -> UnitRow | None:
+        sql = (
+            "SELECT key, work, title, page FROM units WHERE key = ?"
+            if key is not None
+            else "SELECT key, work, title, page FROM units WHERE page = ?"
+        )
+        with self._reader() as db:
+            r = db.execute(sql, (key if key is not None else page,)).fetchone()
+        return None if r is None else UnitRow(r["key"], r["work"], r["title"], r["page"])
+
+    def work_by_title(self, title: str) -> str | None:
+        unit = self.unit(page=title)
+        if unit is not None:
+            return unit.work
+        with self._reader() as db:
+            r = db.execute("SELECT key FROM works WHERE title = ?", (title,)).fetchone()
+        return None if r is None else str(r["key"])
+
+    def wikitext(self, unit_key: str) -> str | None:
+        with self._reader() as db:
+            r = db.execute("SELECT body FROM units WHERE key = ?", (unit_key,)).fetchone()
+        return None if r is None else zlib.decompress(r["body"]).decode()
+
+    def search(self, query: str, page: int) -> tuple[list[WorkRow], bool]:
+        ts = terms(query)
+        if not ts:
+            return [], False
+        match = " ".join(f'"{t}"*' for t in ts)
+        sql = (
+            "SELECT works.key, works.title, works.author FROM works_fts JOIN works ON works.id = works_fts.rowid"
+            " WHERE works_fts MATCH ? ORDER BY bm25(works_fts, 5.0, 1.0), works.key LIMIT ? OFFSET ?"
+        )
+        with self._reader() as db:
+            rows = db.execute(sql, (match, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE)).fetchall()
+        out = [WorkRow(r["key"], r["title"], r["author"]) for r in rows]
+        return out[:PAGE_SIZE], len(out) > PAGE_SIZE

@@ -16,6 +16,7 @@ from oneshelf.sources.aco import AcoAdapter
 from oneshelf.sources.archive import ArchiveAdapter
 from oneshelf.sources.arxiv import ArxivAdapter
 from oneshelf.sources.base import HostClass, SourceAdapter, SourceRegistry
+from oneshelf.sources.fadedpage import FadedPageAdapter
 from oneshelf.sources.fake import FakeAdapter
 from oneshelf.sources.governor import ungoverned_probes
 from oneshelf.sources.gutenberg import GutenbergAdapter
@@ -23,6 +24,7 @@ from oneshelf.sources.http import HttpStack, build_http
 from oneshelf.sources.local import LocalAdapter, LocalTitles
 from oneshelf.sources.mangadex import MangaDexAdapter
 from oneshelf.sources.noorbook import NoorBookAdapter
+from oneshelf.sources.oapen import OapenAdapter
 from oneshelf.sources.openiti import OpenItiAdapter
 from oneshelf.sources.peppercarrot import PepperCarrotAdapter
 from oneshelf.sources.registry_core import SimpleRegistry
@@ -31,6 +33,8 @@ from oneshelf.sources.standardebooks import StandardEbooksAdapter
 from oneshelf.sources.tapas import TapasAdapter
 from oneshelf.sources.threeasq import ThreeAsqAdapter
 from oneshelf.sources.webtoon import WebtoonAdapter
+from oneshelf.sources.wikisource import WikisourceAdapter
+from oneshelf.sources.xkcd import XkcdAdapter
 
 
 class _Bindable(Protocol):
@@ -81,6 +85,14 @@ def build_registry(
         ),
         "aco": _bound(AcoAdapter(), "aco", config, defaults.ACO_HOSTS),
         "peppercarrot": _bound(PepperCarrotAdapter(), "peppercarrot", config, defaults.PEPPERCARROT_HOSTS),
+        "wikisource": _bound(
+            WikisourceAdapter(data_dir=config.sources_dir), "wikisource", config, defaults.WIKISOURCE_HOSTS
+        ),
+        "oapen": _bound(OapenAdapter(data_dir=config.sources_dir), "oapen", config, defaults.OAPEN_HOSTS),
+        "fadedpage": _bound(
+            FadedPageAdapter(data_dir=config.sources_dir), "fadedpage", config, defaults.FADEDPAGE_HOSTS
+        ),
+        "xkcd": _bound(XkcdAdapter(), "xkcd", config, defaults.XKCD_HOSTS),
         "webtoon": _bound(WebtoonAdapter(), "webtoon", config, defaults.WEBTOON_HOSTS),
         "tapas": _bound(TapasAdapter(), "tapas", config, defaults.TAPAS_HOSTS),
         "mangadex": MangaDexAdapter(config),
