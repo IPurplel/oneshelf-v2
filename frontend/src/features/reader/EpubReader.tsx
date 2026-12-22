@@ -15,7 +15,7 @@ import { cx } from '../../lib/cx';
 import { AnnotationsSheet } from '../annotations/AnnotationsSheet';
 import { anchorFromRange, applyHighlights } from '../annotations/anchors';
 import { useAnnotationMutations, useUnitAnnotations } from '../annotations/annotationsApi';
-import { EPUB_BOOKMARK_TOLERANCE } from '../annotations/constants';
+import { EPUB_BOOKMARK_TOLERANCE, HIGHLIGHT_QUOTE_MAX_CHARS } from '../annotations/constants';
 import { AnnotationsButton, BookmarkToggle } from '../annotations/ReaderButtons';
 import { NoteSheet, SelectionBar } from '../annotations/SelectionBar';
 import { ChromeIconButton, ChromeIconLink } from './ChromeControls';
@@ -32,8 +32,16 @@ import { useProgressSync } from './useProgressSync';
 import { useReaderSettings } from './useReaderSettings';
 
 const NONE: never[] = [];
+/** one arrow-key step, as browsers scroll */
+const KEY_SCROLL_PX = 40;
 type Book = ProfileSettings['reader_book'];
-const DEFAULT_BOOK: Book = { theme: 'light', font: 'serif', font_scale: 1, line_height: 1.6, measure: 'normal' };
+const DEFAULT_BOOK: Book = {
+  theme: 'light',
+  font: 'serif',
+  font_scale: 1,
+  line_height: 1.6,
+  measure: 'normal',
+};
 
 /** The frame is a separate document: copy the parent's @font-face rules so the reading faces apply inside it. */
 function collectFontFaces(): string {
@@ -51,7 +59,9 @@ function collectFontFaces(): string {
 
 function restoredLocator(progress: Progress | null | undefined) {
   const locator = progress?.locator;
-  if (locator?.type !== 'epub' || progress?.state === 'read') return null;
+  if (locator?.type !== 'epub') return null;
+  // `read` is sticky and set from 97% on: only a book actually finished starts over
+  if (progress?.state === 'read' && (progress.fraction ?? 1) >= 1) return null;
   return locator;
 }
 
@@ -109,7 +119,7 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
   );
   const [annOpen, setAnnOpen] = useState(false);
   const [noteFor, setNoteFor] = useState<EpubTextAnchor | null>(null);
-  const [selected, setSelected] = useState<{ top: number } | null>(null);
+  const [selected, setSelected] = useState<{ top: number; tooLong?: boolean } | null>(null);
   const [docVersion, setDocVersion] = useState(0);
   const [unplaced, setUnplaced] = useState<ReadonlySet<string>>(new Set());
   const [notice, setNotice] = useState('');
@@ -127,6 +137,16 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
   const quiet = useRef(true);
   const spineRef = useRef(spine);
   spineRef.current = spine;
+  const quietTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** ignore the scroll events of our own programmatic scrolling for a moment */
+  const settleQuiet = useCallback(() => {
+    if (quietTimer.current) clearTimeout(quietTimer.current);
+    quietTimer.current = setTimeout(() => {
+      quiet.current = false;
+    }, 120);
+  }, []);
+  /** the loaded section that fits on one screen, so it never scrolls */
+  const [fits, setFits] = useState<number | null>(null);
   const target = useRef<{ progression: number; fragment: string | null }>({
     progression: atLocator?.progression ?? restoredLocator(sync.initial)?.progression ?? 0,
     fragment: null,
@@ -159,6 +179,7 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
       lineHeight: book.line_height,
       font: book.font,
       rtl: arabic,
+      measure: book.measure,
       colors: {
         bg: own.getPropertyValue('--color-reading-bg').trim(),
         text: own.getPropertyValue('--color-reading-text').trim(),
@@ -176,9 +197,19 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
       style = doc.createElement('style');
       style.id = 'os-reading';
       (doc.head ?? doc.documentElement).appendChild(style);
+      style.textContent = css;
+      return;
     }
+    if (style.textContent === css) return;
+    // a reflow keeps the pixel offset, not the place in the text
+    const el = doc.scrollingElement ?? doc.documentElement;
+    const height = () => doc.documentElement.clientHeight;
+    const before = progressionOf(el.scrollTop, el.scrollHeight, height());
+    quiet.current = true;
     style.textContent = css;
-  }, [book.font_scale, book.line_height, book.font, arabic]);
+    el.scrollTop = scrollTopFor(before, el.scrollHeight, height());
+    settleQuiet();
+  }, [book.font_scale, book.line_height, book.font, book.measure, arabic, settleQuiet]);
 
   // Re-style the open document when a setting or the theme changes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the theme is read from the wrapper's computed style
@@ -319,6 +350,12 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
     return anchorFromRange(doc, selection.getRangeAt(0), spineRef.current, count, sanitizerVersion);
   };
 
+  /** no anchor: say why when the passage is over the server's limit, otherwise just close the bar */
+  const refuseSelection = () => {
+    const length = docRef.current?.getSelection()?.toString().length ?? 0;
+    setSelected((old) => (old && length > HIGHLIGHT_QUOTE_MAX_CHARS ? { ...old, tooLong: true } : null));
+  };
+
   const addHighlight = (anchor: EpubTextAnchor, note: string | null) => {
     mutations.createHighlight.mutate(
       { unitId: ctx.unit.id, anchor, note },
@@ -336,10 +373,35 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
   const handleKey = useCallback(
     (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-      const target = event.target instanceof Element ? event.target : null;
+      // the target may belong to the frame's document, where `instanceof Element` is false
+      const node = event.target as Node | null;
+      const target = node && 'closest' in node ? (node as Element) : null;
       if (target?.closest('input, select, textarea, button, a')) return;
       if (document.querySelector('dialog[open]')) return;
-      if (event.key === 'm' || event.key === 'Enter') {
+      // on a non-Latin layout (Arabic) `key` is not the printed letter: go by the physical key
+      const isM = event.key === 'm' || (!/^[a-z]$/i.test(event.key) && event.code === 'KeyM');
+      // with focus outside the frame the browser scrolls nothing: scroll the book from here
+      const doc = docRef.current;
+      if (doc && target?.ownerDocument !== doc) {
+        const el = doc.scrollingElement ?? doc.documentElement;
+        const screen = doc.documentElement.clientHeight;
+        const page = screen * 0.9;
+        const to = {
+          ' ': el.scrollTop + (event.shiftKey ? -page : page),
+          PageDown: el.scrollTop + page,
+          PageUp: el.scrollTop - page,
+          ArrowDown: el.scrollTop + KEY_SCROLL_PX,
+          ArrowUp: el.scrollTop - KEY_SCROLL_PX,
+          Home: 0,
+          End: el.scrollHeight,
+        }[event.key];
+        if (to !== undefined) {
+          event.preventDefault();
+          el.scrollTop = Math.min(Math.max(0, to), Math.max(0, el.scrollHeight - screen));
+          return;
+        }
+      }
+      if (isM || event.key === 'Enter') {
         event.preventDefault();
         chrome.toggle();
       } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
@@ -391,16 +453,21 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
       const { fragment, progression } = target.current;
       if (fragment) doc.getElementById(fragment)?.scrollIntoView();
       else el.scrollTop = scrollTopFor(progression, el.scrollHeight, doc.documentElement.clientHeight);
-      setTimeout(() => {
-        quiet.current = false;
-      }, 120);
+      settleQuiet();
     };
+    setFits(null);
     restore();
     // images and fonts change the height after load: re-apply once while the reader has not scrolled
     const late = setTimeout(() => {
       if (quiet.current === false && !userMoved.current) return;
       restore();
     }, 300);
+    setTimeout(() => {
+      // still the chapter on screen, laid out, and nothing to scroll
+      if (frame.current?.contentDocument !== doc) return;
+      const height = doc.documentElement.clientHeight;
+      if (height > 0 && scroller().scrollHeight <= height) setFits(spineRef.current);
+    }, 400);
 
     let frameId = 0;
     doc.addEventListener(
@@ -447,6 +514,15 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
     target.current = { progression: locator.progression, fragment: null };
     setSpine(clampIndex(locator.spine_index, count));
   }, [sync.initial, count]);
+
+  // The last section that fits on one screen never scrolls, so it is finished once shown.
+  useEffect(() => {
+    if (fits === null || fits !== spine || spine < count - 1 || sync.initial === undefined) return;
+    const saved = restoredLocator(sync.initial);
+    // a late answer that is about to move the reader elsewhere wins
+    if (!userMoved.current && saved && clampIndex(saved.spine_index, count) !== spine) return;
+    writeProgress(spine, 1);
+  }, [fits, spine, count, sync.initial, writeProgress]);
 
   const changeBook = (patch_: Partial<Book>) => {
     setLocal((l) => ({ ...l, ...patch_ }));
@@ -527,15 +603,16 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
       {selected ? (
         <SelectionBar
           top={selected.top}
+          tooLong={selected.tooLong}
           onHighlight={() => {
             const anchor = anchorOfSelection();
             if (anchor) addHighlight(anchor, null);
-            else setSelected(null);
+            else refuseSelection();
           }}
           onHighlightWithNote={() => {
             const anchor = anchorOfSelection();
             if (anchor) setNoteFor(anchor);
-            else setSelected(null);
+            else refuseSelection();
           }}
         />
       ) : null}
