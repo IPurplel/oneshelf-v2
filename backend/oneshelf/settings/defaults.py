@@ -387,6 +387,10 @@ FADEDPAGE_HOSTS = ("www.fadedpage.com",)
 FADEDPAGE_CLASSES: dict[str, dict[str, object]] = {
     "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1},
 }
+FADEDPAGE_CATALOG_MAX_AGE_S = 7 * 24 * 3600  # rebuild the local book list at most weekly
+FADEDPAGE_CATALOG_RETRY_S = 300  # after a failed build, wait this long before another walk of the list
+FADEDPAGE_CATALOG_MAX_BOOKS = 100_000  # a list claiming more is not the list we know
+FADEDPAGE_SEARCH_PAGE_SIZE = 20
 # <<< P2d-4 fadedpage
 # >>> P2d-5 xkcd
 # xkcd: webcomic, CC BY-NC 2.5; the site invites automated use of its JSON interface (/info.0.json).

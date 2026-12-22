@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /admin
+Disallow: /phpmyadminsecure
+Disallow: /phpBB3
+Disallow: /uploads
+Disallow: /csearc2.php
