@@ -371,6 +371,10 @@ WIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
 WIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
     "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1},
 }
+WIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/arwikisource/"
+WIKISOURCE_EXPORT_MAX_BYTES = 1 * GiB  # one compressed part; the whole export was 275 MB (2026-12)
+WIKISOURCE_XML_MAX_BYTES = 8 * GiB  # decompressed, per part (bomb limit)
+WIKISOURCE_CATALOG_MAX_AGE_S = 30 * 24 * 3600
 # <<< P2d-1 wikisource
 # >>> P2d-2 oapen
 # OAPEN: open-access academic books (PDF, licence per book). Metadata via OAI-PMH /oai/request, files via

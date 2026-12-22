@@ -1,0 +1,125 @@
+<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/" version="0.11" xml:lang="ar">
+  <siteinfo><sitename>ويكي مصدر</sitename><dbname>arwikisource</dbname></siteinfo>
+  <page>
+    <title>قصيدة النهر</title>
+    <ns>0</ns>
+    <id>10</id>
+    <revision>
+      <id>1010</id>
+      <timestamp>2026-11-01T00:00:00Z</timestamp>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text bytes="514" xml:space="preserve">{{رأسية|عنوان=قصيدة النهر|مؤلف=[[مؤلف:شاعر تجريبي|شاعر تجريبي]]}}
+== المطلع ==
+&lt;poem&gt;
+سطر أول من &lt;b&gt;الشعر&lt;/b&gt;
+سطر '''ثان''' من [[النهر|الشعر]]
+&lt;/poem&gt;
+{{بيت|صدر البيت|عجز البيت}}
+فقرة &lt;!-- تعليق --&gt; نثرية&lt;ref&gt;حاشية مخفية&lt;/ref&gt; &amp;amp;lt;script&amp;gt; [https://example.org رابط].
+{{قالب مجهول|قيمة {{متداخل|x}} أخرى}}
+&lt;script&gt;alert(1)&lt;/script&gt;
+[[تصنيف:شعر]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>كتاب الرحلة</title>
+    <ns>0</ns>
+    <id>20</id>
+    <revision>
+      <id>1020</id>
+      <timestamp>2026-11-01T00:00:00Z</timestamp>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text bytes="158" xml:space="preserve">{{ترويسة|المؤلف=رحالة تجريبي}}
+* [[/الباب الثاني|الباب الثاني]]
+* [[كتاب الرحلة/الباب الأول]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>كتاب الرحلة/الباب الأول</title>
+    <ns>0</ns>
+    <id>21</id>
+    <revision>
+      <id>1021</id>
+      <timestamp>2026-11-01T00:00:00Z</timestamp>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text bytes="34" xml:space="preserve">هذا نص الباب الأول.</text>
+    </revision>
+  </page>
+  <page>
+    <title>كتاب الرحلة/الباب الثاني</title>
+    <ns>0</ns>
+    <id>22</id>
+    <revision>
+      <id>1022</id>
+      <timestamp>2026-11-01T00:00:00Z</timestamp>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text bytes="36" xml:space="preserve">هذا نص الباب الثاني.</text>
+    </revision>
+  </page>
+  <page>
+    <title>النهر القديم</title>
+    <ns>0</ns>
+    <id>30</id>
+    <redirect title="قصيدة النهر" />
+    <revision>
+      <id>1030</id>
+      <timestamp>2026-11-01T00:00:00Z</timestamp>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text bytes="37" xml:space="preserve">#تحويل [[قصيدة النهر]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>النهر</title>
+    <ns>0</ns>
+    <id>40</id>
+    <revision>
+      <id>1040</id>
+      <timestamp>2026-11-01T00:00:00Z</timestamp>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text bytes="42" xml:space="preserve">{{توضيح}}
+* [[قصيدة النهر]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>مؤلف:شاعر تجريبي</title>
+    <ns>102</ns>
+    <id>50</id>
+    <revision>
+      <id>1050</id>
+      <timestamp>2026-11-01T00:00:00Z</timestamp>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text bytes="32" xml:space="preserve">صفحة مؤلف فيها نص.</text>
+    </revision>
+  </page>
+  <page>
+    <title>بوابة:الشعر</title>
+    <ns>100</ns>
+    <id>60</id>
+    <revision>
+      <id>1060</id>
+      <timestamp>2026-11-01T00:00:00Z</timestamp>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text bytes="34" xml:space="preserve">صفحة بوابة فيها نص.</text>
+    </revision>
+  </page>
+  <page>
+    <title>مخطوطة ممسوحة</title>
+    <ns>0</ns>
+    <id>70</id>
+    <revision>
+      <id>1070</id>
+      <timestamp>2026-11-01T00:00:00Z</timestamp>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text bytes="36" xml:space="preserve">&lt;pages index="X.djvu" from=1 to=3 /&gt;</text>
+    </revision>
+  </page>
+</mediawiki>

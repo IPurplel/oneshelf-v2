@@ -1,0 +1,278 @@
+"""Arabic Wikisource adapter. Text: CC BY-SA 4.0, read from the monthly content export on dumps.wikimedia.org;
+the live ``/w/`` API is never used.
+
+search/work/catalog/fetch_book are all answered from the local index (``catalog_index``); the only requests are
+the background export download. See docs/source-ledger/wikisource.md.
+"""
+
+from __future__ import annotations
+
+import re
+import tempfile
+import time
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
+from typing import Any, Literal
+from urllib.parse import quote, unquote, urlsplit
+
+from oneshelf.settings import defaults
+from oneshelf.sources import html as h
+from oneshelf.sources.base import (
+    CatalogResult,
+    FetchedImage,
+    FileRef,
+    HostClass,
+    HttpClientLike,
+    Listing,
+    PageDescriptor,
+    SearchResult,
+    SourceError,
+    SourceInfo,
+    Ticket,
+    UnitMeta,
+    WorkMeta,
+)
+from oneshelf.sources.http import HttpStack
+from oneshelf.sources.wikisource.catalog_index import CatalogIndex, UnitRow, WorkRow
+from oneshelf.sources.wikisource.epub import write_epub
+from oneshelf.sources.wikisource.wikitext import to_blocks
+
+SITE = "ar.wikisource.org"  # only for links shown to the reader; never requested
+WIKI = f"https://{SITE}/wiki/"
+_WORK_KEY = re.compile(r"^w\d{1,12}$")
+_UNIT_KEY = re.compile(r"^p\d{1,12}$")
+
+
+def _page_url(title: str) -> str:
+    return WIKI + quote(title.replace(" ", "_"), safe="/")
+
+
+def _page_title(url: str) -> str | None:
+    try:
+        parts = urlsplit(url.strip())
+        port = parts.port
+    except ValueError:
+        return None
+    if parts.scheme != "https" or port is not None or (parts.hostname or "").lower() != SITE:
+        return None
+    if parts.query or not parts.path.startswith("/wiki/"):
+        return None
+    return unquote(parts.path.removeprefix("/wiki/")).replace("_", " ") or None
+
+
+def _listing(r: WorkRow) -> Listing:
+    return Listing(
+        source_key=r.key,
+        title=r.title,
+        creator=r.author,
+        content_type="book",
+        original_language="ar",
+        languages=("ar",),
+        source_url=_page_url(r.title),
+    )
+
+
+class WikisourceAdapter:
+    def __init__(
+        self,
+        *,
+        data_dir: Path | None = None,
+        http: HttpClientLike | None = None,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
+        self.host_classes: tuple[HostClass, ...] = h.build_host_classes(
+            defaults.WIKISOURCE_HOSTS, defaults.WIKISOURCE_CLASSES
+        )
+        self.info = SourceInfo(
+            id="wikisource",
+            name="ويكي مصدر · Arabic Wikisource",
+            kinds=("book",),
+            languages=("ar",),
+            capabilities=frozenset({"search", "work", "catalog", "book_file"}),
+            homepage_url=f"https://{SITE}/",
+            attribution="Arabic Wikisource contributors — CC BY-SA 4.0",
+            default_settings=defaults.SOURCE_DEFAULT_SETTINGS["wikisource"],
+            rating_scheme=None,
+            book_format="epub",
+        )
+        self._data_dir = data_dir
+        self._http = http
+        self._stack: HttpStack | None = None
+        self._clock = clock
+        self._index: CatalogIndex | None = None
+        self.book_progress: Callable[[int, int | None], None] | None = None
+        if http is not None:
+            self.bind_http(http)
+
+    # ---- plumbing --------------------------------------------------------------------------
+    def bind_http(self, http: HttpClientLike) -> None:
+        self._http = http
+        if self._data_dir is None:
+            self._data_dir = Path(tempfile.mkdtemp(prefix="oneshelf-wikisource-"))
+        self._index = CatalogIndex(self._data_dir, http, clock=self._clock)
+
+    def bind_stack(self, stack: HttpStack) -> None:
+        self._stack = stack
+        self.bind_http(stack.http)
+
+    def configure(self, settings: Mapping[str, Any]) -> None:
+        if settings:
+            raise ValueError("Wikisource has no settings")
+
+    def close(self) -> None:
+        if self._index is not None:
+            self._index.close()
+        if self._stack is not None:
+            self._stack.close()
+            self._stack = None
+
+    def status(self) -> tuple[Literal["ok", "unavailable"], str | None]:
+        if self._index is None:
+            return ("unavailable", "no HTTP client bound")
+        if self._index.failed and not self._index.ready:
+            return ("unavailable", "the export could not be read")
+        return ("ok", None)
+
+    def _idx(self) -> CatalogIndex:
+        if self._index is None:
+            raise SourceError("unavailable", "Wikisource has no HTTP client bound")
+        return self._index
+
+    # ---- index lifecycle -------------------------------------------------------------------
+    @property
+    def catalog_building(self) -> bool:
+        return self._index is not None and self._index.building and not self._index.ready
+
+    def start_build(self) -> bool:
+        return self._idx().start()
+
+    def wait_built(self, timeout: float) -> bool:
+        return self._idx().wait(timeout)
+
+    def index_count(self) -> int:
+        return self._idx().count()
+
+    # ---- search / work / catalogue ---------------------------------------------------------
+    def search(
+        self,
+        query: str,
+        page: int,
+        *,
+        languages: Sequence[str],
+        content_ratings: Sequence[str] | None = None,
+    ) -> SearchResult:
+        if languages and "ar" not in {x.lower().split("-")[0] for x in languages}:
+            return SearchResult((), None)
+        idx = self._idx()
+        idx.ensure()
+        q = query.strip()
+        key = self.resolve_url(q)
+        if key is not None:
+            row = idx.work(key) if page == 1 else None
+            return SearchResult((_listing(row),) if row else (), None)
+        rows, more = idx.search(q, max(1, page))
+        return SearchResult(tuple(_listing(r) for r in rows), max(1, page) + 1 if more else None)
+
+    def resolve_url(self, url: str) -> str | None:
+        title = _page_title(url)
+        if title is None or self._index is None or not self._index.ready:
+            return None
+        return self._index.work_by_title(title)
+
+    def _work(self, source_key: str) -> WorkRow:
+        if not _WORK_KEY.fullmatch(source_key):
+            raise SourceError("not_found", "not a Wikisource work key")
+        idx = self._idx()
+        idx.ensure()
+        row = idx.work(source_key)
+        if row is None:
+            raise SourceError("not_found", "no such Wikisource text")
+        return row
+
+    def _unit(self, unit_key: str) -> UnitRow:
+        if not _UNIT_KEY.fullmatch(unit_key):
+            raise SourceError("not_found", "not a Wikisource unit key")
+        idx = self._idx()
+        idx.ensure()
+        unit = idx.unit(key=unit_key)
+        if unit is None:
+            raise SourceError("not_found", "no such Wikisource page")
+        return unit
+
+    def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
+        raise SourceError("capability", "this source has no latest list")
+
+    def get_work(self, source_key: str) -> WorkMeta:
+        lst = _listing(self._work(source_key))
+        return WorkMeta(**{f: getattr(lst, f) for f in lst.__dataclass_fields__}, reading_direction="rtl")
+
+    def list_units(
+        self,
+        source_key: str,
+        language: str,
+        *,
+        ticket: Ticket | None = None,
+        progress: Callable[[Sequence[UnitMeta]], bool] | None = None,
+    ) -> CatalogResult:
+        rows = self._idx().units(self._work(source_key).key)
+        single = len(rows) == 1
+        units = tuple(
+            UnitMeta(
+                source_key=u.key,
+                title=u.title,
+                number=None if single else str(n),
+                unit_type="one_shot" if single else "chapter",
+                availability="available",
+            )
+            for n, u in enumerate(rows, 1)
+        )
+        if progress is not None:
+            progress(units)
+        return CatalogResult(units, complete=True)
+
+    # ---- book file -------------------------------------------------------------------------
+    def book_file(self, unit_key: str, *, ticket: Ticket | None = None) -> FileRef:
+        # The URL names the page; it is never requested (the text comes from the local index).
+        return FileRef(url=_page_url(self._unit(unit_key).page), format="epub")
+
+    def fetch_book(self, ref: FileRef, dest: Path, *, max_bytes: int, ticket: Ticket) -> int:
+        if ref.format != "epub":
+            raise SourceError("capability", "Wikisource texts are read as EPUB")
+        page = _page_title(ref.url)
+        if page is None:
+            raise SourceError("forbidden_host", "not an Arabic Wikisource page")
+        idx = self._idx()
+        idx.ensure()
+        unit = idx.unit(page=page)
+        text = None if unit is None else idx.wikitext(unit.key)
+        work = None if unit is None else idx.work(unit.work)
+        if unit is None or text is None or work is None:
+            raise SourceError("not_found", "no such Wikisource page")
+        title = work.title if unit.title == work.title else f"{work.title}: {unit.title}"
+        try:
+            size = write_epub(
+                dest,
+                to_blocks(text),
+                title=title,
+                author=work.author,
+                identifier=unit.key,
+                source_url=ref.url,
+            )
+            if size > min(max_bytes, defaults.BOOK_MAX_BYTES):
+                raise SourceError("too_large", "the book exceeds the size cap")
+        except BaseException:
+            dest.unlink(missing_ok=True)
+            raise
+        if self.book_progress is not None:
+            self.book_progress(size, size)
+        return size
+
+    def fetch_cover(self, url: str, *, ticket: Ticket) -> FetchedImage:
+        raise SourceError("capability", "Wikisource has no covers")
+
+    # ---- not supported ---------------------------------------------------------------------
+    def page_descriptor(self, unit_key: str, *, ticket: Ticket) -> PageDescriptor:
+        raise SourceError("capability", "Wikisource is read as an EPUB, not as page images")
+
+    def fetch_page(self, unit_key: str, desc: PageDescriptor, index: int, *, ticket: Ticket) -> FetchedImage:
+        raise SourceError("capability", "Wikisource is read as an EPUB, not as page images")
