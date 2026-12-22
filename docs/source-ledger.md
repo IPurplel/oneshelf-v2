@@ -22,6 +22,7 @@ same package. CLAUDE.md "Sources and network" is the rulebook the ledgers record
 | OpenITI | `source-ledger/openiti.md` | allowed: `raw.githubusercontent.com/robots.txt` answers 404 (allow all) | 2026-12-20 (cloud, curl) |
 | Arabic Collections Online | `source-ledger/aco.md` | allowed: aco.dlib.nyu.edu empty Disallow; mc.dlib.nyu.edu disallows only `/files/nyupress/pdfs/*.pdf` | 2026-12-20 (cloud, Firecrawl) |
 | Pepper&Carrot | `source-ledger/peppercarrot.md` | allowed: disallows only `/cache/`, `/extras/temp/`, `index-maintainance.html` | 2026-12-20 (cloud, Firecrawl) |
+| Arabic Wikisource | `source-ledger/wikisource.md` | allowed: dumps.wikimedia.org/robots.txt 404; export layout and schema NOT verified | 2026-12-22 (cloud, Firecrawl) |
 | Rawiya (راوية) | `source-ledger/rawiya.md` | robots allows all, but terms license display on the site only → not added | 2026-12-20 (cloud, Firecrawl) |
 | Standard Ebooks | `source-ledger/standardebooks.md` | allowed for `*` (only `/honeypot` disallowed); OPDS feeds are members-only by policy, not by robots (O-14) | 2026-12-19 (cloud, WebFetch) |
 
