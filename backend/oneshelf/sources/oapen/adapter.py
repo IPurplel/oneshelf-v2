@@ -148,6 +148,10 @@ class OapenAdapter:
     def start_build(self) -> bool:
         return self._idx().start(force=True)
 
+    def resume_interrupted_build(self) -> bool:
+        """Called once at startup: continue a harvest a restart interrupted, without waiting for a search."""
+        return self._index is not None and self._index.resume_interrupted()
+
     def wait_built(self, timeout: float) -> bool:
         return self._idx().wait(timeout)
 
