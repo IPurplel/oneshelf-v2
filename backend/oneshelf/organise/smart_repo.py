@@ -179,12 +179,14 @@ _LIBRARY = (
     "w.id IN (SELECT work_id FROM shelf_entries WHERE profile_id = ?"
     " UNION SELECT work_id FROM collection_items WHERE profile_id = ?"
     " UNION SELECT work_id FROM work_tags WHERE profile_id = ?"
-    " UNION SELECT work_id FROM reading_state WHERE profile_id = ?"
-    " UNION SELECT work_id FROM work_notes WHERE profile_id = ?"
+    " UNION SELECT work_id FROM reading_state WHERE profile_id = ? AND state <> 'unread'"
+    " UNION SELECT work_id FROM work_notes WHERE profile_id = ? AND body <> ' '"  # ' ' = a deleted note
     " UNION SELECT work_id FROM bookmarks WHERE profile_id = ?"
     " UNION SELECT work_id FROM highlights WHERE profile_id = ?)"
 )
-_PROGRESS_ROWS = "EXISTS (SELECT 1 FROM reading_state rs WHERE rs.profile_id = ? AND rs.work_id = w.id)"
+_PROGRESS_ROWS = (  # a unit marked unread is not reading activity
+    "EXISTS (SELECT 1 FROM reading_state rs WHERE rs.profile_id = ? AND rs.work_id = w.id AND rs.state <> 'unread')"
+)
 _STATE_SQL = {
     "unread": f"(e.completed_at IS NULL AND NOT {_PROGRESS_ROWS})",
     "reading": f"(e.completed_at IS NULL AND {_PROGRESS_ROWS})",
@@ -196,7 +198,7 @@ _CORRECTED_TYPE = "COALESCE(wc.content_type, w.content_type)"
 _SORT_SQL: dict[str, tuple[str, int]] = {
     "recent": (
         "MAX(COALESCE(e.updated_at, ''), COALESCE((SELECT MAX(rs.updated_at) FROM reading_state rs"
-        " WHERE rs.profile_id = ? AND rs.work_id = w.id), ''))",
+        " WHERE rs.profile_id = ? AND rs.work_id = w.id AND rs.state <> 'unread'), ''))",
         1,
     ),
     "title": ("COALESCE(wc.title_key, w.search_key)", 0),
@@ -267,7 +269,7 @@ def candidates(
     if f.has_note is not None:
         where.append(
             ("" if f.has_note else "NOT ")  # noqa: S608
-            + "EXISTS (SELECT 1 FROM work_notes n WHERE n.profile_id = ? AND n.work_id = w.id)"
+            + "EXISTS (SELECT 1 FROM work_notes n WHERE n.profile_id = ? AND n.work_id = w.id AND n.body <> ' ')"
         )
         where_args.append(profile_id)
     if f.has_annotations is not None:
@@ -295,9 +297,10 @@ def rows_for(conn: Any, profile_id: str, work_ids: list[str]) -> dict[str, WorkR
     sql = (
         "SELECT w.id AS work_id, e.added_at, e.updated_at, e.is_favorite, e.completed_at,"  # noqa: S608
         " (e.work_id IS NOT NULL) AS on_shelf, w.title, w.content_type, w.creator,"
-        " (SELECT MAX(rs.updated_at) FROM reading_state rs WHERE rs.profile_id = ? AND rs.work_id = w.id) AS last_read_at,"
+        " (SELECT MAX(rs.updated_at) FROM reading_state rs WHERE rs.profile_id = ? AND rs.work_id = w.id"
+        "  AND rs.state <> 'unread') AS last_read_at,"
         " (SELECT rs.unit_id FROM reading_state rs WHERE rs.profile_id = ? AND rs.work_id = w.id"
-        "  ORDER BY rs.updated_at DESC, rs.unit_id LIMIT 1) AS last_unit_id,"
+        "  AND rs.state <> 'unread' ORDER BY rs.updated_at DESC, rs.unit_id LIMIT 1) AS last_unit_id,"
         " (SELECT count(*) FROM reading_state rs WHERE rs.profile_id = ? AND rs.work_id = w.id"
         "  AND rs.state = 'read') AS read_units,"
         " (SELECT count(*) FROM units u JOIN tracks t ON t.id = u.track_id WHERE t.work_id = w.id"
