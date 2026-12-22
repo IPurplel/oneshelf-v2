@@ -308,7 +308,7 @@ STANDARDEBOOKS_SEARCH_PER_PAGE = 24
 # Internet Archive: public advancedsearch + metadata + download APIs (robots: only /control/ and /report/
 # disallowed, 2026-12-20). No published numeric limit, so budgets are conservative. Downloads redirect from
 # archive.org/download/ to a data node (ia*.us.archive.org), which has its own robots.txt (checked at runtime).
-ARCHIVE_HOSTS = ("archive.org", "*.us.archive.org", "*.ca.archive.org")  # data nodes: US and Canada
+ARCHIVE_HOSTS = ("archive.org", "*.us.archive.org", "*.ca.archive.org", "*.eu.archive.org")  # data nodes
 ARCHIVE_CLASSES: dict[str, dict[str, object]] = {
     "api": {
         "hosts": ("archive.org",),
@@ -332,7 +332,7 @@ ARCHIVE_CLASSES: dict[str, dict[str, object]] = {
         "concurrency": 1,
     },
     "files": {
-        "hosts": ("*.us.archive.org", "*.ca.archive.org"),
+        "hosts": ("*.us.archive.org", "*.ca.archive.org", "*.eu.archive.org"),
         "rate_per_s": 0.5,
         "burst": 1,
         "concurrency": 1,
