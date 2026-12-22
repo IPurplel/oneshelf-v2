@@ -19,6 +19,8 @@ from defusedxml import ElementTree  # type: ignore[import-untyped]  # no stubs; 
 _RUN = re.compile(r'href="(?:[^"]*/)?(\d{4}-\d{2}-\d{2})/"')
 _SUM = re.compile(r"^([0-9a-f]{64})[ \t]+\*?(\S+)$", re.MULTILINE)
 _REDIRECT = ("#redirect", "#تحويل")
+_PAGE_NS = "104"  # Arabic Wikisource's Page namespace, when <siteinfo> does not name it
+_PAGE_NS_NAMES = ("صفحة", "Page")
 
 
 @dataclass(frozen=True)
@@ -26,6 +28,7 @@ class Page:
     id: int
     title: str
     text: str
+    scan: bool = False  # a page of the Page namespace (the text of one scanned leaf)
 
 
 def runs(listing: str) -> list[str]:
@@ -58,7 +61,9 @@ def _local(tag: str) -> str:
 
 
 def pages(path: Path, *, max_bytes: int) -> Iterator[Page]:
-    """Main-namespace, non-redirect pages, one at a time (the tree is cleared as it goes)."""
+    """Main-namespace and Page-namespace, non-redirect pages, one at a time (the tree is cleared as it
+    goes). The number of the Page namespace is taken from ``<siteinfo>``."""
+    scan_ns = _PAGE_NS
     with bz2.open(path, "rb") as fh:
         root: Element | None = None
         source = _Capped(fh, max_bytes)
@@ -66,6 +71,8 @@ def pages(path: Path, *, max_bytes: int) -> Iterator[Page]:
         for event, el in ElementTree.iterparse(source, events=("start", "end"), forbid_dtd=True):
             if root is None:
                 root = el
+            if event == "end" and _local(el.tag) == "namespaces":
+                scan_ns = next((n.get("key", "") for n in el if n.text in _PAGE_NS_NAMES), _PAGE_NS)
             if event != "end" or _local(el.tag) != "page":
                 continue
             fields = {_local(c.tag): c for c in el}
@@ -73,7 +80,7 @@ def pages(path: Path, *, max_bytes: int) -> Iterator[Page]:
             ns, title, pid = (fields.get(k) for k in ("ns", "title", "id"))
             if (
                 ns is not None
-                and ns.text == "0"
+                and ns.text in ("0", scan_ns)
                 and "redirect" not in fields
                 and title is not None
                 and pid is not None
@@ -81,5 +88,5 @@ def pages(path: Path, *, max_bytes: int) -> Iterator[Page]:
             ):
                 text = next((c.text or "" for c in revisions[-1] if _local(c.tag) == "text"), "")
                 if text and not text.lstrip().lower().startswith(_REDIRECT):
-                    yield Page(int(pid.text or 0), (title.text or "").strip(), text)
+                    yield Page(int(pid.text or 0), (title.text or "").strip(), text, ns.text == scan_ns)
             root.clear()

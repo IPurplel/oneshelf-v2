@@ -47,11 +47,22 @@ Honest User-Agent and `Accept`. No cookie, no token.
   `WIKISOURCE_BOOK_MAX_TEXT_BYTES` of wikitext and the book size cap; later sections are left out and the book
   ends with a line saying that the rest is on Wikisource. Fixed 2026-12-22 after a live test on the home server found
   EPUBs holding only the top page (usually a table of contents).
-- An index built before this change lacks the text of table-of-contents top pages (table `tops`) until the next
-  export is indexed; all sub-pages are already in it.
+- **Scan transclusion (ProofreadPage).** Many texts have no words of their own, only
+  `<pages index="X.pdf" from=".." to=".." />`; the words are in the Page namespace (`صفحة:X.pdf/3`, number read
+  from the export's `<siteinfo>`, 104 if absent). While the index is built, the tag (`from`, `to`, `include`,
+  `exclude`, `onlysection`, `fromsection`, `tosection`) and the plain `{{صفحة:...}}` form are replaced by those
+  pages' bodies without their `noinclude` header and footer (each leaf once, in page order; `onlysection` gives
+  nothing from a leaf without that section; sections are `<section begin/end>` or `## name ##` lines). Bounds: `WIKISOURCE_TAG_MAX_PAGES`,
+  `WIKISOURCE_TRANSCLUDE_MAX_PAGES`, `WIKISOURCE_EXPANDED_MAX_BYTES`, and `WIKISOURCE_EXPANDED_TOTAL_MAX_BYTES`
+  over the whole build (later pages are then not transcluded); no recursion. `header`, `step` and
+  Page templates that only build layout are ignored (templates are dropped as everywhere). Scan bodies are kept
+  in a staging file during the build only.
 - Skipped: other namespaces, redirects, disambiguation pages, pages with no renderable text.
-- **Known gap:** texts that only transclude scans (`<pages index=...>`, ProofreadPage) have no text of their own
-  and are left out. How many is not measured.
+- A work with no paragraph, verse or list text (lines that are only a link do not count) is left out and its keys
+  answer `not_found`. A work with less than `WIKISOURCE_MIN_TEXT_CHARS` is kept but not listed in search, unless at
+  least half of its text is verse lines (a short poem); it still opens by its key or page address.
+- The index carries a schema version (`PRAGMA user_version`, now 3). An older index keeps answering while the
+  same or a newer export is downloaded and indexed again, once.
 - EPUB: headings, paragraphs, list lines, verse lines. Templates are dropped except a short verse/centring list;
   nothing is expanded or executed; all text is escaped.
 
@@ -64,6 +75,8 @@ quoted in the research notes). Each EPUB carries `dc:rights`, `dc:source` and a 
 - `export_sample.xml`: **hand-made**, invented titles and text, shaped after the MediaWiki `export-0.11` XML
   format as remembered, not copied from any file. The directory listing and `SHA256SUMS` in the test are invented
   too. No real capture: this build session could not reach `dumps.wikimedia.org` (network policy).
+- `export_scans.xml`: **hand-made**, invented text: a `<siteinfo>` namespace list, `<pages>` tags with ranges,
+  sections, include/exclude, Page-namespace leaves, and works with no or too little text.
 - `export_book.xml`: **hand-made**, invented text: works split over sub-pages (linked out of id order, unlinked,
   nested, no top page) and a one-page work.
 
@@ -72,7 +85,9 @@ quoted in the research notes). Each EPUB carries `dc:rights`, `dc:source` and a 
   the listing format, the `SHA256SUMS` location and format, and the XML schema.
 - Check template names against real pages: verse (`بيت`, `بيت شعر`), centring (`مركز`, `وسط`, `توسيط`), author
   parameter (`مؤلف`, `المؤلف`), disambiguation (`توضيح`, `صفحة توضيح`).
-- Measure the number of works, the scan-only share, the overlap with OpenITI, index size and build time.
+- Check `<pages>`, Page-namespace and section forms against the real export (written from the ProofreadPage
+  format as remembered).
+- Measure the number of works, the share kept but not listed for being short (the live test prints it), the overlap with OpenITI, index size and build time.
 
 ## 9. Downloads (phase 3)
 Allowed by the licence (`defaults` entry `wikisource: True`, set by the lead).

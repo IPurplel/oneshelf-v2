@@ -54,12 +54,14 @@ None beyond the honest User-Agent.
 - One unit (`one_shot`). `book_file` -> `pdf_url`, else `high_resolution_pdf_url` (the two were identical for every
   listed book). `fetch_book` accepts only https, host `assets.openstax.org`, folder
   `/oscms-prodcms/media/documents/`, requires the `%PDF-` magic and caps at `PDF_MAX_BYTES`.
-- No covers: the catalogue's `cover_url` is SVG (not a page image the app serves) and covers are not CC licensed.
+- latest: the same listing (now also asking for `publish_date`), newest first; no extra request.
+- No covers: the CMS has `cover_url` and `title_image_url`, both SVG (checked again 2026-12-22 with `fields=*` on one
+  book: no raster cover field), which the app's image check does not accept; covers are also not CC licensed.
 
 ## 6. Fixtures (`backend/tests/fixtures/sources/openstax/`)
 | file | origin | captured | notes |
 |---|---|---|---|
-| `books.json` | the listing URL above, with `license_name`, `license_version` also requested | 2026-12-22 | trimmed to 8 of 130 entries; `subject_page_content` emptied, authors cut to 4, descriptions to 300 characters |
+| `books.json` | the listing URL above, with `license_name`, `license_version` also requested; `publish_date` added from a second read of the listing | 2026-12-22 | trimmed to 8 of 130 entries; `subject_page_content` emptied, authors cut to 4, descriptions to 300 characters |
 | `robots-openstax.txt` | `https://openstax.org/robots.txt` | 2026-12-22 | verbatim |
 | `tiny.pdf` | synthetic | 2026-12-22 | not from OpenStax |
 

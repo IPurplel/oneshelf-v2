@@ -33,6 +33,12 @@ I = Ticket(Priority.INTERACTIVE)  # noqa: E741
 TRUNCATED = "تتمة النص على ويكي مصدر"
 
 
+@pytest.fixture(autouse=True)
+def _tiny_texts(monkeypatch: pytest.MonkeyPatch) -> None:
+    # these fixtures are a line or two per page; the minimum itself is tested in test_wikisource_scans
+    monkeypatch.setattr(defaults, "WIKISOURCE_MIN_TEXT_CHARS", 10)
+
+
 def routes(*, export: bytes = EXPORT, sha: str | None = None) -> dict[tuple[str, str], FakeResponse]:
     listing = '<a href="../">../</a><a href="2026-11-01/">x</a><a href="2026-12-01/">x</a><a href="2027-01-01/">x</a>'
     digest = sha or hashlib.sha256(export).hexdigest()

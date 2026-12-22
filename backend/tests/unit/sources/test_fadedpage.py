@@ -26,6 +26,7 @@ def html(name: str) -> FakeResponse:
 
 def routes() -> dict[tuple[str, str], FakeResponse]:
     return {
+        ("GET", f"{ORIGIN}/"): html("home.html"),
         ("GET", LIST_1): html("allbooks_1.html"),
         ("GET", LIST_2): html("allbooks_2.html"),
         ("GET", FLAT): html("showbook_20140519.html"),
@@ -35,11 +36,11 @@ def routes() -> dict[tuple[str, str], FakeResponse]:
 
 
 def make(
-    data_dir: Path | None, extra: dict[tuple[str, str], FakeResponse] | None = None
+    data_dir: Path | None, extra: dict[tuple[str, str], FakeResponse] | None = None, **kw: object
 ) -> tuple[FadedPageAdapter, FakeSourceHttp]:
     probe = FadedPageAdapter()
     http = FakeSourceHttp({**routes(), **(extra or {})}, classes=probe.host_classes)
-    return FadedPageAdapter(data_dir=data_dir, http=http), http
+    return FadedPageAdapter(data_dir=data_dir, http=http, **kw), http  # type: ignore[arg-type]
 
 
 def built(data_dir: Path | None) -> tuple[FadedPageAdapter, FakeSourceHttp]:
@@ -52,7 +53,7 @@ def built(data_dir: Path | None) -> tuple[FadedPageAdapter, FakeSourceHttp]:
 def test_info_and_host_classes() -> None:
     a = FadedPageAdapter()
     assert a.info.id == "fadedpage" and a.info.book_format == "epub"
-    assert a.info.capabilities == {"search", "work", "catalog", "book_file"}
+    assert a.info.capabilities == {"search", "work", "catalog", "book_file", "latest"}
     assert "public domain in Canada" in a.info.attribution
     check_caps("fadedpage", a.host_classes)
 
@@ -214,9 +215,24 @@ def test_fetch_cover_only_from_the_books_folder(tmp_path: Path) -> None:
     assert e.value.code == "forbidden_host"
 
 
+def test_a_missing_cover_is_not_asked_for_again_for_a_day(tmp_path: Path) -> None:
+    url = f"{ORIGIN}/books/20140519/cover.jpg"
+    now = [1000.0]
+    ad, http = make(tmp_path, {("GET", url): FakeResponse(status=404)}, monotonic=lambda: now[0])
+    for _ in range(3):
+        with pytest.raises(SourceError) as e:
+            ad.fetch_cover(url, ticket=I)
+        assert e.value.code == "not_found"
+    assert len(http.calls) == 1
+    now[0] += defaults.FADEDPAGE_COVER_MISSING_TTL_S + 1
+    with pytest.raises(SourceError):
+        ad.fetch_cover(url, ticket=I)
+    assert len(http.calls) == 2
+
+
 def test_unsupported_methods(tmp_path: Path) -> None:
     ad, _ = make(tmp_path)
-    for call in (lambda: ad.latest(1), lambda: ad.page_descriptor("20140519", ticket=I)):
+    for call in (lambda: ad.page_descriptor("20140519", ticket=I),):
         with pytest.raises(SourceError) as e:
             call()
         assert e.value.code == "capability"
@@ -281,3 +297,34 @@ def test_close_removes_the_temporary_directory() -> None:
     directory = ad._idx().path.parent
     ad.close()
     assert not directory.exists()
+
+
+def test_latest_is_the_home_pages_latest_additions(tmp_path: Path) -> None:
+    a, http = make(tmp_path)
+    res = a.latest(1)
+    assert [i.source_key for i in res.items] == [f"202612{n:02d}" for n in (10, 9, 8, 7, 6)]
+    first = res.items[0]
+    assert first.title == "Spawn of the Comet" and first.creator == "Otis Adelbert Kline"
+    assert first.cover_url == f"{ORIGIN}/books/20261210/cover-small.jpg"
+    assert first.source_url == f"{ORIGIN}/showbook.php?pid=20261210"
+    assert res.next_page is None and [c.url for c in http.calls] == [f"{ORIGIN}/"]
+
+
+def test_latest_pages_with_the_latest_defaults(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(defaults, "LATEST_ROW_LIMIT", 3)
+    a, _ = make(tmp_path)
+    assert a.latest(1).next_page == 2 and len(a.latest(2).items) == 2 and a.latest(2).next_page is None
+
+
+def test_latest_on_another_page_is_a_parse_error(tmp_path: Path) -> None:
+    a, _ = make(tmp_path, {("GET", f"{ORIGIN}/"): html("allbooks_1.html")})
+    with pytest.raises(SourceError) as e:
+        a.latest(1)
+    assert e.value.code == "parse_error"
+
+
+def test_search_results_carry_the_cover(tmp_path: Path) -> None:
+    ad, http = built(tmp_path)
+    n = len(http.calls)
+    item = ad.search("flatland", 1, languages=("en",)).items[0]
+    assert item.cover_url == f"{ORIGIN}/books/20140519/cover.jpg" and len(http.calls) == n

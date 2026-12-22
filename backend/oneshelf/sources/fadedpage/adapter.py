@@ -2,7 +2,7 @@
 
 Plain HTTP through the injected ``HttpClientLike``. Search is answered from the local index of ``allbooks.php``
 (``/csearc2.php`` is robots-disallowed and never requested); the work, its one unit and its EPUB link come from
-``showbook.php?pid=``; the EPUB is ``link.php?file=<pid>.epub``. See ``docs/source-ledger/fadedpage.md``.
+``showbook.php?pid=``; the EPUB is ``link.php?file=<pid>.epub``; ``latest`` is the home page's "Latest Additions". See ``docs/source-ledger/fadedpage.md``.
 """
 
 from __future__ import annotations
@@ -82,7 +82,33 @@ def _listing(r: BookRow) -> Listing:
         creator=_author(r.author),
         content_type="book",
         source_url=_page_url(r.pid),
+        cover_url=f"{ORIGIN}/books/{r.pid}/cover.jpg",  # where every book page has it; no request to know it
     )
+
+
+def _latest_additions(doc: Any) -> list[Listing]:
+    """The home page's "Latest Additions" (newest posted first), covers included."""
+    out: list[Listing] = []
+    for table in doc.css("table.recent"):
+        link = table.css_first("a[href*='showbook.php?pid=']")
+        if link is None:
+            continue
+        pid = parse_qs(urlsplit(link.attributes.get("href") or "").query).get("pid", [""])[0]
+        title = h.text(link)
+        if not PID.match(pid) or not title:
+            continue
+        cover = h.attr_url(table.css_first("img.cover"), "src", ORIGIN + "/", (_HOST,))
+        out.append(
+            Listing(
+                source_key=pid,
+                title=title,
+                creator=_author(h.text(table.css_first("a[href*='csearch.php?author=']"))),
+                content_type="book",
+                cover_url=FadedPageAdapter._cover(cover),
+                source_url=_page_url(pid),
+            )
+        )
+    return out
 
 
 def _details(doc: Any) -> dict[str, Any]:
@@ -115,7 +141,7 @@ class FadedPageAdapter:
             name="Faded Page",
             kinds=("book",),
             languages=("en",),
-            capabilities=frozenset({"search", "work", "catalog", "book_file"}),
+            capabilities=frozenset({"search", "work", "catalog", "book_file", "latest"}),
             homepage_url=f"{ORIGIN}/",
             attribution="Faded Page (Distributed Proofreaders Canada) — public domain in Canada",
             default_settings=defaults.SOURCE_DEFAULT_SETTINGS["fadedpage"],
@@ -129,6 +155,7 @@ class FadedPageAdapter:
         self._clock = clock
         self._mono = monotonic
         self._down: tuple[str, float] | None = None
+        self._no_cover: dict[str, float] = {}  # cover URL the site answered "not found" for -> when
         self._index: CatalogIndex | None = None
         self.book_progress: Callable[[int, int | None], None] | None = None
         if http is not None:
@@ -232,7 +259,17 @@ class FadedPageAdapter:
 
     # ---- work / catalogue ------------------------------------------------------------------
     def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
-        raise SourceError("capability", "this source has no latest list")
+        """One request for the home page, which lists about thirty new books."""
+        if not 1 <= page <= defaults.LATEST_MAX_PAGE:
+            return SearchResult((), None)
+        priority = ticket or Priority.INTERACTIVE
+        body = self._call(lambda c: c.get_text(f"{ORIGIN}/", priority=priority, accept="text/html"))
+        items = _latest_additions(h.parse(body))
+        if not items:
+            raise SourceError("parse_error", "no Latest Additions on the Faded Page home page")
+        size = defaults.LATEST_ROW_LIMIT
+        more = page < defaults.LATEST_MAX_PAGE and len(items) > page * size
+        return SearchResult(tuple(items[(page - 1) * size : page * size]), page + 1 if more else None)
 
     def _book(self, pid: str, ticket: Ticket | Priority) -> tuple[Any, str]:
         """The parsed book page and its title; a page without a title is an unknown id."""
@@ -346,7 +383,20 @@ class FadedPageAdapter:
         clean = self._cover(h.clean_url(url, ORIGIN + "/", (_HOST,)))
         if clean is None:
             raise SourceError("forbidden_host", "cover is not a Faded Page book cover")
-        res = self._call(lambda c: c.get_bytes(clean, priority=ticket, max_bytes=defaults.COVER_MAX_BYTES))
+        # search results assume every book has a cover.jpg; do not ask again on each view for one that has none
+        missed = self._no_cover.get(clean)
+        if missed is not None and self._mono() - missed < defaults.FADEDPAGE_COVER_MISSING_TTL_S:
+            raise SourceError("not_found", "this book has no cover")
+        try:
+            res = self._call(
+                lambda c: c.get_bytes(clean, priority=ticket, max_bytes=defaults.COVER_MAX_BYTES)
+            )
+        except SourceError as e:
+            if e.code == "not_found":
+                self._no_cover[clean] = self._mono()
+                while len(self._no_cover) > defaults.FADEDPAGE_COVER_MISSING_MAX:
+                    self._no_cover.pop(next(iter(self._no_cover)), None)
+            raise
         return FetchedImage(res.data, res.media_type)
 
     # ---- not supported ---------------------------------------------------------------------

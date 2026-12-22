@@ -4,7 +4,7 @@ Plain HTTP through the injected ``HttpClientLike`` (egress policy, robots gate a
 CMS listing on ``openstax.org`` (``site`` class) holds the whole small catalogue with licences and PDF links; it is
 kept in memory for ``OPENSTAX_CATALOG_TTL_S`` and searched there. The PDF comes from ``assets.openstax.org``
 (``files`` class) and goes through the server-side PDF renderer. Covers are SVG and "All Rights Reserved", so none
-are shown. Ledger: ``docs/source-ledger/openstax.md``.
+are shown. ``latest`` is the same listing by publish date. Ledger: ``docs/source-ledger/openstax.md``.
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ _FILES_HOST = "assets.openstax.org"
 ORIGIN = f"https://{_HOST}"
 CATALOG_URL = (
     f"{ORIGIN}/apps/cms/api/v2/pages/?type=books.Book&fields=title,book_state,license_url,pdf_url,"
-    "high_resolution_pdf_url,authors,description,book_subjects&limit=250&format=json"
+    "high_resolution_pdf_url,authors,description,book_subjects,publish_date&limit=250&format=json"
 )
 _MAX_LISTING_REQUESTS = 10
 _PAGE_SIZE = 20
@@ -55,6 +55,7 @@ _BOOK_PATH = re.compile(r"^/(?:details/books|books)/([\w-]{1,120})(?:/.*)?$")
 _PDF_PATH = re.compile(r"/oscms-prodcms/media/documents/[A-Za-z0-9._()%-]+\.pdf")
 _LICENSE = re.compile(r"https://creativecommons\.org/licenses/(by(?:-nc)?(?:-sa|-nd)?)/(\d\.\d)/?")
 _PDF_MAGIC = b"%PDF-"
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 @dataclass(frozen=True)
@@ -66,6 +67,7 @@ class _Book:
     pdf_url: str
     title_norm: str
     subject_norm: str
+    published: str  # ISO date, "" when the CMS gives none
 
 
 def _norm(s: str) -> str:
@@ -143,6 +145,14 @@ def _parse_book(raw: Any) -> _Book | None:
         pdf_url=pdf,
         title_norm=_norm(title),
         subject_norm=_norm(" ".join(subjects)),
+        published=next(
+            (
+                m.group()
+                for v in (raw.get("publish_date"), meta.get("first_published_at"))
+                if isinstance(v, str) and (m := _DATE.match(v))
+            ),
+            "",
+        ),
     )
 
 
@@ -172,7 +182,7 @@ class OpenStaxAdapter:
             name="OpenStax",
             kinds=("book",),
             languages=("en",),
-            capabilities=frozenset({"search", "work", "catalog", "book_file"}),
+            capabilities=frozenset({"search", "work", "catalog", "book_file", "latest"}),
             homepage_url=f"{ORIGIN}/",
             attribution="OpenStax, Rice University — Creative Commons licence per book",
             default_settings=defaults.SOURCE_DEFAULT_SETTINGS["openstax"],
@@ -309,7 +319,16 @@ class OpenStaxAdapter:
         return m.group(1) if m else None
 
     def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
-        raise SourceError("capability", "this source has no latest list")
+        """Newest publish date first, from the same one listing that answers search."""
+        if not 1 <= page <= defaults.LATEST_MAX_PAGE:
+            return SearchResult((), None)
+        books = self._catalog(ticket or Priority.INTERACTIVE).values()
+        ordered = sorted(books, key=lambda b: (b.published, b.key), reverse=True)
+        size = defaults.LATEST_ROW_LIMIT
+        more = page < defaults.LATEST_MAX_PAGE and len(ordered) > page * size
+        return SearchResult(
+            tuple(_listing(b) for b in ordered[(page - 1) * size : page * size]), page + 1 if more else None
+        )
 
     def get_work(self, source_key: str) -> WorkMeta:
         lst = _listing(self._book(source_key, Priority.INTERACTIVE))

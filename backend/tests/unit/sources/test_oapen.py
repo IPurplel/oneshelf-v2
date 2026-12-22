@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import sqlite3
 from collections.abc import Iterator
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -67,7 +69,7 @@ def ids(a: OapenAdapter, q: str, languages: tuple[str, ...] = (), page: int = 1)
 def test_info_and_host_classes(make) -> None:  # type: ignore[no-untyped-def]
     a, _ = make()
     assert a.info.id == "oapen" and a.info.book_format == "pdf" and a.info.languages is None
-    assert a.info.capabilities == {"search", "work", "catalog", "book_file"}
+    assert a.info.capabilities == {"search", "work", "catalog", "book_file", "latest"}
     check_caps("oapen", a.host_classes)
     assert [c.rate_per_s for c in a.host_classes] == [0.1]  # robots Crawl-delay: 10
 
@@ -102,7 +104,7 @@ def test_search_maps_metadata(make) -> None:  # type: ignore[no-untyped-def]
     assert item.languages == ("ar",) and item.original_language == "ar" and item.content_type == "book"
     assert item.source_url == "https://library.oapen.org/handle/20.500.12657/900001"
     assert item.description is not None and item.description.startswith("CC BY 4.0")
-    assert item.cover_url is None
+    assert item.cover_url is None  # search results have none: a cover costs two slots of the 10 s crawl delay
 
 
 def test_editors_stand_in_for_missing_authors(make) -> None:  # type: ignore[no-untyped-def]
@@ -307,11 +309,7 @@ def test_fetch_book_rejects_a_non_pdf_body(make, tmp_path: Path) -> None:  # typ
 
 def test_unsupported_methods(make) -> None:  # type: ignore[no-untyped-def]
     a, _ = make()
-    for call in (
-        lambda: a.latest(1),
-        lambda: a.page_descriptor("1", ticket=Ticket(Priority.VIEW)),
-        lambda: a.fetch_cover("https://library.oapen.org/x.jpg", ticket=Ticket(Priority.VIEW)),
-    ):
+    for call in (lambda: a.page_descriptor("1", ticket=Ticket(Priority.VIEW)),):
         with pytest.raises(SourceError) as e:
             call()
         assert e.value.code == "capability"
@@ -408,3 +406,189 @@ def test_startup_resume_does_nothing_for_a_new_or_finished_index(make) -> None: 
     done, http2 = make()
     assert done.resume_interrupted_build() is False
     assert http2.calls == []
+
+
+# ---- latest and covers ---------------------------------------------------------------------
+def test_latest_is_newest_added_first_from_the_index(make) -> None:  # type: ignore[no-untyped-def]
+    a, http = make()
+    build(a)
+    n = len(http.calls)
+    res = a.latest(1)
+    keys = [int(i.source_key) for i in res.items]
+    assert keys == sorted(keys, reverse=True) and keys[0] == 900004 and res.next_page is None
+    assert len(http.calls) == n  # no request
+
+
+def test_latest_pages_with_the_latest_defaults(make, monkeypatch: pytest.MonkeyPatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(defaults, "LATEST_ROW_LIMIT", 2)
+    monkeypatch.setattr(defaults, "LATEST_MAX_PAGE", 2)
+    a, _ = make()
+    build(a)
+    first, second = a.latest(1), a.latest(2)
+    assert len(first.items) == 2 and first.next_page == 2
+    assert len(second.items) == 2 and second.next_page is None
+    assert a.latest(3).items == () and a.latest(0).items == ()
+
+
+def test_listing_carries_the_thumbnail(make) -> None:  # type: ignore[no-untyped-def]
+    a, _ = make()
+    build(a)
+    w = a.get_work("101963")
+    assert w.cover_url == "https://library.oapen.org/bitstream/20.500.12657/101963/3/9783763967605.pdf.jpg"
+
+
+COVER = "https://library.oapen.org/bitstream/20.500.12657/101963/3/9783763967605.pdf.jpg"
+JPEG = FakeResponse(b"\xff\xd8\xff\xd9", media_type="image/jpeg")
+VIEW = Ticket(Priority.VIEW)
+
+
+def covers(tmp_path: Path, clock: Clock, **kw: object) -> Made:
+    a = OapenAdapter(data_dir=tmp_path, clock=clock, **kw)  # type: ignore[arg-type]
+    http = FakeSourceHttp({**routes(), ("GET", COVER): JPEG}, classes=a.host_classes)
+    a.bind_http(http)
+    return a, http
+
+
+def refused(a: OapenAdapter) -> str:
+    with pytest.raises(SourceError) as e:
+        a.fetch_cover(COVER, ticket=VIEW)
+    return e.value.code
+
+
+def test_fetch_cover_is_checked_and_capped_per_day(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(defaults, "OAPEN_DAILY_COVER_FETCHES", 1)
+    clock = Clock()
+    a, http = covers(tmp_path, clock)
+    for bad in ("https://library.oapen.org/x.jpg", "https://evil.example/a.jpg", COVER + "?x=1"):
+        with pytest.raises(SourceError) as e:
+            a.fetch_cover(bad, ticket=VIEW)
+        assert e.value.code == "forbidden_host"
+    assert a.fetch_cover(COVER, ticket=VIEW).media_type == "image/jpeg"
+    assert refused(a) == "rate_limited" and len(http.calls) == 1
+    clock.t += 86_400
+    assert a.fetch_cover(COVER, ticket=VIEW).media_type == "image/jpeg"
+    a.close()
+
+
+def test_covers_are_fetched_at_background_priority_only(tmp_path: Path) -> None:
+    a, http = covers(tmp_path, Clock())
+    a.fetch_cover(COVER, ticket=Ticket(Priority.INTERACTIVE))
+    assert [c.priority for c in http.calls] == [Priority.BACKGROUND]
+    a.close()
+
+
+def test_a_cover_costs_two_requests_and_the_count_survives_a_restart(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(defaults, "OAPEN_DAILY_REQUEST_LIMIT", 14)
+    monkeypatch.setattr(defaults, "OAPEN_DAILY_READING_RESERVE", 10)  # 4 for harvest and covers
+    clock = Clock()
+    a, _ = covers(tmp_path, clock)
+    a.fetch_cover(COVER, ticket=VIEW)
+    a.close()
+    b, _ = covers(tmp_path, clock)
+    b.fetch_cover(COVER, ticket=VIEW)
+    assert refused(b) == "rate_limited"
+    b.close()
+    clock.t += 86_400
+    c, _ = covers(tmp_path, clock)
+    c.fetch_cover(COVER, ticket=VIEW)
+    c.close()
+
+
+def test_harvest_and_covers_stop_before_the_reading_reserve(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(defaults, "OAPEN_DAILY_REQUEST_LIMIT", 12)
+    monkeypatch.setattr(defaults, "OAPEN_DAILY_READING_RESERVE", 10)  # 2 for harvest and covers
+    clock = Clock()
+    a, http = covers(tmp_path, clock)
+    a.fetch_cover(COVER, ticket=VIEW)
+    build(a)
+    assert [c.url for c in http.calls] == [COVER]  # nothing left for the harvest
+    # reading is never refused by the counter
+    url = f"{PDF}a.pdf"
+    http.add("GET", url, FakeResponse(body=b"%PDF-1.7", media_type="application/pdf"))
+    a.fetch_book(FileRef(url, "pdf"), tmp_path / "x.pdf", max_bytes=100, ticket=VIEW)
+    assert http.calls[-1].url == url
+    a.close()
+
+
+def test_reading_requests_count_against_what_is_left_for_covers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(defaults, "OAPEN_DAILY_REQUEST_LIMIT", 13)
+    monkeypatch.setattr(defaults, "OAPEN_DAILY_READING_RESERVE", 10)  # 3 for harvest and covers
+    a, http = covers(tmp_path, Clock())
+    url = f"{PDF}a.pdf"
+    http.add("GET", url, FakeResponse(body=b"%PDF-1.7", media_type="application/pdf"))
+    a.fetch_book(FileRef(url, "pdf"), tmp_path / "x.pdf", max_bytes=100, ticket=VIEW)
+    assert refused(a) == "rate_limited"
+    a.close()
+
+
+def test_a_cover_is_not_requested_while_the_host_is_marked_down(tmp_path: Path) -> None:
+    a, http = covers(tmp_path, Clock())
+
+    def broken(url: str, dest: Path, **kw: object) -> int:
+        raise SourceError("unavailable", "no route")
+
+    http.download = broken  # type: ignore[method-assign]
+    http.last_transport_error = lambda: "connect"  # type: ignore[method-assign]
+    with pytest.raises(SourceError):
+        a.fetch_book(FileRef(f"{PDF}a.pdf", "pdf"), tmp_path / "x", max_bytes=100, ticket=VIEW)
+    assert refused(a) == "unavailable" and http.calls == []
+    a.close()
+
+
+def test_only_latest_page_one_and_the_work_page_carry_covers(
+    make,
+    monkeypatch: pytest.MonkeyPatch,  # type: ignore[no-untyped-def]
+) -> None:
+    monkeypatch.setattr(defaults, "LATEST_ROW_LIMIT", 2)
+    a, _ = make()
+    build(a)
+    handle = "https://library.oapen.org/handle/20.500.12657/101963"
+    assert [i.cover_url for i in a.search("تاريخ الأندلس", 1, languages=["ar"]).items] == [None]
+    assert [i.cover_url for i in a.search(handle, 1, languages=[]).items] == [None]
+    assert all(i.cover_url for i in a.latest(1).items)
+    assert [i.cover_url for i in a.latest(2).items] == [None, None]
+    assert a.get_work("101963").cover_url == COVER
+
+
+def test_latest_out_of_range_does_not_start_a_harvest(make) -> None:  # type: ignore[no-untyped-def]
+    a, http = make()
+    for page in (0, defaults.LATEST_MAX_PAGE + 1):
+        assert a.latest(page).items == ()
+    a.wait_built(5)
+    assert http.calls == []
+
+
+def test_an_old_index_with_a_harvest_in_progress_starts_again(make, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    a, _ = make({("GET", FIRST): fx("list_p1.xml"), ("GET", NEXT): FakeResponse(status=404)})
+    a.start_build()
+    a.wait_built(5)
+    a.close()
+    with closing(sqlite3.connect(tmp_path / "oapen_catalog.sqlite")) as db, db:
+        assert db.execute("SELECT 1 FROM meta WHERE key = 'token'").fetchone()
+        db.execute("ALTER TABLE books DROP COLUMN thumb_url")
+    b, http = make()
+    assert b.resume_interrupted_build() is True
+    assert b.wait_built(5)
+    assert [c.url for c in http.calls] == [FIRST, NEXT]
+
+
+def test_an_index_from_before_thumbnails_is_harvested_again(make, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    a, _ = make()
+    build(a)
+    a.close()
+    with closing(sqlite3.connect(tmp_path / "oapen_catalog.sqlite")) as db, db:
+        db.execute("ALTER TABLE books DROP COLUMN thumb_url")
+        db.execute("DELETE FROM meta WHERE key = 'schema'")
+    b, http = make()
+    old = b._idx().get("101963")  # noqa: SLF001  (before anything starts the harvest)
+    assert old is not None and old.thumb_url is None  # old rows still answer
+    b.get_work("101963")
+    assert b.wait_built(5)
+    assert http.calls[0].url == FIRST  # a full harvest, not from=
+    assert b.get_work("101963").cover_url is not None

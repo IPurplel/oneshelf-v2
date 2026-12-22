@@ -27,7 +27,8 @@ Disallow: /csearc2.php
 | `/allbooks.php[?range=N&n=TOTAL]` | search (local index) | allowed |
 | `/showbook.php?pid=` | work, catalog, book_file | allowed |
 | `/link.php?file=<pid>.epub` | book_file | allowed |
-| `/books/<pid>/cover.jpg` | cover | allowed |
+| `/books/<pid>/cover.jpg`, `cover-small.jpg` | cover | allowed |
+| `/` | latest | allowed |
 | `/csearc2.php` | (site search) | **disallowed: never requested** |
 
 No Crawl-delay. `csearch.php` links on the pages are read as text only and never requested.
@@ -52,6 +53,13 @@ suggestion and error forms; the adapter submits no form and runs no script.
 - search: local SQLite index of the list (title, author, year not kept); every word must occur in title or author,
   title matches first, 20 per page. The list has no language column, so search results carry no language.
 - work: title, author, description, language (the page names it only when not English), cover.
+- latest: the home page's "Latest Additions" block (about thirty books, newest posted first, with
+  `cover-small.jpg`); one request per results page, cached by the service. `allbooks.php` is ordered by author, so
+  the index cannot answer this. "Recently Downloaded" on the same page is not read.
+- search result covers: `/books/<pid>/cover.jpg` is filled in without a request (seen on every book page and latest
+  entry looked at; not guaranteed for every book, a missing one shows the placeholder).
+  A book without that file costs one request; the "not found" is then remembered for
+  `FADEDPAGE_COVER_MISSING_TTL_S` (a day, in memory).
 - catalog: one `one_shot` unit; `external` when the page has no EPUB link.
 - book_file: the page's `link.php?file=<pid>.epub` link. **Not verified:** the link was seen on two real pages but
   the file itself was never fetched (the build sandbox cannot reach the host). Whether it answers directly or
@@ -64,7 +72,9 @@ All captured 2026-12-22 with Firecrawl (rendered HTML).
   page size (4) and the range links are rewritten.
 - `showbook_20140519.html`, `showbook_20220141.html`: `showbook.php?pid=`; kept from the title to the licence
   lines; scripts, injected reCAPTCHA markup, the author biography, the Kindle form and one long tooltip removed.
-- `robots.txt`: as above.
+- `robots.txt`: as above (read again 2026-12-22 before adding latest: unchanged).
+- `home.html`: the home page (raw HTML), cut to the two headings, two "Recently Downloaded" entries and the first
+  five "Latest Additions" tables.
 - `book.epub`: synthetic minimal EPUB written for the tests; not from the site.
 
 ## 7. Live bench numbers

@@ -90,7 +90,7 @@ def test_search_resolve_and_read_the_epub(api: tuple[TestClient, World]) -> None
     r = c.get("/api/sources/fadedpage/search", params={"q": "flatland"})
     assert r.status_code == 200
     assert [i["source_key"] for i in r.json()["items"]] == [KEY]
-    assert len(world.log) == before
+    assert [p for p in world.log[before:] if not p.endswith("cover.jpg")] == []  # covers load behind
     r = c.post("/api/works/resolve", json={"source_id": "fadedpage", "source_key": KEY})
     assert r.status_code == 201
     track = r.json()["track_id"]

@@ -21,7 +21,7 @@ from oneshelf.sources.base import SourceError
 HOST = "library.oapen.org"
 PREFIX = "20.500.12657"
 KEY_PAT = r"[1-9]\d{0,8}"
-_PDF_PATH = re.compile(rf"^/bitstream/{re.escape(PREFIX)}/({KEY_PAT})/\d{{1,4}}/([^/]+)$")
+_BITSTREAM_PATH = re.compile(rf"^/bitstream/{re.escape(PREFIX)}/({KEY_PAT})/\d{{1,4}}/([^/]+)$")
 _CC = re.compile(r"^https?://(?:www\.)?creativecommons\.org/(licenses|publicdomain)/([a-z-]+)(?:/(\d\.\d))?")
 _OAI = "{http://www.openarchives.org/OAI/2.0/}"
 _X = "{http://www.lyncode.com/xoai}"
@@ -47,6 +47,7 @@ class Book:
     licence: str
     pdf_url: str
     size: int | None
+    thumb_url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -68,11 +69,31 @@ def pdf_key(url: str) -> str | None:
         return None
     if parts.query or parts.fragment:
         return None
-    m = _PDF_PATH.fullmatch(parts.path)
+    m = _BITSTREAM_PATH.fullmatch(parts.path)
     if m is None:
         return None
     name = unquote(m.group(2))
     if "/" in name or "\\" in name or ".." in name or not name.lower().endswith(".pdf"):
+        return None
+    return m.group(1)
+
+
+def thumb_key(url: str) -> str | None:
+    """The record id when ``url`` is exactly an OAPEN thumbnail bitstream (same rules as ``pdf_key``)."""
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:
+        return None
+    if parts.scheme != "https" or parts.hostname != HOST or port is not None:
+        return None
+    if parts.query or parts.fragment:
+        return None
+    m = _BITSTREAM_PATH.fullmatch(parts.path)
+    if m is None:
+        return None
+    name = unquote(m.group(2))
+    if "/" in name or "\\" in name or ".." in name or not name.lower().endswith((".jpg", ".jpeg", ".png")):
         return None
     return m.group(1)
 
@@ -157,6 +178,24 @@ def _pdf(md: Any) -> tuple[str, str, int | None] | None:
     return best
 
 
+def _thumbnail(md: Any, key: str) -> str | None:
+    """The generated image in the THUMBNAIL bundle, if the record has one."""
+    for bundles in _children(md, "bundles"):
+        for bundle in _children(bundles, "bundle"):
+            if not any(
+                f.get("name") == "name" and f.text == "THUMBNAIL" for f in bundle.findall(f"{_X}field")
+            ):
+                continue
+            for streams in _children(bundle, "bitstreams"):
+                for bs in _children(streams, "bitstream"):
+                    for f in bs.findall(f"{_X}field"):
+                        if f.get("name") == "url":
+                            url = re.sub(r"^http://", "https://", (f.text or "").strip())
+                            if thumb_key(url) == key:
+                                return url
+    return None
+
+
 def _book(key: str, md: Any) -> Book | None:
     title = _plain_title(md)
     pdf = _pdf(md)
@@ -182,6 +221,7 @@ def _book(key: str, md: Any) -> Book | None:
         licence=pdf[1],
         pdf_url=pdf[0],
         size=pdf[2],
+        thumb_url=_thumbnail(md, key),
     )
 
 
