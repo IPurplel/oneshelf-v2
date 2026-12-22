@@ -511,3 +511,90 @@ def test_a_page_that_parses_to_nothing_gets_no_heading_only_file(tmp_path: Path)
         db.commit()
     text = book(ad, tmp_path, "b100")
     assert "ملحق 10" not in text and "ملحق 2" in text
+
+
+SEP = "\u2003\u2003"
+
+
+def test_abyat_rows_become_verses() -> None:
+    # one row per line, the two hemistichs split by a double backslash
+    text = (
+        "{{أبيات|ضبط=لا|\n"
+        "صدر أول \\\\ عجز أول\n"
+        "\n"
+        " \\\\ \n"
+        "صدر [[هدف|ثان]] \\\\ {{تشكيل|عجز {{ص|ثان}}}}{{فاصل}}\n"
+        "شطر <b>وحيد</b>\n"
+        "}}"
+    )
+    assert to_blocks(text) == [
+        ("v", f"صدر أول{SEP}عجز أول"),
+        ("v", f"صدر ثان{SEP}عجز ثان"),
+        ("v", "شطر وحيد"),
+    ]
+
+
+def test_an_equals_sign_inside_a_poem_does_not_make_it_a_named_parameter() -> None:
+    text = "{{أبيات|صدر أول \\\\ عجز أول\nصدر = ثان \\\\ عجز ثان}}"
+    assert to_blocks(text) == [("v", f"صدر أول{SEP}عجز أول"), ("v", f"صدر = ثان{SEP}عجز ثان")]
+
+
+def test_qasida_arguments_are_hemistich_pairs() -> None:
+    text = "{{قصيدة1|صدر أول|عجز أول|\nصدر ثان|عجز ثان|\n|عرض=2|خاتمة|}}"
+    assert to_blocks(text) == [
+        ("v", f"صدر أول{SEP}عجز أول"),
+        ("v", f"صدر ثان{SEP}عجز ثان"),
+        ("v", "خاتمة"),
+    ]
+
+
+@pytest.mark.parametrize("name", [" أبيات ", "قصيدة 1", "قصيدة_1", "بيت_شعر", "بيت  شعر"])
+def test_verse_template_names_tolerate_spaces_and_underscores(name: str) -> None:
+    assert to_blocks("{{" + name + "|صدر|عجز}}")[0][0] == "v"
+
+
+def test_templates_outside_verse_are_still_dropped() -> None:
+    assert to_blocks("{{ترويسة|عنوان}}نص{{ص|5}}") == [("p", "نص")]
+
+
+def test_verse_templates_never_hang() -> None:
+    assert to_blocks("{{أبيات|" + "x{{ص|1}}" * 50_000 + "}}")
+    assert to_blocks("{{أبيات|" * 50_000 + "نص") is not None
+
+
+def abyat_export() -> bytes:
+    poem = "\n".join(f"صدر البيت رقم {i} \\\\ عجز البيت رقم {i}" for i in range(1, 6))
+    xml = (
+        "<mediawiki><page><title>قصيدة الأبيات</title><ns>0</ns><id>7</id>"
+        f"<revision><text>{{{{أبيات|{poem}}}}}</text></revision></page></mediawiki>"
+    )
+    return bz2.compress(xml.encode())
+
+
+def test_a_poem_made_only_of_a_verse_template_is_listed_and_readable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(defaults, "WIKISOURCE_MIN_TEXT_CHARS", 10_000)  # listed because it is verse
+    ad, _ = make(tmp_path, routes(export=abyat_export()))
+    ad.start_build()
+    assert ad.wait_built(10)
+    assert ad.index_count() == 1
+    text = book(ad, tmp_path, only_unit(ad, "الأبيات"))
+    for i in range(1, 6):
+        assert f"<p>صدر البيت رقم {i}{SEP}عجز البيت رقم {i}</p>" in text
+
+
+def test_a_version_3_index_is_rebuilt_from_a_still_present_export(tmp_path: Path) -> None:
+    # pages that held only verse templates were left out of a version 3 index: only the export has them
+    built(tmp_path)
+    with closing(sqlite3.connect(tmp_path / "wikisource_catalog.sqlite")) as db:
+        db.execute("PRAGMA user_version = 3")
+        db.commit()
+    (tmp_path / "wikisource-export").mkdir()
+    (tmp_path / "wikisource-export" / NAME).write_bytes(EXPORT)
+    ad, http = make(tmp_path)
+    assert keys(ad, "قصيدة النهر")  # the old index keeps answering
+    assert ad.wait_built(10)
+    assert SUMS in urls(http) and PART not in urls(http)
+    with closing(sqlite3.connect(tmp_path / "wikisource_catalog.sqlite")) as db:
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 4

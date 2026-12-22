@@ -1,5 +1,6 @@
 """Wikitext -> plain text blocks. Source text is untrusted data: nothing is expanded or executed, templates
-that are not on the short list below are dropped, and the output carries no markup (the EPUB writer escapes it).
+that are not on the short list below are dropped (inside a verse template they are reduced to their last
+positional argument), and the output carries no markup (the EPUB writer escapes it).
 Every pass is linear, so unbalanced markup cannot make it slow.
 
 Block kinds: ``h2``..``h4`` heading, ``p`` paragraph, ``li`` list item, ``v`` verse line, ``vb`` stanza break.
@@ -27,8 +28,14 @@ _MAX_DEPTH = 40
 _HEMISTICH = "\u2003\u2003"
 _HIDDEN_NS = frozenset({"ملف", "صورة", "تصنيف", "file", "image", "category"})
 _AUTHOR_PARAMS = frozenset({"مؤلف", "المؤلف", "author"})
-# Template names seen as common on Arabic Wikisource but NOT verified against the export (ledger section 8).
-_VERSE_TEMPLATES = frozenset({"بيت", "بيت شعر"})
+# Verse templates, by name without spaces or underscores (ledger section 8). ``بيت``: one verse, its arguments the
+# hemistichs. ``أبيات``: one verse per line, the hemistichs split by ``\\``. ``قصيدة1``: one hemistich per argument.
+_ONE_VERSE = frozenset({"بيت", "بيتشعر"})
+_VERSE_ROWS = "أبيات"
+_VERSE_PAIRS = "قصيدة1"
+_VERSE_TEMPLATES = _ONE_VERSE | {_VERSE_ROWS, _VERSE_PAIRS}
+_NAME_GAP = re.compile(r"[\s_]+")
+_NAME_MAX_CHARS = 64  # how much of an enclosing template is looked at for its name
 _KEEP_TEMPLATES = frozenset({"مركز", "وسط", "توسيط", "center"})
 _DISAMBIG = frozenset({"توضيح", "صفحة توضيح", "disambig"})
 
@@ -64,8 +71,23 @@ def _strip_tags(text: str) -> str:
     return "".join(out)
 
 
-def _nested(text: str, opener: str, closer: str, render: Callable[[str], str]) -> str:
-    """Replace every ``opener … closer`` pair, innermost first. Unmatched markers are dropped."""
+def _template_name(body: str) -> str:
+    return _NAME_GAP.sub("", body.split("|", 1)[0]).lower()
+
+
+def _verses(name: str, args: list[str]) -> list[list[str]]:
+    """The hemistichs of each verse of a verse template, from its positional arguments."""
+    if name == _VERSE_ROWS:
+        return [row.split("\\\\") for arg in args for row in arg.split("\n")]
+    if name == _VERSE_PAIRS:
+        halves = [a for a in args if a]
+        return [halves[i : i + 2] for i in range(0, len(halves), 2)]
+    return [args]
+
+
+def _nested(text: str, opener: str, closer: str, render: Callable[[str, list[str]], str]) -> str:
+    """Replace every ``opener … closer`` pair, innermost first. Unmatched markers are dropped. ``render`` gets
+    the pair's body and the start of each pair around it (its text up to the first pair inside)."""
     stack: list[list[str]] = [[]]
     for tok in re.split(f"({re.escape(opener)}|{re.escape(closer)})", text):
         if tok == opener:
@@ -74,7 +96,8 @@ def _nested(text: str, opener: str, closer: str, render: Callable[[str], str]) -
         elif tok == closer:
             if len(stack) > 1:
                 body = "".join(stack.pop())
-                stack[-1].append(render(body))
+                outer = [frame[0] for frame in stack[1:] if frame]
+                stack[-1].append(render(body, outer))
         else:
             stack[-1].append(tok)
     return "".join("".join(part) for part in stack)
@@ -85,7 +108,7 @@ def parse(wikitext: str) -> Parsed:
     links: list[str] = []
     disambiguation: list[bool] = []
 
-    def link(body: str) -> str:
+    def link(body: str, outer: list[str]) -> str:
         parts = body.split("|")
         target = parts[0].strip()
         if ":" in target and target.split(":", 1)[0].strip().lower() in _HIDDEN_NS:
@@ -94,22 +117,28 @@ def parse(wikitext: str) -> Parsed:
         label = parts[-1].strip() if len(parts) > 1 else ""
         return label or target.lstrip("/:").rstrip("/")
 
-    def template(body: str) -> str:
+    def template(body: str, outer: list[str]) -> str:
         parts = body.split("|")
-        name = parts[0].strip().lower()
+        name = _template_name(body)
         positional: list[str] = []
         for part in parts[1:]:
             key, eq, value = part.partition("=")
-            if not eq:
+            # a poem's text may hold "=": what spans lines or hemistichs is not a parameter name
+            if not eq or (name in _VERSE_TEMPLATES and ("\n" in key.strip() or "\\\\" in key)):
                 positional.append(part.strip())
             elif key.strip().lower() in _AUTHOR_PARAMS and value.strip():
                 author.append(value.strip())
         if name in _DISAMBIG:
             disambiguation.append(True)
         if name in _VERSE_TEMPLATES:
-            line = _HEMISTICH.join(p for p in positional if p)
-            return f"\n{_VERSE}{line}\n"
-        if name in _KEEP_TEMPLATES and positional:
+            out: list[str] = []
+            for verse in _verses(name, positional):
+                line = _HEMISTICH.join(h for h in (p.strip() for p in verse) if h)
+                if line:
+                    out.append(f"\n{_VERSE}{line}")
+            return "".join(out) + "\n"
+        in_verse = any(_template_name(o[:_NAME_MAX_CHARS]) in _VERSE_TEMPLATES for o in outer)
+        if positional and (name in _KEEP_TEMPLATES or in_verse):
             return positional[-1]
         return ""
 
