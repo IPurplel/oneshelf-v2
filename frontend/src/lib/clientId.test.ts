@@ -11,6 +11,15 @@ describe('getClientId', () => {
     localStorage.setItem('oneshelf.client_id', 'stored-id');
     expect(getClientId()).toBe('stored-id');
   });
+  it('works over plain http, where crypto.randomUUID is missing', () => {
+    localStorage.clear();
+    Object.defineProperty(globalThis.crypto, 'randomUUID', { value: undefined, configurable: true });
+    try {
+      expect(getClientId()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    } finally {
+      delete (globalThis.crypto as { randomUUID?: unknown }).randomUUID;
+    }
+  });
   it('stays within the 64 character server limit', () => {
     expect(getClientId().length).toBeLessThanOrEqual(64);
   });
