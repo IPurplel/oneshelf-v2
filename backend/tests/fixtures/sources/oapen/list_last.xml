@@ -1,0 +1,936 @@
+<?xml version="1.0" encoding="UTF-8"?><?xml-stylesheet type="text/xsl" href="static/style.xsl"?><OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.openarchives.org/OAI/2.0/ http://www.openarchives.org/OAI/2.0/OAI-PMH.xsd"><responseDate>2026-12-22T12:06:34Z</responseDate><request verb="ListRecords" resumptionToken="xoai///com_20.500.12657_5/100">https://library.oapen.org/oai/request</request><ListRecords><record><header><identifier>oai:library.oapen.org:20.500.12657/900001</identifier><datestamp>2024-03-27T14:14:56Z</datestamp><setSpec>com_20.500.12657_5</setSpec><setSpec>col_20.500.12657_6</setSpec></header><metadata><metadata xmlns="http://www.lyncode.com/xoai" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.lyncode.com/xoai http://www.lyncode.com/xsd/xoai.xsd">
+<element name="dc">
+<element name="contributor">
+<element name="author">
+<element name="none">
+<field name="value">الخوارزمي، أحمد</field>
+<field name="authority">bdd3363f-ff5e-447b-8935-490046f332f2</field>
+<field name="confidence">600</field>
+</element>
+</element>
+</element>
+<element name="date">
+<element name="accessioned">
+<element name="none">
+<field name="value">2022-12-22T09:24:00Z</field>
+</element>
+</element>
+<element name="available">
+<element name="none">
+<field name="value">2022-12-22T09:24:00Z</field>
+</element>
+</element>
+<element name="issued">
+<element name="none">
+<field name="value">2015</field>
+</element>
+</element>
+</element>
+<element name="identifier">
+<element name="uri">
+<element name="none">
+<field name="value">https://library.oapen.org/handle/20.500.12657/900001</field>
+</element>
+</element>
+</element>
+<element name="description">
+<element name="abstract">
+<element name="en_US">
+<field name="value">In this book, Gunda Voigts dedicates herself to the first systematic research into the topics of “children in youth associations” and “practice of inclusion in child and youth work”. Those involved in research, politics and practice in child and youth work who want to deal with the current requireme</field>
+</element>
+</element>
+</element>
+<element name="language">
+<element name="en_US">
+<field name="originalValue">Arabic</field>
+<field name="value">ara</field>
+</element>
+</element>
+<element name="subject">
+<element name="classification">
+<element name="en_US">
+<field name="value">thema EDItEUR::J Society and Social Sciences::JK Social services and welfare, criminology::JKS Social welfare and social services</field>
+</element>
+</element>
+<element name="other">
+<element name="en_US">
+<field name="value">Kinder- und Jugendarbeit;Inklusion;Kindheitsforschung</field>
+</element>
+</element>
+</element>
+<element name="title">
+<element name="en_US">
+<field name="value">تاريخ اللغة العربية في الأندلس</field>
+</element>
+<element name="alternative">
+<element name="en_US">
+<field name="value">Eine empirische Untersuchung zu Strukturen, Konzepten und Motiven im Kontext der gesellschaftlichen Debatten um Inklusion</field>
+</element>
+</element>
+</element>
+<element name="type">
+<element name="none">
+<field name="value">book</field>
+</element>
+</element>
+</element>
+<element name="oapen">
+<element name="abstract">
+<element name="otherlanguage">
+<element name="en_US">
+<field name="value">Gunda Voigts widmet sich in diesem Buch der ersten systematischen Erforschung der Themen „Kinder in Jugendverbänden“ und „Inklusionspraxis in der Kinder- und Jugendarbeit“. Tätige in Forschung, Politik und Praxis der Kinder- und Jugendarbeit, die sich mit den aktuellen Anforderungen einer konsequent</field>
+</element>
+</element>
+</element>
+<element name="identifier">
+<element name="doi">
+<element name="en_US">
+<field name="value">10.3224/84740633</field>
+</element>
+</element>
+</element>
+<element name="relation">
+<element name="isPublishedBy">
+<element name="en_US">
+<field name="value">c71f4dcb-6466-4fde-8a25-0516cdd477b8</field>
+<field name="authority">c71f4dcb-6466-4fde-8a25-0516cdd477b8</field>
+<field name="confidence">600</field>
+</element>
+</element>
+<element name="isbn">
+<element name="en_US">
+<field name="value">9783847406334</field>
+<field name="value">9783847406337</field>
+</element>
+</element>
+</element>
+<element name="pages">
+<element name="en_US">
+<field name="value">360</field>
+</element>
+</element>
+</element>
+<element name="bundles">
+<element name="bundle">
+<field name="name">ORIGINAL</field>
+<element name="bitstreams">
+<element name="bitstream">
+<field name="name">9783847408130.pdf</field>
+<field name="originalName">9783847408130.pdf</field>
+<field name="description"/>
+<field name="format">application/pdf</field>
+<field name="size">2487513</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900001/1/9783847408130.pdf</field>
+<field name="checksum">91d71668d418be6ea2feb880731a79f6</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">1</field>
+<field name="dctitle">9783847408130.pdf</field>
+<field name="oapenrelationisbn">9783847408130</field>
+<field name="dcidentifierurlwebshop">https://shop.budrich.de/produkt/kinder-in-jugendverbaenden/</field>
+<field name="rightsuri">https://creativecommons.org/licenses/by/4.0/</field>
+<field name="rights">CC-BY</field>
+</element>
+</element>
+</element>
+<element name="bundle">
+<field name="name">EXPORT</field>
+<element name="bitstreams">
+<element name="bitstream">
+<field name="name">0003cdbb-9a37-479e-9660-4d325a65d7d2.marc.xml</field>
+<field name="format">application/octet-stream</field>
+<field name="size">7380</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900001/8/0003cdbb-9a37-479e-9660-4d325a65d7d2.marc.xml</field>
+<field name="checksum">87d7e1f970f849af440a828827fbd37e</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">8</field>
+<field name="dctitle">0003cdbb-9a37-479e-9660-4d325a65d7d2.marc.xml</field>
+</element>
+<element name="bitstream">
+<field name="name">0003cdbb-9a37-479e-9660-4d325a65d7d2.onix_3.0.xml</field>
+<field name="format">application/octet-stream</field>
+<field name="size">7402</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900001/9/0003cdbb-9a37-479e-9660-4d325a65d7d2.onix_3.0.xml</field>
+<field name="checksum">de7db8f22c4ca5f5b51b982ce63d8d6d</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">9</field>
+<field name="dctitle">0003cdbb-9a37-479e-9660-4d325a65d7d2.onix_3.0.xml</field>
+</element>
+<element name="bitstream">
+<field name="name">0003cdbb-9a37-479e-9660-4d325a65d7d2.ris</field>
+<field name="format">application/octet-stream</field>
+<field name="size">3168</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900001/10/0003cdbb-9a37-479e-9660-4d325a65d7d2.ris</field>
+<field name="checksum">31bb54a58c7995499166919c2671d7c8</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">10</field>
+<field name="dctitle">0003cdbb-9a37-479e-9660-4d325a65d7d2.ris</field>
+</element>
+<element name="bitstream">
+<field name="name">0003cdbb-9a37-479e-9660-4d325a65d7d2.tsv</field>
+<field name="format">application/octet-stream</field>
+<field name="size">521</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900001/-1/0003cdbb-9a37-479e-9660-4d325a65d7d2.tsv</field>
+<field name="checksum">9fd62731a9c0ec49742ba7432d951ccb</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">-1</field>
+<field name="dctitle">0003cdbb-9a37-479e-9660-4d325a65d7d2.tsv</field>
+</element>
+</element>
+</element>
+<element name="bundle">
+<field name="name">TEXT</field>
+<element name="bitstreams">
+<element name="bitstream">
+<field name="name">9783847408130.pdf.txt</field>
+<field name="originalName">9783847408130.pdf.txt</field>
+<field name="description">Extracted text</field>
+<field name="format">text/plain</field>
+<field name="size">983128</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900001/6/9783847408130.pdf.txt</field>
+<field name="checksum">17f34e4a91890a3a51498bccd9aff377</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">6</field>
+<field name="dctitle">9783847408130.pdf.txt</field>
+</element>
+</element>
+</element>
+<element name="bundle">
+<field name="name">THUMBNAIL</field>
+<element name="bitstreams">
+<element name="bitstream">
+<field name="name">9783847408130.pdf.jpg</field>
+<field name="originalName">9783847408130.pdf.jpg</field>
+<field name="description">Generated Thumbnail</field>
+<field name="format">image/jpeg</field>
+<field name="size">7198</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900001/7/9783847408130.pdf.jpg</field>
+<field name="checksum">835acf92190984efd84f1876623a54fb</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">7</field>
+<field name="dctitle">9783847408130.pdf.jpg</field>
+</element>
+</element>
+</element>
+</element>
+<element name="others">
+<field name="uuid">0003cdbb-9a37-479e-9660-4d325a65d7d2</field>
+<field name="handle">20.500.12657/900001</field>
+<field name="identifier">oai:library.oapen.org:20.500.12657/900001</field>
+<field name="lastModifyDate">2024-03-27 14:14:56.352</field>
+</element>
+<element name="repository">
+<field name="name">OAPEN Library</field>
+<field name="mail">info@oapen.org</field>
+</element>
+<element name="linkedItemsMetadata">
+<element name="oapen.relation.isPublishedBy">
+<field name="uuid">c71f4dcb-6466-4fde-8a25-0516cdd477b8</field>
+<field name="handle">20.500.12657/22314</field>
+<element name="publisher.name">
+<field name="value">Verlag Barbara Budrich</field>
+</element>
+</element>
+</element>
+<element name="fieldsWithParentData"/>
+</metadata></metadata></record><record><header><identifier>oai:library.oapen.org:20.500.12657/900002</identifier><datestamp>2024-03-27T14:14:56Z</datestamp><setSpec>com_20.500.12657_5</setSpec><setSpec>col_20.500.12657_6</setSpec></header><metadata><metadata xmlns="http://www.lyncode.com/xoai" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.lyncode.com/xoai http://www.lyncode.com/xsd/xoai.xsd">
+<element name="dc">
+<element name="contributor">
+<element name="author">
+<element name="none">
+<field name="value">Doe, Jane</field>
+<field name="authority">bdd3363f-ff5e-447b-8935-490046f332f2</field>
+<field name="confidence">600</field>
+</element>
+</element>
+</element>
+<element name="date">
+<element name="accessioned">
+<element name="none">
+<field name="value">2022-12-22T09:24:00Z</field>
+</element>
+</element>
+<element name="available">
+<element name="none">
+<field name="value">2022-12-22T09:24:00Z</field>
+</element>
+</element>
+<element name="issued">
+<element name="none">
+<field name="value">2015</field>
+</element>
+</element>
+</element>
+<element name="identifier">
+<element name="uri">
+<element name="none">
+<field name="value">https://library.oapen.org/handle/20.500.12657/900002</field>
+</element>
+</element>
+</element>
+<element name="description">
+<element name="abstract">
+<element name="en_US">
+<field name="value">In this book, Gunda Voigts dedicates herself to the first systematic research into the topics of “children in youth associations” and “practice of inclusion in child and youth work”. Those involved in research, politics and practice in child and youth work who want to deal with the current requireme</field>
+</element>
+</element>
+</element>
+<element name="language">
+<element name="en_US">
+<field name="originalValue">English</field>
+<field name="value">eng</field>
+</element>
+</element>
+<element name="subject">
+<element name="classification">
+<element name="en_US">
+<field name="value">thema EDItEUR::J Society and Social Sciences::JK Social services and welfare, criminology::JKS Social welfare and social services</field>
+</element>
+</element>
+<element name="other">
+<element name="en_US">
+<field name="value">Kinder- und Jugendarbeit;Inklusion;Kindheitsforschung</field>
+</element>
+</element>
+</element>
+<element name="rights"><element name="uri"><element name="none"><field name="value">https://creativecommons.org/licenses/by-nc/4.0/</field></element></element></element>
+<element name="title">
+<element name="en_US">
+<field name="value">Licence only in dc.rights</field>
+</element>
+<element name="alternative">
+<element name="en_US">
+<field name="value">Eine empirische Untersuchung zu Strukturen, Konzepten und Motiven im Kontext der gesellschaftlichen Debatten um Inklusion</field>
+</element>
+</element>
+</element>
+<element name="type">
+<element name="none">
+<field name="value">book</field>
+</element>
+</element>
+</element>
+<element name="oapen">
+<element name="abstract">
+<element name="otherlanguage">
+<element name="en_US">
+<field name="value">Gunda Voigts widmet sich in diesem Buch der ersten systematischen Erforschung der Themen „Kinder in Jugendverbänden“ und „Inklusionspraxis in der Kinder- und Jugendarbeit“. Tätige in Forschung, Politik und Praxis der Kinder- und Jugendarbeit, die sich mit den aktuellen Anforderungen einer konsequent</field>
+</element>
+</element>
+</element>
+<element name="identifier">
+<element name="doi">
+<element name="en_US">
+<field name="value">10.3224/84740633</field>
+</element>
+</element>
+</element>
+<element name="relation">
+<element name="isPublishedBy">
+<element name="en_US">
+<field name="value">c71f4dcb-6466-4fde-8a25-0516cdd477b8</field>
+<field name="authority">c71f4dcb-6466-4fde-8a25-0516cdd477b8</field>
+<field name="confidence">600</field>
+</element>
+</element>
+<element name="isbn">
+<element name="en_US">
+<field name="value">9783847406334</field>
+<field name="value">9783847406337</field>
+</element>
+</element>
+</element>
+<element name="pages">
+<element name="en_US">
+<field name="value">360</field>
+</element>
+</element>
+</element>
+<element name="bundles">
+<element name="bundle">
+<field name="name">ORIGINAL</field>
+<element name="bitstreams">
+<element name="bitstream">
+<field name="name">9783847408130.pdf</field>
+<field name="originalName">9783847408130.pdf</field>
+<field name="description"/>
+<field name="format">application/pdf</field>
+<field name="size">2487513</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900002/1/9783847408130.pdf</field>
+<field name="checksum">91d71668d418be6ea2feb880731a79f6</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">1</field>
+<field name="dctitle">9783847408130.pdf</field>
+<field name="oapenrelationisbn">9783847408130</field>
+<field name="dcidentifierurlwebshop">https://shop.budrich.de/produkt/kinder-in-jugendverbaenden/</field>
+</element>
+</element>
+</element>
+<element name="bundle">
+<field name="name">EXPORT</field>
+<element name="bitstreams">
+<element name="bitstream">
+<field name="name">0003cdbb-9a37-479e-9660-4d325a65d7d2.marc.xml</field>
+<field name="format">application/octet-stream</field>
+<field name="size">7380</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900002/8/0003cdbb-9a37-479e-9660-4d325a65d7d2.marc.xml</field>
+<field name="checksum">87d7e1f970f849af440a828827fbd37e</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">8</field>
+<field name="dctitle">0003cdbb-9a37-479e-9660-4d325a65d7d2.marc.xml</field>
+</element>
+<element name="bitstream">
+<field name="name">0003cdbb-9a37-479e-9660-4d325a65d7d2.onix_3.0.xml</field>
+<field name="format">application/octet-stream</field>
+<field name="size">7402</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900002/9/0003cdbb-9a37-479e-9660-4d325a65d7d2.onix_3.0.xml</field>
+<field name="checksum">de7db8f22c4ca5f5b51b982ce63d8d6d</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">9</field>
+<field name="dctitle">0003cdbb-9a37-479e-9660-4d325a65d7d2.onix_3.0.xml</field>
+</element>
+<element name="bitstream">
+<field name="name">0003cdbb-9a37-479e-9660-4d325a65d7d2.ris</field>
+<field name="format">application/octet-stream</field>
+<field name="size">3168</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900002/10/0003cdbb-9a37-479e-9660-4d325a65d7d2.ris</field>
+<field name="checksum">31bb54a58c7995499166919c2671d7c8</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">10</field>
+<field name="dctitle">0003cdbb-9a37-479e-9660-4d325a65d7d2.ris</field>
+</element>
+<element name="bitstream">
+<field name="name">0003cdbb-9a37-479e-9660-4d325a65d7d2.tsv</field>
+<field name="format">application/octet-stream</field>
+<field name="size">521</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900002/-1/0003cdbb-9a37-479e-9660-4d325a65d7d2.tsv</field>
+<field name="checksum">9fd62731a9c0ec49742ba7432d951ccb</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">-1</field>
+<field name="dctitle">0003cdbb-9a37-479e-9660-4d325a65d7d2.tsv</field>
+</element>
+</element>
+</element>
+<element name="bundle">
+<field name="name">TEXT</field>
+<element name="bitstreams">
+<element name="bitstream">
+<field name="name">9783847408130.pdf.txt</field>
+<field name="originalName">9783847408130.pdf.txt</field>
+<field name="description">Extracted text</field>
+<field name="format">text/plain</field>
+<field name="size">983128</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900002/6/9783847408130.pdf.txt</field>
+<field name="checksum">17f34e4a91890a3a51498bccd9aff377</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">6</field>
+<field name="dctitle">9783847408130.pdf.txt</field>
+</element>
+</element>
+</element>
+<element name="bundle">
+<field name="name">THUMBNAIL</field>
+<element name="bitstreams">
+<element name="bitstream">
+<field name="name">9783847408130.pdf.jpg</field>
+<field name="originalName">9783847408130.pdf.jpg</field>
+<field name="description">Generated Thumbnail</field>
+<field name="format">image/jpeg</field>
+<field name="size">7198</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900002/7/9783847408130.pdf.jpg</field>
+<field name="checksum">835acf92190984efd84f1876623a54fb</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">7</field>
+<field name="dctitle">9783847408130.pdf.jpg</field>
+</element>
+</element>
+</element>
+</element>
+<element name="others">
+<field name="uuid">0003cdbb-9a37-479e-9660-4d325a65d7d2</field>
+<field name="handle">20.500.12657/900002</field>
+<field name="identifier">oai:library.oapen.org:20.500.12657/900002</field>
+<field name="lastModifyDate">2024-03-27 14:14:56.352</field>
+</element>
+<element name="repository">
+<field name="name">OAPEN Library</field>
+<field name="mail">info@oapen.org</field>
+</element>
+<element name="linkedItemsMetadata">
+<element name="oapen.relation.isPublishedBy">
+<field name="uuid">c71f4dcb-6466-4fde-8a25-0516cdd477b8</field>
+<field name="handle">20.500.12657/22314</field>
+<element name="publisher.name">
+<field name="value">Verlag Barbara Budrich</field>
+</element>
+</element>
+</element>
+<element name="fieldsWithParentData"/>
+</metadata></metadata></record><record><header><identifier>oai:library.oapen.org:20.500.12657/900004</identifier><datestamp>2024-03-27T14:14:56Z</datestamp><setSpec>com_20.500.12657_5</setSpec><setSpec>col_20.500.12657_6</setSpec></header><metadata><metadata xmlns="http://www.lyncode.com/xoai" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.lyncode.com/xoai http://www.lyncode.com/xsd/xoai.xsd">
+<element name="dc">
+<element name="contributor">
+<element name="author">
+<element name="none">
+<field name="value">Roe, Ann</field>
+<field name="authority">bdd3363f-ff5e-447b-8935-490046f332f2</field>
+<field name="confidence">600</field>
+</element>
+</element>
+</element>
+<element name="date">
+<element name="accessioned">
+<element name="none">
+<field name="value">2022-12-22T09:24:00Z</field>
+</element>
+</element>
+<element name="available">
+<element name="none">
+<field name="value">2022-12-22T09:24:00Z</field>
+</element>
+</element>
+<element name="issued">
+<element name="none">
+<field name="value">2015</field>
+</element>
+</element>
+</element>
+<element name="identifier">
+<element name="uri">
+<element name="none">
+<field name="value">https://library.oapen.org/handle/20.500.12657/900004</field>
+</element>
+</element>
+</element>
+<element name="description">
+<element name="abstract">
+<element name="en_US">
+<field name="value">In this book, Gunda Voigts dedicates herself to the first systematic research into the topics of “children in youth associations” and “practice of inclusion in child and youth work”. Those involved in research, politics and practice in child and youth work who want to deal with the current requireme</field>
+</element>
+</element>
+</element>
+<element name="language">
+<element name="en_US">
+<field name="originalValue">English</field>
+<field name="value">eng</field>
+</element>
+</element>
+<element name="subject">
+<element name="classification">
+<element name="en_US">
+<field name="value">thema EDItEUR::J Society and Social Sciences::JK Social services and welfare, criminology::JKS Social welfare and social services</field>
+</element>
+</element>
+<element name="other">
+<element name="en_US">
+<field name="value">Kinder- und Jugendarbeit;Inklusion;Kindheitsforschung</field>
+</element>
+</element>
+</element>
+<element name="title">
+<element name="en_US">
+<field name="value">Andalus studies of أحمد</field>
+</element>
+<element name="alternative">
+<element name="en_US">
+<field name="value">Eine empirische Untersuchung zu Strukturen, Konzepten und Motiven im Kontext der gesellschaftlichen Debatten um Inklusion</field>
+</element>
+</element>
+</element>
+<element name="type">
+<element name="none">
+<field name="value">book</field>
+</element>
+</element>
+</element>
+<element name="oapen">
+<element name="abstract">
+<element name="otherlanguage">
+<element name="en_US">
+<field name="value">Gunda Voigts widmet sich in diesem Buch der ersten systematischen Erforschung der Themen „Kinder in Jugendverbänden“ und „Inklusionspraxis in der Kinder- und Jugendarbeit“. Tätige in Forschung, Politik und Praxis der Kinder- und Jugendarbeit, die sich mit den aktuellen Anforderungen einer konsequent</field>
+</element>
+</element>
+</element>
+<element name="identifier">
+<element name="doi">
+<element name="en_US">
+<field name="value">10.3224/84740633</field>
+</element>
+</element>
+</element>
+<element name="relation">
+<element name="isPublishedBy">
+<element name="en_US">
+<field name="value">c71f4dcb-6466-4fde-8a25-0516cdd477b8</field>
+<field name="authority">c71f4dcb-6466-4fde-8a25-0516cdd477b8</field>
+<field name="confidence">600</field>
+</element>
+</element>
+<element name="isbn">
+<element name="en_US">
+<field name="value">9783847406334</field>
+<field name="value">9783847406337</field>
+</element>
+</element>
+</element>
+<element name="pages">
+<element name="en_US">
+<field name="value">360</field>
+</element>
+</element>
+</element>
+<element name="bundles">
+<element name="bundle">
+<field name="name">ORIGINAL</field>
+<element name="bitstreams">
+<element name="bitstream">
+<field name="name">9783847408130.pdf</field>
+<field name="originalName">9783847408130.pdf</field>
+<field name="description"/>
+<field name="format">application/pdf</field>
+<field name="size">2487513</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900004/1/9783847408130.pdf</field>
+<field name="checksum">91d71668d418be6ea2feb880731a79f6</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">1</field>
+<field name="dctitle">9783847408130.pdf</field>
+<field name="oapenrelationisbn">9783847408130</field>
+<field name="dcidentifierurlwebshop">https://shop.budrich.de/produkt/kinder-in-jugendverbaenden/</field>
+<field name="rightsuri">https://creativecommons.org/licenses/by/4.0/</field>
+<field name="rights">CC-BY</field>
+</element>
+</element>
+</element>
+<element name="bundle">
+<field name="name">EXPORT</field>
+<element name="bitstreams">
+<element name="bitstream">
+<field name="name">0003cdbb-9a37-479e-9660-4d325a65d7d2.marc.xml</field>
+<field name="format">application/octet-stream</field>
+<field name="size">7380</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900004/8/0003cdbb-9a37-479e-9660-4d325a65d7d2.marc.xml</field>
+<field name="checksum">87d7e1f970f849af440a828827fbd37e</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">8</field>
+<field name="dctitle">0003cdbb-9a37-479e-9660-4d325a65d7d2.marc.xml</field>
+</element>
+<element name="bitstream">
+<field name="name">0003cdbb-9a37-479e-9660-4d325a65d7d2.onix_3.0.xml</field>
+<field name="format">application/octet-stream</field>
+<field name="size">7402</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900004/9/0003cdbb-9a37-479e-9660-4d325a65d7d2.onix_3.0.xml</field>
+<field name="checksum">de7db8f22c4ca5f5b51b982ce63d8d6d</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">9</field>
+<field name="dctitle">0003cdbb-9a37-479e-9660-4d325a65d7d2.onix_3.0.xml</field>
+</element>
+<element name="bitstream">
+<field name="name">0003cdbb-9a37-479e-9660-4d325a65d7d2.ris</field>
+<field name="format">application/octet-stream</field>
+<field name="size">3168</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900004/10/0003cdbb-9a37-479e-9660-4d325a65d7d2.ris</field>
+<field name="checksum">31bb54a58c7995499166919c2671d7c8</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">10</field>
+<field name="dctitle">0003cdbb-9a37-479e-9660-4d325a65d7d2.ris</field>
+</element>
+<element name="bitstream">
+<field name="name">0003cdbb-9a37-479e-9660-4d325a65d7d2.tsv</field>
+<field name="format">application/octet-stream</field>
+<field name="size">521</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900004/-1/0003cdbb-9a37-479e-9660-4d325a65d7d2.tsv</field>
+<field name="checksum">9fd62731a9c0ec49742ba7432d951ccb</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">-1</field>
+<field name="dctitle">0003cdbb-9a37-479e-9660-4d325a65d7d2.tsv</field>
+</element>
+</element>
+</element>
+<element name="bundle">
+<field name="name">TEXT</field>
+<element name="bitstreams">
+<element name="bitstream">
+<field name="name">9783847408130.pdf.txt</field>
+<field name="originalName">9783847408130.pdf.txt</field>
+<field name="description">Extracted text</field>
+<field name="format">text/plain</field>
+<field name="size">983128</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900004/6/9783847408130.pdf.txt</field>
+<field name="checksum">17f34e4a91890a3a51498bccd9aff377</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">6</field>
+<field name="dctitle">9783847408130.pdf.txt</field>
+</element>
+</element>
+</element>
+<element name="bundle">
+<field name="name">THUMBNAIL</field>
+<element name="bitstreams">
+<element name="bitstream">
+<field name="name">9783847408130.pdf.jpg</field>
+<field name="originalName">9783847408130.pdf.jpg</field>
+<field name="description">Generated Thumbnail</field>
+<field name="format">image/jpeg</field>
+<field name="size">7198</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900004/7/9783847408130.pdf.jpg</field>
+<field name="checksum">835acf92190984efd84f1876623a54fb</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">7</field>
+<field name="dctitle">9783847408130.pdf.jpg</field>
+</element>
+</element>
+</element>
+</element>
+<element name="others">
+<field name="uuid">0003cdbb-9a37-479e-9660-4d325a65d7d2</field>
+<field name="handle">20.500.12657/900004</field>
+<field name="identifier">oai:library.oapen.org:20.500.12657/900004</field>
+<field name="lastModifyDate">2024-03-27 14:14:56.352</field>
+</element>
+<element name="repository">
+<field name="name">OAPEN Library</field>
+<field name="mail">info@oapen.org</field>
+</element>
+<element name="linkedItemsMetadata">
+<element name="oapen.relation.isPublishedBy">
+<field name="uuid">c71f4dcb-6466-4fde-8a25-0516cdd477b8</field>
+<field name="handle">20.500.12657/22314</field>
+<element name="publisher.name">
+<field name="value">Verlag Barbara Budrich</field>
+</element>
+</element>
+</element>
+<element name="fieldsWithParentData"/>
+</metadata></metadata></record><record><header><identifier>oai:library.oapen.org:20.500.12657/900003</identifier><datestamp>2024-03-27T14:14:56Z</datestamp><setSpec>com_20.500.12657_5</setSpec><setSpec>col_20.500.12657_6</setSpec><setSpec>col_20.500.12657_45648</setSpec></header><metadata><metadata xmlns="http://www.lyncode.com/xoai" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.lyncode.com/xoai http://www.lyncode.com/xsd/xoai.xsd">
+<element name="dc">
+<element name="contributor">
+<element name="author">
+<element name="none">
+<field name="value">Doe, John</field>
+<field name="authority">bdd3363f-ff5e-447b-8935-490046f332f2</field>
+<field name="confidence">600</field>
+</element>
+</element>
+</element>
+<element name="date">
+<element name="accessioned">
+<element name="none">
+<field name="value">2022-12-22T09:24:00Z</field>
+</element>
+</element>
+<element name="available">
+<element name="none">
+<field name="value">2022-12-22T09:24:00Z</field>
+</element>
+</element>
+<element name="issued">
+<element name="none">
+<field name="value">2015</field>
+</element>
+</element>
+</element>
+<element name="identifier">
+<element name="uri">
+<element name="none">
+<field name="value">https://library.oapen.org/handle/20.500.12657/900003</field>
+</element>
+</element>
+</element>
+<element name="description">
+<element name="abstract">
+<element name="en_US">
+<field name="value">In this book, Gunda Voigts dedicates herself to the first systematic research into the topics of “children in youth associations” and “practice of inclusion in child and youth work”. Those involved in research, politics and practice in child and youth work who want to deal with the current requireme</field>
+</element>
+</element>
+</element>
+<element name="language">
+<element name="en_US">
+<field name="originalValue">English</field>
+<field name="value">eng</field>
+</element>
+</element>
+<element name="subject">
+<element name="classification">
+<element name="en_US">
+<field name="value">thema EDItEUR::J Society and Social Sciences::JK Social services and welfare, criminology::JKS Social welfare and social services</field>
+</element>
+</element>
+<element name="other">
+<element name="en_US">
+<field name="value">Kinder- und Jugendarbeit;Inklusion;Kindheitsforschung</field>
+</element>
+</element>
+</element>
+<element name="title">
+<element name="en_US">
+<field name="value">Dark archive title</field>
+</element>
+<element name="alternative">
+<element name="en_US">
+<field name="value">Eine empirische Untersuchung zu Strukturen, Konzepten und Motiven im Kontext der gesellschaftlichen Debatten um Inklusion</field>
+</element>
+</element>
+</element>
+<element name="type">
+<element name="none">
+<field name="value">book</field>
+</element>
+</element>
+</element>
+<element name="oapen">
+<element name="abstract">
+<element name="otherlanguage">
+<element name="en_US">
+<field name="value">Gunda Voigts widmet sich in diesem Buch der ersten systematischen Erforschung der Themen „Kinder in Jugendverbänden“ und „Inklusionspraxis in der Kinder- und Jugendarbeit“. Tätige in Forschung, Politik und Praxis der Kinder- und Jugendarbeit, die sich mit den aktuellen Anforderungen einer konsequent</field>
+</element>
+</element>
+</element>
+<element name="identifier">
+<element name="doi">
+<element name="en_US">
+<field name="value">10.3224/84740633</field>
+</element>
+</element>
+</element>
+<element name="relation">
+<element name="isPublishedBy">
+<element name="en_US">
+<field name="value">c71f4dcb-6466-4fde-8a25-0516cdd477b8</field>
+<field name="authority">c71f4dcb-6466-4fde-8a25-0516cdd477b8</field>
+<field name="confidence">600</field>
+</element>
+</element>
+<element name="isbn">
+<element name="en_US">
+<field name="value">9783847406334</field>
+<field name="value">9783847406337</field>
+</element>
+</element>
+</element>
+<element name="pages">
+<element name="en_US">
+<field name="value">360</field>
+</element>
+</element>
+</element>
+<element name="bundles">
+<element name="bundle">
+<field name="name">ORIGINAL</field>
+<element name="bitstreams">
+<element name="bitstream">
+<field name="name">9783847408130.pdf</field>
+<field name="originalName">9783847408130.pdf</field>
+<field name="description"/>
+<field name="format">application/pdf</field>
+<field name="size">2487513</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900003/1/9783847408130.pdf</field>
+<field name="checksum">91d71668d418be6ea2feb880731a79f6</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">1</field>
+<field name="dctitle">9783847408130.pdf</field>
+<field name="oapenrelationisbn">9783847408130</field>
+<field name="dcidentifierurlwebshop">https://shop.budrich.de/produkt/kinder-in-jugendverbaenden/</field>
+<field name="rightsuri">https://creativecommons.org/licenses/by/4.0/</field>
+<field name="rights">CC-BY</field>
+</element>
+</element>
+</element>
+<element name="bundle">
+<field name="name">EXPORT</field>
+<element name="bitstreams">
+<element name="bitstream">
+<field name="name">0003cdbb-9a37-479e-9660-4d325a65d7d2.marc.xml</field>
+<field name="format">application/octet-stream</field>
+<field name="size">7380</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900003/8/0003cdbb-9a37-479e-9660-4d325a65d7d2.marc.xml</field>
+<field name="checksum">87d7e1f970f849af440a828827fbd37e</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">8</field>
+<field name="dctitle">0003cdbb-9a37-479e-9660-4d325a65d7d2.marc.xml</field>
+</element>
+<element name="bitstream">
+<field name="name">0003cdbb-9a37-479e-9660-4d325a65d7d2.onix_3.0.xml</field>
+<field name="format">application/octet-stream</field>
+<field name="size">7402</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900003/9/0003cdbb-9a37-479e-9660-4d325a65d7d2.onix_3.0.xml</field>
+<field name="checksum">de7db8f22c4ca5f5b51b982ce63d8d6d</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">9</field>
+<field name="dctitle">0003cdbb-9a37-479e-9660-4d325a65d7d2.onix_3.0.xml</field>
+</element>
+<element name="bitstream">
+<field name="name">0003cdbb-9a37-479e-9660-4d325a65d7d2.ris</field>
+<field name="format">application/octet-stream</field>
+<field name="size">3168</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900003/10/0003cdbb-9a37-479e-9660-4d325a65d7d2.ris</field>
+<field name="checksum">31bb54a58c7995499166919c2671d7c8</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">10</field>
+<field name="dctitle">0003cdbb-9a37-479e-9660-4d325a65d7d2.ris</field>
+</element>
+<element name="bitstream">
+<field name="name">0003cdbb-9a37-479e-9660-4d325a65d7d2.tsv</field>
+<field name="format">application/octet-stream</field>
+<field name="size">521</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900003/-1/0003cdbb-9a37-479e-9660-4d325a65d7d2.tsv</field>
+<field name="checksum">9fd62731a9c0ec49742ba7432d951ccb</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">-1</field>
+<field name="dctitle">0003cdbb-9a37-479e-9660-4d325a65d7d2.tsv</field>
+</element>
+</element>
+</element>
+<element name="bundle">
+<field name="name">TEXT</field>
+<element name="bitstreams">
+<element name="bitstream">
+<field name="name">9783847408130.pdf.txt</field>
+<field name="originalName">9783847408130.pdf.txt</field>
+<field name="description">Extracted text</field>
+<field name="format">text/plain</field>
+<field name="size">983128</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900003/6/9783847408130.pdf.txt</field>
+<field name="checksum">17f34e4a91890a3a51498bccd9aff377</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">6</field>
+<field name="dctitle">9783847408130.pdf.txt</field>
+</element>
+</element>
+</element>
+<element name="bundle">
+<field name="name">THUMBNAIL</field>
+<element name="bitstreams">
+<element name="bitstream">
+<field name="name">9783847408130.pdf.jpg</field>
+<field name="originalName">9783847408130.pdf.jpg</field>
+<field name="description">Generated Thumbnail</field>
+<field name="format">image/jpeg</field>
+<field name="size">7198</field>
+<field name="url">https://library.oapen.org/bitstream/20.500.12657/900003/7/9783847408130.pdf.jpg</field>
+<field name="checksum">835acf92190984efd84f1876623a54fb</field>
+<field name="checksumAlgorithm">MD5</field>
+<field name="sid">7</field>
+<field name="dctitle">9783847408130.pdf.jpg</field>
+</element>
+</element>
+</element>
+</element>
+<element name="others">
+<field name="uuid">0003cdbb-9a37-479e-9660-4d325a65d7d2</field>
+<field name="handle">20.500.12657/900003</field>
+<field name="identifier">oai:library.oapen.org:20.500.12657/900003</field>
+<field name="lastModifyDate">2024-03-27 14:14:56.352</field>
+</element>
+<element name="repository">
+<field name="name">OAPEN Library</field>
+<field name="mail">info@oapen.org</field>
+</element>
+<element name="linkedItemsMetadata">
+<element name="oapen.relation.isPublishedBy">
+<field name="uuid">c71f4dcb-6466-4fde-8a25-0516cdd477b8</field>
+<field name="handle">20.500.12657/22314</field>
+<element name="publisher.name">
+<field name="value">Verlag Barbara Budrich</field>
+</element>
+</element>
+</element>
+<element name="fieldsWithParentData"/>
+</metadata></metadata></record><resumptionToken completeListSize="51752" cursor="100"/></ListRecords></OAI-PMH>

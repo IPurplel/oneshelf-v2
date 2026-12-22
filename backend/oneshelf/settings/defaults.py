@@ -374,11 +374,23 @@ WIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
 # <<< P2d-1 wikisource
 # >>> P2d-2 oapen
 # OAPEN: open-access academic books (PDF, licence per book). Metadata via OAI-PMH /oai/request, files via
-# /bitstream/. robots Crawl-delay 10 (2026-12-22), so the metadata is harvested into a local index.
+# /bitstream/. robots Crawl-delay 10 (2026-12-22), so the metadata is harvested into a local index. The site also
+# limits each address per day (its 429 page: "Daily request limit is 1000"), so the harvest keeps well below that
+# and leaves the rest for reading.
 OAPEN_HOSTS = ("library.oapen.org",)
 OAPEN_CLASSES: dict[str, dict[str, object]] = {
     "site": {"rate_per_s": 0.1, "burst": 1, "concurrency": 1},
 }
+OAPEN_OAI_SET = "com_20.500.12657_5"  # "Books" (chapters are a separate community and are not listed)
+OAPEN_HIDDEN_SETS = ("com_20.500.12657_45647", "col_20.500.12657_45648")  # "Dark archive"
+OAPEN_OAI_MAX_BYTES = 16 * MiB  # one ListRecords page of 100 records is about 1 MiB
+OAPEN_CATALOG_MAX_AGE_S = 30 * 86400
+OAPEN_DAILY_HARVEST_REQUESTS = 700  # ~52,000 books / 100 per page = ~520 pages
+OAPEN_RETRY_S = 60.0
+OAPEN_MAX_FAILURES = 8
+OAPEN_FAILURE_RETRY_S = 600.0
+OAPEN_DESCRIPTION_MAX_CHARS = 1000
+OAPEN_PAGE_SIZE = 20
 # <<< P2d-2 oapen
 # >>> P2d-4 fadedpage
 # Faded Page: DRM-free EPUBs of books public domain in Canada (life+50 at publication time, like Saudi law).

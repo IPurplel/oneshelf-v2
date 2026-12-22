@@ -25,6 +25,7 @@ same package. CLAUDE.md "Sources and network" is the rulebook the ledgers record
 | xkcd | `source-ledger/xkcd.md` | partial: `xkcd.com` allows all we use (only `/personal/` disallowed); `imgs.xkcd.com` robots status not determined | 2026-12-22 (cloud, Firecrawl) |
 | Rawiya (راوية) | `source-ledger/rawiya.md` | robots allows all, but terms license display on the site only → not added | 2026-12-20 (cloud, Firecrawl) |
 | OpenStax | `source-ledger/openstax.md` | blocked: PDFs only on `assets.openstax.org`, whose robots.txt answers 403 → not built | 2026-12-22 (cloud, Firecrawl) |
+| OAPEN Library | `source-ledger/oapen.md` | allowed: `/oai/` and `/bitstream/` not disallowed, Crawl-delay 10; daily request limit 1000 | 2026-12-22 (cloud, Firecrawl) |
 | Standard Ebooks | `source-ledger/standardebooks.md` | allowed for `*` (only `/honeypot` disallowed); OPDS feeds are members-only by policy, not by robots (O-14) | 2026-12-19 (cloud, WebFetch) |
 | Faded Page | `source-ledger/fadedpage.md` | allowed for every path used; `/csearc2.php` disallowed and never requested; EPUB download not verified live | 2026-12-22 (cloud, Firecrawl) |
 
