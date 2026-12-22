@@ -696,3 +696,36 @@ it('switching to the strip opens it at the page on screen', async () => {
   await waitFor(() => expect(document.querySelector('[data-strip-index="6"] img')).not.toBeNull());
   expect(document.querySelector('[data-strip-index="0"]')).toBeNull();
 });
+
+describe('auto mode and unlabelled webtoons (3asq UnOrdinary: no type, pages 1080x62576)', () => {
+  const rtl = context({ reading_direction: 'rtl' });
+  const autoMode = settings({
+    reader_pages: { mode: 'auto', direction: 'auto', fit: 'auto', spread: 'single' },
+  });
+  it('opens as a strip when the server already knows the pages are tall', async () => {
+    Element.prototype.scrollIntoView ??= () => {};
+    mockApi(readerRoutes({ ctx: rtl, settings: autoMode, pages: pageList(4, 1080 / 62576) }));
+    open();
+    await waitFor(() => expect(document.querySelector('[data-strip-index]')).not.toBeNull());
+  });
+
+  it('switches to a strip once the first page loads and turns out to be a tall strip', async () => {
+    Element.prototype.scrollIntoView ??= () => {};
+    mockApi(readerRoutes({ ctx: rtl, settings: autoMode, pages: pageList(4) }));
+    open();
+    await pageImg();
+    expect(document.querySelector('[data-strip-index]')).toBeNull();
+    const img = screen.getAllByRole('img')[0] as HTMLImageElement;
+    Object.defineProperty(img, 'naturalWidth', { value: 1080 });
+    Object.defineProperty(img, 'naturalHeight', { value: 62576 });
+    fireEvent.load(img);
+    await waitFor(() => expect(document.querySelector('[data-strip-index]')).not.toBeNull());
+  });
+
+  it('keeps ordinary manga pages paged', async () => {
+    mockApi(readerRoutes({ ctx: rtl, settings: autoMode, pages: pageList(4, 2 / 3) }));
+    open();
+    await pageImg();
+    expect(document.querySelector('[data-strip-index]')).toBeNull();
+  });
+});

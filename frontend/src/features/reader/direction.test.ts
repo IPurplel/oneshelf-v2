@@ -89,6 +89,17 @@ describe('resolveMode and resolveFit', () => {
     expect(resolveMode('auto', 'rtl')).toBe('paged');
     expect(resolveMode('auto', 'ltr')).toBe('paged');
   });
+  it("'auto' scrolls a work whose pages are tall strips even when the source does not say webtoon", () => {
+    // 3asq UnOrdinary: no type on the site, so it is read as manga (rtl); its pages are 1080x62576
+    expect(resolveMode('auto', 'rtl', 1080 / 62576)).toBe('strip');
+    expect(resolveMode('auto', 'ltr', 0.2)).toBe('strip');
+    expect(resolveMode('auto', 'rtl', 2 / 3)).toBe('paged'); // an ordinary manga page
+    expect(resolveMode('auto', 'rtl', 1.4)).toBe('paged'); // a double spread
+    expect(resolveMode('auto', 'rtl', null)).toBe('paged'); // not measured yet
+  });
+  it('an explicit paged choice still wins over a tall page', () => {
+    expect(resolveMode('paged', 'rtl', 0.02)).toBe('paged');
+  });
   it('an explicit mode is respected whatever the work is', () => {
     expect(resolveMode('vertical', 'rtl')).toBe('strip');
     expect(resolveMode('vertical', 'ltr')).toBe('strip');
