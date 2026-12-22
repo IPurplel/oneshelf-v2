@@ -46,9 +46,18 @@ def test_missing_robots_allows_all(tmp_path: Path, status: int) -> None:
     assert allowed(rig(tmp_path, httpx.Response(status)), "https://api.mangadex.org/anything")
 
 
-@pytest.mark.parametrize("status", [401, 403, 429, 418])
-def test_unreadable_robots_disallows_all(tmp_path: Path, status: int) -> None:
-    assert not allowed(rig(tmp_path, httpx.Response(status)), "https://api.mangadex.org/anything")
+@pytest.mark.parametrize("status", [400, 401, 403, 418])
+def test_4xx_robots_means_no_rules_rfc9309(tmp_path: Path, status: int) -> None:
+    # RFC 9309 2.3.1.3: a 4xx for robots.txt (an S3 bucket answers a missing file with 403 AccessDenied)
+    # means the site published no rules. The page fetch itself still meets whatever the site answers.
+    xml = '<?xml version="1.0"?><Error><Code>AccessDenied</Code></Error>'
+    r = rig(tmp_path, httpx.Response(status, text=xml, headers={"content-type": "application/xml"}))
+    assert allowed(r, "https://api.mangadex.org/anything")
+
+
+def test_429_robots_is_unavailable_and_retried_soon(tmp_path: Path) -> None:
+    r = rig(tmp_path, httpx.Response(429))
+    assert code_of(r, "https://api.mangadex.org/x") == "unavailable"
 
 
 def test_html_challenge_body_disallows(tmp_path: Path) -> None:
@@ -101,19 +110,11 @@ def test_unreachable_robots_retried_after_short_window(tmp_path: Path) -> None:
     assert len(r.requests) == 2
 
 
-def test_403_still_waits_the_full_failure_window(tmp_path: Path) -> None:
-    r = rig(tmp_path, httpx.Response(403))
-    assert code_of(r, "https://api.mangadex.org/x") == "robots_disallowed"
-    r.clock.t += defaults.ROBOTS_UNREACHABLE_RETRY_S + 1
-    assert code_of(r, "https://api.mangadex.org/x") == "robots_disallowed"
-    assert len(r.requests) == 1
-
-
 def test_robots_failure_reason_is_logged(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.WARNING, logger="oneshelf.sources.robots")
-    r = rig(tmp_path, httpx.Response(403))
+    r = rig(tmp_path, httpx.Response(503))
     code_of(r, "https://api.mangadex.org/x")
-    assert any("api.mangadex.org" in m and "403" in m for m in caplog.messages)
+    assert any("api.mangadex.org" in m and "503" in m for m in caplog.messages)
 
 
 def test_cache_ttl(tmp_path: Path) -> None:
@@ -211,3 +212,10 @@ def test_rate_limited_robots_fetch_is_not_cached(tmp_path: Path, monkeypatch: py
         r.robots.check(httpx.URL("https://api.mangadex.org/x"), T)
     assert (ei.value.code, ei.value.retry_after) == ("rate_limited", 7.0)
     assert allowed(r, "https://api.mangadex.org/x")  # next call fetches again
+
+
+def test_html_page_at_robots_path_means_no_rules(tmp_path: Path) -> None:
+    # uploads.mangadex.org answers /robots.txt with its 200 HTML app page: there is no robots file there.
+    page = "<!doctype html><html><head><title>MangaDex</title></head><body><div id='app'></div></body></html>"
+    r = rig(tmp_path, httpx.Response(200, text=page, headers={"content-type": "text/html; charset=utf-8"}))
+    assert allowed(r, "https://api.mangadex.org/covers/a/b.jpg.256.jpg")
