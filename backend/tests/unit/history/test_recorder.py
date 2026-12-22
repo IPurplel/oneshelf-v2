@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from oneshelf.core import clock
 from oneshelf.db.connection import connect
 from oneshelf.db.migrate import migrate
 from oneshelf.history import history_repo
@@ -46,6 +47,12 @@ class Env:
         r = Recorder(self.db_path)
         self.recorders.append(r)
         return r
+
+
+@pytest.fixture(autouse=True)
+def _clock_at_t0(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The notes carry fixed times: without this, idle sessions are dropped once the real date passes them."""
+    monkeypatch.setattr(clock, "now", lambda: clock.from_iso(T0))
 
 
 @pytest.fixture
