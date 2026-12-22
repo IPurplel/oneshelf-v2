@@ -24,6 +24,16 @@ class FakeEventSource {
   }
 }
 
+// every connection a test opens is closed after it, so no listener outlives its test
+const cleanups: (() => void)[] = [];
+const track = (close: () => void) => {
+  cleanups.push(close);
+  return close;
+};
+afterEach(() => {
+  for (const close of cleanups.splice(0)) close();
+});
+
 beforeEach(() => {
   FakeEventSource.instances = [];
   vi.stubGlobal('EventSource', FakeEventSource);
@@ -68,7 +78,7 @@ describe('invalidateForEvent', () => {
 describe('connectEvents', () => {
   it('opens /api/events and forwards each parsed event', () => {
     const seen: LiveEvent[] = [];
-    connectEvents((e) => seen.push(e));
+    track(connectEvents((e) => seen.push(e)));
     const es = FakeEventSource.instances[0];
     expect(es?.url).toBe('/api/events');
     es?.emit('notification', { type: 'notification', unread: 3 });
@@ -77,7 +87,7 @@ describe('connectEvents', () => {
   });
   it('ignores a malformed payload', () => {
     const seen: LiveEvent[] = [];
-    connectEvents((e) => seen.push(e));
+    track(connectEvents((e) => seen.push(e)));
     FakeEventSource.instances[0]?.listeners.get('follow')?.(new MessageEvent('follow', { data: 'nope' }));
     expect(seen).toEqual([]);
   });
@@ -87,7 +97,7 @@ describe('connectEvents', () => {
     expect(FakeEventSource.instances[0]?.closed).toBe(true);
   });
   it('stays silent on errors and leaves reconnecting to the browser', () => {
-    connectEvents(() => undefined);
+    track(connectEvents(() => undefined));
     const es = FakeEventSource.instances[0];
     expect(() => es?.onerror?.()).not.toThrow();
     expect(es?.closed).toBe(false);
@@ -170,9 +180,9 @@ describe('connectEvents across tabs (M1)', () => {
   it('two tabs of one profile open one EventSource and both invalidate on an event', async () => {
     const a: LiveEvent[] = [];
     const b: LiveEvent[] = [];
-    connectEvents((e) => a.push(e), 'p1');
+    track(connectEvents((e) => a.push(e), 'p1'));
     await flush();
-    connectEvents((e) => b.push(e), 'p1');
+    track(connectEvents((e) => b.push(e), 'p1'));
     await flush();
     expect(FakeEventSource.instances).toHaveLength(1);
     FakeEventSource.instances[0]?.emit('units', { type: 'units' });
@@ -184,7 +194,7 @@ describe('connectEvents across tabs (M1)', () => {
     const b: LiveEvent[] = [];
     const closeA = connectEvents(() => undefined, 'p1');
     await flush();
-    connectEvents((e) => b.push(e), 'p1');
+    track(connectEvents((e) => b.push(e), 'p1'));
     await flush();
     closeA();
     await flush();
@@ -198,8 +208,8 @@ describe('connectEvents across tabs (M1)', () => {
   it('two profiles hold two leaders', async () => {
     const a: LiveEvent[] = [];
     const b: LiveEvent[] = [];
-    connectEvents((e) => a.push(e), 'p1');
-    connectEvents((e) => b.push(e), 'p2');
+    track(connectEvents((e) => a.push(e), 'p1'));
+    track(connectEvents((e) => b.push(e), 'p2'));
     await flush();
     expect(FakeEventSource.instances).toHaveLength(2);
     FakeEventSource.instances[0]?.emit('units', { type: 'units' });
@@ -209,8 +219,67 @@ describe('connectEvents across tabs (M1)', () => {
 
   it('falls back to one stream per tab where locks or BroadcastChannel are missing', () => {
     vi.stubGlobal('navigator', {});
-    connectEvents(() => undefined, 'p1');
-    connectEvents(() => undefined, 'p1');
+    track(connectEvents(() => undefined, 'p1'));
+    track(connectEvents(() => undefined, 'p1'));
     expect(FakeEventSource.instances).toHaveLength(2);
+  });
+});
+
+describe('connectEvents on plain http (no Web Locks): only visible tabs hold a stream', () => {
+  // live 2026-12-22 on http://<LAN ip>: navigator.locks is undefined, every tab kept its own stream, and
+  // tabs 7 and 8 stayed blank (HTTP/1.1 allows six connections per host)
+  let visibility: DocumentVisibilityState;
+  const setVisibility = (v: DocumentVisibilityState) => {
+    visibility = v;
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+  beforeEach(() => {
+    visibility = 'visible';
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
+    vi.stubGlobal('navigator', {});
+  });
+  const opened: (() => void)[] = [];
+  const connect = (onEvent: (e: LiveEvent) => void = () => undefined) => {
+    const close = connectEvents(onEvent, 'p1');
+    opened.push(close);
+    return close;
+  };
+  afterEach(() => {
+    for (const close of opened.splice(0)) close();
+    vi.restoreAllMocks();
+  });
+
+  it('closes the stream when the tab is hidden and reopens it with a resync when shown', () => {
+    const seen: LiveEvent[] = [];
+    connect((e) => seen.push(e));
+    expect(FakeEventSource.instances).toHaveLength(1);
+    setVisibility('hidden');
+    expect(FakeEventSource.instances[0]?.closed).toBe(true);
+    setVisibility('visible');
+    expect(FakeEventSource.instances).toHaveLength(2);
+    expect(FakeEventSource.instances[1]?.closed).toBe(false);
+    expect(seen).toEqual([{ type: 'resync' }]); // events missed while hidden are refetched
+  });
+
+  it('a tab opened in the background holds no stream until it is shown', () => {
+    visibility = 'hidden';
+    connect();
+    expect(FakeEventSource.instances).toHaveLength(0);
+    setVisibility('visible');
+    expect(FakeEventSource.instances).toHaveLength(1);
+  });
+
+  it('closes on pagehide, so pages left behind do not hold connections', () => {
+    connect();
+    window.dispatchEvent(new Event('pagehide'));
+    expect(FakeEventSource.instances[0]?.closed).toBe(true);
+  });
+
+  it('the returned function closes it and stops listening', () => {
+    connect()();
+    expect(FakeEventSource.instances[0]?.closed).toBe(true);
+    setVisibility('hidden');
+    setVisibility('visible');
+    expect(FakeEventSource.instances).toHaveLength(1);
   });
 });
