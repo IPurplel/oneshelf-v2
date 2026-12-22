@@ -402,6 +402,12 @@ WIKISOURCE_FAILURE_RETRY_S = 600  # after a failed build with nothing to answer 
 WIKISOURCE_STALE_RETRY_S = 6 * 3600
 WIKISOURCE_BOOK_MAX_SECTIONS = 2000  # pages of one work in one EPUB (also held under BOOK_MAX_BYTES)
 WIKISOURCE_BOOK_MAX_TEXT_BYTES = 3 * BOOK_MAX_BYTES  # raw wikitext read into memory for one EPUB
+# ProofreadPage: <pages index=... /> is replaced by the text of the scanned pages (Page namespace)
+WIKISOURCE_TAG_MAX_PAGES = 1500  # one tag
+WIKISOURCE_TRANSCLUDE_MAX_PAGES = 3000  # all tags of one wiki page
+WIKISOURCE_EXPANDED_MAX_BYTES = 16 * MiB  # one wiki page after transclusion
+# a work with less text than this (headings and link lists aside) is not listed
+WIKISOURCE_MIN_TEXT_CHARS = 100
 # <<< P2d-1 wikisource
 # >>> P2d-2 oapen
 # OAPEN: open-access academic books (PDF, licence per book). Metadata via OAI-PMH /oai/request, files via

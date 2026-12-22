@@ -5,8 +5,9 @@ stream-parsed and deleted; the index is swapped in atomically. One builder threa
 keeps answering while a newer one is built.
 
 A work is a title without "/"; it and its sub-pages are the parts of one book, kept in ``units`` in order. A
-root without prose (a table of contents) is not a part of its own; its text is kept in ``tops``. Pages with no
-renderable text (for example pages that only transclude scans) are left out.
+root without prose (a table of contents) is not a part of its own; its text is kept in ``tops``. Text that a
+page transcludes from scans is put in its place at build time (``transclude``). Pages with no renderable text
+are left out, and so is a work with less than ``WIKISOURCE_MIN_TEXT_CHARS``.
 """
 
 from __future__ import annotations
@@ -30,7 +31,7 @@ from pathlib import Path
 from oneshelf.settings import defaults
 from oneshelf.sources.base import HttpClientLike, Priority, SourceError, Ticket
 from oneshelf.sources.openiti.normalize import norm, terms
-from oneshelf.sources.wikisource import export
+from oneshelf.sources.wikisource import export, transclude
 from oneshelf.sources.wikisource.wikitext import parse
 
 log = logging.getLogger("oneshelf.wikisource")
@@ -39,10 +40,17 @@ PAGE_SIZE = 20
 BUILDING_RETRY_AFTER_S = 120
 _SKIP_PREFIXES = ("مؤلف:", "بوابة:", "فهرس:")
 _DIGITS = re.compile(r"(\d+)")
+# PRAGMA user_version of the index; an older index is rebuilt once (it keeps answering meanwhile)
+SCHEMA_VERSION = 2
+# a list line that is only a link: a table of contents is not text
+_TOC_LINE = re.compile(r"^[ \t]*[*#:;]+[ \t]*\[\[[^\[\]\n]*\]\][ \t]*$", re.MULTILINE)
 
 _STAGING = """
+CREATE TABLE raw (id INTEGER PRIMARY KEY, title TEXT NOT NULL, body BLOB NOT NULL);
+CREATE TABLE scans (title TEXT PRIMARY KEY, body BLOB NOT NULL) WITHOUT ROWID;
 CREATE TABLE pages (id INTEGER PRIMARY KEY, root TEXT NOT NULL, title TEXT NOT NULL, author TEXT,
-                    links TEXT NOT NULL, prose INTEGER NOT NULL, body BLOB NOT NULL);
+                    links TEXT NOT NULL, prose INTEGER NOT NULL, chars INTEGER NOT NULL,
+                    body BLOB NOT NULL);
 """
 _SCHEMA = """
 CREATE TABLE meta (run TEXT NOT NULL);
@@ -74,6 +82,13 @@ def _natural(s: str) -> list[object]:
     return [int(t) if t.isdigit() else t for t in _DIGITS.split(s)]
 
 
+def _text_chars(text: str, blocks: list[tuple[str, str]]) -> int:
+    stripped, n = _TOC_LINE.subn("", text)
+    if n:
+        blocks = parse(stripped).blocks
+    return sum(len(t) for k, t in blocks if k in ("p", "v", "li"))
+
+
 def _sha256(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as f:
@@ -96,6 +111,7 @@ class CatalogIndex:
         self._thread: threading.Thread | None = None
         self._failed_at: float | None = None
         self._bad_export = False  # the last failure was the export itself (see _bad_run)
+        self._current = False  # the index file is known to have SCHEMA_VERSION
 
     def close(self) -> None:
         self._stop.set()
@@ -126,9 +142,14 @@ class CatalogIndex:
         return self._failed_at is not None and self._clock() - self._failed_at < self._retry_after()
 
     def ensure(self) -> None:
-        """Start a build when the index is missing or a month old; raise when there is nothing to answer from."""
+        """Start a build when the index is missing, a month old or of an older schema; raise when there is
+        nothing to answer from."""
         ready = self.ready
-        if not ready or self._clock() - self.path.stat().st_mtime > defaults.WIKISOURCE_CATALOG_MAX_AGE_S:
+        if (
+            not ready
+            or self._clock() - self.path.stat().st_mtime > defaults.WIKISOURCE_CATALOG_MAX_AGE_S
+            or not self._has_current_schema()
+        ):
             self.start()
         if ready:
             return
@@ -230,9 +251,15 @@ class CatalogIndex:
             r = db.execute("SELECT run FROM meta").fetchone()
         return None if r is None else str(r[0])
 
+    def _has_current_schema(self) -> bool:
+        if not self._current:  # once true it stays true: this code only writes the current schema
+            with self._reader() as db:
+                self._current = int(db.execute("PRAGMA user_version").fetchone()[0]) >= SCHEMA_VERSION
+        return self._current
+
     def _build(self) -> None:
         run, found = self._newest_run()
-        if run == self._indexed_run():
+        if run == self._indexed_run() and self._has_current_schema():
             now = self._clock()
             os.utime(self.path, (now, now))
             return
@@ -255,8 +282,10 @@ class CatalogIndex:
                 src.executescript(_STAGING)
                 for f in files:
                     self._stage(src, f)
+                self._resolve(src)
                 src.commit()
                 db.executescript(_SCHEMA)
+                db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
                 db.execute("INSERT INTO meta(run) VALUES (?)", (run,))
                 self._fill(db, src)
                 db.commit()
@@ -271,25 +300,45 @@ class CatalogIndex:
         self._bad_run.unlink(missing_ok=True)
 
     def _stage(self, src: sqlite3.Connection, path: Path) -> None:
+        """Keep the raw text of the main pages and the bodies of all scanned pages (which may sit in another
+        part of the export than the pages that transclude them); both live on disk only until the swap."""
         for page in export.pages(path, max_bytes=defaults.WIKISOURCE_XML_MAX_BYTES):
             if self._stop.is_set():
                 raise SourceError("preempted", "shutting down")
-            if page.title.startswith(_SKIP_PREFIXES):
-                continue
-            parsed = parse(page.text)
+            if page.scan:
+                body = transclude.body(page.text)
+                if body:
+                    src.execute(
+                        "INSERT OR REPLACE INTO scans VALUES (?,?)",
+                        (transclude.scan_key(page.title), zlib.compress(body.encode(), 1)),
+                    )
+            elif not page.title.startswith(_SKIP_PREFIXES):
+                src.execute(
+                    "INSERT OR REPLACE INTO raw VALUES (?,?,?)",
+                    (page.id, page.title, zlib.compress(page.text.encode(), 1)),
+                )
+
+    def _resolve(self, src: sqlite3.Connection) -> None:
+        """Put the scanned text in place and keep the pages that have something to read."""
+        for pid, title, blob in src.execute("SELECT id, title, body FROM raw"):
+            if self._stop.is_set():
+                raise SourceError("preempted", "shutting down")
+            text = transclude.expand(src, zlib.decompress(blob).decode())
+            parsed = parse(text)
             kinds = {k for k, _ in parsed.blocks}
             if parsed.disambiguation or not kinds & {"p", "v", "li"}:
                 continue
             src.execute(
-                "INSERT OR REPLACE INTO pages VALUES (?,?,?,?,?,?,?)",
+                "INSERT OR REPLACE INTO pages VALUES (?,?,?,?,?,?,?,?)",
                 (
-                    page.id,
-                    page.title.split("/", 1)[0],
-                    page.title,
+                    pid,
+                    title.split("/", 1)[0],
+                    title,
                     parsed.author,
                     json.dumps(parsed.links, ensure_ascii=False),
                     1 if kinds & {"p", "v"} else 0,
-                    zlib.compress(page.text.encode()),
+                    _text_chars(text, parsed.blocks),
+                    zlib.compress(text.encode()),
                 ),
             )
 
@@ -301,6 +350,8 @@ class CatalogIndex:
             if self._stop.is_set():
                 raise SourceError("preempted", "shutting down")
             rows = list(group)
+            if sum(r["chars"] for r in rows) < defaults.WIKISOURCE_MIN_TEXT_CHARS:
+                continue  # never list a book that would open empty
             head = next((r for r in rows if r["title"] == root), None)
             subs = [r for r in rows if r is not head]
             title = root if head is not None or len(subs) > 1 else str(subs[0]["title"])

@@ -8,7 +8,9 @@ SHA256SUMS and XML layouts, which were not verified when the adapter was written
 from __future__ import annotations
 
 import os
+import re
 import time
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -27,6 +29,15 @@ pytestmark = [
 ]
 
 
+MIN_CHARS = 2000  # both works are far longer; a table of contents alone is well below
+
+
+def _text_chars(epub: Path) -> int:
+    with zipfile.ZipFile(epub) as z:
+        pages = [z.read(n).decode() for n in z.namelist() if n.startswith("OEBPS/s")]
+    return sum(len(re.sub(r"<[^>]*>", "", p.split("<body", 1)[1].split(">", 1)[1])) for p in pages)
+
+
 def test_index_search_and_epub(tmp_path: Path) -> None:
     a = WikisourceAdapter(data_dir=tmp_path / "idx")
     a.bind_stack(
@@ -37,16 +48,21 @@ def test_index_search_and_epub(tmp_path: Path) -> None:
         a.start_build()
         assert a.wait_built(3600)
         print(f"index build: {time.monotonic() - t0:.0f}s, {a.index_count()} works")
-        res = a.search("المعلقات", 1, languages=["ar"])
-        assert res.items
-        unit = a.list_units(res.items[0].source_key, "ar").units[0]
-        dest = tmp_path / "b.epub"
-        size = a.fetch_book(
-            a.book_file(unit.source_key),
-            dest,
-            max_bytes=defaults.BOOK_MAX_BYTES,
-            ticket=Ticket(Priority.INTERACTIVE),
-        )
-        print(f"{res.items[0].title}: {size} bytes")
+        assert a.search("المعلقات", 1, languages=["ar"]).items
+        # one work split over sub-pages, one whose sub-pages only transclude scans
+        for n, title in enumerate(("ألف ليلة وليلة", "ديوان الهوى والشباب")):
+            key = a.resolve_url(f"https://ar.wikisource.org/wiki/{title.replace(' ', '_')}")
+            assert key is not None, title
+            unit = a.list_units(key, "ar").units[0]
+            dest = tmp_path / f"{n}.epub"
+            size = a.fetch_book(
+                a.book_file(unit.source_key),
+                dest,
+                max_bytes=defaults.BOOK_MAX_BYTES,
+                ticket=Ticket(Priority.INTERACTIVE),
+            )
+            chars = _text_chars(dest)
+            print(f"{title}: {size} bytes, {chars} characters")
+            assert chars >= MIN_CHARS, title
     finally:
         a.close()

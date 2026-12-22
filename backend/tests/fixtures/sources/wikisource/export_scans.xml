@@ -1,0 +1,168 @@
+<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/" version="0.11" xml:lang="ar">
+  <siteinfo>
+    <sitename>ويكي مصدر</sitename>
+    <namespaces>
+      <namespace key="0" case="first-letter" />
+      <namespace key="102" case="first-letter">مؤلف</namespace>
+      <namespace key="104" case="first-letter">صفحة</namespace>
+      <namespace key="106" case="first-letter">فهرس</namespace>
+    </namespaces>
+  </siteinfo>
+  <page>
+    <title>ديوان تجريبي</title>
+    <ns>0</ns>
+    <id>500</id>
+    <revision>
+      <id>1500</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">{{ترويسة|المؤلف=شاعر المسح}}
+* [[/الأول]]
+* [[/الثاني]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>ديوان تجريبي/الأول</title>
+    <ns>0</ns>
+    <id>501</id>
+    <revision>
+      <id>1501</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">&lt;pages index="ديوان.pdf" from="1" to="2" tosection="أ" header=1 /&gt;</text>
+    </revision>
+  </page>
+  <page>
+    <title>ديوان تجريبي/الثاني</title>
+    <ns>0</ns>
+    <id>502</id>
+    <revision>
+      <id>1502</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">&lt;pages index=ديوان.pdf from=2 to=3 fromsection=ب /&gt;</text>
+    </revision>
+  </page>
+  <page>
+    <title>ديوان مباشر</title>
+    <ns>0</ns>
+    <id>503</id>
+    <revision>
+      <id>1503</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">{{صفحة:ديوان.pdf/4}}</text>
+    </revision>
+  </page>
+  <page>
+    <title>مختارات مسح</title>
+    <ns>0</ns>
+    <id>504</id>
+    <revision>
+      <id>1504</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">&lt;pages index="ديوان.pdf" include="1,3-4" exclude="3"&gt;&lt;/pages&gt;</text>
+    </revision>
+  </page>
+  <page>
+    <title>عمل بلا نص</title>
+    <ns>0</ns>
+    <id>505</id>
+    <revision>
+      <id>1505</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">{{ترويسة|المؤلف=مجهول}}
+&lt;pages index="مفقود.pdf" from="1" to="9" /&gt;</text>
+    </revision>
+  </page>
+  <page>
+    <title>فهرس روابط</title>
+    <ns>0</ns>
+    <id>506</id>
+    <revision>
+      <id>1506</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">== المحتويات ==
+* [[قصيدة أولى طويلة العنوان جدا لا نص لها في هذا المكان]]
+* [[قصيدة ثانية طويلة العنوان جدا لا نص لها كذلك]]
+:[[قصيدة ثالثة طويلة العنوان جدا]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>شذرة</title>
+    <ns>0</ns>
+    <id>507</id>
+    <revision>
+      <id>1507</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">سطر قصير.</text>
+    </revision>
+  </page>
+  <page>
+    <title>قسم وحيد</title>
+    <ns>0</ns>
+    <id>508</id>
+    <revision>
+      <id>1508</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">&lt;pages index="ديوان.pdf" from=2 to=2 onlysection="ب" /&gt;</text>
+    </revision>
+  </page>
+  <page>
+    <title>صفحة:ديوان.pdf/1</title>
+    <ns>104</ns>
+    <id>600</id>
+    <revision>
+      <id>1600</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">&lt;noinclude&gt;&lt;pagequality level="3" user="مدقق" /&gt;رأس الصفحة المطبوعة&lt;/noinclude&gt;نص الورقة الأولى. وهذه تتمة طويلة كافية من الكلام المطبوع في الكتاب حتى يبلغ النص حدا يقرأ منه القارئ شيئا.&lt;noinclude&gt;
+تذييل الصفحة المطبوعة&lt;/noinclude&gt;</text>
+    </revision>
+  </page>
+  <page>
+    <title>صفحة:ديوان.pdf/2</title>
+    <ns>104</ns>
+    <id>601</id>
+    <revision>
+      <id>1601</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">&lt;noinclude&gt;&lt;pagequality level="3" user="مدقق" /&gt;رأس الصفحة المطبوعة&lt;/noinclude&gt;&lt;section begin="أ"/&gt;قسم الألف من الورقة الثانية. وهذه تتمة طويلة كافية من الكلام المطبوع في الكتاب حتى يبلغ النص حدا يقرأ منه القارئ شيئا.&lt;section end="أ"/&gt;
+&lt;section begin=ب /&gt;قسم الباء من الورقة الثانية. وهذه تتمة طويلة كافية من الكلام المطبوع في الكتاب حتى يبلغ النص حدا يقرأ منه القارئ شيئا.&lt;section end=ب /&gt;&lt;noinclude&gt;
+تذييل الصفحة المطبوعة&lt;/noinclude&gt;</text>
+    </revision>
+  </page>
+  <page>
+    <title>صفحة:ديوان.pdf/3</title>
+    <ns>104</ns>
+    <id>602</id>
+    <revision>
+      <id>1602</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">&lt;noinclude&gt;&lt;pagequality level="3" user="مدقق" /&gt;رأس الصفحة المطبوعة&lt;/noinclude&gt;&lt;poem&gt;
+نص الورقة الثالثة صدر
+عجز&lt;includeonly&gt; ملحق&lt;/includeonly&gt;
+&lt;/poem&gt; وهذه تتمة طويلة كافية من الكلام المطبوع في الكتاب حتى يبلغ النص حدا يقرأ منه القارئ شيئا.&lt;noinclude&gt;
+تذييل الصفحة المطبوعة&lt;/noinclude&gt;</text>
+    </revision>
+  </page>
+  <page>
+    <title>صفحة:ديوان.pdf/4</title>
+    <ns>104</ns>
+    <id>603</id>
+    <revision>
+      <id>1603</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">&lt;noinclude&gt;&lt;pagequality level="3" user="مدقق" /&gt;رأس الصفحة المطبوعة&lt;/noinclude&gt;نص الورقة الرابعة. وهذه تتمة طويلة كافية من الكلام المطبوع في الكتاب حتى يبلغ النص حدا يقرأ منه القارئ شيئا.&lt;noinclude&gt;
+تذييل الصفحة المطبوعة&lt;/noinclude&gt;</text>
+    </revision>
+  </page>
+</mediawiki>
