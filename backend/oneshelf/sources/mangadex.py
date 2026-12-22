@@ -278,8 +278,8 @@ class MangaDexAdapter:
             url = (
                 f"{API}/manga/{quote(source_key, safe='')}/feed?translatedLanguage[]={quote(language, safe='')}"
                 f"&limit={page_size}&offset={offset}&order[volume]=asc&order[chapter]=asc"
+                # no includeExternalUrl: =1 returns ONLY chapters hosted elsewhere (live check 2026-12-22)
                 f"&includes[]=scanlation_group&{'&'.join(f'contentRating[]={r}' for r in ALL_RATINGS)}"
-                "&includeExternalUrl=1"
             )
             try:
                 data = self._http.get_json(

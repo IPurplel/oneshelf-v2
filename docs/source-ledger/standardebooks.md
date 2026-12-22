@@ -97,3 +97,11 @@ the verdict is overhead after the download <= 1 s per run. Then `--cached` (S-3)
 ## 9. Downloads (phase 3)
 
 Allowed (O-16). EPUBs are public domain and are stored as the original file, fetched at BACKGROUND priority within the existing budget. Policy lives in `settings/defaults.py` (`SOURCE_DOWNLOADS_DEFAULT`, `DOWNLOADS_NEVER`), decided 2026-12-19, provisional.
+
+## Live check 2026-12-22
+The `.epub` download URL answers 200 application/xhtml+xml "Your Download Has Started!" with a meta refresh to
+`?download-token=...`; the adapter's book download fails ("not an EPUB"). Open item: find the route Standard
+Ebooks intends for automated clients before following a token.
+Standard Ebooks' feeds page (2026-12-22): OPDS/full feeds for ereading apps are a Patrons Circle benefit; only
+the New Releases feed is open. So the token page is not followed automatically. Owner options: Patrons Circle
+feed access, or Standard Ebooks as search + "open on site" only.

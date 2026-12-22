@@ -93,3 +93,8 @@ Run `ONESHELF_LIVE=1 uv run pytest -m live tests/live/test_live_arabic_sources.p
 ## 9. Downloads (phase 3)
 
 Off by default (O-16): v1 recorded rights `reader_cache_only`, so permanent copies need the owner's switch in Settings (E55 `source_downloads`). When on, PDFs are stored as the original file and fetched at BACKGROUND priority within the existing budget. Policy lives in `settings/defaults.py` (`SOURCE_DOWNLOADS_DEFAULT`, `DOWNLOADS_NEVER`), decided 2026-12-19, provisional.
+
+## Live check 2026-12-22
+From the owner's network (CT 108, Proxmox host, desktop) `www.noor-book.com` was reset at TLS 7/7 times and plain
+HTTP returned the Saudi IP authority block page (WireFilter). The owner reports it opens at other times. The
+source fails fast (`unavailable`) and re-checks robots.txt after `ROBOTS_UNREACHABLE_RETRY_S`. No VPN/proxy.

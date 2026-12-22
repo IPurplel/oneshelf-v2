@@ -8,6 +8,7 @@ Fixtures: tests/fixtures/sources/archive (provenance in docs/source-ledger/archi
 from __future__ import annotations
 
 import json
+import sys
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -152,3 +153,17 @@ def test_data_node_robots_disallowing_files_makes_the_book_unreadable(tmp_path: 
         assert status >= 400
         assert any("/download/" in u for u in world.log)  # archive.org itself allowed it ...
         assert not any(u.startswith(f"https://{NODE}/") for u in world.log)  # ... the node's robots did not
+
+
+def test_download_redirect_to_a_canadian_data_node_is_followed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # archive.org/download/ redirects to *.ca.archive.org data nodes too (seen live 2026-12-22: dn721604...).
+    monkeypatch.setattr(sys.modules[__name__], "NODE", "dn721604.ca.archive.org")
+    world = World(tmp_path)
+    for c, _ in serve(world, tmp_path):
+        res = _resolve(c)
+        uid = c.get(f"/api/tracks/{res.json()['track_id']}/units").json()["units"][0]["id"]
+        status, body = until_ready(c, f"/api/reader/units/{uid}/pages")
+        assert status == 200, body
+        assert any(u.startswith("https://dn721604.ca.archive.org/") for u in world.log)
