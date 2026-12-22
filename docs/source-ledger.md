@@ -23,6 +23,7 @@ same package. CLAUDE.md "Sources and network" is the rulebook the ledgers record
 | Arabic Collections Online | `source-ledger/aco.md` | allowed: aco.dlib.nyu.edu empty Disallow; mc.dlib.nyu.edu disallows only `/files/nyupress/pdfs/*.pdf` | 2026-12-20 (cloud, Firecrawl) |
 | Pepper&Carrot | `source-ledger/peppercarrot.md` | allowed: disallows only `/cache/`, `/extras/temp/`, `index-maintainance.html` | 2026-12-20 (cloud, Firecrawl) |
 | Rawiya (راوية) | `source-ledger/rawiya.md` | robots allows all, but terms license display on the site only → not added | 2026-12-20 (cloud, Firecrawl) |
+| OAPEN Library | `source-ledger/oapen.md` | allowed: `/oai/` and `/bitstream/` not disallowed, Crawl-delay 10; daily request limit 1000 | 2026-12-22 (cloud, Firecrawl) |
 | Standard Ebooks | `source-ledger/standardebooks.md` | allowed for `*` (only `/honeypot` disallowed); OPDS feeds are members-only by policy, not by robots (O-14) | 2026-12-19 (cloud, WebFetch) |
 
 Phase-2 owner decisions (2026-12-19, delegated to the lead, provisional, the owner may change them; ARCHITECTURE
