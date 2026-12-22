@@ -380,15 +380,6 @@ OAPEN_CLASSES: dict[str, dict[str, object]] = {
     "site": {"rate_per_s": 0.1, "burst": 1, "concurrency": 1},
 }
 # <<< P2d-2 oapen
-# >>> P2d-3 openstax
-# OpenStax: CC-licensed textbooks; catalogue JSON on openstax.org/apps/cms/api, PDFs on the assets host
-# (verify that host's robots in the ledger; a 401/403 robots answer means the files are unavailable).
-OPENSTAX_HOSTS = ("openstax.org", "assets.openstax.org")
-OPENSTAX_CLASSES: dict[str, dict[str, object]] = {
-    "site": {"hosts": ("openstax.org",), "rate_per_s": 0.5, "burst": 2, "concurrency": 1},
-    "files": {"hosts": ("assets.openstax.org",), "rate_per_s": 0.2, "burst": 1, "concurrency": 1},
-}
-# <<< P2d-3 openstax
 # >>> P2d-4 fadedpage
 # Faded Page: DRM-free EPUBs of books public domain in Canada (life+50 at publication time, like Saudi law).
 # The full list is HTML (allbooks.php); /csearc2.php is disallowed, so search runs over a local index.
@@ -424,7 +415,6 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "peppercarrot": {},
     "wikisource": {},
     "oapen": {},
-    "openstax": {},
     "fadedpage": {},
     "xkcd": {},
     "webtoon": {"access": "link"},
@@ -445,7 +435,6 @@ SOURCE_ORDER = (
     "standardebooks",
     "fadedpage",
     "oapen",
-    "openstax",
     "xkcd",
     "arxiv",
     "webtoon",
@@ -506,7 +495,6 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "peppercarrot": True,  # CC BY 4.0
     "wikisource": True,  # CC BY-SA 4.0
     "oapen": True,  # open-access licences
-    "openstax": True,  # CC licences
     "fadedpage": True,  # public domain in Canada
     "xkcd": True,  # CC BY-NC 2.5, household non-commercial use
     "local": False,

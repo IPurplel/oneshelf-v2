@@ -307,7 +307,6 @@ _CAPS: dict[str, dict[str, dict[str, object]]] = {
     "peppercarrot": defaults.PEPPERCARROT_CLASSES,
     "wikisource": defaults.WIKISOURCE_CLASSES,
     "oapen": defaults.OAPEN_CLASSES,
-    "openstax": defaults.OPENSTAX_CLASSES,
     "fadedpage": defaults.FADEDPAGE_CLASSES,
     "xkcd": defaults.XKCD_CLASSES,
     "local": {},  # phase 3: imported files, no network, no host classes

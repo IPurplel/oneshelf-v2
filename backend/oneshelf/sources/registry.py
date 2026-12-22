@@ -26,7 +26,6 @@ from oneshelf.sources.mangadex import MangaDexAdapter
 from oneshelf.sources.noorbook import NoorBookAdapter
 from oneshelf.sources.oapen import OapenAdapter
 from oneshelf.sources.openiti import OpenItiAdapter
-from oneshelf.sources.openstax import OpenStaxAdapter
 from oneshelf.sources.peppercarrot import PepperCarrotAdapter
 from oneshelf.sources.registry_core import SimpleRegistry
 from oneshelf.sources.safahat import SafahatAdapter
@@ -90,7 +89,6 @@ def build_registry(
             WikisourceAdapter(data_dir=config.sources_dir), "wikisource", config, defaults.WIKISOURCE_HOSTS
         ),
         "oapen": _bound(OapenAdapter(data_dir=config.sources_dir), "oapen", config, defaults.OAPEN_HOSTS),
-        "openstax": _bound(OpenStaxAdapter(), "openstax", config, defaults.OPENSTAX_HOSTS),
         "fadedpage": _bound(
             FadedPageAdapter(data_dir=config.sources_dir), "fadedpage", config, defaults.FADEDPAGE_HOSTS
         ),

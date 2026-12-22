@@ -51,3 +51,6 @@ Package P2d-N owns `sources/<id>.py` (or `sources/<id>/`), its defaults block, t
 
 Every package: TDD against recorded fixtures through `FakeSourceHttp`; one `live` test; ledger with robots verdict
 per path (quote), terms quote, limits, fixture provenance. Run the backend gates before reporting.
+
+## 3. Outcome
+- P2d-3 OpenStax: not built. Every PDF is on assets.openstax.org, whose robots.txt answers 403 (our gate: disallow all). Contracts removed; ledger `docs/source-ledger/openstax.md` records it.
