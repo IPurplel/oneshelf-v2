@@ -40,9 +40,12 @@ Honest User-Agent and `Accept`. No cookie, no token.
 
 - Work = a main-namespace title without `/`, together with its sub-pages. It is **one unit** (`one_shot`) and one
   EPUB: the top page's text, then each sub-page as its own section, in the order the top page links them, then
-  by natural title order; nested sub-pages follow their parent. The unit key is the first key the work had when
-  each page was a unit; the other page keys open the same book. Bounds: `WIKISOURCE_BOOK_MAX_SECTIONS` pages and
-  the book size cap (later sections are left out). Fixed 2026-12-22 after a live test on the home server found
+  by natural title order; nested sub-pages follow their parent. The unit key is `b<n>` for the work `w<n>`, so a
+  reordered export does not change it, and a book cached or downloaded under an earlier page key is not served for
+  it. The `p<n>` page keys of earlier versions still open the whole book; those rows are marked missing at the next
+  complete listing, and each one that is opened caches its own copy. Bounds: `WIKISOURCE_BOOK_MAX_SECTIONS` pages,
+  `WIKISOURCE_BOOK_MAX_TEXT_BYTES` of wikitext and the book size cap; later sections are left out and the book
+  ends with a line saying that the rest is on Wikisource. Fixed 2026-12-22 after a live test on the home server found
   EPUBs holding only the top page (usually a table of contents).
 - An index built before this change lacks the text of table-of-contents top pages (table `tops`) until the next
   export is indexed; all sub-pages are already in it.

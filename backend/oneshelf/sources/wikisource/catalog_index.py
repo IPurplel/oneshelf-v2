@@ -5,8 +5,8 @@ stream-parsed and deleted; the index is swapped in atomically. One builder threa
 keeps answering while a newer one is built.
 
 A work is a title without "/"; it and its sub-pages are the parts of one book, kept in ``units`` in order. A
-root without prose (a table of contents) is not a part of its own; its text is kept in ``tops``. Pages with no renderable text (for example pages that
-only transclude scans) are left out.
+root without prose (a table of contents) is not a part of its own; its text is kept in ``tops``. Pages with no
+renderable text (for example pages that only transclude scans) are left out.
 """
 
 from __future__ import annotations
@@ -381,18 +381,15 @@ class CatalogIndex:
             r = db.execute("SELECT key FROM works WHERE title = ?", (title,)).fetchone()
         return None if r is None else str(r["key"])
 
-    def wikitext(self, unit_key: str) -> str | None:
+    def texts(self, work: str) -> tuple[bytes | None, dict[str, bytes]]:
+        """The compressed wikitext of a work, read over one connection: the root page that is not a part itself
+        (None also for an index built before ``tops``), and each part by its key."""
         with self._reader() as db:
-            r = db.execute("SELECT body FROM units WHERE key = ?", (unit_key,)).fetchone()
-        return None if r is None else zlib.decompress(r["body"]).decode()
-
-    def top_wikitext(self, work: str) -> str | None:
-        """The text of a root page that is not a part itself. None also for an index built before ``tops``."""
-        with self._reader() as db:
-            if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'tops'").fetchone():
-                return None
-            r = db.execute("SELECT body FROM tops WHERE work = ?", (work,)).fetchone()
-        return None if r is None else zlib.decompress(r["body"]).decode()
+            top = None
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'tops'").fetchone():
+                top = db.execute("SELECT body FROM tops WHERE work = ?", (work,)).fetchone()
+            rows = db.execute("SELECT key, body FROM units WHERE work = ?", (work,)).fetchall()
+        return None if top is None else top["body"], {r["key"]: r["body"] for r in rows}
 
     def search(self, query: str, page: int) -> tuple[list[WorkRow], bool]:
         ts = terms(query)

@@ -47,7 +47,10 @@ No published rate limit was found; the budgets are conservative defaults.
 ## 4. Data and capabilities
 - Each data file is `window.DADD_STORIES_N={…};` (about 250 KB and 130 KB, 100 and 39 stories). The text after
   `=` is parsed as JSON; anything else after the object, or another shape, is `parse_error`. Nothing is executed.
-  Both are kept in memory for `DADD_CATALOG_TTL_S` (one day); a failed refresh keeps the old copy.
+  Both are kept in memory for `DADD_CATALOG_TTL_S` (one day); a failed refresh keeps the old copy, which also serves
+  while a refresh is running. A data file that cannot be parsed leaves the other collection listed (and keeps its
+  own old entries on a refresh); it is read again after 10 minutes. A PDF or cover is offered only from the
+  story's own `dadd-stories-N/NNN-…` folder.
 - `search`: over title, summary, category and contributor names (Arabic folding). There are **no English titles**
   in the data: English stories are found and shown by their Arabic title.
 - Work key `{collection}-{id:03d}`; one `one_shot` unit per language, `{work}-ar` / `{work}-en`. Collection 1 uses

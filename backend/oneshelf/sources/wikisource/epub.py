@@ -1,4 +1,5 @@
-"""Sections of text blocks (``wikitext.parse``), each starting its own file -> a small RTL EPUB 3. Every string is XML-escaped."""
+"""Sections of text blocks (``wikitext.parse``), each starting its own file -> a small RTL EPUB 3.
+Every string is XML-escaped."""
 
 from __future__ import annotations
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -260,3 +261,55 @@ def test_unsupported_capabilities() -> None:
         assert e.value.code == "capability"
     with pytest.raises(ValueError):
         a.configure({"x": 1})
+
+
+def test_a_preempted_download_keeps_the_partial_file(tmp_path: Path) -> None:
+    a, http = make()
+    ref = a.book_file(KEY)
+    dest = tmp_path / "b.pdf"
+    dest.write_bytes(b"%PDF-part")
+    http.fail(PDF, SourceError("preempted"))
+    with pytest.raises(SourceError) as e:
+        a.fetch_book(ref, dest, max_bytes=10**9, ticket=Ticket(Priority.VIEW))
+    assert e.value.code == "preempted" and dest.exists()
+
+
+@pytest.mark.parametrize(
+    "failure", ["connect", SourceError("rate_limited"), SourceError("unavailable")], ids=str
+)
+def test_a_failed_refresh_keeps_the_old_catalogue(failure: Any) -> None:
+    clock = Clock()
+    a, http = make(clock=clock)
+    a.get_work(KEY)
+    clock.now += defaults.OPENSTAX_CATALOG_TTL_S + 1
+    http.fail(CATALOG_URL, failure)
+    assert a.get_work(KEY).title == "Calculus Volume 1"
+    assert a.search("calculus", 1, languages=["en"]).items
+    calls = len(http.calls)
+    assert a.book_file(KEY).url == PDF
+    assert len(http.calls) == calls  # no new request for a while after the failure
+    clock.now += 601
+    a.get_work(KEY)
+    assert len(http.calls) == calls + 1
+
+
+def test_a_malformed_refresh_keeps_the_old_catalogue() -> None:
+    clock = Clock()
+    a, http = make(clock=clock)
+    a.get_work(KEY)
+    clock.now += defaults.OPENSTAX_CATALOG_TTL_S + 1
+    http.add("GET", CATALOG_URL, FakeResponse.json([]))
+    assert a.get_work(KEY)
+
+
+def test_a_running_refresh_does_not_block_readers_of_the_old_copy() -> None:
+    clock = Clock()
+    a, _ = make(clock=clock)
+    a.get_work(KEY)
+    clock.now += defaults.OPENSTAX_CATALOG_TTL_S + 1
+    got: list[str] = []
+    with a._lock:  # another caller is refreshing
+        t = threading.Thread(target=lambda: got.append(a.get_work(KEY).title), daemon=True)
+        t.start()
+        t.join(2)
+        assert got == ["Calculus Volume 1"]

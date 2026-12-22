@@ -11,6 +11,7 @@ on an Azure blob host (``files`` class). A work is a story (``{collection}-{id}`
 from __future__ import annotations
 
 import json
+import logging
 import re
 import threading
 import time
@@ -40,6 +41,8 @@ from oneshelf.sources.base import (
     WorkMeta,
 )
 from oneshelf.sources.http import HttpStack
+
+log = logging.getLogger("oneshelf.dadd")
 
 ORIGIN = "https://dadd-initiative.org"
 _FILES_HOST = "daddwebmedia.blob.core.windows.net"
@@ -110,12 +113,18 @@ def _story(collection: int, raw: object) -> _Story | None:
         licence = defaults.DADD_COLLECTION2_LICENSE
     if licence not in defaults.DADD_LICENSES:
         return None
+
+    def own(url: object, ext: str) -> bool:
+        """A file in this story's own folder, so it cannot carry another story's licence and credits."""
+        m = _file_url(url, ext)
+        return m is not None and (int(m.group(1)), int(m.group(2))) == (collection, number)
+
     files = raw.get("pdfs")
     pdfs: dict[str, str] = {}
     for lang, field in _PDF_FIELDS[collection]:
         entry = files.get(field) if isinstance(files, dict) else None
         url = entry.get("url") if isinstance(entry, dict) else None
-        if _file_url(url, "pdf"):
+        if own(url, "pdf"):
             pdfs[lang] = str(url)
     if not pdfs:
         return None
@@ -123,7 +132,7 @@ def _story(collection: int, raw: object) -> _Story | None:
     cover_url = None
     if isinstance(cover, dict):
         for field in ("url_small", "url"):
-            if _file_url(cover.get(field), "webp"):
+            if own(cover.get(field), "webp"):
                 cover_url = str(cover[field])
                 break
     who = raw.get("contributors")
@@ -253,26 +262,40 @@ class DaddAdapter:
 
     # ---- catalogue -------------------------------------------------------------------------
     def _stories(self, ticket: Ticket | Priority) -> dict[str, _Story]:
-        """Both data files, single-flight. A failed refresh keeps serving the old copy."""
-        with self._lock:
+        """Both data files, single-flight. While a refresh runs, and after one that failed, the old copy
+        serves. An unusable file leaves the other collection (and keeps its own old entries)."""
+        if not self._lock.acquire(blocking=not self._catalog):
+            return self._catalog
+        try:
             if self._catalog and self._clock() < self._expires:
                 return self._catalog
             try:
                 fresh: dict[str, _Story] = {}
+                unusable: SourceError | None = None
                 for n in (1, 2):
                     url = _data_url(n)
                     body = self._call(
                         lambda c, url=url: c.get_text(url, priority=ticket, accept=_JS)  # type: ignore[misc]
                     )
-                    fresh.update((s.key, s) for s in _parse(n, body))
+                    try:
+                        stories = _parse(n, body)
+                    except SourceError as e:
+                        log.warning("DADD: %s", e)
+                        unusable = e
+                        stories = [s for s in self._catalog.values() if s.collection == n]
+                    fresh.update((s.key, s) for s in stories)
+                if unusable is not None and not fresh:
+                    raise unusable
             except SourceError:
                 if not self._catalog:
                     raise
                 self._expires = self._clock() + _RECHECK_S
                 return self._catalog
             self._catalog = fresh
-            self._expires = self._clock() + defaults.DADD_CATALOG_TTL_S
+            self._expires = self._clock() + (defaults.DADD_CATALOG_TTL_S if unusable is None else _RECHECK_S)
             return fresh
+        finally:
+            self._lock.release()
 
     def _get(self, key: str, ticket: Ticket | Priority) -> _Story:
         if not isinstance(key, str) or not _KEY.fullmatch(key):
@@ -286,12 +309,13 @@ class DaddAdapter:
         self, query: str, page: int, *, languages: Sequence[str], content_ratings: Sequence[str] | None = None
     ) -> SearchResult:
         words = normalize_key(query).split()
+        wanted = {x.lower().split("-")[0] for x in languages}
         if not words or page < 1:
             return SearchResult((), None)
         hits = [
             s
             for s in self._stories(Priority.INTERACTIVE).values()
-            if all(w in s.haystack for w in words) and (not languages or set(languages) & set(s.pdfs))
+            if all(w in s.haystack for w in words) and (not wanted or wanted & set(s.pdfs))
         ]
         size = defaults.DADD_SEARCH_PAGE_SIZE
         end = page * size

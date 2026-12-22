@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import json
+import threading
 from pathlib import Path
 
 import pytest
+from protego import Protego
 
 from oneshelf.settings import defaults
 from oneshelf.sources.base import FileRef, Priority, SourceError, Ticket
@@ -266,7 +268,8 @@ def test_a_story_without_an_open_licence_is_left_out() -> None:
     ],
 )
 def test_unexpected_data_file_is_a_parse_error(body: bytes) -> None:
-    a, _ = make({("GET", URL1): FakeResponse(body=body, media_type=JS)})
+    bad = FakeResponse(body=body, media_type=JS)
+    a, _ = make({("GET", URL1): bad, ("GET", URL2): bad})
     assert code(lambda: a.get_work("1-001")) == "parse_error"
 
 
@@ -321,3 +324,59 @@ def test_unsupported_capabilities() -> None:
     assert code(lambda: a.page_descriptor("1-001-ar", ticket=Ticket(Priority.VIEW))) == "capability"
     with pytest.raises(ValueError):
         a.configure({"x": 1})
+
+
+@pytest.mark.parametrize(("broken", "works", "gone"), [(URL1, "2-001", "1-001"), (URL2, "1-001", "2-001")])
+def test_one_unusable_data_file_leaves_the_other_collection(broken: str, works: str, gone: str) -> None:
+    a, _ = make({("GET", broken): FakeResponse(body=b"alert(1)", media_type=JS)})
+    assert a.get_work(works)
+    assert code(lambda: a.get_work(gone)) == "not_found"
+
+
+def test_a_refresh_with_one_unusable_file_keeps_that_collection() -> None:
+    clock = Clock()
+    a, http = make(clock=clock)
+    a.get_work("2-001")
+    clock.now += defaults.DADD_CATALOG_TTL_S + 1
+    http.add("GET", URL2, FakeResponse(body=b"alert(1)", media_type=JS))
+    assert a.get_work("2-001") and a.get_work("1-001")
+    calls = len(http.calls)
+    clock.now += 601  # looked at again soon, not only after a day
+    a.get_work("2-001")
+    assert len(http.calls) == calls + 2
+
+
+def test_a_running_refresh_does_not_block_readers_of_the_old_copy() -> None:
+    clock = Clock()
+    a, _ = make(clock=clock)
+    a.get_work("1-001")
+    clock.now += defaults.DADD_CATALOG_TTL_S + 1
+    got: list[str] = []
+    with a._lock:  # another caller is refreshing
+        t = threading.Thread(target=lambda: got.append(a.get_work("1-001").source_key), daemon=True)
+        t.start()
+        t.join(2)
+        assert got == ["1-001"]
+
+
+@pytest.mark.parametrize("language", ["ar-SA", "AR"])
+def test_search_normalises_profile_language_codes(language: str) -> None:
+    a, _ = make()
+    assert [i.source_key for i in a.search("كيف طار", 1, languages=[language]).items] == ["2-001"]
+
+
+@pytest.mark.parametrize("folder", ["dadd-stories-1/003-a", "dadd-stories-2/002-a"])
+def test_a_file_of_another_story_is_not_offered(folder: str) -> None:
+    d = data(1)
+    d["stories"][1]["pdfs"]["arabic"]["url"] = f"{BLOB}/{folder}/b.pdf"
+    d["stories"][1]["cover"] = {"url": f"{BLOB}/{folder}/c.webp", "url_small": None}
+    a, _ = make({("GET", URL1): js(1, d)})
+    w = a.get_work("1-002")
+    assert w.languages == ("en",) and w.cover_url is None
+    assert code(lambda: a.book_file("1-002-ar")) == "not_found"
+
+
+def test_robots_allows_the_data_files() -> None:
+    rules = Protego.parse((FIX / "robots-site.txt").read_text(encoding="utf-8"))
+    assert rules.can_fetch(URL1, "OneShelf") and rules.can_fetch(URL2, "OneShelf")
+    assert not rules.can_fetch("https://dadd-initiative.org/admin/", "OneShelf")

@@ -250,15 +250,24 @@ class OpenStaxAdapter:
         return {b.key: b for b in books if b is not None}
 
     def _catalog(self, ticket: Ticket | Priority) -> dict[str, _Book]:
-        with self._lock:  # single-flight: one listing request however many readers ask
-            fresh = (
-                self._loaded_at is not None
-                and self._clock() - self._loaded_at <= defaults.OPENSTAX_CATALOG_TTL_S
-            )
-            if not fresh:
+        """Single-flight: one listing request however many readers ask. While a refresh runs, and after one
+        that failed, the old copy serves."""
+        if not self._lock.acquire(blocking=not self._books):
+            return self._books
+        try:
+            ttl = defaults.OPENSTAX_CATALOG_TTL_S
+            if self._loaded_at is not None and self._clock() - self._loaded_at <= ttl:
+                return self._books
+            try:
                 self._books = self._fetch_catalog(ticket)
                 self._loaded_at = self._clock()
+            except SourceError:
+                if not self._books:
+                    raise
+                self._loaded_at = self._clock() - ttl + _RECHECK_S  # the next attempt in _RECHECK_S
             return self._books
+        finally:
+            self._lock.release()
 
     def _book(self, key: str, ticket: Ticket | Priority) -> _Book:
         if not isinstance(key, str) or not _SLUG.fullmatch(key):

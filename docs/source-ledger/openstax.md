@@ -47,6 +47,8 @@ None beyond the honest User-Agent.
   deprecated, unlisted, unlicensed, Spanish and Polish entries are left out.
 - The catalogue is kept in memory for `OPENSTAX_CATALOG_TTL_S` (24 h). `search` matches every query word against
   title and subject names (case and accents folded), title matches first, 20 per page.
+  A failed refresh keeps the old copy, which also serves while a refresh is running; the next attempt is 10
+  minutes later.
 - Key = the book's slug; `resolve_url` takes `/details/books/{slug}` and `/books/{slug}/...` (parsed only, never
   requested).
 - One unit (`one_shot`). `book_file` -> `pdf_url`, else `high_resolution_pdf_url` (the two were identical for every

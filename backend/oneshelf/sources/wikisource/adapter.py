@@ -1,7 +1,9 @@
 """Arabic Wikisource adapter. Text: CC BY-SA 4.0, read from the monthly content export on dumps.wikimedia.org;
 the live ``/w/`` API is never used.
 
-A work split over sub-pages ("X", "X/...") is one unit and one book: the top page, then every sub-page.
+A work split over sub-pages ("X", "X/...") is one unit and one book: the top page, then every sub-page. The
+unit key is ``b{n}`` for the work ``w{n}``, so it does not change when an export reorders the pages. The ``p{n}``
+page keys of earlier versions still open the whole book.
 
 search/work/catalog/fetch_book are all answered from the local index (``catalog_index``); the only requests are
 the background export download. See docs/source-ledger/wikisource.md.
@@ -12,6 +14,7 @@ from __future__ import annotations
 import re
 import tempfile
 import time
+import zlib
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal
@@ -42,7 +45,8 @@ from oneshelf.sources.wikisource.wikitext import to_blocks
 SITE = "ar.wikisource.org"  # only for links shown to the reader; never requested
 WIKI = f"https://{SITE}/wiki/"
 _WORK_KEY = re.compile(r"^w\d{1,12}$")
-_UNIT_KEY = re.compile(r"^p\d{1,12}$")
+_UNIT_KEY = re.compile(r"^[bp]\d{1,12}$")  # b: the work's book; p: a page (stored by earlier versions)
+_TRUNCATED = "تتمة النص على ويكي مصدر: "
 
 
 def _page_url(title: str) -> str:
@@ -73,6 +77,10 @@ def _in_reading_order(title: str, units: list[UnitRow]) -> list[tuple[list[str],
     rank.update({tuple(path): i for i, (path, _) in enumerate(parts)})
     parts.sort(key=lambda p: [rank[tuple(p[0][: d + 1])] for d in range(len(p[0]))])
     return parts
+
+
+def _book_key(work_key: str) -> str:
+    return f"b{work_key[1:]}"
 
 
 def _listing(r: WorkRow) -> Listing:
@@ -211,15 +219,24 @@ class WikisourceAdapter:
             raise SourceError("not_found", "no such Wikisource text")
         return row
 
-    def _unit(self, unit_key: str) -> UnitRow:
+    def _work_of(self, unit_key: str) -> str:
+        """The key of the work that a unit key opens."""
         if not _UNIT_KEY.fullmatch(unit_key):
             raise SourceError("not_found", "not a Wikisource unit key")
+        if unit_key.startswith("b"):
+            return self._work(f"w{unit_key[1:]}").key
         idx = self._idx()
         idx.ensure()
         unit = idx.unit(key=unit_key)
         if unit is None:
             raise SourceError("not_found", "no such Wikisource page")
-        return unit
+        return unit.work
+
+    def _pages(self, work_key: str) -> list[UnitRow]:
+        units = self._idx().units(work_key)
+        if not units:  # the index was replaced between two reads
+            raise SourceError("not_found", "no such Wikisource text")
+        return units
 
     def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
         raise SourceError("capability", "this source has no latest list")
@@ -237,10 +254,8 @@ class WikisourceAdapter:
         progress: Callable[[Sequence[UnitMeta]], bool] | None = None,
     ) -> CatalogResult:
         work = self._work(source_key)
-        first = self._idx().units(work.key)[0]  # its key is the book's key, so keys stored earlier stay valid
-        units = (
-            UnitMeta(source_key=first.key, title=work.title, unit_type="one_shot", availability="available"),
-        )
+        key = _book_key(work.key)
+        units = (UnitMeta(source_key=key, title=work.title, unit_type="one_shot", availability="available"),)
         if progress is not None:
             progress(units)
         return CatalogResult(units, complete=True)
@@ -248,8 +263,8 @@ class WikisourceAdapter:
     # ---- book file -------------------------------------------------------------------------
     def book_file(self, unit_key: str, *, ticket: Ticket | None = None) -> FileRef:
         # The URL names the page; it is never requested (the text comes from the local index).
-        # Every key of a work (also a sub-page's, stored by an earlier version) names the same book.
-        first = self._idx().units(self._unit(unit_key).work)[0]
+        # Every key of a work names the same book.
+        first = self._pages(self._work_of(unit_key))[0]
         return FileRef(url=_page_url(first.page), format="epub")
 
     def fetch_book(self, ref: FileRef, dest: Path, *, max_bytes: int, ticket: Ticket) -> int:
@@ -264,19 +279,24 @@ class WikisourceAdapter:
         work = None if unit is None else idx.work(unit.work)
         if work is None:
             raise SourceError("not_found", "no such Wikisource page")
-        units = idx.units(work.key)
-        sections, has_root = self._book_sections(work, units)
+        sections, has_root, cut = self._book_sections(work, self._pages(work.key))
         if not sections:
+            if cut:
+                raise SourceError("too_large", "the book exceeds the size cap")
             raise SourceError("not_found", "this Wikisource text is empty")
+        source_url = _page_url(work.title) if has_root else ref.url
 
         def build(count: int) -> int:
+            kept = sections[:count]
+            if cut or count < len(sections):  # a shortened book says where the rest is
+                kept = [*kept[:-1], [*kept[-1], ("p", _TRUNCATED + source_url)]]
             return write_epub(
                 dest,
-                sections[:count],
+                kept,
                 title=work.title,
                 author=work.author,
-                identifier=units[0].key,
-                source_url=_page_url(work.title) if has_root else ref.url,
+                identifier=_book_key(work.key),
+                source_url=source_url,
             )
 
         cap = min(max_bytes, defaults.BOOK_MAX_BYTES)
@@ -297,25 +317,32 @@ class WikisourceAdapter:
             self.book_progress(size, size)
         return size
 
-    def _book_sections(self, work: WorkRow, units: list[UnitRow]) -> tuple[list[list[tuple[str, str]]], bool]:
-        """The book's sections from the local index, and whether the work has a top page."""
-        idx = self._idx()
+    def _book_sections(
+        self, work: WorkRow, units: list[UnitRow]
+    ) -> tuple[list[list[tuple[str, str]]], bool, bool]:
+        """The book's sections from the local index, whether the work has a top page, and whether a limit
+        left pages out."""
+        top, bodies = self._idx().texts(work.key)
+        parts = _in_reading_order(work.title, units)
+        has_root = top is not None or any(not path for path, _ in parts)
+        pages: list[tuple[list[str], bytes]] = [] if top is None else [([], top)]
+        pages += [(path, bodies[u.key]) for path, u in parts if u.key in bodies]
         sections: list[list[tuple[str, str]]] = []
-        top = idx.top_wikitext(work.key)
-        has_root = top is not None
-        if top is not None and (blocks := to_blocks(top)):
-            sections.append(blocks)
-        for path, unit in _in_reading_order(work.title, units):
+        size = 0
+        for path, body in pages:
             if len(sections) >= defaults.WIKISOURCE_BOOK_MAX_SECTIONS:
-                break
-            has_root = has_root or not path
-            text = idx.wikitext(unit.key)
-            blocks = [] if text is None else to_blocks(text)
+                return sections, has_root, True
+            text = zlib.decompress(body)
+            size += len(text)
+            if size > defaults.WIKISOURCE_BOOK_MAX_TEXT_BYTES:
+                return sections, has_root, True
+            blocks = to_blocks(text.decode())
+            if not blocks:
+                continue
             if path:
                 blocks.insert(0, (f"h{min(len(path) + 1, 3)}", path[-1]))
-            if blocks:
-                sections.append(blocks)
-        return sections, has_root
+            sections.append(blocks)
+        return sections, has_root, False
 
     def fetch_cover(self, url: str, *, ticket: Ticket) -> FetchedImage:
         raise SourceError("capability", "Wikisource has no covers")
