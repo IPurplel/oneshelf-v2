@@ -79,7 +79,7 @@ const commonPrefix = (a: string, b: string): number => {
 
 /**
  * Where the highlight sits in this document: the stored offsets while they still quote the same text (same
- * sanitizer version), otherwise the occurrence of the quote whose surroundings match best. null = unplaceable,
+ * sanitizer version, or the same text around it), otherwise the occurrence of the quote whose surroundings match best. null = unplaceable,
  * never a guess on the wrong text.
  */
 export function locateAnchor(
@@ -88,7 +88,13 @@ export function locateAnchor(
   sanitizerVersion: number,
 ): { start: number; end: number } | null {
   const text = bodyText(doc);
-  if (anchor.sanitizer_version === sanitizerVersion && text.slice(anchor.start, anchor.end) === anchor.exact)
+  const sameContext = () =>
+    text.slice(Math.max(0, anchor.start - anchor.prefix.length), anchor.start) === anchor.prefix &&
+    text.slice(anchor.end, anchor.end + anchor.suffix.length) === anchor.suffix;
+  if (
+    text.slice(anchor.start, anchor.end) === anchor.exact &&
+    (anchor.sanitizer_version === sanitizerVersion || sameContext())
+  )
     return { start: anchor.start, end: anchor.end };
   if (!anchor.exact) return null;
   let best = -1;

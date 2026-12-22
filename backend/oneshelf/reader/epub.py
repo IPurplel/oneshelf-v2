@@ -13,6 +13,7 @@ import posixpath
 import re
 import threading
 import zipfile
+import zlib
 from collections import OrderedDict
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
@@ -56,6 +57,17 @@ _SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.\-]*:")
 _SHOWN_URL = re.compile(r"^(https?://|mailto:)", re.I)
 _SRCLESS_IMG = re.compile(r"<img(?![^>]*\ssrc=)[^>]*>")
 _A_HREF = re.compile(r"""(<a\b[^>]*?\s)href\s*=\s*("([^"]*)"|'([^']*)')""", re.I)
+_VOID_TAGS = _words("area base br col embed hr img input link meta source track wbr")
+# A comment, CDATA section or raw-text element (kept as it is), or one start tag. Attribute values may hold ``>``;
+# ``<`` ends every unquoted or quoted part, so an unterminated tag costs one linear scan.
+_XHTML_TOKEN = re.compile(
+    r"""<!--(?:.*?-->|.*\Z)
+      | <!\[CDATA\[(?:.*?\]\]>|.*\Z)
+      | <(?P<raw>script|style|textarea|title|xmp|iframe|noembed|noframes|noscript)(?=[\s/>])
+          (?:[^<>"']|"[^<"]*"|'[^<']*')*(?<!/)>(?:.*?</(?P=raw)\s*>|.*\Z)
+      | <(?P<name>[A-Za-z][^\s/<>"']*)(?P<attrs>(?:[^<>"']|"[^<"]*"|'[^<']*')*)>""",
+    re.I | re.S | re.X,
+)
 _RTL_LANGS = ("ar", "he", "fa", "ur")
 _MAX_MEMBER_BYTES = 64 * 2**20
 
@@ -99,7 +111,26 @@ def _read(z: zipfile.ZipFile, name: str) -> bytes:
         raise BookInvalid(f"missing {name}") from e
     if info.file_size > _MAX_MEMBER_BYTES:
         raise BookInvalid("an entry is too large")
-    return z.read(info)
+    try:
+        return z.read(info)
+    except (zlib.error, zipfile.BadZipFile, RuntimeError) as e:  # RuntimeError: encrypted, unsupported method
+        raise BookInvalid(f"unreadable entry {name}") from e
+
+
+def _expand_self_closed(raw: str) -> str:
+    """XHTML ``<x/>`` -> ``<x></x>``. The HTML5 parsers below ignore the slash on non-void elements, so a
+    ``<title/>`` or ``<script/>`` would swallow the rest of the document."""
+
+    def expand(m: re.Match[str]) -> str:
+        name, attrs = m.group("name"), m.group("attrs")
+        if name is None or name.lower() in _VOID_TAGS or not attrs.endswith("/"):
+            return m.group(0)
+        head = attrs[:-1]
+        if head and not (head[-1].isspace() or head[-1] in "\"'"):
+            return m.group(0)  # the slash ends an unquoted value (href=a/)
+        return f"<{name}{head.rstrip()}></{name}>"
+
+    return _XHTML_TOKEN.sub(expand, raw)
 
 
 def _text(node: Any) -> str:
@@ -183,7 +214,7 @@ def _parse_toc(
 
 
 def _toc_from_nav(text: str, base_dir: str, index_of: dict[str, int]) -> list[dict[str, Any]]:
-    tree = HTMLParser(text)
+    tree = HTMLParser(_expand_self_closed(text))
     nav = next((n for n in tree.css("nav") if "toc" in (n.attributes.get("epub:type") or "").split()), None)
     out: list[dict[str, Any]] = []
 
@@ -267,7 +298,7 @@ def sanitize_xhtml(
         return m.group(0)
 
     cleaned = nh3.clean(
-        _A_HREF.sub(show_external, raw),
+        _A_HREF.sub(show_external, _expand_self_closed(raw)),
         tags=set(ALLOWED_TAGS),
         clean_content_tags=set(CLEAN_CONTENT_TAGS),
         attributes={k: set(v) for k, v in ATTRIBUTES.items()},
