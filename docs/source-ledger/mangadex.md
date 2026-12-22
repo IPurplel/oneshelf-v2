@@ -86,3 +86,9 @@ Filled in by P6 on the home server (`ONESHELF_LIVE=1 uv run pytest -m live tests
 ## 9. Downloads (phase 3)
 
 Allowed (O-16). Chapter images are fetched at BACKGROUND priority through `SourceHttp`, preemptible, within the `at-home`/`api` budgets above; stored as CBZ. Policy lives in `settings/defaults.py` (`SOURCE_DOWNLOADS_DEFAULT`, `DOWNLOADS_NEVER`), decided 2026-12-19, provisional.
+
+## Live check 2026-12-22 (home server, CT 108)
+- `api.mangadex.org/robots.txt` (200 text/plain) has `Disallow: /at-home/`. The at-home endpoint is how chapter
+  page URLs are obtained, so **MangaDex reading is absent** under the robots rule (search, covers, chapter lists
+  work). Not worked around. `uploads.mangadex.org/robots.txt` is the 200 HTML app page (= no robots file).
+- `includeExternalUrl=1` on `/manga/{id}/feed` returns only externally hosted chapters; the parameter is removed.
