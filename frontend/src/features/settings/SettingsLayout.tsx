@@ -58,7 +58,7 @@ export function SettingsLayout({ profile, isOwner, visible, sectionId, desktop }
 
   if (desktop) {
     return (
-      <div className="grid w-full max-w-250 grid-cols-[264px_minmax(0,640px)] items-start gap-10 px-5 py-7 lg:px-6">
+      <div className="mx-auto grid w-full max-w-(--page-max) grid-cols-[18rem_minmax(0,60rem)] items-start gap-12 px-5 py-7 lg:px-6">
         <div className="flex flex-col gap-5">
           <h1 className="text-title-2 font-semibold">{t('settingsNav.title')}</h1>
           {index}
@@ -68,7 +68,7 @@ export function SettingsLayout({ profile, isOwner, visible, sectionId, desktop }
     );
   }
   return (
-    <div className="mx-auto flex w-full max-w-180 flex-col gap-5 px-4 py-6 md:px-5">
+    <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-6 md:px-5">
       {open ? (
         pane
       ) : (

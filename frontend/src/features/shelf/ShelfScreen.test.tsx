@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { member, mockApi, owner, problem, renderWithProviders, sessionFor } from '../../test';
 import { axeViolations } from '../../test/axe';
@@ -129,5 +129,17 @@ describe('ShelfScreen', () => {
     expect(await screen.findByText('3 new chapters')).toBeInTheDocument();
     expect(screen.getAllByText(/new chapter/)).toHaveLength(1);
     expect(api.calls.filter((c) => c.path === '/api/follows/summary')).toHaveLength(1);
+  });
+});
+
+describe('ShelfScreen filter box', () => {
+  it('follows a q that changes from outside and does not bring the old one back', async () => {
+    mockApi([shelf()]);
+    const { router } = mount('/shelf?q=solo');
+    await screen.findAllByRole('link', { name: /Vagabond/ });
+    await act(() => router.navigate('/shelf'));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 450)));
+    expect(screen.getByLabelText('Filter this shelf')).toHaveValue('');
+    expect(router.state.location.search).toBe('');
   });
 });

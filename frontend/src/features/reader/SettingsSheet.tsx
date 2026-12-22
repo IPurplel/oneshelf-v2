@@ -19,11 +19,13 @@ export function PagesSettingsSheet({
   mode,
   direction,
   fit,
+  spread,
   onChange,
 }: Common & {
   mode: Pages['mode'];
   direction: Pages['direction'];
   fit: Pages['fit'];
+  spread: Pages['spread'];
   onChange: (patch: Partial<Pages>) => void;
 }) {
   const { t } = useT();
@@ -56,6 +58,16 @@ export function PagesSettingsSheet({
           label: t(tk(`reader.settings.fit.${value}`)),
         }))}
       />
+      <Segmented
+        label={t('reader.settings.spread')}
+        value={spread}
+        onChange={(value) => onChange({ spread: value })}
+        options={(['auto', 'single', 'double'] as const).map((value) => ({
+          value,
+          label: t(tk(`reader.settings.spread.${value}`)),
+        }))}
+      />
+      <p className="text-caption text-text-muted">{t('reader.settings.spread.help')}</p>
       <p className="text-caption text-text-muted">{t('reader.settings.scope')}</p>
       <Button variant="quiet" onClick={onClose}>
         {t('common.close')}
@@ -171,6 +183,18 @@ export function BookSettingsSheet({
         step={0.1}
         onChange={(line_height) => onChange({ line_height })}
       />
+      {/* only where the screen is wider than the normal column */}
+      <div className="hidden lg:block">
+        <Segmented
+          label={t('reader.settings.measure')}
+          value={book.measure}
+          onChange={(measure) => onChange({ measure })}
+          options={[
+            { value: 'normal', label: t('reader.settings.measure.normal') },
+            { value: 'wide', label: t('reader.settings.measure.wide') },
+          ]}
+        />
+      </div>
       <Button variant="quiet" onClick={onClose}>
         {t('common.close')}
       </Button>

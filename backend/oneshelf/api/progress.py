@@ -32,7 +32,9 @@ History = Annotated[HistorySink, Depends(get_history)]
 log = logging.getLogger("oneshelf.api.progress")
 
 
-def _note_history(history: HistorySink, profile: ProfileRow, p: schemas.Progress) -> None:
+def _note_history(
+    history: HistorySink, profile: ProfileRow, p: schemas.Progress, before: schemas.Progress
+) -> None:
     """Phase 5: hand the committed write to the in-memory history recorder. Never fails the request."""
     try:
         history.note(
@@ -43,6 +45,7 @@ def _note_history(history: HistorySink, profile: ProfileRow, p: schemas.Progress
                 state=p.state,
                 fraction=p.fraction,
                 at=p.updated_at or "",
+                finished=p.state == "read" and before.state != "read",  # ``read`` is sticky
             )
         )
     except Exception:  # noqa: BLE001  (history is best effort; progress is the source of truth)
@@ -68,8 +71,9 @@ def put_unit_progress(
 ) -> schemas.Progress | JSONResponse:
     _unit_visible(conn, profile, unit_id)
     try:
+        before = service.get(conn, profile.id, unit_id)
         out = service.write(conn, profile.id, unit_id, body)
-        _note_history(history, profile, out)
+        _note_history(history, profile, out, before)
         return out
     except service.ProgressConflict as e:
         return problem_response(
@@ -85,8 +89,9 @@ def mark_unit(
     unit_id: str, body: schemas.MarkRead, conn: Conn, profile: Profile, history: History
 ) -> schemas.Progress:
     _unit_visible(conn, profile, unit_id)
+    before = service.get(conn, profile.id, unit_id)
     out = service.mark(conn, profile.id, unit_id, body.read)
-    _note_history(history, profile, out)
+    _note_history(history, profile, out, before)
     return out
 
 

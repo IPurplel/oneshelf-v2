@@ -45,16 +45,22 @@ export function useProgressSync(unitId: string, workId: string) {
       .then((progress) => alive && setInitial(progress))
       .catch(() => alive && setInitial(null));
     const refetch = () => void core.refetch().catch(() => {});
+    const retry = () => void core.flush();
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') core.flushBeacon();
-      else refetch();
+      else {
+        retry();
+        refetch();
+      }
     };
+    window.addEventListener('online', retry);
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('focus', refetch);
     return () => {
       alive = false;
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('focus', refetch);
+      window.removeEventListener('online', retry);
       void core.flush();
       core.dispose();
     };
@@ -65,11 +71,12 @@ export function useProgressSync(unitId: string, workId: string) {
     [core],
   );
   const flush = useCallback(() => core.flush(), [core]);
+  const adopt = useCallback((progress: Progress) => core.adopt(progress), [core]);
   const goThere = useCallback(() => core.goThere(), [core]);
   const stayHere = useCallback(() => core.stayHere(), [core]);
   return useMemo(
-    () => ({ initial, conflict, save, flush, goThere, stayHere }),
-    [initial, conflict, save, flush, goThere, stayHere],
+    () => ({ initial, conflict, save, flush, adopt, goThere, stayHere }),
+    [initial, conflict, save, flush, adopt, goThere, stayHere],
   );
 }
 

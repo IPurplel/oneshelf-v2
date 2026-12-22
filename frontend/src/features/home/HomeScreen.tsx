@@ -1,26 +1,30 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api } from '../../api/client';
 import { keys } from '../../api/keys';
 import { useSession } from '../../api/session';
 import type { ContinueItem, ContinueList, ShelfList } from '../../api/types';
 import { Button } from '../../components/Button';
+import { COVER_GRID_COLUMNS } from '../../components/coverGrid';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
+import { useFullRows } from '../../lib/useFullRows';
 import { useDiscoverSources } from '../discover/hooks';
 import { useNewUnitsLookup } from '../follows/NewBadge';
 import { Pending } from '../shelf/Pending';
 import { warmUnit } from '../work/prefetch';
 import { HomeTile } from './HomeTile';
 import { LatestRow } from './LatestRow';
-import { LeadItem } from './LeadItem';
+import { LeadItem, nextLabel } from './LeadItem';
 import { SectionHeader } from './SectionHeader';
 
-const GRID =
-  'sm:grid sm:grid-cols-[repeat(auto-fill,minmax(132px,1fr))] sm:gap-4 lg:grid-cols-[repeat(auto-fill,minmax(152px,1fr))]';
+const GRID = `sm:grid sm:gap-4 ${COVER_GRID_COLUMNS}`;
+/** A preview of the shelf: two whole rows on a grid, this many in the sideways row of a phone. */
+const RECENT_ROWS = 2;
+const RECENT_PHONE = 12;
 const ROW = `os-stagger m-0 flex list-none snap-x snap-mandatory gap-3 overflow-x-auto p-0 pb-2 sm:overflow-visible ${GRID}`;
 /** In the Continue grid the list's items are the grid's own cells, beside the lead. */
 const CONTINUE_ROW =
@@ -55,10 +59,12 @@ export default function HomeScreen() {
   }, [firstTarget, queryClient]);
 
   const items = cont.data?.items ?? [];
-  const shelf = (recent.data?.items ?? []).slice(0, 12);
+  const recentRef = useRef<HTMLUListElement>(null);
+  const fullRows = useFullRows(recentRef, RECENT_ROWS, recent.isSuccess);
+  const shelf = (recent.data?.items ?? []).slice(0, fullRows ?? RECENT_PHONE);
 
   return (
-    <div className="mx-auto flex w-full max-w-300 flex-col gap-7 px-4 py-6 md:px-5 lg:gap-8 lg:px-6 lg:py-7">
+    <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-7 px-4 py-6 md:px-5 lg:gap-8 lg:px-8 lg:py-7">
       <h1 className="text-title-2 font-semibold">
         <bdi>{profile?.name}</bdi>
       </h1>
@@ -124,13 +130,12 @@ export default function HomeScreen() {
                         })}
                         caption={
                           item.state === 'read' ? (
-                            t('home.continue.next')
+                            nextLabel(item, t)
                           ) : (
                             <>
                               <bdi>{chapter}</bdi>
-                              {item.fraction !== null ? (
-                                <bdi>{`${chapter ? ' ' : ''}${formatPercent(item.fraction)}`}</bdi>
-                              ) : null}
+                              {chapter && item.fraction !== null ? ' · ' : null}
+                              {item.fraction !== null ? <bdi>{formatPercent(item.fraction)}</bdi> : null}
                             </>
                           )
                         }
@@ -152,7 +157,7 @@ export default function HomeScreen() {
             count={shelf.length}
             action={<Link to="/shelf">{t('home.recent.open')}</Link>}
           />
-          <ul className={ROW}>
+          <ul ref={recentRef} className={ROW}>
             {shelf.map((item, index) => (
               <li
                 key={item.work.id}

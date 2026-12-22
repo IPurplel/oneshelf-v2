@@ -112,6 +112,7 @@
   --stagger-step: 35ms;
   --stagger-cap: 8;
   --tint-strength: 16%;
+  --tint-lightness: 0.925;
 
   /* §5.1 spacing scale (Tailwind p-1..p-4 etc. use the same 4 px base) */
   --space-1: 4px;
@@ -122,6 +123,9 @@
   --space-6: 32px;
   --space-7: 48px;
   --space-8: 64px;
+
+  /* §5.6 the content column: it fills a desktop window up to this width */
+  --page-max: 1760px;
 
   /* §5.5 layers */
   --layer-sticky: 10;
@@ -136,6 +140,7 @@
 }
 
 [data-theme="dark"] {
+  --tint-lightness: 0.27;
   --color-bg: #16140f;
   --color-surface: #201d17;
   --color-surface-sunk: #100f0c;

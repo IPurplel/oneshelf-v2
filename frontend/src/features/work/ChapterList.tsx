@@ -17,6 +17,7 @@ import { IconButton } from '../../components/IconButton';
 import { ProgressLine } from '../../components/ProgressLine';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
+import { useMediaQuery, WIDE } from '../../lib/useMediaQuery';
 import { jobFraction } from '../downloads/hooks';
 import { ItemMenu } from '../shelf/ItemMenu';
 import { isDownloadable, type WorkDownloads } from './downloads';
@@ -26,7 +27,7 @@ const ROW = 56; // px, = h-14: fixed so the list can be windowed
 const WINDOW_AFTER = 200;
 
 /** Rows to mount for a long list (DESIGN §7, PERF-FRONTEND-013): the window around the viewport plus overscan. */
-function useWindow(total: number, listRef: RefObject<HTMLUListElement | null>) {
+function useWindow(total: number, columns: number, listRef: RefObject<HTMLUListElement | null>) {
   const enabled = total > WINDOW_AFTER;
   const [range, setRange] = useState({ start: 0, end: total });
   useEffect(() => {
@@ -35,8 +36,8 @@ function useWindow(total: number, listRef: RefObject<HTMLUListElement | null>) {
     const calc = () => {
       frame = 0;
       const top = listRef.current?.getBoundingClientRect().top ?? 0;
-      const first = Math.max(0, Math.floor(-top / ROW) - 12);
-      const count = Math.ceil(window.innerHeight / ROW) + 24;
+      const first = Math.max(0, Math.floor(-top / ROW) - 12) * columns;
+      const count = (Math.ceil(window.innerHeight / ROW) + 24) * columns;
       setRange({ start: first, end: Math.min(total, first + count) });
     };
     const schedule = () => {
@@ -50,7 +51,7 @@ function useWindow(total: number, listRef: RefObject<HTMLUListElement | null>) {
       window.removeEventListener('resize', schedule);
       if (frame) cancelAnimationFrame(frame);
     };
-  }, [enabled, total, listRef]);
+  }, [enabled, total, columns, listRef]);
   return enabled ? range : { start: 0, end: total };
 }
 
@@ -78,7 +79,9 @@ export function ChapterList({ rows, progress, onMark, downloads }: Props) {
   // Rows with other uploads are taller than ROW, so windowing is for lists without them (the long 3asq ones).
   const duplicates = rows.some((r) => r.others.length > 0);
   const windowed = rows.length > WINDOW_AFTER && !duplicates;
-  const { start, end } = useWindow(windowed ? rows.length : 0, listRef);
+  // Two columns on a wide screen; a row that can open downwards needs the full width of one.
+  const columns = useMediaQuery(WIDE) && !duplicates && rows.length > 12 ? 2 : 1;
+  const { start, end } = useWindow(windowed ? rows.length : 0, columns, listRef);
 
   useEffect(() => {
     const id = focusUnit.current;
@@ -271,9 +274,14 @@ export function ChapterList({ rows, progress, onMark, downloads }: Props) {
   return (
     <ul
       ref={listRef}
-      className="m-0 list-none p-0"
+      className={cx('m-0 list-none p-0', columns === 2 && 'grid grid-cols-2 gap-x-10')}
       style={
-        windowed ? { paddingBlockStart: start * ROW, paddingBlockEnd: (rows.length - end) * ROW } : undefined
+        windowed
+          ? {
+              paddingBlockStart: (start / columns) * ROW,
+              paddingBlockEnd: Math.ceil((rows.length - end) / columns) * ROW,
+            }
+          : undefined
       }
     >
       {(windowed ? rows.slice(start, end) : rows).map(({ rep, others }) => {

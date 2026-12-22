@@ -3,8 +3,8 @@ import { sources } from '../shelf/testdata';
 
 export const settingsBody = (over: Partial<ProfileSettings> = {}): ProfileSettings => ({
   content_languages: ['ar', 'en'],
-  reader_pages: { mode: 'paged', direction: 'auto', fit: 'auto' },
-  reader_book: { theme: 'light', font: 'serif', font_scale: 1, line_height: 1.6 },
+  reader_pages: { mode: 'paged', direction: 'auto', fit: 'auto', spread: 'auto' },
+  reader_book: { theme: 'light', font: 'serif', font_scale: 1, line_height: 1.6, measure: 'normal' },
   auto_download: { next_units: 0 },
   discover_sources: null,
   content_filter: { mangadex: ['safe', 'suggestive'] },

@@ -209,7 +209,7 @@ def test_get_work() -> None:
 def feed_url(offset: int, limit: int, lang: str = "en") -> str:
     return (
         f"{API}/manga/{A}/feed?translatedLanguage[]={lang}&limit={limit}&offset={offset}"
-        f"&order[volume]=asc&order[chapter]=asc&includes[]=scanlation_group&{ALL4}&includeExternalUrl=1"
+        f"&order[volume]=asc&order[chapter]=asc&includes[]=scanlation_group&{ALL4}"
     )
 
 

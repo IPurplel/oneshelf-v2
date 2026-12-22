@@ -1,3 +1,4 @@
+import gzip
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -79,6 +80,24 @@ def test_spa_responses_cannot_be_framed_or_sniffed(tmp_path: Path, config: Confi
             assert h["x-content-type-options"] == "nosniff"
             assert h["content-security-policy"] == "frame-ancestors 'self'"
             assert h["x-frame-options"] == "SAMEORIGIN"
+
+
+def test_spa_assets_go_out_as_the_gz_the_build_wrote(tmp_path: Path, config: Config) -> None:
+    with spa_app(tmp_path, config) as c:
+        source = b"console.log('packed')" * 100
+        (tmp_path / "web" / "assets" / "main.js").write_bytes(source)
+        (tmp_path / "web" / "assets" / "main.js.gz").write_bytes(gzip.compress(source))
+        packed = c.get("/assets/main.js", headers={"accept-encoding": "gzip"})
+        assert packed.headers["content-encoding"] == "gzip" and packed.content == source
+        assert int(packed.headers["content-length"]) < len(source)
+        assert (
+            "javascript" in packed.headers["content-type"] and "immutable" in packed.headers["cache-control"]
+        )
+        plain = c.get("/assets/main.js", headers={"accept-encoding": "identity"})
+        assert "content-encoding" not in plain.headers and plain.content == source
+        assert packed.headers["vary"] == plain.headers["vary"] == "Accept-Encoding"
+        (tmp_path / "web" / "assets" / "main.js").unlink()  # the second answer needs no disk
+        assert c.get("/assets/main.js").content == source
 
 
 def test_spa_does_not_escape_the_web_dir(tmp_path: Path, config: Config) -> None:

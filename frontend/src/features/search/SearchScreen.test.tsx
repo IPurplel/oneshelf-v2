@@ -21,8 +21,8 @@ import SearchScreen from './SearchScreen';
 
 const settings = (langs: string[]): ProfileSettings => ({
   content_languages: langs,
-  reader_pages: { mode: 'paged', direction: 'auto', fit: 'width' },
-  reader_book: { theme: 'light', font: 'serif', font_scale: 1, line_height: 1.6 },
+  reader_pages: { mode: 'paged', direction: 'auto', fit: 'width', spread: 'auto' },
+  reader_book: { theme: 'light', font: 'serif', font_scale: 1, line_height: 1.6, measure: 'normal' },
   auto_download: { next_units: 0 },
   discover_sources: null,
   content_filter: { mangadex: ['safe', 'suggestive'] },
@@ -56,7 +56,7 @@ const mount = (route: string, language: 'ar' | 'en' = 'en') =>
     routes: [{ path: '/works/:id', element: <p>work reached</p> }],
   });
 const searchCalls = (api: { calls: { path: string }[] }) =>
-  api.calls.filter((c) => c.path.includes('/search')).map((c) => c.path.split('/')[3]);
+  api.calls.filter((c) => /^\/api\/sources\/[^/]+\/search$/.test(c.path)).map((c) => c.path.split('/')[3]);
 
 describe('SearchScreen', () => {
   it('shows the hint and sends nothing before a query', async () => {
@@ -138,28 +138,20 @@ describe('SearchScreen', () => {
     const gate = new Promise<void>((r) => {
       release = r;
     });
-    const real = globalThis.fetch;
-    mockApi([
+    const api = mockApi([
       ...base(),
-      search('3asq', page('3asq', [])),
+      { ...search('3asq', page('3asq', [])), wait: gate },
       search('mangadex', page('mangadex', [listing()])),
       search('noorbook', page('noorbook', [])),
       search('gutenberg', page('gutenberg', [])),
     ]);
-    const mocked = globalThis.fetch;
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      if (String(input).includes('/sources/3asq/search')) await gate;
-      return mocked(input, init);
-    }) as typeof fetch;
-    try {
-      mount('/search?q=vagabond');
-      expect(await screen.findByRole('button', { name: /Open Vagabond/ })).toBeInTheDocument();
-      expect(screen.queryByText(/No results for “vagabond” in ⁨العاشق⁩/)).not.toBeInTheDocument();
-      await act(async () => release());
-      expect(await screen.findByText(/No results for “vagabond” in ⁨العاشق⁩/)).toBeInTheDocument();
-    } finally {
-      globalThis.fetch = real;
-    }
+    mount('/search?q=vagabond');
+    expect(await screen.findByRole('button', { name: /Open Vagabond/ })).toBeInTheDocument();
+    expect(screen.queryByText(/No results for “vagabond” in ⁨العاشق⁩/)).not.toBeInTheDocument();
+    await act(async () => release());
+    expect(await screen.findByText(/No results for “vagabond” in ⁨العاشق⁩/)).toBeInTheDocument();
+    // every source travels over one connection (E100), so a slow site never holds one of the browser's six
+    expect(api.calls.filter((c) => c.path === '/api/search')).toHaveLength(1);
   });
 
   it('shows the Gutenberg catalogue message and retries by itself', async () => {
@@ -497,5 +489,52 @@ describe('SearchScreen', () => {
       await screen.findByRole('button', { name: /Paste a link|الصق رابطًا/ });
       expect(await axeViolations(container)).toEqual([]);
     });
+  });
+});
+
+describe('SearchScreen on a desktop and after failures', () => {
+  const item = (id: string, n: number) => ({
+    ...listing({ source_id: id, title: `Result ${n}` }),
+    source_key: `${id}-${n}`,
+  });
+  const rest = [search('noorbook', page('noorbook', [])), search('gutenberg', page('gutenberg', []))];
+
+  it('sources that did not answer go below the ones that did, and the index says so', async () => {
+    mockApi([
+      ...base(),
+      search('3asq', problem('SOURCE_UNAVAILABLE', 503), 503),
+      search('mangadex', page('mangadex', [item('mangadex', 1)])),
+      ...rest,
+    ]);
+    mount('/search?q=x');
+    await screen.findAllByText('Result 1');
+    const index = screen.getByRole('navigation', { name: 'Sources in this search', hidden: true });
+    await vi.waitFor(() => {
+      const links = within(index).getAllByRole('link', { hidden: true });
+      expect(links.at(-1)).toHaveTextContent('No answer');
+    });
+    const headings = screen.getAllByRole('heading', { level: 2 });
+    expect(headings.at(-1)).toHaveTextContent('العاشق');
+  });
+
+  it('a failed More keeps the results already shown', async () => {
+    mockApi([
+      ...base(),
+      {
+        method: 'GET',
+        path: '/api/sources/mangadex/search',
+        handler: ({ url }: { url: URL }) =>
+          url.searchParams.get('page') === '2'
+            ? { status: 503, body: problem('SOURCE_UNAVAILABLE', 503) }
+            : { status: 200, body: page('mangadex', [item('mangadex', 1)], { next_page: 2 }) },
+      } as never,
+      search('3asq', page('3asq', [])),
+      ...rest,
+    ]);
+    mount('/search?q=x');
+    await screen.findAllByText('Result 1');
+    await userEvent.click(screen.getByRole('button', { name: /More/ }));
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.getAllByText('Result 1').length).toBeGreaterThan(0);
   });
 });

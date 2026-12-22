@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import type { RouteObject } from 'react-router';
 import { RequireProfile } from './RequireProfile';
+import { NotFoundScreen, RouteError } from './RouteFallback';
 import Shell from './Shell';
 
 type Loader = () => Promise<{ default: ComponentType }>;
@@ -17,7 +18,25 @@ const guarded = (load: Loader) => async () => {
   };
 };
 
-export const routes: RouteObject[] = [
+/** The screens one tap away. Fetched once the first screen is up and the browser is idle, so that opening them never
+ * waits for code. */
+export function preloadScreens(): void {
+  const load = () => {
+    for (const screen of [
+      () => import('../features/home/HomeScreen'),
+      () => import('../features/search/SearchScreen'),
+      () => import('../features/work/WorkScreen'),
+      () => import('../features/reader/ReaderRoute'),
+      () => import('../features/shelf/ShelfScreen'),
+      () => import('../features/discover/DiscoverScreen'),
+    ])
+      screen().catch(() => {}); // offline: the route asks again when it is opened
+  };
+  if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 3000 });
+  else setTimeout(load, 1000); // Safari
+}
+
+const screens: RouteObject[] = [
   { path: '/setup', lazy: page(() => import('../features/profiles/SetupScreen')) },
   { path: '/profiles', lazy: page(() => import('../features/profiles/ProfilePickerScreen')) },
   {
@@ -50,9 +69,12 @@ export const routes: RouteObject[] = [
       { path: 'settings/:section', lazy: page(() => import('../features/settings/SettingsScreen')) },
       { path: 'updates', lazy: page(() => import('../features/updates/UpdatesScreen')) },
       { path: 'following', lazy: page(() => import('../features/following/FollowingScreen')) },
+      { path: '*', element: <NotFoundScreen /> },
     ],
   },
   { path: '/read/:unitId', lazy: guarded(() => import('../features/reader/ReaderRoute')) },
   // Dev builds only: Vite replaces import.meta.env.DEV with false, so production drops the route and its chunk.
   ...(import.meta.env.DEV ? [{ path: '/dev/design', lazy: page(() => import('./dev/DesignPage')) }] : []),
 ];
+
+export const routes: RouteObject[] = [{ errorElement: <RouteError />, children: screens }];

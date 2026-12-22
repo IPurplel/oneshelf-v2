@@ -68,6 +68,21 @@ describe('epub anchors', () => {
     expect(locateAnchor(doc, anchor({ start: 0, end: 5 }), 2)).toEqual({ start: 17, end: 22 });
   });
 
+  it('keeps unchanged offsets across a sanitizer version bump, even where the quote repeats', () => {
+    const line = 'the same words again and again. ';
+    const doc = docWith(`<p>${line.repeat(4)}</p>`);
+    const at = line.length * 2 + 4;
+    const text = line.repeat(4);
+    const stored = anchor({
+      start: at,
+      end: at + 4,
+      exact: 'same',
+      prefix: text.slice(at - 32, at),
+      suffix: text.slice(at + 4, at + 36),
+    });
+    expect(locateAnchor(doc, stored, 2)).toEqual({ start: at, end: at + 4 });
+  });
+
   it('returns null for text that is gone', () => {
     const doc = docWith('<p>nothing here</p>');
     expect(locateAnchor(doc, anchor(), 1)).toBeNull();

@@ -81,3 +81,7 @@ q = ("w1" AND "w2") AND mediatype:texts
 
 ## 7. Not verified from the cloud
 Real download through the `files` class and its timing (data nodes are blocked here): run the live test.
+
+## Live check 2026-12-22
+Downloads redirect to `*.ca.archive.org` data nodes as well as `*.us.archive.org` (dn711305, dn721604, dn790006);
+both are allowlisted in the `files` class, and so are `*.eu.archive.org` nodes (dn760105).

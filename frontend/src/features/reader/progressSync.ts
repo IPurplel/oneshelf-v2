@@ -36,6 +36,7 @@ export class ProgressSyncCore {
   private last: Pending | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private conflict: Progress | null = null;
+  private sending: Promise<void> | null = null;
 
   constructor(private deps: Deps) {}
 
@@ -63,9 +64,16 @@ export class ProgressSyncCore {
     }, this.deps.debounceMs);
   }
 
+  /** Also the retry point for a write that failed: visibility, online, unmount. */
   async flush(): Promise<void> {
     this.clearTimer();
     if (this.pending && !this.conflict) await this.send();
+  }
+
+  /** This device changed the unit outside save() (mark read): build on that revision, it is not a conflict. */
+  adopt(progress: Progress): void {
+    this.baseRevision = Math.max(this.baseRevision, progress.revision);
+    if (this.conflict) this.setConflict(null);
   }
 
   flushBeacon(): void {
@@ -73,7 +81,8 @@ export class ProgressSyncCore {
     if (!this.pending || this.conflict) return;
     const write = this.pending;
     this.pending = null;
-    this.deps.beacon(this.body(write, this.baseRevision));
+    // a PUT still in flight will have moved the server on by one before the beacon lands
+    this.deps.beacon(this.body(write, this.baseRevision + (this.sending ? 1 : 0)));
   }
 
   /** Window focus / tab visible: pick up a position written by another device. */
@@ -105,9 +114,9 @@ export class ProgressSyncCore {
     if (!server) return;
     this.baseRevision = server.revision;
     this.setConflict(null);
-    const write = this.pending ?? this.last;
-    this.pending = null;
-    if (write) await this.send(write);
+    this.pending = this.pending ?? this.last;
+    this.clearTimer();
+    await this.send();
   }
 
   dispose(): void {
@@ -136,20 +145,38 @@ export class ProgressSyncCore {
     return body;
   }
 
-  private async send(explicit?: Pending): Promise<void> {
-    const write = explicit ?? this.pending;
-    if (!write) return;
-    if (!explicit) this.pending = null;
-    try {
-      const saved = await this.deps.put(this.body(write, this.baseRevision));
-      this.baseRevision = saved.revision;
-      this.deps.onSaved(saved);
-    } catch (error) {
-      if (error instanceof ApiError && error.code === 'PROGRESS_CONFLICT' && error.body?.current) {
-        this.pending = write;
-        this.setConflict(error.body.current);
+  /** One PUT in flight at a time; a second caller shares it and the loop picks up the latest position. */
+  private send(): Promise<void> {
+    if (!this.sending && this.pending) this.sending = this.drain();
+    return this.sending ?? Promise.resolve();
+  }
+
+  private async drain(): Promise<void> {
+    // a running debounce timer means the pending position is not due yet
+    do {
+      const write = this.pending;
+      if (!write) break;
+      this.pending = null;
+      const body = this.body(write, this.baseRevision);
+      try {
+        const saved = await this.deps.put(body);
+        this.baseRevision = Math.max(this.baseRevision, saved.revision);
+        this.deps.onSaved(saved);
+      } catch (error) {
+        // keep the position unless a newer one is waiting
+        this.pending = this.pending ?? write;
+        const current =
+          error instanceof ApiError && error.code === 'PROGRESS_CONFLICT' ? error.body?.current : undefined;
+        if (!current) break; // offline or server trouble: retried by the next save or flush
+        const ownWrite = current.client_id === this.deps.clientId && current.revision > body.base_revision;
+        const adopted = this.baseRevision > body.base_revision && current.revision <= this.baseRevision;
+        if (!ownWrite && !adopted) {
+          this.setConflict(current);
+          break;
+        }
+        this.baseRevision = Math.max(this.baseRevision, current.revision);
       }
-      // other failures: the next save retries with the latest position
-    }
+    } while (!this.timer && !this.conflict);
+    this.sending = null;
   }
 }

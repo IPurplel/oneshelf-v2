@@ -2,6 +2,7 @@ import { Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { Button } from '../../components/Button';
+import { COVER_GRID } from '../../components/coverGrid';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
@@ -23,7 +24,7 @@ export default function SmartShelfScreen() {
   const list = items.data?.items ?? [];
 
   return (
-    <div className="mx-auto flex w-full max-w-300 flex-col gap-5 px-4 py-6 md:px-5 lg:px-6 lg:py-7">
+    <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-title-2 font-semibold">
           <bdi>{shelf.data?.name ?? t('smart.title')}</bdi>
@@ -46,10 +47,7 @@ export default function SmartShelfScreen() {
         />
       ) : items.isPending ? (
         <Pending>
-          <div
-            aria-hidden="true"
-            className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-4 lg:grid-cols-[repeat(auto-fill,minmax(152px,1fr))]"
-          >
+          <div aria-hidden="true" className={COVER_GRID}>
             {Array.from({ length: 6 }, (_, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
               <Skeleton key={i} className="aspect-[2/3]" />
@@ -60,7 +58,7 @@ export default function SmartShelfScreen() {
         <EmptyState title={t('smart.screen.empty.title')} body={t('smart.screen.empty.body')} />
       ) : (
         <>
-          <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-x-3 gap-y-5 p-0 lg:grid-cols-[repeat(auto-fill,minmax(152px,1fr))] lg:gap-x-4">
+          <ul className={COVER_GRID}>
             {list.map(({ work, progress }) => {
               const total = progress.total_units;
               const read = progress.read_units;

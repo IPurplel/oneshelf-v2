@@ -59,6 +59,21 @@ CATALOG_POLL_INTERVAL_MS = 2000
 SEARCH_CACHE_TTL_S = 600
 SEARCH_CACHE_MAX_ENTRIES = 500
 
+# covers load in the background (ARCHITECTURE 8.4a): a request waits this long, then frees its connection
+COVER_WAIT_S = 0.3
+COVER_WARM_PER_LISTING = 12  # covers queued as soon as a listing arrives (about what the first screens show)
+COVER_WORKERS_PER_SOURCE = 4
+COVER_QUEUE_MAX = 300
+COVER_TOUCH_BATCH = 20
+COVER_FAILURE_TTL_S = 30
+LISTED_MEMO_MAX = (
+    2000  # listings a work can be opened from at once, without waiting for the source's work page
+)
+LISTED_MEMO_TTL_S = 3600
+ENRICH_RETRY_S = 60  # the work page behind such a work could not be read: try again on a later visit
+MULTI_SOURCE_WORKERS = 32  # threads behind the one-connection search / latest streams (they mostly wait)
+REQUEST_THREADS = 100  # sync route handlers that may run (mostly: wait) at once; the framework default is 40
+
 # RAM tier (ARCHITECTURE 8.4)
 RAM_CACHE_MAX_BYTES = 2 * GiB
 RAM_CACHE_MAX_ITEM_BYTES = 16 * MiB
@@ -93,7 +108,7 @@ VERIFY_PER_S = 4
 READER_CLIENT_PRELOAD_AHEAD = 3
 READER_CLIENT_PRELOAD_BEHIND = 1
 READER_CLIENT_MAX_INFLIGHT = 3
-SANITIZER_VERSION = 1
+SANITIZER_VERSION = 2  # 2: self-closed XHTML tags no longer blank a chapter
 EPUB_OPEN_HANDLES = 4
 TARGET_FIRST_PAGE_COLD_S = 2.0
 TARGET_CACHED_OPEN_MS = 150
@@ -293,7 +308,7 @@ STANDARDEBOOKS_SEARCH_PER_PAGE = 24
 # Internet Archive: public advancedsearch + metadata + download APIs (robots: only /control/ and /report/
 # disallowed, 2026-12-20). No published numeric limit, so budgets are conservative. Downloads redirect from
 # archive.org/download/ to a data node (ia*.us.archive.org), which has its own robots.txt (checked at runtime).
-ARCHIVE_HOSTS = ("archive.org", "*.us.archive.org")
+ARCHIVE_HOSTS = ("archive.org", "*.us.archive.org", "*.ca.archive.org", "*.eu.archive.org")  # data nodes
 ARCHIVE_CLASSES: dict[str, dict[str, object]] = {
     "api": {
         "hosts": ("archive.org",),
@@ -316,7 +331,12 @@ ARCHIVE_CLASSES: dict[str, dict[str, object]] = {
         "burst": 1,
         "concurrency": 1,
     },
-    "files": {"hosts": ("*.us.archive.org",), "rate_per_s": 0.5, "burst": 1, "concurrency": 1},
+    "files": {
+        "hosts": ("*.us.archive.org", "*.ca.archive.org", "*.eu.archive.org"),
+        "rate_per_s": 0.5,
+        "burst": 1,
+        "concurrency": 1,
+    },
 }
 ARCHIVE_SEARCH_ROWS = 24
 ARCHIVE_MAX_PAGE = 40
@@ -486,8 +506,14 @@ TARGET_SEARCH_FIRST_ANSWER_ARXIV_S = 4.0
 
 PROFILE_CONTENT_LANGUAGES_BY_UI: dict[str, list[str]] = {"ar": ["ar", "en"], "en": ["en"]}
 PROFILE_SETTINGS_DEFAULTS: dict[str, object] = {
-    "reader_pages": {"mode": "auto", "direction": "auto", "fit": "auto"},
-    "reader_book": {"theme": "light", "font": "serif", "font_scale": 1.0, "line_height": 1.6},
+    "reader_pages": {"mode": "auto", "direction": "auto", "fit": "auto", "spread": "auto"},
+    "reader_book": {
+        "theme": "light",
+        "font": "serif",
+        "font_scale": 1.0,
+        "line_height": 1.6,
+        "measure": "normal",
+    },
     "content_filter": PROFILE_CONTENT_FILTER_DEFAULT,
     "auto_download": {"next_units": 0},  # O-20 / INV-8: off by default
 }

@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react';
 import { renderWithProviders } from '../../test';
 import { BookSettingsSheet } from './SettingsSheet';
 
-const book = { theme: 'light', font: 'serif', font_scale: 1.2, line_height: 1.6 } as const;
+const book = { theme: 'light', font: 'serif', font_scale: 1.2, line_height: 1.6, measure: 'normal' } as const;
 
 describe('BookSettingsSheet', () => {
   it.each([

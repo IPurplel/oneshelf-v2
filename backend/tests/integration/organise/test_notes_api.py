@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any
 
 from fastapi.testclient import TestClient
 
-from tests.integration.organise.conftest import Library
+from tests.integration.organise.conftest import Library, op
 
 
 def test_no_note_reads_empty(library: Library, as_alice: Callable[[], TestClient]) -> None:
@@ -69,3 +70,37 @@ def test_two_profiles_keep_separate_notes(
     assert b.get(url).json()["text"] == ""
     assert b.put(url, json={"text": "bob", "base_revision": 0}).json()["revision"] == 1
     assert as_alice().get(url).json()["text"] == "alice"
+
+
+def test_a_deleted_note_never_reuses_a_revision(
+    library: Library, as_alice: Callable[[], TestClient], conn: Any
+) -> None:
+    """A stale device holding revision 1 must not overwrite the note written after a delete."""
+    c = as_alice()
+    url = f"/api/works/{library.work.id}/note"
+    c.put(url, json={"text": "old", "base_revision": 0})  # device A sees revision 1
+    c.put(url, json={"text": "", "base_revision": 1})  # device B deletes
+    assert c.get(url).json() == {"work_id": library.work.id, "text": "", "revision": 0, "updated_at": None}
+    new = c.put(url, json={"text": "B new", "base_revision": 0}).json()
+    assert new["revision"] > 1
+    assert c.put(url, json={"text": "A stale", "base_revision": 1}).status_code == 409
+    assert c.get(url).json()["text"] == "B new"
+
+
+def test_an_emptied_note_counts_as_no_note(library: Library, as_alice: Callable[[], TestClient]) -> None:
+    c = as_alice()
+    url = f"/api/works/{library.work.id}/note"
+    c.put(url, json={"text": "x", "base_revision": 0})
+    c.put(url, json={"text": "", "base_revision": 1})
+
+    def matches(has_note: bool) -> list[str]:
+        made = c.post(
+            "/api/smart-shelves",
+            json={"op_id": op(int(has_note) + 1), "name": str(has_note), "query": {"has_note": has_note}},
+        )
+        assert made.status_code == 201, made.text
+        items = c.get(f"/api/smart-shelves/{made.json()['id']}/items").json()["items"]
+        return [i["work"]["id"] for i in items]
+
+    assert matches(True) == []
+    assert matches(False) == []  # an emptied note does not put the work in the library either

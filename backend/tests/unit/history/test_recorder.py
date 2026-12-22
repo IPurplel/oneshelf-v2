@@ -30,6 +30,12 @@ def at(seconds: int) -> str:
     return f"2026-12-20T{s // 3600 % 24:02d}:{s % 3600 // 60:02d}:{s % 60:02d}.000Z"
 
 
+@pytest.fixture(autouse=True)
+def just_after_the_notes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The notes carry fixed times; without this the recorder calls them idle once the real date moves on."""
+    monkeypatch.setattr(clock, "now", lambda: clock.from_iso(at(60)))
+
+
 @dataclass
 class Env:
     db_path: Path
@@ -50,10 +56,9 @@ class Env:
 
 
 @pytest.fixture(autouse=True)
-def _frozen_clock(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The notes below are stamped on 2026-12-20; ``Recorder._drop_idle`` compares them with ``clock.now()``.
-    Freeze the clock on that day so the tests do not depend on the real date."""
-    monkeypatch.setattr(clock, "now", lambda: clock.from_iso(at(60)))
+def _clock_at_t0(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The notes carry fixed times: without this, idle sessions are dropped once the real date passes them."""
+    monkeypatch.setattr(clock, "now", lambda: clock.from_iso(T0))
 
 
 @pytest.fixture

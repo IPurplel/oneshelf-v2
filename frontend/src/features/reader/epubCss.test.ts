@@ -38,3 +38,11 @@ describe('buildReadingCss', () => {
     expect(buildReadingCss({ ...base, fontFaces: '@font-face{x}' })).toContain('@font-face{x}');
   });
 });
+
+describe('buildReadingCss measure', () => {
+  it('wide: 52em Arabic, 104ch Latin; normal stays 34em / 66ch', () => {
+    expect(buildReadingCss({ ...base, rtl: true, measure: 'wide' })).toContain('max-width:52em');
+    expect(buildReadingCss({ ...base, measure: 'wide' })).toContain('max-width:104ch');
+    expect(buildReadingCss({ ...base, measure: 'normal' })).toContain('max-width:66ch');
+  });
+});

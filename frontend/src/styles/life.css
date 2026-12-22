@@ -112,6 +112,12 @@
 .os-tint[style*="--cover-tint"] {
   background-color: color-mix(in oklab, rgb(var(--cover-tint) / 100%) var(--tint-strength), var(--color-bg));
 }
+/* Mixing a blue cover into warm paper gives grey: keep the cover's own hue at the lightness of the page instead. */
+@supports (color: oklch(from red l c h)) {
+  .os-tint[style*="--cover-tint"] {
+    background-color: oklch(from rgb(var(--cover-tint)) var(--tint-lightness) min(c, 0.022) h);
+  }
+}
 
 /*
  * Route changes: the View Transitions API, progressive enhancement [MOT-NAV-016/018/019, MOT §13 #26].

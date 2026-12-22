@@ -1,10 +1,11 @@
 import { useQueries } from '@tanstack/react-query';
 import { ClipboardPaste, Search, X } from 'lucide-react';
-import { type CSSProperties, type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import { type CSSProperties, type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { ApiError, api } from '../../api/client';
+import { ApiError } from '../../api/client';
 import { keys } from '../../api/keys';
-import type { Listing, SearchPage, SourceInfo } from '../../api/types';
+import { fetchSearch } from '../../api/multiSource';
+import type { Listing, SourceInfo } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Cover } from '../../components/Cover';
 import { ErrorState } from '../../components/ErrorState';
@@ -24,6 +25,11 @@ import {
   useSources,
 } from './hooks';
 
+/** What a source has said so far: still searching, no answer, or how many results. */
+type Answer = 'loading' | 'failed' | number;
+type Answers = Readonly<Record<string, Answer>>;
+const NO_ANSWERS: Answers = {};
+
 export default function SearchScreen() {
   const { t, lang } = useT();
   const [params, setParams] = useSearchParams();
@@ -38,6 +44,12 @@ export default function SearchScreen() {
   const [picked, setPicked] = useState('');
 
   useEffect(() => setDraft(q), [q]);
+  // With a mouse and keyboard, an empty search is ready to type in; on touch that would throw up the keyboard.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the screen opens
+  useEffect(() => {
+    if (!q && window.matchMedia('(min-width: 1024px) and (pointer: fine)').matches)
+      fieldRef.current?.focus({ preventScroll: true });
+  }, []);
 
   const profileLanguages = settings.data?.content_languages ?? [];
 
@@ -63,7 +75,7 @@ export default function SearchScreen() {
     fieldRef.current?.focus();
   };
 
-  const open = (listing: Listing) => {
+  const open = (listing: Listing, fromLink = false) => {
     const languages = openLanguages(listing, profileLanguages);
     if (languages.length > 1) {
       setChoosing({ listing, languages });
@@ -74,6 +86,8 @@ export default function SearchScreen() {
       source_id: listing.source_id,
       source_key: listing.source_key,
       ...(languages[0] ? { language: languages[0] } : {}),
+      // a pasted link opens by itself: replaced in the history, or Back would open it again and again
+      ...(fromLink ? { replace: true } : {}),
     });
   };
 
@@ -111,11 +125,22 @@ export default function SearchScreen() {
     }
   }
 
+  // Sources that answered come first: one site that is down must not push the results off the screen.
+  const [answered, setAnswered] = useState<{ q: string; by: Answers }>({ q, by: {} });
+  const answers = answered.q === q ? answered.by : NO_ANSWERS;
+  const onAnswer = useCallback(
+    (id: string, answer: Answer) =>
+      setAnswered((prev) => ({ q, by: { ...(prev.q === q ? prev.by : {}), [id]: answer } })),
+    [q],
+  );
+  const failed = (s: SourceInfo) => answers[s.id] === 'failed';
+  const ordered = [...visible.filter((s) => !failed(s)), ...visible.filter(failed)];
+
   return (
-    <div className="mx-auto flex w-full max-w-220 flex-col gap-5 px-4 py-6 md:px-5 lg:py-7">
+    <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
       <h1 className="text-title-2 font-semibold">{t('search.title')}</h1>
-      <search className="sticky top-0 z-(--layer-sticky) -mx-4 bg-bg px-4 py-2 md:-mx-5 md:px-5">
-        <form onSubmit={submit} className="flex flex-col gap-1">
+      <search className="sticky top-0 z-(--layer-sticky) -mx-4 bg-bg px-4 py-2 md:-mx-5 md:px-5 lg:-mx-8 lg:px-8">
+        <form onSubmit={submit} className="flex max-w-240 flex-col gap-1">
           <label htmlFor={fieldId} className="text-small font-medium">
             {t('search.field')}
           </label>
@@ -126,6 +151,7 @@ export default function SearchScreen() {
               </span>
               <input
                 id={fieldId}
+                data-search-field
                 ref={fieldRef}
                 type="text"
                 inputMode="search"
@@ -175,17 +201,23 @@ export default function SearchScreen() {
           {t('search.url.unknown')}
         </p>
       ) : (
-        visible.map((source) => (
-          <SourceSection
-            key={`${source.id}|${q}`}
-            source={source}
-            q={q}
-            langs={profileLanguages}
-            languageName={languageName}
-            onOpen={open}
-            autoOpen={isUrl(q)}
-          />
-        ))
+        <div className="lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] lg:items-start lg:gap-10">
+          <SourceIndex sources={ordered} answers={answers} />
+          <div className="flex min-w-0 flex-col gap-5 lg:gap-7">
+            {ordered.map((source) => (
+              <SourceSection
+                key={`${source.id}|${q}`}
+                source={source}
+                q={q}
+                langs={profileLanguages}
+                languageName={languageName}
+                onOpen={open}
+                onAnswer={onAnswer}
+                autoOpen={isUrl(q)}
+              />
+            ))}
+          </div>
+        </div>
       )}
 
       {ready && linkOnly.length > 0 && !isUrl(q) ? (
@@ -235,6 +267,45 @@ export default function SearchScreen() {
   );
 }
 
+/** The sources of this search with their counts, beside the results on a desktop: a way to jump, and to see at a
+ * glance which sites answered. On phones the section headers already say it. */
+function SourceIndex({ sources, answers }: { sources: SourceInfo[]; answers: Answers }) {
+  const { t, formatNumber } = useT();
+  if (sources.length < 2) return <div className="hidden lg:block" />;
+  return (
+    <nav aria-label={t('search.index.label')} className="sticky top-28 hidden lg:block">
+      <ul className="m-0 flex list-none flex-col p-0">
+        {sources.map((source) => {
+          const answer = answers[source.id] ?? 'loading';
+          return (
+            <li key={source.id} className="border-b border-border">
+              <a
+                href={`#src-${source.id}`}
+                onClick={(event) => {
+                  event.preventDefault();
+                  document
+                    .getElementById(`src-${source.id}`)
+                    ?.parentElement?.scrollIntoView({ block: 'start' });
+                }}
+                className="flex min-h-11 items-center justify-between gap-3 text-small text-text no-underline hover:bg-surface-sunk"
+              >
+                <bdi className="min-w-0 truncate">{source.name}</bdi>
+                <span className="shrink-0 text-text-muted tabular-nums">
+                  {answer === 'loading'
+                    ? '…'
+                    : answer === 'failed'
+                      ? t('search.index.failed')
+                      : formatNumber(answer)}
+                </span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
 /** Sources that cannot search (WEBTOON, Tapas, arXiv in link-only mode): one line naming them and one way in. */
 function LinkOnlySources({ sources, onPaste }: { sources: SourceInfo[]; onPaste: () => void }) {
   const { t, tn, lang } = useT();
@@ -258,23 +329,20 @@ interface SectionProps {
   q: string;
   langs: string[];
   languageName: (tag: string) => string;
-  onOpen: (listing: Listing) => void;
+  onOpen: (listing: Listing, fromLink?: boolean) => void;
+  onAnswer: (sourceId: string, answer: Answer) => void;
   autoOpen: boolean;
 }
 
 /** One source: its own header, its own loading and error state, its own pages (DESIGN §7, UX-ERROR-005). */
-function SourceSection({ source, q, langs, languageName, onOpen, autoOpen }: SectionProps) {
+function SourceSection({ source, q, langs, languageName, onOpen, onAnswer, autoOpen }: SectionProps) {
   const { t, tn } = useT();
   const [pages, setPages] = useState(1);
   const unavailable = source.status === 'unavailable';
   const queries = useQueries({
     queries: Array.from({ length: pages }, (_, i) => ({
       queryKey: keys.search(source.id, q, i + 1, langs),
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        api.get<SearchPage>(`/api/sources/${source.id}/search`, {
-          query: { q, page: i + 1, lang: langs },
-          signal,
-        }),
+      queryFn: ({ signal }: { signal: AbortSignal }) => fetchSearch(source.id, q, i + 1, langs, signal),
       enabled: !unavailable,
     })),
   });
@@ -313,13 +381,21 @@ function SourceSection({ source, q, langs, languageName, onOpen, autoOpen }: Sec
   useEffect(() => {
     if (autoOpen && only && !opened.current) {
       opened.current = true;
-      onOpen(only);
+      onOpen(only, true);
     }
   }, [autoOpen, only, onOpen]);
 
+  const answer: Answer =
+    unavailable || (failure && items.length === 0)
+      ? 'failed'
+      : loading && items.length === 0
+        ? 'loading'
+        : items.length;
+  useEffect(() => onAnswer(source.id, answer), [onAnswer, source.id, answer]);
+
   const headingId = `src-${source.id}`;
   return (
-    <section aria-labelledby={headingId} className="flex flex-col">
+    <section aria-labelledby={headingId} className="flex scroll-mt-28 flex-col">
       <div className="flex items-baseline justify-between gap-3 border-b border-border pb-2">
         <h2 id={headingId} className="text-title-3 font-semibold">
           <bdi>{source.name}</bdi>
@@ -327,7 +403,7 @@ function SourceSection({ source, q, langs, languageName, onOpen, autoOpen }: Sec
         <p aria-live="polite" className="text-small text-text-muted">
           {loading
             ? t('search.source.loading', { source: source.name })
-            : failure || unavailable
+            : answer === 'failed'
               ? ''
               : tn('search.source.count', items.length)}
         </p>
@@ -338,9 +414,10 @@ function SourceSection({ source, q, langs, languageName, onOpen, autoOpen }: Sec
           <p className="text-body">{t('search.source.unavailable', { source: source.name })}</p>
           {source.status_detail ? <p className="text-small text-text-muted">{source.status_detail}</p> : null}
         </div>
-      ) : failure ? (
+      ) : failure && items.length === 0 ? (
         <div className="py-4">
           <ErrorState
+            className="sm:flex-row sm:items-center sm:justify-between"
             error={failure}
             vars={{ source: source.name }}
             {...(waitFor === null ? { onRetry: refetchFailed } : {})}
@@ -363,7 +440,7 @@ function SourceSection({ source, q, langs, languageName, onOpen, autoOpen }: Sec
       ) : items.length === 0 ? (
         <p className="py-4 text-body text-text-muted">{t('search.none', { q, source: source.name })}</p>
       ) : (
-        <ul className="os-stagger m-0 list-none p-0">
+        <ul className="os-stagger m-0 list-none p-0 lg:grid lg:grid-cols-[repeat(auto-fill,minmax(22rem,1fr))] lg:gap-x-8">
           {rows.map(({ item, i }) => (
             <li
               key={`${item.source_id}:${item.source_key}`}
@@ -377,7 +454,12 @@ function SourceSection({ source, q, langs, languageName, onOpen, autoOpen }: Sec
                 className="flex min-h-20 w-full items-start gap-3 py-3 text-start transition-colors duration-(--dur-fast) ease-standard hover:bg-surface-sunk"
               >
                 <span aria-hidden="true">
-                  <Cover coverId={item.cover_id} title={item.title} size="sm" className="os-lift os-press" />
+                  <Cover
+                    coverId={item.cover_id}
+                    title={item.title}
+                    size="sm"
+                    className="os-lift os-press lg:w-20"
+                  />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="line-clamp-2 font-read text-lead font-medium">
@@ -406,6 +488,17 @@ function SourceSection({ source, q, langs, languageName, onOpen, autoOpen }: Sec
           ))}
         </ul>
       )}
+
+      {failure && items.length > 0 ? (
+        <div className="py-4">
+          <ErrorState
+            className="sm:flex-row sm:items-center sm:justify-between"
+            error={failure}
+            vars={{ source: source.name }}
+            {...(waitFor === null ? { onRetry: refetchFailed } : {})}
+          />
+        </div>
+      ) : null}
 
       {hiddenByFilter > 0 && !failure && !unavailable && !loading ? (
         <p className="pt-3 text-small text-text-muted">{t('search.filtered')}</p>

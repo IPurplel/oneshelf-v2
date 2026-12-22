@@ -21,7 +21,7 @@ from oneshelf.core.imagecheck import check_image
 from oneshelf.core.memcache import MemCache
 from oneshelf.files import cbz
 from oneshelf.files.local_index import LocalIndex
-from oneshelf.files.types import LocalFile
+from oneshelf.files.types import LocalFile, StorageUnavailable
 from oneshelf.library import catalog_read
 from oneshelf.settings import defaults
 from oneshelf.sources.base import PageDescriptor
@@ -140,6 +140,8 @@ class LocalPages:
                 return h
         try:
             z = zipfile.ZipFile(path)  # outside the lock: opening reads the central directory from disk
+        except FileNotFoundError as e:  # removed behind our back: the entry stays (INV-18)
+            raise StorageUnavailable("content") from e
         except zipfile.BadZipFile as e:
             raise cbz.CbzInvalid("bad_zip") from e
         fresh = _Handle(z)

@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import hashlib
+import zipfile
 from collections.abc import Callable
 from typing import Any
 
 from fastapi.testclient import TestClient
 
+from oneshelf.files.types import StagedFile
 from oneshelf.sources.base import FetchedImage, Priority
 from oneshelf.sources.fake import FakeAdapter
 from tests.integration.reader.conftest import IMAGES, Seeded
@@ -167,3 +170,19 @@ def test_opening_another_unit_forgets_the_previous_units_queue(
     assert fetcher.queue_order(ref) == []
     fake.latency_s = 0.0
     wait(signed_in)
+
+
+def test_a_missing_local_file_is_storage_unavailable(
+    signed_in: TestClient, conn: Any, seed: Callable[..., Seeded]
+) -> None:
+    unit = seed("fake-manga").units[0]
+    store = signed_in.app.state.content_store  # type: ignore[attr-defined]
+    path = store.staging_dir("j") / "x.cbz"
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("0001.jpg", next(IMAGES.glob("*.jpg")).read_bytes())
+    data = path.read_bytes()
+    staged = StagedFile(path, "cbz", len(data), hashlib.sha256(data).hexdigest(), ("0001.jpg",), 1)
+    store.commit(conn, staged, unit_id=unit.id, target_rel="library/a.cbz", origin="download")
+    (signed_in.app.state.config.content_dir / "library/a.cbz").unlink()  # type: ignore[attr-defined]
+    r = signed_in.get(f"/api/reader/units/{unit.id}/pages/0")
+    assert (r.status_code, r.json()["code"]) == (503, "STORAGE_UNAVAILABLE")

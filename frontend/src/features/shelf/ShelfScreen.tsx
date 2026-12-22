@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
-import { type CSSProperties, useEffect, useId, useState } from 'react';
+import { type CSSProperties, useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../../api/client';
 import { keys } from '../../api/keys';
 import type { ShelfItem, ShelfList } from '../../api/types';
 import { useToast } from '../../app/toast';
 import { Button } from '../../components/Button';
+import { COVER_GRID } from '../../components/coverGrid';
 import { Dialog } from '../../components/Dialog';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
@@ -37,6 +38,7 @@ export default function ShelfScreen() {
     : 'recent';
   const q = params.get('q') ?? '';
   const [draft, setDraft] = useState(q);
+  const written = useRef(q); // the q this box last put in the URL
   const filterId = useId();
   const sortId = useId();
   const [removing, setRemoving] = useState<ShelfItem | null>(null);
@@ -50,11 +52,21 @@ export default function ShelfScreen() {
     setParams(next, { replace: true });
   };
 
+  // A q changed from outside (a link to the shelf, back) replaces what is in the box.
+  useEffect(() => {
+    if (q === written.current) return;
+    written.current = q;
+    setDraft(q);
+  }, [q]);
+
   // The filter box is local; the URL (and the request) follow it after a short pause.
   // biome-ignore lint/correctness/useExhaustiveDependencies: update closes over params on purpose
   useEffect(() => {
     if (draft === q) return;
-    const id = setTimeout(() => update({ q: draft.trim() }), 300);
+    const id = setTimeout(() => {
+      written.current = draft.trim();
+      update({ q: draft.trim() });
+    }, 300);
     return () => clearTimeout(id);
   }, [draft, q]);
 
@@ -69,7 +81,7 @@ export default function ShelfScreen() {
     q !== '' ? t('shelf.empty.filtered', { q }) : t(`shelf.empty.${view}` as 'shelf.empty.all');
 
   return (
-    <div className="mx-auto flex w-full max-w-300 flex-col gap-5 px-4 py-6 md:px-5 lg:px-6 lg:py-7">
+    <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
       <h1 className="text-title-2 font-semibold">{t('shelf.title')}</h1>
       <ShelfSectionNav />
 
@@ -132,10 +144,7 @@ export default function ShelfScreen() {
 
       {list.isPending ? (
         <Pending>
-          <div
-            aria-hidden="true"
-            className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-4 sm:grid-cols-[repeat(auto-fill,minmax(132px,1fr))] lg:grid-cols-[repeat(auto-fill,minmax(152px,1fr))]"
-          >
+          <div aria-hidden="true" className={COVER_GRID}>
             {Array.from({ length: 6 }, (_, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
               <Skeleton key={i} className="aspect-[2/3]" />
@@ -154,7 +163,7 @@ export default function ShelfScreen() {
           }
         />
       ) : (
-        <ul className="os-stagger m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-x-3 gap-y-5 p-0 sm:grid-cols-[repeat(auto-fill,minmax(132px,1fr))] lg:grid-cols-[repeat(auto-fill,minmax(152px,1fr))] lg:gap-x-4">
+        <ul className={`os-stagger ${COVER_GRID}`}>
           {items.map((item, index) => (
             <ShelfCell key={item.work.id} item={item} index={index} onRemove={() => setRemoving(item)} />
           ))}

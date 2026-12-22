@@ -1,7 +1,9 @@
 """RobotsGate (ARCHITECTURE 7.2 step 2): robots.txt per origin, RFC 9309 via protego, stricter on purpose.
 
-2xx text/plain -> parsed. 404/410 -> allow all. 401/403/429, a non-text body (bot-challenge HTML), other
-4xx -> disallow all (``robots_disallowed``) until ``ROBOTS_FAILURE_RETRY_S`` later. 5xx, network or DNS failure
+2xx text/plain -> parsed. 4xx other than 429 -> allow all (RFC 9309 2.3.1.3: no rules published; e.g. a file
+host answering a missing robots.txt with 403 AccessDenied). A 2xx non-text body is no robots file (allow all) unless it is a bot-challenge page; a challenge page, a
+cross-origin redirect, or an egress refusal -> disallow all (``robots_disallowed``) until ``ROBOTS_FAILURE_RETRY_S``
+later. 429, 5xx, network or DNS failure
 -> nothing is fetched either, but the error is ``unavailable`` (the site said nothing; we could not read it) and
 the file is tried again after ``ROBOTS_UNREACHABLE_RETRY_S``. Every failure is logged with its reason. The check is by path and
 applies to every method (a POST is no way around robots). robots.txt redirects (RFC 9309 2.3.1.2): up to
@@ -12,6 +14,7 @@ disallow-all (the target's file serves the target origin only); more hops -> dis
 from __future__ import annotations
 
 import logging
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -32,6 +35,10 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 _MAX_ROBOTS_BYTES = 512 * 1024
+_CHALLENGE = re.compile(
+    r"just a moment|challenge-platform|cf-chl|cf_chl|captcha|ddos-guard|attention required|access denied",
+    re.IGNORECASE,
+)
 _REDIRECTS = frozenset({301, 302, 303, 307, 308})
 
 
@@ -141,16 +148,25 @@ class RobotsGate:
 
     def _interpret(self, resp: httpx.Response, origin: str, host: str) -> _Entry:
         status = resp.status_code
-        if status in (404, 410):
+        if status == 429 or status >= 500:
+            return self._unreachable(origin, f"HTTP {status}")
+        if 400 <= status < 500:  # RFC 9309 2.3.1.3: "unavailable" -> the site published no rules
             self._apply_delay(host, None)
             return _Entry(Protego.parse(""), self._clock() + self._ttl)
-        if status >= 500:
-            return self._unreachable(origin, f"HTTP {status}")
         if not 200 <= status < 300:
             return self._fail(origin, f"HTTP {status}")
         media = resp.headers.get("content-type", "").split(";")[0].strip().lower()
         if media != "text/plain":
-            return self._fail(origin, f"HTTP {status}, content-type {media or 'missing'}")
+            if _CHALLENGE.search(
+                resp.text[:65536]
+            ):  # a bot-challenge page: the site is screening automated access
+                return self._fail(origin, f"HTTP {status}, bot-challenge page")
+            # a site's ordinary page served at /robots.txt (an app's catch-all route): no robots file exists there
+            log.info(
+                "robots.txt for %s is a %s page, not a robots file; no rules", origin, media or "typeless"
+            )
+            self._apply_delay(host, None)
+            return _Entry(Protego.parse(""), self._clock() + self._ttl)
         rules = Protego.parse(resp.text)
         self._apply_delay(host, rules.crawl_delay(self._ua))
         return _Entry(rules, self._clock() + self._ttl)
@@ -163,7 +179,13 @@ class RobotsGate:
                 buf += chunk
                 if len(buf) > _MAX_ROBOTS_BYTES:
                     break
-            return httpx.Response(r.status_code, headers=r.headers, content=bytes(buf))
+            # iter_bytes() already decoded any Content-Encoding: drop the encoding headers, or httpx decodes again
+            headers = [
+                (k, v)
+                for k, v in r.headers.multi_items()
+                if k.lower() not in ("content-encoding", "content-length", "transfer-encoding")
+            ]
+            return httpx.Response(r.status_code, headers=headers, content=bytes(buf))
 
     def _apply_delay(self, host: str, delay: float | None) -> None:
         if self._governor is not None:

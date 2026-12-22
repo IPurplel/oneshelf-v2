@@ -64,7 +64,7 @@ describe('HomeScreen', () => {
     expect(within(first).getByText(/Ch\. 1089/)).toBeInTheDocument();
     const second = screen.getAllByRole('link', { name: /Solo Leveling/ })[0] as HTMLElement;
     expect(second).toHaveAttribute('href', '/read/u-sl-180');
-    expect(within(second).getByText('Up next')).toBeInTheDocument();
+    expect(within(second).getByText('Next: Ch. 180')).toBeInTheDocument();
   });
 
   it('the first item leads: one primary button opens the reader at the saved unit', async () => {
@@ -154,7 +154,7 @@ describe('HomeScreen', () => {
     const { container } = mount('en');
     await screen.findAllByText('ون بيس');
     const captions = [...container.querySelectorAll('li .text-caption')].map((c) => c.textContent);
-    expect(captions).toContain('Ch. 1089 42%');
+    expect(captions).toContain('Ch. 1089 · 42%');
     expect(captions).toContain('18%');
   });
 
@@ -326,7 +326,13 @@ describe('HomeScreen', () => {
       mount('en');
       const region = await screen.findByRole('region', { name: 'New on ⁨العاشق⁩' });
       await userEvent.click(await within(region).findByRole('button', { name: 'Try again' }));
-      expect(await within(region).findByRole('button', { name: /ون بيس/ })).toBeInTheDocument();
+      await vi.waitFor(() =>
+        expect(
+          within(screen.getByRole('region', { name: 'New on ⁨العاشق⁩' })).getByRole('button', {
+            name: /ون بيس/,
+          }),
+        ).toBeInTheDocument(),
+      );
       expect(api.calls.filter((c) => c.path === '/api/sources/3asq/latest')).toHaveLength(2);
     });
 

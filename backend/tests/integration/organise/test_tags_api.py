@@ -148,3 +148,22 @@ def test_work_tags_of_an_invisible_work_are_404(library: Library, as_alice: Call
     for w in (library.filtered.id, library.hidden.id, "nope"):
         assert c.get(f"/api/works/{w}/tags").status_code == 404
         assert c.put(f"/api/works/{w}/tags", json={"names": ["a"]}).status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("method", "url", "body"),
+    [
+        ("post", "/api/tags", {"op_id": op(1), "name": "\u0640"}),
+        ("post", "/api/collections", {"op_id": op(1), "name": "\u0640\u0640"}),
+        ("post", "/api/smart-shelves", {"op_id": op(1), "name": "\u0640", "query": {}}),
+        ("patch", "/api/tags/nope", {"name": "\u0640"}),
+        ("patch", "/api/collections/nope", {"name": "\u0640"}),
+        ("patch", "/api/smart-shelves/nope", {"name": "\u0640"}),
+        ("put", "/api/works/{work}/tags", {"names": ["\u064e"]}),
+    ],
+)
+def test_a_name_with_an_empty_key_is_422(
+    library: Library, as_alice: Callable[[], TestClient], method: str, url: str, body: dict[str, Any]
+) -> None:
+    r = as_alice().request(method, url.format(work=library.work.id), json=body)
+    assert r.status_code == 422, r.text

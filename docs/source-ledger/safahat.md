@@ -112,3 +112,7 @@ the verdict is overhead after the download <= 1 s per run. Then `--cached` (S-3)
 ## 9. Downloads (phase 3)
 
 Allowed (O-16) only when the book files are enabled (`SAFAHAT_BOOK_FILES_ENABLED`, V-3); otherwise there is nothing readable to download. Policy lives in `settings/defaults.py` (`SOURCE_DOWNLOADS_DEFAULT`, `DOWNLOADS_NEVER`), decided 2026-12-19, provisional.
+
+## Live check 2026-12-22
+From the home server, www.safahat.org answers OneShelf's requests with a Cloudflare challenge (403,
+`cf-mitigated: challenge`). Not worked around (P-10): the source reports unavailable.

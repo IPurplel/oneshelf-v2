@@ -25,6 +25,7 @@ class ProgressNote:
     state: str  # 'unread' | 'partial' | 'read' after the write
     fraction: float | None
     at: str  # ISO-8601 UTC, the progress row's updated_at
+    finished: bool | None = None  # this write finished the unit; None = state == 'read'
 
 
 @dataclass(frozen=True)

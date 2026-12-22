@@ -9,6 +9,7 @@ import {
 } from 'react';
 import type { PageList } from '../../api/types';
 import { useT } from '../../i18n';
+import { cx } from '../../lib/cx';
 import { type PagedDirection, tapAction } from './direction';
 import { PageImage } from './PageImage';
 
@@ -30,12 +31,14 @@ interface StripViewProps {
   endCard: ReactNode;
   measured: RefObject<Map<number, number>>;
   dir: PagedDirection;
+  /** fit = width: a wider strip than the 720 px default */
+  wide?: boolean;
   /** annotation layer drawn over each mounted page (phase 5) */
   renderOverlay?: (index: number, aspect: number) => ReactNode;
 }
 
 /**
- * Continuous strip: pages stacked with no gap, width capped at 720 px, only a window of pages mounted
+ * Continuous strip: pages stacked with no gap, width capped at 720 px (1120 px with fit = width), only a window of pages mounted
  * (3 before, 6 after, PERF-FRONTEND-013) with height placeholders so nothing jumps (PERF-FRONTEND-004).
  */
 export function StripView({
@@ -52,6 +55,7 @@ export function StripView({
   endCard,
   measured,
   dir,
+  wide = false,
   renderOverlay,
 }: StripViewProps) {
   const { t, formatNumber } = useT();
@@ -170,7 +174,7 @@ export function StripView({
           onChromeTap();
       }}
     >
-      <div className="mx-auto w-full max-w-180">
+      <div className={cx('mx-auto w-full', wide ? 'max-w-280' : 'max-w-180')}>
         {above > 0 ? <div aria-hidden="true" style={{ aspectRatio: String(1 / above) }} /> : null}
         {items}
         {below > 0 ? <div aria-hidden="true" style={{ aspectRatio: String(1 / below) }} /> : null}

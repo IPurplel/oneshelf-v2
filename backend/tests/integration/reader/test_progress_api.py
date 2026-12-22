@@ -84,5 +84,7 @@ def test_work_progress_and_continue(signed_in: TestClient, seed: Callable[..., S
     assert (
         items[0]["state"] == "read" and items[0]["next_unit_id"] == s.unit("fm-3").id
     )  # external still suggested
+    assert items[0]["next_unit"]["id"] == s.unit("fm-3").id
+    assert items[0]["next_unit"]["number"] == s.unit("fm-3").number
     assert signed_in.get("/api/progress/continue?limit=0").status_code == 422
     assert signed_in.get("/api/progress/continue?limit=51").status_code == 422

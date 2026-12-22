@@ -95,7 +95,7 @@ export function Segmented<V extends string>({
           className={cx(
             'absolute inset-y-0 w-px origin-[0_0] bg-text',
             animate && 'transition-transform duration-(--dur-moderate) ease-expressive',
-            !thumbBox && 'hidden',
+            !thumbBox && 'invisible', // not display:none, which would lose the offset it is measured from
           )}
           style={thumbBox ? { transform: `translateX(${thumbBox.x}px) scaleX(${thumbBox.w})` } : undefined}
         />
