@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
-import { type CSSProperties, useEffect, useId, useState } from 'react';
+import { type CSSProperties, useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../../api/client';
 import { keys } from '../../api/keys';
@@ -37,6 +37,7 @@ export default function ShelfScreen() {
     : 'recent';
   const q = params.get('q') ?? '';
   const [draft, setDraft] = useState(q);
+  const written = useRef(q); // the q this box last put in the URL
   const filterId = useId();
   const sortId = useId();
   const [removing, setRemoving] = useState<ShelfItem | null>(null);
@@ -50,11 +51,21 @@ export default function ShelfScreen() {
     setParams(next, { replace: true });
   };
 
+  // A q changed from outside (a link to the shelf, back) replaces what is in the box.
+  useEffect(() => {
+    if (q === written.current) return;
+    written.current = q;
+    setDraft(q);
+  }, [q]);
+
   // The filter box is local; the URL (and the request) follow it after a short pause.
   // biome-ignore lint/correctness/useExhaustiveDependencies: update closes over params on purpose
   useEffect(() => {
     if (draft === q) return;
-    const id = setTimeout(() => update({ q: draft.trim() }), 300);
+    const id = setTimeout(() => {
+      written.current = draft.trim();
+      update({ q: draft.trim() });
+    }, 300);
     return () => clearTimeout(id);
   }, [draft, q]);
 

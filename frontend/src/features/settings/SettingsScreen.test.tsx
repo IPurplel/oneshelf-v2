@@ -317,6 +317,8 @@ describe('Settings sections', () => {
   it('delete asks first and says what is deleted', async () => {
     const a = mockApi([
       ...ownerRoutes,
+      // a profile change may be your own: the session is read again
+      { method: 'GET', path: '/api/session', body: sessionFor(owner) },
       { method: 'DELETE', path: `/api/profiles/${member.id}`, status: 204 },
     ]);
     mount(owner, 'en', '/settings/profiles');
@@ -333,6 +335,8 @@ describe('Settings sections', () => {
   it('adds a profile', async () => {
     const a = mockApi([
       ...ownerRoutes,
+      // a profile change may be your own: the session is read again
+      { method: 'GET', path: '/api/session', body: sessionFor(owner) },
       { method: 'POST', path: '/api/profiles', status: 201, body: { ...member, id: 'p-new', name: 'Lina' } },
     ]);
     mount(owner, 'en', '/settings/profiles');

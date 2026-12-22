@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderWithProviders } from '../../test';
@@ -171,5 +171,124 @@ describe('EpubReader', () => {
     // axe cannot walk into a document.write()-n test frame, so the bars are checked on their own
     expect(await axeViolations(screen.getByRole('banner'))).toEqual([]);
     expect(await axeViolations(screen.getByRole('contentinfo'))).toEqual([]);
+  });
+});
+
+/** jsdom has no layout: give the chapter a scroll height and a screen height */
+function layout(doc: Document, scrollHeight: number, clientHeight: number) {
+  const el = doc.documentElement;
+  Object.defineProperty(el, 'scrollHeight', { configurable: true, get: () => scrollHeight });
+  Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => clientHeight });
+  Object.defineProperty(doc, 'scrollingElement', { configurable: true, get: () => el });
+}
+const settle = (ms = 500) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+const saved = (spine_index: number, progression: number, state: 'partial' | 'read', fraction: number) =>
+  progress({
+    state,
+    fraction,
+    revision: 2,
+    locator: { type: 'epub', spine_index, progression, spine_count: 4 },
+  });
+
+describe('EpubReader position', () => {
+  it('a read book stopped before the very end reopens where it was', async () => {
+    mockApi(routes({ progress: saved(3, 0.9, 'read', 0.975) }));
+    open('en');
+    const frame = await screen.findByTitle('Book text');
+    expect(frame.getAttribute('src')).toBe('/api/reader/units/u1/book/spine/3');
+  });
+
+  it('a finished book starts over', async () => {
+    mockApi(routes({ progress: saved(3, 1, 'read', 1) }));
+    open('en');
+    const frame = await screen.findByTitle('Book text');
+    expect(frame.getAttribute('src')).toBe('/api/reader/units/u1/book/spine/0');
+  });
+
+  it('keeps the place when a setting reflows the text', async () => {
+    mockApi(routes());
+    let height = 1000;
+    const { doc } = await loadedFrame('en', (d) => {
+      layout(d, 1000, 200);
+      Object.defineProperty(d.documentElement, 'scrollHeight', { configurable: true, get: () => height });
+    });
+    await settle();
+    doc.documentElement.scrollTop = 400;
+    fireEvent.keyDown(window, { key: 'm' });
+    await userEvent.click(screen.getByRole('button', { name: 'Reading settings' }));
+    // the new size makes the chapter taller
+    Object.defineProperty(doc.documentElement, 'scrollHeight', {
+      configurable: true,
+      get: () => (doc.getElementById('os-reading')?.textContent?.includes('font-size:30px') ? 1800 : height),
+    });
+    height = 1000;
+    fireEvent.change(screen.getByRole('slider', { name: /Text size/ }), { target: { value: '1.5' } });
+    await waitFor(() => expect(doc.documentElement.scrollTop).toBe(800));
+  });
+
+  it('a last section that fits on one screen is saved as read', async () => {
+    const api = mockApi(routes({ progress: saved(3, 0, 'partial', 0.75) }));
+    const { view } = await loadedFrame('en', (d) => layout(d, 200, 200));
+    await settle();
+    view.unmount();
+    await waitFor(() =>
+      expect(api.calls.find((c) => c.method === 'PUT')?.body).toMatchObject({
+        state: 'read',
+        fraction: 1,
+        locator: { spine_index: 3, progression: 1 },
+      }),
+    );
+  });
+
+  it('an earlier section that fits on one screen saves nothing by itself', async () => {
+    const api = mockApi(routes({ progress: saved(1, 0, 'partial', 0.25) }));
+    const { view } = await loadedFrame('en', (d) => layout(d, 200, 200));
+    await settle();
+    view.unmount();
+    expect(api.calls.some((c) => c.method === 'PUT')).toBe(false);
+  });
+});
+
+describe('EpubReader keyboard', () => {
+  it('scroll keys pressed outside the frame scroll the book', async () => {
+    mockApi(routes());
+    const { doc } = await loadedFrame('en', (d) => layout(d, 2000, 200));
+    await settle();
+    const top = () => doc.documentElement.scrollTop;
+    fireEvent.keyDown(document.body, { key: ' ' });
+    expect(top()).toBe(180);
+    fireEvent.keyDown(document.body, { key: 'PageDown' });
+    expect(top()).toBe(360);
+    fireEvent.keyDown(document.body, { key: 'ArrowDown' });
+    expect(top()).toBe(400);
+    fireEvent.keyDown(document.body, { key: 'ArrowUp' });
+    expect(top()).toBe(360);
+    fireEvent.keyDown(document.body, { key: ' ', shiftKey: true });
+    expect(top()).toBe(180);
+    fireEvent.keyDown(document.body, { key: 'End' });
+    expect(top()).toBe(1800);
+    fireEvent.keyDown(document.body, { key: 'Home' });
+    expect(top()).toBe(0);
+  });
+
+  it('Enter on a link inside the frame is left to the link', async () => {
+    mockApi(routes());
+    const { doc } = await loadedFrame('en', (d) => {
+      d.body.innerHTML = '<a href="#os:2:x">next</a>';
+    });
+    // false = preventDefault was called and the link would never be activated
+    expect(fireEvent.keyDown(doc.querySelector('a') as HTMLElement, { key: 'Enter' })).toBe(true);
+  });
+
+  it('the M shortcut works on an Arabic keyboard layout', async () => {
+    mockApi(routes());
+    await loadedFrame('en');
+    expect(fireEvent.keyDown(window, { key: 'ة', code: 'KeyM' })).toBe(false);
+  });
+
+  it('a wide measure reaches the chapter stylesheet', async () => {
+    mockApi(routes({ settings: settings({ reader_book: { ...settings().reader_book, measure: 'wide' } }) }));
+    const { doc } = await loadedFrame('en');
+    expect(doc.getElementById('os-reading')?.textContent).toContain('max-width:52em');
   });
 });

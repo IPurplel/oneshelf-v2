@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { keys } from '../../api/keys';
 import { member, mockApi, owner, renderWithProviders, sessionFor } from '../../test';
 import { axeViolations } from '../../test/axe';
 import { sources } from '../shelf/testdata';
@@ -91,5 +92,21 @@ describe('ProfilesSection', () => {
     const { container } = mount(language);
     await screen.findAllByRole('listitem');
     expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe('ProfilesSection and the session', () => {
+  it('editing your own profile marks the session stale', async () => {
+    mockApi([
+      ...routes,
+      { method: 'PATCH', path: `/api/profiles/${owner.id}`, handler: () => ({ body: owner }) },
+    ]);
+    const { queryClient } = mount();
+    const rows = await screen.findAllByRole('listitem');
+    await userEvent.click(within(rows[0] as HTMLElement).getByRole('button', { name: /Actions for/ }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Edit profile' }));
+    const sheet = await screen.findByRole('dialog');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Save changes' }));
+    await vi.waitFor(() => expect(queryClient.getQueryState(keys.session)?.isInvalidated).toBe(true));
   });
 });

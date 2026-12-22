@@ -10,6 +10,8 @@ interface Options {
   lineHeight: number;
   font: 'serif' | 'sans';
   rtl: boolean;
+  /** text column width (profile setting reader_book.measure) */
+  measure?: 'normal' | 'wide';
   colors: ReadingColors;
   /** computed `--font-read` / `--font-ui` stacks of the parent document */
   fonts: { read: string; ui: string };
@@ -25,7 +27,8 @@ export function buildReadingCss(o: Options): string {
   const size = Math.round((o.rtl ? 20 : 18) * o.scale * 100) / 100;
   const line = Math.round((o.lineHeight + (o.rtl ? 0.3 : 0)) * 100) / 100;
   const family = o.font === 'serif' ? o.fonts.read : o.fonts.ui;
-  const measure = o.rtl ? '34em' : '66ch';
+  const wide = o.measure === 'wide';
+  const measure = o.rtl ? (wide ? '52em' : '34em') : wide ? '104ch' : '66ch';
   return `${o.fontFaces}
 :root{--os-bg:${o.colors.bg};--os-text:${o.colors.text};--os-muted:${o.colors.muted};--os-link:${o.colors.link}}
 html{background:var(--os-bg);color:var(--os-text);-webkit-text-size-adjust:100%}
