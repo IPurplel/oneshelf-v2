@@ -589,9 +589,15 @@ STORYBOOKS_IMAGE_MAX_BYTES = 5 * MiB
 STORYBOOKS_MAX_PAGES = 60  # pages of one story
 # <<< P2f-5 storybooks
 # >>> P2f-6 letsread
-# Let's Read: CC per book. Values are the lead's guesses from research/round5; the package owns them.
-LETSREAD_HOSTS = ("letsreadasia.org", "www.letsreadasia.org", "storage.googleapis.com")
-LETSREAD_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1}}
+# Let's Read: CC per book. No published rate limit, so the budgets are our own, modest ones; the bare
+# letsreadasia.org is left out (it redirects robots.txt, which the robots gate treats as disallow-all). One
+# search is one request per language (3 at most). See docs/source-ledger/letsread.md.
+LETSREAD_HOSTS = ("www.letsreadasia.org", "storage.googleapis.com")
+LETSREAD_CLASSES: dict[str, dict[str, object]] = {
+    "api": {"hosts": ("www.letsreadasia.org",), "rate_per_s": 1.0, "burst": 3, "concurrency": 1},
+    "files": {"hosts": ("storage.googleapis.com",), "rate_per_s": 2.0, "burst": 8, "concurrency": 2},
+}
+LETSREAD_SEARCH_PAGE_SIZE = 20  # the site's own value; the API answered 500 to limit=3
 # <<< P2f-6 letsread
 # >>> P2f-7 aozora
 # 青空文庫 · Aozora Bunko: public domain. Values are the lead's guesses from research/round5; the package owns them.
