@@ -529,3 +529,47 @@ def test_a_waiting_view_raises_the_ticket_of_the_at_home_holder() -> None:
     t1.join(5)
     t2.join(5)
     assert athome_calls(http) == 1
+
+
+# ---- 2026-12-23: a dead node must not cost one at-home call per page ------------------------------
+def test_pages_failing_on_one_dead_node_share_one_new_node() -> None:
+    ad, http, _ = make(page_routes())
+    desc = ad.page_descriptor(CH, ticket=Ticket(Priority.VIEW))
+    old = ad._base[CH][0]
+    http.add("GET", athome_url(), fx("at-home_b.json"))
+    before = athome_calls(http)
+    gate = threading.Barrier(2, timeout=5)
+    good = ad._image
+    failed: set[int] = set()
+
+    def image(base: str, d: Any, index: int, ticket: Ticket) -> Any:
+        if base == old:
+            gate.wait()  # both pages are already on the dead node when it fails
+            failed.add(index)
+            raise SourceError("unavailable", "HTTP 502")
+        return base
+
+    ad._image = image  # type: ignore[method-assign]
+    out: list[Any] = []
+    threads = [
+        threading.Thread(
+            target=lambda i=i: out.append(ad.fetch_page(CH, desc, i, ticket=Ticket(Priority.VIEW)))
+        )
+        for i in range(2)
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(5)
+    assert good and failed == {0, 1} and len(out) == 2 and len(set(out)) == 1
+    assert athome_calls(http) == before + 1
+
+
+def test_old_chapters_are_forgotten() -> None:
+    routes = {("GET", athome_url(f"c{i}")): fx("at-home_a.json") for i in range(3)}
+    ad, _, clock = make(routes)
+    ad.page_descriptor("c0", ticket=Ticket(Priority.VIEW))
+    ad.page_descriptor("c1", ticket=Ticket(Priority.VIEW))
+    clock.t += defaults.ATHOME_BASEURL_TTL_S + 1
+    ad.page_descriptor("c2", ticket=Ticket(Priority.VIEW))
+    assert set(ad._base) == {"c2"} and set(ad._locks) == {"c2"}

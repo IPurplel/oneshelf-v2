@@ -844,9 +844,11 @@ separately and orders work by priority `[API-PROVIDER-004, PERF-API-001, ARCH-PE
    (max 5) with every hop re-checked; response bodies size-capped; content-type checked by the caller.
 2. **RobotsGate**: before any request, the path is checked against the host's robots.txt for our
    User-Agent token, parsed per RFC 9309 with `protego`. Cached 24 h per origin, in memory, so it costs
-   nothing on the hot path after the first request. 404/410 → allow all (RFC 9309 §2.3.1.3).
-   **Stricter than the RFC on purpose:** 401/403/429, a non-`text/plain` body (bot-challenge HTML) or
-   5xx/network failure → disallow-all until the next successful fetch (retry after 1 h). A disallowed path
+   nothing on the hot path after the first request. A 4xx other than 429, or an ordinary page that is not a
+   robots file → allow all (RFC 9309 §2.3.1.3); a robots file with a wrong media type is still obeyed. A
+   bot-challenge page or a redirect to another origin → disallow-all, asked again after 1 h. 429, 5xx or a
+   network failure → `unavailable`, asked again after 5 min; rules read before stay in force meanwhile
+   (RFC 9309 §2.4). A disallowed path
    raises `SourceError("robots_disallowed")` and is never fetched. This applies to API and image hosts too.
    A `Crawl-delay` for our token (or `*`) is honoured: the governor clamps every class on that host to at
    most one request per Crawl-delay seconds (`clamp_rate`), whatever the adapter declared. POST requests
@@ -866,7 +868,7 @@ separately and orders work by priority `[API-PROVIDER-004, PERF-API-001, ARCH-PE
    above a declared budget). Rules: waiters are ordered by their ticket's *current* priority, then age; in each class
    the last concurrency slot and the last token are **reserved for VIEW/NEAR/INTERACTIVE**, so AHEAD and
    below can never make the page on screen wait for a slot (INV-26, P-6); `429`/`503` put the class in
-   cooldown for `Retry-After` (or exponential backoff with full jitter, max 3 attempts for idempotent
+   cooldown for `Retry-After`, and a caller whose own wait limit is shorter is told so at once (or exponential backoff with full jitter, max 3 attempts for idempotent
    GETs `[API-REL-002, PERF-API-002]`). Limits are declared by each adapter and capped by
    `settings/defaults.py` (a declared budget above the cap is a startup error).
 4. **ClientPool** `[PERF-BACKEND-010, PERF-NET-003, API-PERF-006]`: one long-lived `httpx.Client` per

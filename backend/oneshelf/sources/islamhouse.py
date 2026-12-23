@@ -533,20 +533,16 @@ class IslamHouseAdapter:
         if not _is_file_url(ref.url, _PDF_EXT):
             raise SourceError("forbidden_host", "not an IslamHouse PDF link")
         cap = min(max_bytes, defaults.PDF_MAX_BYTES)
-        try:
-            size = int(
-                self._call(
-                    lambda c: c.download(
-                        ref.url, dest, priority=ticket, max_bytes=cap, on_progress=self.book_progress
-                    )
+        # http.download keeps a partial file only when a later try can resume it (Range), and removes it otherwise
+        size = int(
+            self._call(
+                lambda c: c.download(
+                    ref.url, dest, priority=ticket, max_bytes=cap, on_progress=self.book_progress
                 )
             )
-            with dest.open("rb") as f:
-                head = f.read(5)
-        except SourceError as e:
-            if e.code != "preempted":  # a preempted download keeps its partial file for the Range resume
-                dest.unlink(missing_ok=True)
-            raise
+        )
+        with dest.open("rb") as f:
+            head = f.read(5)
         if head != _PDF_MAGIC:
             dest.unlink(missing_ok=True)
             raise SourceError("unavailable", "the download was not a PDF")

@@ -298,19 +298,16 @@ class NoorBookAdapter:
         if url is None:
             raise SourceError("forbidden_host", "file is not on a configured Noor Book file host")
         cap = min(max_bytes, defaults.PDF_MAX_BYTES)
-        try:
-            size = int(
-                self._call(
-                    lambda c: c.download(
-                        url, dest, priority=ticket, max_bytes=cap, on_progress=self.book_progress
-                    )
+        # http.download keeps a partial file only when a later try can resume it (Range), and removes it otherwise
+        size = int(
+            self._call(
+                lambda c: c.download(
+                    url, dest, priority=ticket, max_bytes=cap, on_progress=self.book_progress
                 )
             )
-            with dest.open("rb") as f:
-                head = f.read(5)
-        except SourceError:
-            dest.unlink(missing_ok=True)
-            raise
+        )
+        with dest.open("rb") as f:
+            head = f.read(5)
         if head != b"%PDF-":
             dest.unlink(missing_ok=True)
             book = self._ref_book.get(ref.url)

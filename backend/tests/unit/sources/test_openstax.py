@@ -298,6 +298,15 @@ def test_a_malformed_refresh_keeps_the_old_catalogue() -> None:
     assert a.get_work(KEY)
 
 
+def test_an_empty_refresh_keeps_the_old_catalogue() -> None:
+    clock = Clock()
+    a, http = make(clock=clock)
+    before = [i.source_key for i in a.search("e", 1, languages=["en"]).items]
+    clock.now += defaults.OPENSTAX_CATALOG_TTL_S + 1
+    http.add("GET", CATALOG_URL, FakeResponse.json({"meta": {"total_count": 0}, "items": []}))
+    assert [i.source_key for i in a.search("e", 1, languages=["en"]).items] == before
+
+
 def test_a_running_refresh_does_not_block_readers_of_the_old_copy() -> None:
     clock = Clock()
     a, _ = make(clock=clock)

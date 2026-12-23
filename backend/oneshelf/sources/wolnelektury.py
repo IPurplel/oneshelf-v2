@@ -397,19 +397,15 @@ class WolneLekturyAdapter:
         if url is None:
             raise SourceError("forbidden_host", "file is not a Wolne Lektury EPUB")
         cap = min(max_bytes, defaults.BOOK_MAX_BYTES)
-        try:
-            size = self._call(
-                lambda c: c.download(
-                    url, dest, priority=ticket, max_bytes=cap, on_progress=self.book_progress
-                )
-            )
-            with dest.open("rb") as f:
-                if f.read(len(_EPUB_MAGIC)) != _EPUB_MAGIC:
-                    raise SourceError("unavailable", "the download was not an EPUB")
-        except SourceError as e:
-            if e.code != "preempted":  # a preempted download keeps its partial file and resumes
-                dest.unlink(missing_ok=True)
-            raise
+        # http.download keeps a partial file only when a later try can resume it (Range), and removes it otherwise
+        size = self._call(
+            lambda c: c.download(url, dest, priority=ticket, max_bytes=cap, on_progress=self.book_progress)
+        )
+        with dest.open("rb") as f:
+            head = f.read(len(_EPUB_MAGIC))
+        if head != _EPUB_MAGIC:
+            dest.unlink(missing_ok=True)
+            raise SourceError("unavailable", "the download was not an EPUB")
         return int(size)
 
     def fetch_cover(self, url: str, *, ticket: Ticket) -> FetchedImage:

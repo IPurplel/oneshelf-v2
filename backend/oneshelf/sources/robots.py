@@ -1,11 +1,11 @@
 """RobotsGate (ARCHITECTURE 7.2 step 2): robots.txt per origin, RFC 9309 via protego, stricter on purpose.
 
-2xx text/plain -> parsed. 4xx other than 429 -> allow all (RFC 9309 2.3.1.3: no rules published; e.g. a file
+2xx text/plain, or any body that reads as a robots file -> parsed. 4xx other than 429 -> allow all (RFC 9309 2.3.1.3: no rules published; e.g. a file
 host answering a missing robots.txt with 403 AccessDenied). A 2xx non-text body is no robots file (allow all) unless it is a bot-challenge page; a challenge page, a
 cross-origin redirect, or an egress refusal -> disallow all (``robots_disallowed``) until ``ROBOTS_FAILURE_RETRY_S``
 later. 429, 5xx, network or DNS failure
 -> nothing is fetched either, but the error is ``unavailable`` (the site said nothing; we could not read it) and
-the file is tried again after ``ROBOTS_UNREACHABLE_RETRY_S``. Every failure is logged with its reason. The check is by path and
+the file is tried again after ``ROBOTS_UNREACHABLE_RETRY_S``; rules read before stay in force meanwhile (RFC 9309 2.4). Every failure is logged with its reason. The check is by path and
 applies to every method (a POST is no way around robots). robots.txt redirects (RFC 9309 2.3.1.2): up to
 ``HTTP_MAX_REDIRECTS`` hops, each through the egress policy; a hop to another origin makes the original origin
 disallow-all (the target's file serves the target origin only); more hops -> disallow-all. ``Crawl-delay`` -> ``governor.clamp_rate``.
@@ -18,7 +18,7 @@ import re
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 import httpx
@@ -40,6 +40,13 @@ _CHALLENGE = re.compile(
     re.IGNORECASE,
 )
 _REDIRECTS = frozenset({301, 302, 303, 307, 308})
+_RULES_LINE = re.compile(r"^[ \t]*user-agent[ \t]*:", re.IGNORECASE | re.MULTILINE)
+
+
+def _is_rules_file(text: str) -> bool:
+    """A robots file served with a wrong (or no) media type; a page that only quotes one starts with markup."""
+    body = text.lstrip("\ufeff \t\r\n")
+    return not body.startswith("<") and _RULES_LINE.search(body) is not None
 
 
 @dataclass
@@ -82,7 +89,10 @@ class RobotsGate:
             with lock:  # single-flight per origin
                 entry = self._entries.get(origin)
                 if entry is None or entry.expires <= self._clock():
-                    entry = self._load(origin, url, ticket)
+                    stale, entry = entry, self._load(origin, url, ticket)
+                    if entry.code == "unavailable" and stale is not None and stale.rules is not None:
+                        # RFC 9309 2.4: a cached copy may outlive its 24 hours while the file is unreachable
+                        entry = replace(stale, expires=entry.expires)
                     self._entries[origin] = entry
         if entry.rules is None:
             if entry.code == "unavailable":
@@ -102,7 +112,7 @@ class RobotsGate:
         return _Entry(None, self._clock() + defaults.ROBOTS_FAILURE_RETRY_S, "robots_disallowed", reason)
 
     def _unreachable(self, origin: str, reason: str) -> _Entry:
-        log.warning("robots.txt for %s could not be fetched (%s); source unavailable for now", origin, reason)
+        log.warning("robots.txt for %s could not be fetched (%s); retrying soon", origin, reason)
         return _Entry(None, self._clock() + defaults.ROBOTS_UNREACHABLE_RETRY_S, "unavailable", reason)
 
     def _load(self, origin: str, url: httpx.URL, ticket: Ticket) -> _Entry:
@@ -159,7 +169,7 @@ class RobotsGate:
         if not 200 <= status < 300:
             return self._fail(origin, f"HTTP {status}")
         media = resp.headers.get("content-type", "").split(";")[0].strip().lower()
-        if media != "text/plain":
+        if media != "text/plain" and not _is_rules_file(resp.text):
             if _CHALLENGE.search(
                 resp.text[:65536]
             ):  # a bot-challenge page: the site is screening automated access

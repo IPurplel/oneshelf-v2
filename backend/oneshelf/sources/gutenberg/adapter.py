@@ -44,6 +44,11 @@ _URL = re.compile(
 )
 _ATOM = "{http://www.w3.org/2005/Atom}"
 _RTL = frozenset({"ar", "he", "fa", "ur"})
+_MAX_DIGITS = 9  # book numbers have five or six; a longer one would not fit an SQLite integer
+
+
+def _book_number(text: str) -> int | None:
+    return int(text) if text.isascii() and text.isdigit() and len(text) <= _MAX_DIGITS else None
 
 
 def _authors(raw: str) -> str | None:
@@ -146,13 +151,16 @@ class GutenbergAdapter:
     ) -> SearchResult:
         self._index.ensure()
         q = query.strip()
-        num = self.resolve_url(q) or (normalize_key(q) if normalize_key(q).isdigit() else None)
-        if num is not None:
-            if page > 1:
-                return SearchResult((), None)
-            row = self._index.get(int(num))
-            return SearchResult((_listing(row),) if row else (), None)
+        key = self.resolve_url(q)
+        num = _book_number(key if key is not None else normalize_key(q))
+        named = None if num is None else self._index.get(num)
+        if key is not None:
+            return SearchResult((_listing(named),) if named and page <= 1 else (), None)
         rows, more = self._index.search(q, list(languages), page)
+        if named is not None:  # a number may also be a title ("1984"): that book first, then the titles
+            rows = [r for r in rows if r.num != named.num]
+            if page <= 1:
+                rows.insert(0, named)
         return SearchResult(tuple(_listing(r) for r in rows), page + 1 if more else None)
 
     def resolve_url(self, url: str) -> str | None:
@@ -161,7 +169,8 @@ class GutenbergAdapter:
 
     def _row(self, source_key: str) -> BookRow:
         self._index.ensure()
-        row = self._index.get(int(source_key)) if source_key.isdigit() else None
+        num = _book_number(source_key)
+        row = None if num is None else self._index.get(num)
         if row is None:
             raise SourceError("not_found", "no such book")
         return row
@@ -196,7 +205,7 @@ class GutenbergAdapter:
 
     # ---- book file -------------------------------------------------------------------------
     def book_file(self, unit_key: str, *, ticket: Ticket | None = None) -> FileRef:
-        if not unit_key.isdigit():
+        if _book_number(unit_key) is None:
             raise SourceError("not_found", "invalid book number")
         base = f"{BASE}/ebooks/{unit_key}.opds"
         text = self._http.get_text(
