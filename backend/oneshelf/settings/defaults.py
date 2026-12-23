@@ -578,9 +578,15 @@ ISLAMHOUSE_CLASSES: dict[str, dict[str, object]] = {
 }
 # <<< P2f-4 islamhouse
 # >>> P2f-5 storybooks
-# قصص Global Storybooks: CC BY / BY-NC per story. Values are the lead's guesses from research/round5; the package owns them.
-STORYBOOKS_HOSTS = ("global-asp.github.io", "raw.githubusercontent.com")
-STORYBOOKS_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1}}
+# قصص Global Storybooks: CC BY / BY-NC per story, read from the project's public repositories. No rate limit is
+# published for raw.githubusercontent.com; a book is one page plus about a dozen 30 KB pictures, so the burst
+# covers one book. See docs/source-ledger/storybooks.md.
+STORYBOOKS_HOSTS = ("raw.githubusercontent.com",)
+STORYBOOKS_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 2.0, "burst": 8, "concurrency": 2}}
+STORYBOOKS_CATALOG_TTL_S = 24 * 3600
+STORYBOOKS_SEARCH_PAGE_SIZE = 20
+STORYBOOKS_IMAGE_MAX_BYTES = 5 * MiB
+STORYBOOKS_MAX_PAGES = 60  # pages of one story
 # <<< P2f-5 storybooks
 # >>> P2f-6 letsread
 # Let's Read: CC per book. Values are the lead's guesses from research/round5; the package owns them.
