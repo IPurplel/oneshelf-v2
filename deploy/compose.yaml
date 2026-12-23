@@ -14,6 +14,9 @@ services:
       context: ..
       dockerfile: deploy/Containerfile
     restart: unless-stopped
+    # Time to finish open requests, flush batched writes and stop background index builds before a forced kill.
+    # Docker's 10 s default was too short on busy HDDs (2026-12-23: the stop timed out mid-deploy).
+    stop_grace_period: 120s
     # Host network: the app must see each client's real LAN address to apply its trusted-network check.
     # With it, `ports:` does not apply; ONESHELF_BIND / ONESHELF_PORT choose where it listens.
     network_mode: host
