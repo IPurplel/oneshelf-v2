@@ -580,7 +580,9 @@ ENWIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
     "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
 }
 ENWIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/enwikisource/"
-ENWIKISOURCE_MIN_FREE_BYTES = 40 * GiB  # export, staging and the new index
+ENWIKISOURCE_MIN_FREE_BYTES = (
+    28 * GiB
+)  # whole build on the cache disk: export, staging, new index (held counts)
 ENWIKISOURCE_EXPORT_MAX_BYTES = 5 * GiB  # one compressed part
 ENWIKISOURCE_XML_MAX_BYTES = 64 * GiB  # decompressed, per part (bomb limit)
 ENWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 24 * GiB  # transcluded copies over one build
