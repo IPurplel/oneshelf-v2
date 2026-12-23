@@ -399,6 +399,9 @@ ARCHIVE_LATEST_LANGUAGES = (
 # /services/img/ answers the Archive's logo for items without a thumbnail (live 2026-12-23: 320x220, 3777 bytes)
 ARCHIVE_PLACEHOLDER_SIZE = (320, 220)
 ARCHIVE_PLACEHOLDER_MAX_BYTES = 6_000
+# Title patterns left out of the latest list in the query itself: Gallica manuscript scans (manu2-…) titled only
+# with their id (live 2026-12-23: 17 of the 20 newest Arabic items), so pages are not left nearly empty.
+ARCHIVE_LATEST_EXCLUDE_TITLES = ("btv1b*",)
 ARCHIVE_LATEST_SORT = "publicdate desc"  # advancedsearch sort[] for the latest list (newest public first)
 
 # OpenITI (Open Islamicate Texts Initiative): premodern Arabic texts in OpenITI mARkdown, served from GitHub's

@@ -321,7 +321,7 @@ def test_fetch_cover_on_covers_class_and_allowlist():
 
 
 def latest_url(page: int = 1) -> str:
-    q = TAIL.removeprefix(" AND ") + " AND language:(ara)"
+    q = TAIL.removeprefix(" AND ") + " AND language:(ara) AND -title:(btv1b*)"
     return (
         f"{BASE}/advancedsearch.php?q={quote(q, safe='')}{FL}&sort[]=publicdate%20desc"
         f"&rows={defaults.LATEST_ROW_LIMIT}&page={page}&output=json"
@@ -441,3 +441,8 @@ def test_a_title_that_is_only_an_id_is_left_out():
     ]
     a, _ = make({("GET", latest_url()): FakeResponse.json({"response": {"numFound": 6, "docs": docs}})})
     assert [i.source_key for i in a.latest(1).items] == ["alayyam", "arabic-1902", "x1"]
+
+
+def test_latest_skips_untitled_manuscript_scans_in_the_query():
+    # live 2026-12-23: after dropping id-titled items, page 1 of the latest list had only 3 of 20 left
+    assert defaults.ARCHIVE_LATEST_EXCLUDE_TITLES == ("btv1b*",)
