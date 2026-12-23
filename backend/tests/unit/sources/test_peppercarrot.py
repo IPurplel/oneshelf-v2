@@ -39,7 +39,7 @@ def test_info_and_host_classes():
     a = PepperCarrotAdapter()
     assert a.info.id == "peppercarrot" and a.info.kinds == ("comic",)
     assert a.info.languages == ("ar", "en") == defaults.PEPPERCARROT_LANGS
-    assert a.info.capabilities == {"search", "work", "catalog", "pages"}
+    assert a.info.capabilities == {"search", "work", "catalog", "pages", "latest"}
     assert "CC BY 4.0" in a.info.attribution and "David Revoy" in a.info.attribution
     names = {c.name: c for c in a.host_classes}
     assert set(names) == {"site", "images"}
@@ -215,9 +215,30 @@ def test_resolve_url():
         assert a.resolve_url(bad) is None
 
 
-def test_latest_and_book_file_are_capability_errors():
+def test_latest_is_one_work_per_track_arabic_first():
+    a, http = make(dict([LIST_AR, LIST_EN]))
+    res = a.latest(1)
+    assert [i.source_key for i in res.items] == ["ar", "en"] and res.next_page is None
+    assert res.items == a.search("pepper", 1, languages=["ar", "en"]).items  # the same fields as search
+    assert res.items[0].cover_url == (
+        f"{BASE}/0_sources/ep01_Potion-of-Flight/low-res/ar_Pepper-and-Carrot_by-David-Revoy_E01P00.jpg"
+    )
+    assert [c.url for c in http.calls][:2] == [f"{BASE}/ar/webcomics/peppercarrot.html", LIST_EN[0][1]]
+    assert {c.priority for c in http.calls} == {Priority.INTERACTIVE}
+
+
+def test_latest_forwards_the_ticket_and_has_one_page():
+    a, http = make(dict([LIST_AR, LIST_EN]))
+    t = Ticket(Priority.BACKGROUND)
+    a.latest(1, ticket=t)
+    assert [c.ticket for c in http.calls] == [t, t]
+    for page in (0, 2, defaults.LATEST_MAX_PAGE + 1):
+        assert a.latest(page).items == ()
+    assert len(http.calls) == 2
+
+
+def test_book_file_is_a_capability_error():
     a, _ = make()
-    for fn in (lambda: a.latest(1), lambda: a.book_file("ar/ep07_The-Wish")):
-        with pytest.raises(SourceError) as e:
-            fn()
-        assert e.value.code == "capability"
+    with pytest.raises(SourceError) as e:
+        a.book_file("ar/ep07_The-Wish")
+    assert e.value.code == "capability"
