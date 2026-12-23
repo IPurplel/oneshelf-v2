@@ -275,7 +275,7 @@ def test_s8_cold_first_spine_item_overhead(source: str, tmp_path: Path) -> None:
         downloads = [
             u
             for u in (x if isinstance(x, str) else x[1] for x in world.log)
-            if "/downloads/" in u or u.endswith(".epub")
+            if "/downloads/" in u or u.endswith(".epub") or "/zip/refs/" in u
         ]
         assert len(downloads) == 1
 

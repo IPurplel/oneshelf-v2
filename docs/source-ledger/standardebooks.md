@@ -105,3 +105,14 @@ Ebooks intends for automated clients before following a token.
 Standard Ebooks' feeds page (2026-12-22): OPDS/full feeds for ereading apps are a Patrons Circle benefit; only
 the New Releases feed is open. So the token page is not followed automatically. Owner options: Patrons Circle
 feed access, or Standard Ebooks as search + "open on site" only.
+
+## Book files from GitHub (2026-12-23)
+The site's `.epub` link serves a donation page to anonymous clients unless a feed account, cookie or
+download token is used (`standardebooks/web` `www/ebooks/download.php`), so OneShelf does not follow it.
+Books come from the CC0 source repository Standard Ebooks publishes for each title:
+`https://codeload.github.com/standardebooks/<url path with / as _>/zip/refs/heads/master` (class `source`,
+0.2 req/s, one request per open, then cached). codeload.github.com has no robots.txt (404, checked 2026-12-23);
+the github.com `/archive/` and `/zipball/` rules are for github.com itself. The archive's `src/` folder is the
+unpacked EPUB (`mimetype`, `META-INF/container.xml`, `epub/content.opf`); it is repacked with `mimetype`
+first and stored, bounded by entry count and `BOOK_MAX_BYTES`. Live check (one title): 3.5 MB, 2.9 s.
+Not yet checked: every title's repository uses the `master` branch.

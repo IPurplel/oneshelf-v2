@@ -358,6 +358,26 @@ def test_tls_failure_marks_source_down_then_recovers():
     assert a.status() == ("ok", None)
 
 
+def test_refused_search_marks_source_down():
+    # live 2026-12-23: Safahat answered its search with 403 while /api/sources still said "ok"
+    now = [0.0]
+    a = SafahatAdapter(clock=lambda: now[0])
+    refused = FakeResponse(body=b"Forbidden", media_type=HTML, status=403)
+    http = FakeSourceHttp({("GET", search_url("x")): refused}, classes=a.host_classes)
+    a.bind_http(http)
+    with pytest.raises(SourceError):
+        a.search("x", 1, languages=["ar"])
+    assert a.status() == ("unavailable", "refused")
+    n = len(http.calls)
+    with pytest.raises(SourceError):
+        a.search("x", 1, languages=["ar"])
+    assert len(http.calls) == n  # nothing sent while down
+    now[0] = 10_000.0
+    http.routes[("GET", search_url("x"))] = html("<html></html>")
+    a.search("x", 1, languages=["ar"])
+    assert a.status() == ("ok", None)
+
+
 # ---- bounded memory (phase-2 LATER 3) ----------------------------------------------------------
 def test_remembered_sets_are_bounded():
     from oneshelf.sources import safahat
