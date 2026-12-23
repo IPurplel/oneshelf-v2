@@ -38,9 +38,12 @@ export function useHistoryActions() {
     mutationFn: (enabled: boolean) => api.put<HistorySettings>('/api/history/settings', { enabled }),
     onSuccess: done,
   });
-  const removeEntry = useMutation({
-    mutationFn: (id: string) => api.del(`/api/history/${id}`),
-    onSuccess: done,
+  const removeEntries = useMutation({
+    // a row can stand for several sessions of one day; whatever was removed must leave the screen
+    mutationFn: async (ids: string[]) => {
+      for (const id of ids) await api.del(`/api/history/${id}`);
+    },
+    onSettled: done,
   });
   const removeWork = useMutation({
     mutationFn: (workId: string) => api.del(`/api/history?work_id=${encodeURIComponent(workId)}`),
@@ -50,5 +53,5 @@ export function useHistoryActions() {
     mutationFn: () => api.del('/api/history'),
     onSuccess: done,
   });
-  return { setEnabled, removeEntry, removeWork, clearAll };
+  return { setEnabled, removeEntries, removeWork, clearAll };
 }

@@ -16,6 +16,7 @@ import threading
 import uuid
 from collections import OrderedDict
 from dataclasses import dataclass, replace
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -53,6 +54,7 @@ class Recorder:
         self._write_lock = threading.Lock()
         self._open: OrderedDict[tuple[str, str], _Open] = OrderedDict()  # least recently noted first
         self._closed: dict[tuple[str, str], _Open] = {}  # closed by the open-sessions bound, awaiting a flush
+        self._work_last: dict[tuple[str, str], float] = {}  # (profile, work) -> epoch of its newest note
         self._profile_gen: dict[str, int] = {}
         self._work_gen: dict[tuple[str, str], int] = {}
         self._tombstones: dict[str, set[str]] = {}  # session ids deleted while a flush may hold them
@@ -100,6 +102,9 @@ class Recorder:
             key = (note.profile_id, note.unit_id)
             finished = note.state == "read" if note.finished is None else note.finished
             with self._lock:
+                work_key = (note.profile_id, note.work_id)
+                work_last = self._work_last.get(work_key)
+                self._work_last[work_key] = at
                 cur = self._open.get(key)
                 if cur is not None and 0 <= at - cur.last_at <= defaults.HISTORY_SESSION_GAP_S:
                     s = cur.session
@@ -116,15 +121,25 @@ class Recorder:
                     return
                 if cur is not None:  # the gap passed: the old session is complete, keep it for the next flush
                     self._closed[(note.profile_id, cur.session.id)] = cur
+                # The reader first writes when the reader moves, so the time on a chapter's first page would be lost:
+                # it runs from the last write of the same work. A chapter marked read by hand is not reading.
+                carried = 0
+                if note.state == "partial" and work_last is not None:
+                    gap = at - work_last
+                    if 0 <= gap <= defaults.HISTORY_SESSION_GAP_S:
+                        carried = int(min(gap, defaults.HISTORY_ACTIVE_GAP_CAP_S))
+                started_at = note.at
+                if carried:
+                    started_at = clock.to_iso(clock.from_iso(note.at) - timedelta(seconds=carried))
                 self._open[key] = _Open(
                     HistorySession(
                         id=uuid.uuid4().hex,
                         profile_id=note.profile_id,
                         unit_id=note.unit_id,
                         work_id=note.work_id,
-                        started_at=note.at,
+                        started_at=started_at,
                         ended_at=note.at,
-                        active_s=0,
+                        active_s=carried,
                         fraction_start=note.fraction,
                         fraction_end=note.fraction,
                         completed=finished,
@@ -163,6 +178,8 @@ class Recorder:
                     work_id is None or o.session.work_id == work_id
                 )
 
+            for wk in [k for k in self._work_last if k[0] == profile_id and work_id in (None, k[1])]:
+                del self._work_last[wk]
             for key in [k for k, o in self._open.items() if match(o)]:
                 del self._open[key]
             for key in [k for k, o in self._closed.items() if match(o)]:
@@ -181,6 +198,7 @@ class Recorder:
                     for k, o in store.items()
                     if o.session.profile_id == profile_id and o.session.id == session_id
                 ]:
+                    self._work_last.pop((profile_id, store[key].session.work_id), None)  # a new start
                     del store[key]
         with self._write_lock:  # waits for an in-flight flush; it skips the id via the tombstone
             pass
@@ -269,6 +287,8 @@ class Recorder:
                 if not o.dirty and now - o.last_at > defaults.HISTORY_SESSION_GAP_S
             ]:
                 del self._open[key]
+            for wk in [k for k, at in self._work_last.items() if now - at > defaults.HISTORY_SESSION_GAP_S]:
+                del self._work_last[wk]
             for key in [k for k, o in self._closed.items() if not o.dirty]:
                 del self._closed[key]
 
