@@ -60,15 +60,15 @@ export default function ShelfScreen() {
   }, [q]);
 
   // The filter box is local; the URL (and the request) follow it after a short pause.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: update closes over params on purpose
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `update` is new on every render; `params` is what it reads
   useEffect(() => {
-    if (draft === q) return;
+    if (draft.trim() === q) return;
     const id = setTimeout(() => {
       written.current = draft.trim();
       update({ q: draft.trim() });
     }, 300);
     return () => clearTimeout(id);
-  }, [draft, q]);
+  }, [draft, q, params]);
 
   const list = useQuery({
     queryKey: keys.shelf(view, q, sort),
@@ -212,6 +212,7 @@ function ShelfCell({ item, index, onRemove }: { item: ShelfItem; index: number; 
           />
         }
       />
+      {patch.isError ? <ErrorState error={patch.error} className="mt-2" /> : null}
     </li>
   );
 }
@@ -220,11 +221,16 @@ function RemoveDialog({ item, onClose }: { item: ShelfItem | null; onClose: () =
   const { t } = useT();
   const toast = useToast();
   const { remove } = useShelfActions(item?.work.id ?? '');
+  const close = () => {
+    remove.reset(); // an old failure must not greet the next removal
+    onClose();
+  };
   return (
-    <Dialog open={item !== null} onClose={onClose} title={t('shelf.remove.title')}>
+    <Dialog open={item !== null} onClose={close} title={t('shelf.remove.title')}>
       <p className="text-body">{t('shelf.remove.confirm', { title: item?.work.title ?? '' })}</p>
+      {remove.isError ? <ErrorState error={remove.error} /> : null}
       <div className="flex justify-end gap-2">
-        <Button variant="quiet" onClick={onClose}>
+        <Button variant="quiet" onClick={close}>
           {t('common.cancel')}
         </Button>
         <Button

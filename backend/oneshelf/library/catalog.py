@@ -487,6 +487,8 @@ class CatalogService:
             created = track is None
             if track is None:
                 track = catalog_write.insert_track(conn, work_id, req.source_id, meta, lang)
+                if meta.cover_url:
+                    catalog_write.register_cover(conn, req.source_id, meta.cover_url)
         return self._track_schema(conn, track, work), created
 
     # ---- work detail / languages (E23, E24) ------------------------------------------------

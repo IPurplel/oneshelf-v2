@@ -101,7 +101,10 @@ export default function CollectionsScreen() {
               actions.push({
                 key: 'delete',
                 label: t('collections.menu.delete'),
-                onSelect: () => setDeleting(collection),
+                onSelect: () => {
+                  remove.reset();
+                  setDeleting(collection);
+                },
                 danger: true,
               });
               return (

@@ -226,6 +226,8 @@ class CatalogIndex:
                 best = reps.get(r["book"])
                 if best is None or _rank(r) < _rank(best):
                     reps[r["book"]] = r
+        if not rows:
+            raise SourceError("parse_error", "the catalogue lists no texts")  # keep the old index
         for r in rows:
             is_rep = reps[r["book"]] is r
             cur = db.execute(

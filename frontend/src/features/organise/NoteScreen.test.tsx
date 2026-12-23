@@ -1,5 +1,6 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { keys } from '../../api/keys';
 import type { Note } from '../../api/types';
 import { member, mockApi, problem, renderWithProviders, sessionFor } from '../../test';
 import { axeViolations } from '../../test/axe';
@@ -163,5 +164,33 @@ describe('NoteScreen', () => {
     const { container } = mount(language);
     await screen.findByDisplayValue('first');
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('shows newer text that arrives before anything was typed, and does not call it unsaved', async () => {
+    let answer = note('old', 1);
+    const m = mockApi([
+      { method: 'GET', path: '/api/works/w-op', body: workDetail() },
+      { method: 'GET', path: '/api/works/w-op/note', handler: () => ({ body: answer }) },
+      {
+        method: 'PUT',
+        path: '/api/works/w-op/note',
+        handler: ({ body }: { body: unknown }) => ({ body: note((body as { text: string }).text, 6) }),
+      },
+    ]);
+    const { queryClient } = mount();
+    const field = await screen.findByLabelText('Your note');
+    expect(field).toHaveValue('old');
+    answer = note('from the tablet', 5);
+    await act(() => queryClient.invalidateQueries({ queryKey: keys.note('w-op') }));
+    await waitFor(() => expect(field).toHaveValue('from the tablet'));
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await userEvent.type(field, '!');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(m.calls.find((c) => c.method === 'PUT')?.body).toEqual({
+        text: 'from the tablet!',
+        base_revision: 5,
+      }),
+    );
   });
 });

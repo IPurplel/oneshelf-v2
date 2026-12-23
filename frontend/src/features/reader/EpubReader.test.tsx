@@ -1,7 +1,7 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { mockApi, renderWithProviders } from '../../test';
+import { mockApi, problem, renderWithProviders } from '../../test';
 import { axeViolations } from '../../test/axe';
 import { annotationServer } from '../annotations/testSupport';
 import ReaderRoute from './ReaderRoute';
@@ -301,5 +301,35 @@ describe('EpubReader keyboard', () => {
     expect(bar.dataset.visible).toBe('false');
     fireEvent(doc, new MouseEvent('mousemove', { clientY: 10 }));
     expect(bar.dataset.visible).toBe('true');
+  });
+
+  it('a chapter answered with an error shows our words and a retry, never the raw answer', async () => {
+    let broken = true;
+    const api = mockApi([
+      ...routes(),
+      {
+        method: 'GET',
+        path: '/api/reader/units/u1/book/spine/0',
+        handler: () =>
+          broken
+            ? { status: 503, body: problem('SOURCE_UNAVAILABLE', 503) }
+            : { body: '<!doctype html><p>ok</p>' },
+      },
+    ]);
+    open('en');
+    const frame = (await screen.findByTitle('Book text')) as HTMLIFrameElement;
+    Object.defineProperty(frame.contentDocument as Document, 'contentType', {
+      value: 'application/problem+json',
+    });
+    fireEvent.load(frame);
+    const alert = await screen.findByRole('alert');
+    expect(alert).not.toHaveTextContent('SOURCE_UNAVAILABLE');
+    expect(screen.queryByTitle('Book text')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Back to the work' })).toBeInTheDocument(); // the bars are up: a way out
+    broken = false;
+    await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTitle('Book text')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(api.calls.filter((c) => c.path.endsWith('/spine/0'))).toHaveLength(1);
   });
 });

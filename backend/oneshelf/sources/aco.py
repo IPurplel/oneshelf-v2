@@ -355,20 +355,16 @@ class AcoAdapter:
             raise SourceError("forbidden_host", "not an Arabic Collections Online low-resolution PDF link")
         cap = min(max_bytes, defaults.PDF_MAX_BYTES)
         url = _lo_url(m.group(1))
-        try:
-            size = int(
-                self._call(
-                    lambda c: c.download(
-                        url, dest, priority=ticket, max_bytes=cap, on_progress=self.book_progress
-                    )
+        # http.download keeps a partial file only when a later try can resume it (Range), and removes it otherwise
+        size = int(
+            self._call(
+                lambda c: c.download(
+                    url, dest, priority=ticket, max_bytes=cap, on_progress=self.book_progress
                 )
             )
-            with dest.open("rb") as f:
-                head = f.read(5)
-        except SourceError as e:
-            if e.code != "preempted":  # a preempted download keeps its partial file for the Range resume
-                dest.unlink(missing_ok=True)
-            raise
+        )
+        with dest.open("rb") as f:
+            head = f.read(5)
         if head != _PDF_MAGIC:
             dest.unlink(missing_ok=True)
             raise SourceError("unavailable", "the download was not a PDF")

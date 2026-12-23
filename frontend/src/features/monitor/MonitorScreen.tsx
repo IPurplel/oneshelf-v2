@@ -159,7 +159,13 @@ function Opened({ data }: { data: Monitor }) {
             <bdi className="tabular-nums">{formatBytes(total)}</bdi>
           </SettingRow>
         </SettingGroup>
-        <Button className="w-fit" onClick={() => setEditing(true)}>
+        <Button
+          className="w-fit"
+          onClick={() => {
+            saveDefaults.reset();
+            setEditing(true);
+          }}
+        >
           {t('monitor.defaults.change')}
         </Button>
       </div>

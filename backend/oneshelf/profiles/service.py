@@ -302,7 +302,7 @@ class _Stored(BaseModel):
     reader_pages: ReaderPagesSettings
     reader_book: ReaderBookSettings
     auto_download: AutoDownloadSettings
-    discover_sources: list[str] | None = Field(default=None, max_length=20)
+    discover_sources: list[str] | None = Field(default=None, max_length=defaults.SOURCE_LIST_MAX)
 
     @field_validator("content_languages")
     @classmethod

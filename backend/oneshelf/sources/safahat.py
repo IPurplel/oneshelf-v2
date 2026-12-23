@@ -312,19 +312,16 @@ class SafahatAdapter:
         if url is None or not _EPUB_PATH.match(urlsplit(url).path):
             raise SourceError("forbidden_host", "file is not a Safahat EPUB")
         cap = min(max_bytes, defaults.BOOK_MAX_BYTES)
-        try:
-            size = int(
-                self._call(
-                    lambda c: c.download(
-                        url, dest, priority=ticket, max_bytes=cap, on_progress=self.book_progress
-                    )
+        # http.download keeps a partial file only when a later try can resume it (Range), and removes it otherwise
+        size = int(
+            self._call(
+                lambda c: c.download(
+                    url, dest, priority=ticket, max_bytes=cap, on_progress=self.book_progress
                 )
             )
-            with dest.open("rb") as f:
-                head = f.read(2)
-        except SourceError:
-            dest.unlink(missing_ok=True)
-            raise
+        )
+        with dest.open("rb") as f:
+            head = f.read(2)
         if head != b"PK":  # a sign-in or error page: nothing stored, never retried with other headers
             dest.unlink(missing_ok=True)
             book = self._ref_book.get(ref.url)

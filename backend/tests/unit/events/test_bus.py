@@ -45,7 +45,7 @@ async def test_publish_reaches_only_that_profile() -> None:
 
 
 async def test_replay_after_last_event_id() -> None:
-    bus = EventBus()
+    bus = EventBus(first_id=0)
     for i in range(1, 5):
         bus.publish("a", ev(i))
     sub = bus.subscribe("a", 2)
@@ -177,3 +177,22 @@ async def test_subscription_close_unregisters() -> None:
     sub.close()
     assert bus.stream_count("a") == 0
     bus.close()
+
+
+async def test_an_id_from_before_a_restart_gets_resync() -> None:
+    old = EventBus()
+    for i in range(3):
+        old.publish("a", ev(i))
+    (*_, last) = await take(old.subscribe("a", old_first(old)), 3)
+    old.close()
+    await asyncio.sleep(0.01)
+    bus = EventBus()  # the server restarted, and more was published than the old stream had seen
+    for i in range(5):
+        bus.publish("a", ev(i))
+    (first,) = await take(bus.subscribe("a", last.id), 1)
+    assert first.event.type == "resync"
+    bus.close()
+
+
+def old_first(bus: EventBus) -> int:
+    return bus._rings["a"][0].id - 1  # noqa: SLF001

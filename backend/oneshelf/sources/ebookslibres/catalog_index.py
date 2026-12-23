@@ -101,12 +101,13 @@ class CatalogIndex:
             if self.path is None:
                 self._tmp = tempfile.TemporaryDirectory(prefix="ebookslibres-")
                 self.path = Path(self._tmp.name) / "ebookslibres_catalog.sqlite"
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        with closing(sqlite3.connect(self.path)) as db:
-            db.execute("PRAGMA journal_mode=WAL")
-            db.executescript(_SCHEMA)
-            with db:
-                yield db
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            # switching a new file to WAL does not wait for another connection, it fails as "locked": one at a time
+            with closing(sqlite3.connect(self.path)) as db:
+                db.execute("PRAGMA journal_mode=WAL")
+                db.executescript(_SCHEMA)
+        with closing(sqlite3.connect(self.path)) as db, db:
+            yield db
 
     def _query(self, sql: str, args: tuple[object, ...] = ()) -> list[tuple[object, ...]]:
         """Read only; an index that does not exist yet answers nothing."""

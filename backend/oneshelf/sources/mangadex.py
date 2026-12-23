@@ -56,6 +56,9 @@ _CONTENT_TYPE = {"ja": "manga", "ko": "manhwa", "zh": "manhua", "zh-hk": "manhua
 _SEND_MULTI_LANGUAGE_FILTER = True
 
 
+_Memo = tuple[str, str, dict[str, Any], float]  # an at-home answer: (base URL, hash, files, expiry)
+
+
 def _parse_error(what: str) -> SourceError:
     return SourceError("parse_error", f"unexpected MangaDex data: {what}")
 
@@ -111,9 +114,7 @@ class MangaDexAdapter:
         self._http: HttpClientLike = http
         self._clock = clock
         self._data_saver = False
-        self._base: dict[
-            str, tuple[str, str, dict[str, Any], float]
-        ] = {}  # chapter -> (base, hash, files, expiry)
+        self._base: dict[str, _Memo] = {}
         self._holders: dict[str, Ticket] = {}  # chapter -> ticket of the call inside the chapter lock
         self._locks: dict[str, threading.Lock] = {}
         self._guard = threading.Lock()
@@ -334,7 +335,7 @@ class MangaDexAdapter:
         )
 
     # ---- pages -----------------------------------------------------------------------------
-    def _athome(self, chapter: str, ticket: Ticket) -> tuple[str, str, dict[str, Any]]:
+    def _athome(self, chapter: str, ticket: Ticket) -> _Memo:
         data = self._http.get_json(f"{API}/at-home/server/{quote(chapter, safe='')}", priority=ticket)
         try:
             base = str(data["baseUrl"]).rstrip("/")
@@ -342,27 +343,33 @@ class MangaDexAdapter:
             hash_ = str(ch["hash"])
         except (KeyError, TypeError, AttributeError) as e:
             raise _parse_error("at-home") from e
-        self._base[chapter] = (base, hash_, ch, self._clock() + defaults.ATHOME_BASEURL_TTL_S)
-        return base, hash_, ch
+        now = self._clock()
+        memo = self._base[chapter] = (base, hash_, ch, now + defaults.ATHOME_BASEURL_TTL_S)
+        with self._guard:  # forget the chapters nobody reads any more
+            for old in [c for c, m in list(self._base.items()) if m[3] <= now]:
+                self._base.pop(old, None)
+                lock = self._locks.get(old)
+                if lock is not None and not lock.locked():
+                    del self._locks[old]
+        return memo
 
     def _lock(self, chapter: str) -> threading.Lock:
         with self._guard:
             return self._locks.setdefault(chapter, threading.Lock())
 
-    def _athome_memo(
-        self, chapter: str, ticket: Ticket, *, force: bool = False
-    ) -> tuple[str, str, dict[str, Any]]:
+    def _athome_memo(self, chapter: str, ticket: Ticket, *, failed: _Memo | None = None) -> _Memo:
         """The at-home answer for ``chapter``: memoised for ``ATHOME_BASEURL_TTL_S`` (one call serves the descriptor
         and every page), single-flight per chapter. A caller that has to wait for the lock raises the holder's ticket
-        to its own priority first, so a VIEW never waits behind a PREFETCH/AHEAD holder (P-6)."""
+        to its own priority first, so a VIEW never waits behind a PREFETCH/AHEAD holder (P-6). ``failed`` is the
+        answer whose node just failed: it is asked for again unless another page already did."""
         with self._guard:
             holder = self._holders.get(chapter)
         if holder is not None:
             holder.raise_to(ticket.priority)
         with self._lock(chapter):
             memo = self._base.get(chapter)
-            if memo is not None and memo[3] > self._clock() and not force:
-                return memo[0], memo[1], memo[2]
+            if memo is not None and memo[3] > self._clock() and memo is not failed:
+                return memo
             with self._guard:
                 self._holders[chapter] = ticket
             try:
@@ -372,7 +379,7 @@ class MangaDexAdapter:
                     self._holders.pop(chapter, None)
 
     def page_descriptor(self, unit_key: str, *, ticket: Ticket) -> PageDescriptor:
-        _, hash_, ch = self._athome_memo(unit_key, ticket)
+        _, hash_, ch, _ = self._athome_memo(unit_key, ticket)
         quality = "data-saver" if self._data_saver else "data"
         try:
             items = tuple(str(f) for f in ch["dataSaver" if self._data_saver else "data"])
@@ -380,25 +387,27 @@ class MangaDexAdapter:
             raise _parse_error("at-home files") from e
         return PageDescriptor(unit_key, hash_, quality, items, wall.now_iso())
 
-    def _base_for(self, chapter: str, desc: PageDescriptor, ticket: Ticket, *, force: bool = False) -> str:
-        base, hash_, _ = self._athome_memo(chapter, ticket, force=force)
-        if hash_ != desc.version:
+    def _node_for(
+        self, chapter: str, desc: PageDescriptor, ticket: Ticket, *, failed: _Memo | None = None
+    ) -> _Memo:
+        memo = self._athome_memo(chapter, ticket, failed=failed)
+        if memo[1] != desc.version:
             self._base.pop(chapter, None)
             raise SourceError("not_found", "chapter was re-uploaded")
-        return base
+        return memo
 
     def fetch_page(self, unit_key: str, desc: PageDescriptor, index: int, *, ticket: Ticket) -> FetchedImage:
         if not 0 <= index < desc.count:
             raise SourceError("not_found", "page index out of range")
-        base = self._base_for(unit_key, desc, ticket)
+        node = self._node_for(unit_key, desc, ticket)
         try:
-            return self._image(base, desc, index, ticket)
+            return self._image(node[0], desc, index, ticket)
         except SourceError as e:
             if e.code not in ("unavailable", "not_found"):
                 raise
-        self._base.pop(unit_key, None)  # node 403/404/timeout: new node, one retry
-        base = self._base_for(unit_key, desc, ticket, force=True)
-        return self._image(base, desc, index, ticket)
+        # node 403/404/timeout: new node, one retry
+        node = self._node_for(unit_key, desc, ticket, failed=node)
+        return self._image(node[0], desc, index, ticket)
 
     def _image(self, base: str, desc: PageDescriptor, index: int, ticket: Ticket) -> FetchedImage:
         url = f"{base}/{desc.quality}/{desc.version}/{quote(desc.items[index], safe='')}"

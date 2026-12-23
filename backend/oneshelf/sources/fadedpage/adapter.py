@@ -365,20 +365,16 @@ class FadedPageAdapter:
         if not PID.match(pid) or ref.url != _epub_url(pid):
             raise SourceError("forbidden_host", "file is not a Faded Page EPUB download")
         cap = min(max_bytes, defaults.BOOK_MAX_BYTES)
-        try:
-            size = int(
-                self._call(
-                    lambda c: c.download(
-                        ref.url, dest, priority=ticket, max_bytes=cap, on_progress=self.book_progress
-                    )
+        # http.download keeps a partial file only when a later try can resume it (Range), and removes it otherwise
+        size = int(
+            self._call(
+                lambda c: c.download(
+                    ref.url, dest, priority=ticket, max_bytes=cap, on_progress=self.book_progress
                 )
             )
-            with dest.open("rb") as f:
-                head = f.read(4)
-        except SourceError as e:
-            if e.code != "preempted":  # the download engine resumes the partial file
-                dest.unlink(missing_ok=True)
-            raise
+        )
+        with dest.open("rb") as f:
+            head = f.read(4)
         if head != _EPUB_MAGIC:
             dest.unlink(missing_ok=True)
             raise SourceError("unavailable", "the download was not an EPUB")

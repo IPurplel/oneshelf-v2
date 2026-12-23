@@ -61,6 +61,7 @@ export function useUpdateMe() {
 export function useUpdateSettings() {
   const queryClient = useQueryClient();
   return useMutation({
+    scope: { id: 'me-settings' }, // two quick changes arrive in the order they were made
     mutationFn: (body: ProfileSettingsPatch) => api.patch<ProfileSettings>('/api/me/settings', body),
     onSuccess: (settings) => queryClient.setQueryData(keys.meSettings, settings),
   });

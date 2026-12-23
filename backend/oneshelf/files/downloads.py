@@ -395,7 +395,7 @@ class DownloadEngine:
         elif isinstance(exc, StorageUnavailable):
             state, kw = "waiting", {"wait_reason": "storage"}
         elif isinstance(exc, StorageFull):
-            state, kw = "waiting", {"wait_reason": "space"}
+            state, kw = "waiting", self._no_space()
         elif isinstance(exc, SourceError):
             state, kw, discard = self._source_error(job, exc)
         elif isinstance(exc, BookInvalid):
@@ -403,7 +403,7 @@ class DownloadEngine:
         elif isinstance(exc, CbzInvalid):
             kw, discard = {"error_code": "CBZ_INVALID"}, True
         elif isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
-            state, kw = "waiting", {"wait_reason": "space"}
+            state, kw = "waiting", self._no_space()
         elif isinstance(exc, OSError):
             log.warning("download %s: %s", job.id, exc)
             state, kw, discard = self._backoff(job, "STORAGE_ERROR", None)
@@ -417,6 +417,17 @@ class DownloadEngine:
                 jobs_repo.transition(conn, job.id, state, **kw)
         if discard:
             self._discard(job.id)
+
+    def _no_space(self) -> dict[str, Any]:
+        """Below the free-space floor the job waits until ``_wait_cleared`` sees room. With room left, but not for
+        this job, that check would pass at once and restart it for ever, so it gets a time to try again."""
+        kw: dict[str, Any] = {"wait_reason": "space"}
+        try:
+            self._store.ensure_space(0)
+        except (StorageFull, StorageUnavailable):
+            return kw
+        at = clock.now() + timedelta(seconds=defaults.DOWNLOAD_SPACE_RETRY_S)
+        return {**kw, "next_attempt_at": clock.to_iso(at)}
 
     def _source_error(self, job: JobRow, e: SourceError) -> tuple[str, dict[str, Any], bool]:
         if e.code == "preempted":  # a reader needs the slot: wait a moment, no attempt consumed

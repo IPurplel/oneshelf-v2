@@ -20,7 +20,7 @@ from oneshelf.sources.archive import ArchiveAdapter
 from oneshelf.sources.arwikibooks import ArWikibooksAdapter
 from oneshelf.sources.arwikiquote import ArWikiquoteAdapter
 from oneshelf.sources.arxiv import ArxivAdapter
-from oneshelf.sources.base import HostClass, SourceAdapter, SourceError, SourceRegistry
+from oneshelf.sources.base import HostClass, SourceAdapter, SourceRegistry
 from oneshelf.sources.dadd import DaddAdapter
 from oneshelf.sources.dewikisource import DeWikisourceAdapter
 from oneshelf.sources.ebookslibres import EbooksLibresAdapter
@@ -252,8 +252,8 @@ def resume_interrupted_builds(registry: SourceRegistry) -> list[str]:
         try:
             if hook():
                 resumed.append(source_id)
-        except SourceError as e:
-            log.warning("could not resume the %s catalogue build: %s", source_id, e.code)
+        except Exception as e:  # noqa: BLE001  (one source's damaged index must not stop the server)
+            log.warning("could not resume the %s catalogue build: %s", source_id, e)
     if resumed:
         log.info("resumed catalogue builds: %s", ", ".join(resumed))
     return resumed

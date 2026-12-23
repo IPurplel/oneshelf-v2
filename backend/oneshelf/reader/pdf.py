@@ -153,7 +153,8 @@ class _Slot(threading.Thread):
         if restart:
             self.kill()
             if not self.pool.closed:
-                self._spawn()
+                with contextlib.suppress(OSError):  # run() tries again before the next job
+                    self._spawn()
 
     def run(self) -> None:
         pool = self.pool

@@ -12,6 +12,7 @@ import asyncio
 import contextlib
 import logging
 import threading
+import time
 from collections import deque
 from dataclasses import dataclass
 
@@ -84,7 +85,10 @@ class Subscription:
 
 
 class EventBus:
-    def __init__(self) -> None:
+    def __init__(self, first_id: int | None = None) -> None:
+        # Ids start at the clock, not at 0: after a restart a browser returns with an id of the old process, and a
+        # small number could look like a place in the new ring and hide what it missed. Below the floor = resync.
+        self._base = int(time.time() * 1000) if first_id is None else first_id
         self._lock = threading.Lock()
         self._subs: dict[str, list[Subscription]] = {}
         self._rings: dict[str, deque[Frame]] = {}
@@ -98,7 +102,7 @@ class EventBus:
             with self._lock:
                 if self._closed:
                     return
-                seq = self._seq.get(profile_id, 0) + 1
+                seq = self._seq.get(profile_id, self._base) + 1
                 self._seq[profile_id] = seq
                 frame = Frame(seq, event)
                 ring = self._rings.setdefault(profile_id, deque())
@@ -133,8 +137,8 @@ class EventBus:
             sub._serial = self._next_serial()
             mine.append(sub)
             if last_event_id is not None:
-                seq = self._seq.get(profile_id, 0)
-                if last_event_id > seq or last_event_id < self._floor.get(profile_id, 0):
+                seq = self._seq.get(profile_id, self._base)
+                if last_event_id > seq or last_event_id < self._floor.get(profile_id, self._base):
                     sub._offer(Frame(seq, Event("resync")))
                 else:
                     for frame in self._rings.get(profile_id, ()):

@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from oneshelf.reader.pdf_types import FAKE_PDF_ASPECTS, FakePdfRenderer, PdfError
 from oneshelf.settings import defaults
-from oneshelf.sources.base import FileRef, Ticket
+from oneshelf.sources.base import FileRef, SourceError, Ticket
 from oneshelf.sources.fake import FakeAdapter
 from tests.integration.reader.conftest import Seeded
 
@@ -250,3 +250,48 @@ def test_context_with_a_failing_book_file_is_unavailable_not_an_error(
     fake.fail_next("book_file", SourceError("unavailable", "down", retry_after=3))
     r = signed_in.get(f"/api/reader/units/{uid}")
     assert r.status_code == 200 and r.json()["kind"] == "unavailable"
+
+
+def test_a_book_file_dropped_from_the_cache_is_fetched_before_the_manifest_is_shown(
+    signed_in: TestClient, seed: Callable[..., Seeded], fake: FakeAdapter
+) -> None:
+    """The small manifest outlives the big file: the reader opened, then every chapter was an error."""
+    uid = seed("fake-book").units[0].id
+    url = f"/api/reader/units/{uid}/book"
+    assert until_ready(signed_in, url)[0] == 200
+    fetcher = signed_in.app.state.fetcher  # type: ignore[attr-defined]
+    assert fetcher.wait_idle(10)
+    fetcher.caches.books.evict(f"book:{uid}")
+    assert signed_in.get(url).status_code == 202
+    status, man = until_ready(signed_in, url)
+    assert status == 200 and count(fake, "fetch_book") == 2
+    assert signed_in.get(man["spine"][2]["url"]).status_code == 200
+
+
+def test_a_known_manifest_still_opens_when_the_file_cannot_be_fetched_again(
+    signed_in: TestClient, seed: Callable[..., Seeded], fake: FakeAdapter
+) -> None:
+    uid = seed("fake-book").units[0].id
+    url = f"/api/reader/units/{uid}/book"
+    assert until_ready(signed_in, url)[0] == 200
+    fetcher = signed_in.app.state.fetcher  # type: ignore[attr-defined]
+    assert fetcher.wait_idle(10)
+    fetcher.caches.books.evict(f"book:{uid}")
+    fake.fail_next("fetch_book", SourceError("not_found", "gone"))
+    assert until_ready(signed_in, url)[0] == 200  # what is cached stays readable
+
+
+def test_a_section_opens_when_the_file_was_dropped_while_reading(
+    signed_in: TestClient, seed: Callable[..., Seeded], fake: FakeAdapter
+) -> None:
+    uid = seed("fake-book").units[0].id
+    status, man = until_ready(signed_in, f"/api/reader/units/{uid}/book")
+    assert status == 200
+    fetcher = signed_in.app.state.fetcher  # type: ignore[attr-defined]
+    assert fetcher.wait_idle(10)
+    fetcher.caches.books.evict(f"book:{uid}")
+    r = signed_in.get(man["spine"][2]["url"])
+    assert r.status_code == 200 and "text/html" in r.headers["content-type"]
+    fetcher.caches.books.evict(f"book:{uid}")
+    img = signed_in.get(f"/api/reader/units/{uid}/book/res/OEBPS/images/pic.png")
+    assert img.status_code == 200

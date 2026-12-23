@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import sqlite3
+
 from oneshelf.sources.base import SourceError
 from oneshelf.sources.registry import resume_interrupted_builds
 
@@ -47,6 +49,17 @@ def test_resumes_only_enabled_sources_that_support_it() -> None:
 def test_a_failing_source_does_not_stop_startup() -> None:
     bad, good = _Resumable(SourceError("unavailable", "down")), _Resumable()
     reg = _Reg({"bad": bad, "good": good}, enabled={"bad", "good"})
+    assert resume_interrupted_builds(reg) == ["good"]  # type: ignore[arg-type]
+
+
+def test_any_failure_to_resume_is_only_logged() -> None:
+    # a damaged index file (sqlite3.DatabaseError) or a full disk (OSError) must not stop the server from starting
+    bad, full, good = (
+        _Resumable(sqlite3.DatabaseError("malformed")),
+        _Resumable(OSError(28, "full")),
+        _Resumable(),
+    )
+    reg = _Reg({"bad": bad, "full": full, "good": good}, enabled={"bad", "full", "good"})
     assert resume_interrupted_builds(reg) == ["good"]  # type: ignore[arg-type]
 
 

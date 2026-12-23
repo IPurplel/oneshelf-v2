@@ -270,6 +270,7 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
     stripPlace.current = null;
     setStripStart({ index: target, offset });
     setStripKey((k) => k + 1);
+    setEndReached(false); // back inside the chapter: its end card and "read" no longer describe the place
   }, []);
 
   const step = useCallback(
@@ -399,11 +400,15 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
     if (here) {
       mutations.deleteBookmark.mutate(here, {
         onSuccess: () => setNotice(t('annotations.announce.bookmarkRemoved')),
+        onError: () => setAnnOpen(true), // the sheet says what went wrong
       });
     } else {
       mutations.createBookmark.mutate(
         { unitId: ctx.unit.id, locator: { type: 'pages', page_index: current, page_count: count } },
-        { onSuccess: () => setNotice(t('annotations.announce.bookmarkAdded')) },
+        {
+          onSuccess: () => setNotice(t('annotations.announce.bookmarkAdded')),
+          onError: () => setAnnOpen(true),
+        },
       );
     }
   };
@@ -413,7 +418,10 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
         unitId: ctx.unit.id,
         anchor: { type: 'page_region', page_index: current, page_count: count, ...region },
       },
-      { onSuccess: () => setNotice(t('annotations.announce.highlightAdded')) },
+      {
+        onSuccess: () => setNotice(t('annotations.announce.highlightAdded')),
+        onError: () => setAnnOpen(true),
+      },
     );
   const regionsOf = (i: number) =>
     highlights.flatMap((h) =>
@@ -595,7 +603,10 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
       />
       <AnnotationsSheet
         open={annOpen}
-        onClose={() => setAnnOpen(false)}
+        onClose={() => {
+          setAnnOpen(false);
+          if (mutations.error) mutations.reset();
+        }}
         bookmarks={bookmarks}
         highlights={highlights}
         mutations={mutations}

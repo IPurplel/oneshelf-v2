@@ -119,6 +119,25 @@ def _retry_after(resp: httpx.Response) -> float:
     return _DEFAULT_RETRY_AFTER_S
 
 
+def _parse_url(url: str, base: httpx.URL | None = None) -> httpx.URL:
+    """The URL (a redirect target joined to ``base``); one that cannot be parsed is the site's bad data."""
+    try:
+        return httpx.URL(url) if base is None else base.join(url)
+    except (httpx.InvalidURL, ValueError) as e:
+        raise SourceError("parse_error", "invalid URL") from e
+
+
+def _encoded(resp: httpx.Response) -> bool:
+    """The body is compressed on the wire: Content-Length and byte ranges do not count the bytes we write."""
+    return resp.headers.get("Content-Encoding", "").strip().lower() not in ("", "identity")
+
+
+def _declared_length(resp: httpx.Response) -> int | None:
+    """The size of the file being downloaded, when the server says it."""
+    raw = resp.headers.get("Content-Length", "")
+    return int(raw) if raw.isascii() and raw.isdigit() and not _encoded(resp) else None
+
+
 @dataclass
 class _Req:
     method: str
@@ -244,7 +263,7 @@ class SourceHttp:
                             self._transport_error = None
                         status = resp.status_code
                         if status in _REDIRECTS and resp.headers.get("Location"):
-                            nxt = checked.join(resp.headers["Location"])
+                            nxt = _parse_url(resp.headers["Location"], checked)
                             if status == 303 and method != "GET":
                                 method, content, has_json = "GET", None, False
                             url = nxt
@@ -270,6 +289,8 @@ class SourceHttp:
                         if status >= 300:
                             raise SourceError("parse_error", f"unexpected HTTP {status}")
                         return sink(resp)
+                except httpx.DecodingError as e:  # a corrupt compressed body: the site did answer
+                    raise _Retryable(SourceError("unavailable", "undecodable response body")) from e
                 except httpx.TransportError as e:
                     cls = _transport_class(e)
                     if req.tracks_status:
@@ -340,7 +361,7 @@ class SourceHttp:
         hdrs = self._headers(accept, headers)
         if form:
             hdrs["Content-Type"] = "application/x-www-form-urlencoded"
-        req = _Req(method, httpx.URL(url), hdrs, content=body)
+        req = _Req(method, _parse_url(url), hdrs, content=body)
         raw = self._execute(
             req,
             Ticket.of(priority),
@@ -358,7 +379,7 @@ class SourceHttp:
         max_bytes: int,
         headers: Mapping[str, str] = {},  # noqa: B006
     ) -> FetchResult:
-        req = _Req("GET", httpx.URL(url), self._headers(None, headers))
+        req = _Req("GET", _parse_url(url), self._headers(None, headers))
         started = time.monotonic()
 
         def sink(r: httpx.Response) -> FetchResult:
@@ -378,7 +399,7 @@ class SourceHttp:
     def post_json(self, url: str, body: Any, *, priority: Priority | Ticket) -> None:
         req = _Req(
             "POST",
-            httpx.URL(url),
+            _parse_url(url),
             self._headers("application/json", {}),
             json_body=body,
             has_json=True,
@@ -408,11 +429,10 @@ class SourceHttp:
         max_bytes: int,
         on_progress: Callable[[int, int | None], None] | None,
     ) -> int:
-        req = _Req("GET", httpx.URL(url), self._headers(None, {}))
+        req = _Req("GET", _parse_url(url), self._headers(None, {}))
 
         def sink(r: httpx.Response) -> int:
-            declared = r.headers.get("Content-Length")
-            total = int(declared) if declared and declared.isdigit() else None
+            total = _declared_length(r)
             if total is not None and total > max_bytes:
                 raise SourceError("too_large", "download exceeds the size cap")
             written = 0
@@ -462,7 +482,7 @@ class SourceHttp:
                 out["If-Range"] = validator
             return out
 
-        req = _Req("GET", httpx.URL(url), self._headers(None, {}), headers_fn=headers)
+        req = _Req("GET", _parse_url(url), self._headers(None, {}), headers_fn=headers)
 
         def strong_validator(r: httpx.Response) -> str | None:
             etag = r.headers.get("ETag")
@@ -481,12 +501,12 @@ class SourceHttp:
                 dest.unlink(missing_ok=True)
                 sidecar.unlink(missing_ok=True)
                 raise _Retryable(SourceError("unavailable", "range not satisfiable; restarting"))
-            validator = strong_validator(r)
-            declared = r.headers.get("Content-Length")
-            body_len = int(declared) if declared and declared.isdigit() else None
+            # a compressed body cannot be resumed: ranges count its bytes on the wire, the file holds decoded ones
+            validator = None if _encoded(r) else strong_validator(r)
+            body_len = _declared_length(r)
             if r.status_code == 206 and offset:
                 m = _CONTENT_RANGE.fullmatch(r.headers.get("Content-Range", ""))
-                if m is None or int(m.group(1)) != offset:
+                if m is None or int(m.group(1)) != offset or _encoded(r):
                     dest.unlink(missing_ok=True)
                     sidecar.unlink(missing_ok=True)
                     raise SourceError("unavailable", "server answered a different range")
@@ -581,10 +601,15 @@ def build_http(
     pool = ClientPool(config, transport=transport)
     policy = EgressPolicy(allowed_hosts)
     governor = Governor(host_classes)
-    robots = RobotsGate(
-        pool, ua_token=defaults.ROBOTS_UA_TOKEN, ttl_s=defaults.ROBOTS_TTL_S, governor=governor, policy=policy
-    )
     most = max((c.concurrency for c in host_classes), default=2)
+    robots = RobotsGate(
+        pool,
+        ua_token=defaults.ROBOTS_UA_TOKEN,
+        ttl_s=defaults.ROBOTS_TTL_S,
+        governor=governor,
+        policy=policy,
+        max_connections=most,  # robots.txt is the first request to a host, so this creates the host's client
+    )
     http = SourceHttp(
         source_id=source_id, pool=pool, policy=policy, robots=robots, governor=governor, max_connections=most
     )

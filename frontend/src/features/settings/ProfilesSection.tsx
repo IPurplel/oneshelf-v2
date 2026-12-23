@@ -87,7 +87,14 @@ export function ProfilesSection() {
                 <ItemMenu
                   label={t('settingsHousehold.menu.label', { name: p.name })}
                   actions={[
-                    { key: 'edit', label: t('settingsHousehold.menu.edit'), onSelect: () => setEditing(p) },
+                    {
+                      key: 'edit',
+                      label: t('settingsHousehold.menu.edit'),
+                      onSelect: () => {
+                        edit.reset();
+                        setEditing(p);
+                      },
+                    },
                     ...(accountsOn && !p.is_owner
                       ? [
                           {
@@ -114,7 +121,10 @@ export function ProfilesSection() {
                             key: 'delete',
                             label: t('settingsHousehold.menu.delete'),
                             danger: true,
-                            onSelect: () => setDeleting(p),
+                            onSelect: () => {
+                              del.reset();
+                              setDeleting(p);
+                            },
                           },
                         ]),
                   ]}
@@ -124,7 +134,14 @@ export function ProfilesSection() {
           </ul>
         </SettingGroup>
       )}
-      <Button variant="secondary" className="w-fit" onClick={() => setAdding(true)}>
+      <Button
+        variant="secondary"
+        className="w-fit"
+        onClick={() => {
+          create.reset();
+          setAdding(true);
+        }}
+      >
         {t(accountsOn ? 'accounts.people.add' : 'settingsHousehold.new')}
       </Button>
 
