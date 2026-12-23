@@ -1,0 +1,136 @@
+<!-- HAND-MADE, invented titles and text; shaped after MediaWiki export-0.11, not copied. -->
+<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/" version="0.11" xml:lang="en">
+  <siteinfo>
+    <namespaces>
+      <namespace key="0" case="first-letter" />
+      <namespace key="100" case="first-letter">Portal</namespace>
+      <namespace key="102" case="first-letter">Author</namespace>
+      <namespace key="104" case="first-letter">Page</namespace>
+      <namespace key="106" case="first-letter">Index</namespace>
+    </namespaces>
+  </siteinfo>
+  <page>
+    <title>The Lantern Road</title>
+    <ns>0</ns>
+    <id>100</id>
+    <revision>
+      <id>1100</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">{{header
+ | title = The Lantern Road
+ | author = [[Author:Ada Quill|Ada Quill]]
+}}
+A short note about the book, long enough to count as prose.
+{{TOC row|[[/Chapter I/]]}}
+{{TOC row|[[/Chapter II/]]}}
+</text>
+    </revision>
+  </page>
+  <page>
+    <title>The Lantern Road/Chapter II</title>
+    <ns>0</ns>
+    <id>101</id>
+    <revision>
+      <id>1101</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">The second chapter speaks of the river and its ferry.</text>
+    </revision>
+  </page>
+  <page>
+    <title>The Lantern Road/Chapter I</title>
+    <ns>0</ns>
+    <id>102</id>
+    <revision>
+      <id>1102</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">&lt;pages index="Lantern.djvu" from="1" to="2" /&gt;</text>
+    </revision>
+  </page>
+  <page>
+    <title>Page:Lantern.djvu/1</title>
+    <ns>104</ns>
+    <id>103</id>
+    <revision>
+      <id>1103</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">&lt;noinclude&gt;{{rh|1|RUNNING HEAD}}&lt;/noinclude&gt;{{di|T}}he first chapter opens at dusk near the {{hws|light|lighthouse}}</text>
+    </revision>
+  </page>
+  <page>
+    <title>Page:Lantern.djvu/2</title>
+    <ns>104</ns>
+    <id>104</id>
+    <revision>
+      <id>1104</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">{{hwe|house|lighthouse}} where {{sc|Mara}} waited. {{SIC|teh|the}} end.</text>
+    </revision>
+  </page>
+  <page>
+    <title>Harbour Song</title>
+    <ns>0</ns>
+    <id>105</id>
+    <revision>
+      <id>1105</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">{{header|title=Harbour Song|author=Ben Reed}}
+{{ppoem|
+The tide comes in at seven
+and leaves again by nine
+
+the gulls keep their own counsel
+}}</text>
+    </revision>
+  </page>
+  <page>
+    <title>Lantern</title>
+    <ns>0</ns>
+    <id>106</id>
+    <revision>
+      <id>1106</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">{{versions}}
+* [[The Lantern Road]] is one of the works with this name in its title.</text>
+    </revision>
+  </page>
+  <page>
+    <title>Portal:Poetry</title>
+    <ns>0</ns>
+    <id>107</id>
+    <revision>
+      <id>1107</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">A portal page with a good deal of introductory text about poetry.</text>
+    </revision>
+  </page>
+  <page>
+    <title>Author:Ada Quill</title>
+    <ns>102</ns>
+    <id>108</id>
+    <revision>
+      <id>1108</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">Ada Quill wrote many things that are listed on this author page.</text>
+    </revision>
+  </page>
+  <page>
+    <title>Index:Lantern.djvu</title>
+    <ns>106</ns>
+    <id>109</id>
+    <revision>
+      <id>1109</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">An index page that must never become a work of its own.</text>
+    </revision>
+  </page>
+</mediawiki>

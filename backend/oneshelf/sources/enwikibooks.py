@@ -1,30 +1,13 @@
 """Wikibooks (English). Wikibooks contributors — CC BY-SA 4.0.
 
-Stub registered by the phase-2f contracts (P2f-0); the owning package replaces this file.
+The shared wiki adapter (``sources/wikisource/``) read from the ``enwikibooks`` content export.
 """
 
 from __future__ import annotations
 
-from oneshelf.settings import defaults
-from oneshelf.sources import html as h
-from oneshelf.sources.base import HostClass, SourceInfo
-from oneshelf.sources.registry_core import StubAdapter
+from oneshelf.sources.wikisource import WikisourceAdapter
+from oneshelf.sources.wikisource.project import ENWIKIBOOKS
 
 
-class EnWikibooksAdapter(StubAdapter):
-    def __init__(self) -> None:
-        self.host_classes: tuple[HostClass, ...] = h.build_host_classes(
-            defaults.ENWIKIBOOKS_HOSTS, defaults.ENWIKIBOOKS_CLASSES
-        )
-        self.info = SourceInfo(
-            id="enwikibooks",
-            name="Wikibooks (English)",
-            kinds=("book",),
-            languages=("en",),
-            capabilities=frozenset({"search", "work", "catalog", "book_file"}),
-            homepage_url="https://en.wikibooks.org/",
-            attribution="Wikibooks contributors — CC BY-SA 4.0",
-            default_settings=defaults.SOURCE_DEFAULT_SETTINGS["enwikibooks"],
-            rating_scheme=None,
-            book_format="epub",
-        )
+class EnWikibooksAdapter(WikisourceAdapter):
+    project = ENWIKIBOOKS

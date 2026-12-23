@@ -537,25 +537,37 @@ DADD_CLASSES: dict[str, dict[str, object]] = {
 }
 # <<< P2e-2 dadd
 # >>> P2f-1 enwikisource
-# Wikisource (English): CC BY-SA 4.0. Values are the lead's guesses from research/round5; the package owns them.
+# Wikisource (English): CC BY-SA 4.0, the shared wiki adapter (sources/wikisource/). The 2026-12-01 export is two
+# files of 3,339,225,450 and 197,000,756 bytes. A limit not set here is Arabic Wikisource's (WIKISOURCE_*).
 ENWIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
 ENWIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
     "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
 }
+ENWIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/enwikisource/"
+ENWIKISOURCE_EXPORT_MAX_BYTES = 5 * GiB  # one compressed part
+ENWIKISOURCE_XML_MAX_BYTES = 64 * GiB  # decompressed, per part (bomb limit)
+ENWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 24 * GiB  # transcluded copies over one build
+ENWIKISOURCE_INDEX_MAX_BYTES = 12 * GiB  # compressed text kept in the index; later works are left out
 # <<< P2f-1 enwikisource
 # >>> P2f-2 arwikibooks
-# ويكي الكتب · Arabic Wikibooks: CC BY-SA 4.0. Values are the lead's guesses from research/round5; the package owns them.
+# ويكي الكتب · Arabic Wikibooks: CC BY-SA 4.0, the shared wiki adapter. The 2026-12-01 export is 8,759,904 bytes.
 ARWIKIBOOKS_HOSTS = ("dumps.wikimedia.org",)
 ARWIKIBOOKS_CLASSES: dict[str, dict[str, object]] = {
     "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
 }
+ARWIKIBOOKS_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/arwikibooks/"
+ARWIKIBOOKS_EXPORT_MAX_BYTES = 256 * MiB
+ARWIKIBOOKS_XML_MAX_BYTES = 2 * GiB
 # <<< P2f-2 arwikibooks
 # >>> P2f-3 enwikibooks
-# Wikibooks (English): CC BY-SA 4.0. Values are the lead's guesses from research/round5; the package owns them.
+# Wikibooks (English): CC BY-SA 4.0, the shared wiki adapter. The 2026-12-01 export is 261,448,999 bytes.
 ENWIKIBOOKS_HOSTS = ("dumps.wikimedia.org",)
 ENWIKIBOOKS_CLASSES: dict[str, dict[str, object]] = {
     "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
 }
+ENWIKIBOOKS_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/enwikibooks/"
+ENWIKIBOOKS_EXPORT_MAX_BYTES = 1 * GiB
+ENWIKIBOOKS_XML_MAX_BYTES = 8 * GiB
 # <<< P2f-3 enwikibooks
 # >>> P2f-4 islamhouse
 # دار الإسلام · IslamHouse: free reuse with attribution, unaltered. Values are the lead's guesses from research/round5; the package owns them.
