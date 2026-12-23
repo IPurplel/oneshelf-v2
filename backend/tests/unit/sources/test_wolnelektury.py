@@ -1,0 +1,236 @@
+from __future__ import annotations
+
+import io
+import json
+import zipfile
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from oneshelf.settings import defaults
+from oneshelf.sources.base import FileRef, Priority, SourceError, Ticket
+from oneshelf.sources.governor import check_caps
+from oneshelf.sources.wolnelektury import WolneLekturyAdapter
+from tests.fakes.source_http import FakeResponse, FakeSourceHttp
+
+FIX = Path(__file__).resolve().parents[2] / "fixtures" / "sources" / "wolnelektury"
+BASE = "https://wolnelektury.pl"
+LIST = f"{BASE}/api/books/?format=json"
+EPUB = f"{BASE}/media/book/epub/antygona.epub"
+
+
+def detail_url(slug: str) -> str:
+    return f"{BASE}/api/books/{slug}/?format=json"
+
+
+def load(name: str) -> Any:
+    return json.loads((FIX / name).read_text(encoding="utf-8"))
+
+
+def routes() -> dict[tuple[str, str], FakeResponse]:
+    return {
+        ("GET", LIST): FakeResponse.from_file(FIX / "books.json"),
+        ("GET", detail_url("antygona")): FakeResponse.from_file(FIX / "book-antygona.json"),
+        ("GET", detail_url("fraszki-ksiegi-pierwsze")): FakeResponse.from_file(
+            FIX / "book-fraszki-ksiegi-pierwsze.json"
+        ),
+    }
+
+
+def make(clock: Any = None) -> tuple[WolneLekturyAdapter, FakeSourceHttp]:
+    a = WolneLekturyAdapter() if clock is None else WolneLekturyAdapter(clock=clock)
+    http = FakeSourceHttp(routes(), classes=a.host_classes)
+    a.bind_http(http)
+    return a, http
+
+
+def patched(http: FakeSourceHttp, **changes: Any) -> None:
+    data = {**load("book-antygona.json"), **changes}
+    http.add("GET", detail_url("antygona"), FakeResponse.json(data))
+
+
+def test_info_and_host_classes():
+    a = WolneLekturyAdapter()
+    check_caps(a.info.id, a.host_classes)
+    assert a.info.book_format == "epub"
+    assert a.info.languages == ("pl",)
+    assert a.info.capabilities == {"search", "work", "catalog", "book_file"}
+    assert a.status()[0] == "unavailable"
+
+
+def test_search_matches_title_and_author_without_diacritics():
+    a, http = make()
+    res = a.search("zeromski", 1, languages=["pl"])
+    assert res.items and {i.creator for i in res.items} == {"Stefan Żeromski"}
+    one = a.search("antygona sofokles", 1, languages=[]).items
+    assert [i.source_key for i in one] == ["antygona"]
+    assert one[0].title == "Antygona"
+    assert one[0].languages == ("pl",)
+    assert one[0].source_url == f"{BASE}/katalog/lektura/antygona/"
+    assert one[0].cover_url and one[0].cover_url.startswith(f"{BASE}/media/")
+    assert [c.url for c in http.calls] == [LIST]  # one list call, then local
+    assert http.calls[0].priority == Priority.INTERACTIVE
+
+
+def test_search_pages(monkeypatch):
+    monkeypatch.setattr(defaults, "WOLNELEKTURY_SEARCH_PAGE_SIZE", 1)
+    a, _ = make()
+    first = a.search("zeromski", 1, languages=[])
+    assert len(first.items) == 1 and first.next_page == 2
+    second = a.search("zeromski", 2, languages=[])
+    assert second.next_page is None
+    assert second.items[0].source_key != first.items[0].source_key
+
+
+def test_search_without_polish_or_query_requests_nothing():
+    a, http = make()
+    assert a.search("antygona", 1, languages=["ar", "en"]).items == ()
+    assert a.search("  ", 1, languages=["pl"]).items == ()
+    assert http.calls == []
+
+
+def test_list_is_refreshed_after_ttl_and_stale_list_survives_a_failure():
+    now = [0.0]
+    a, http = make(clock=lambda: now[0])
+    a.search("antygona", 1, languages=[])
+    now[0] = defaults.WOLNELEKTURY_LIST_TTL_S - 1
+    a.search("antygona", 1, languages=[])
+    assert len(http.calls) == 1
+    now[0] += 2
+    http.fail(LIST, SourceError("unavailable", "HTTP 500"))
+    assert a.search("antygona", 1, languages=[]).items
+    assert a.search("antygona", 1, languages=[]).items
+    assert len(http.calls) == 2  # the failed refresh is not repeated at once
+
+
+def test_first_list_failure_is_reported():
+    a, http = make()
+    http.fail(LIST, "connect")
+    with pytest.raises(SourceError) as e:
+        a.search("antygona", 1, languages=[])
+    assert e.value.code == "unavailable"
+    assert a.status()[0] == "unavailable"
+
+
+def test_get_work():
+    a, _ = make()
+    w = a.get_work("antygona")
+    assert w.title == "Antygona"
+    assert w.creator == "Sofokles"
+    assert w.original_language is None  # a translation: the record names no original language
+    assert w.languages == ("pl",)
+    assert w.description and "Kazimierz Morawski" in w.description and "Tragedia" in w.description
+    assert w.cover_url == f"{BASE}/media/cache/cc/0d/cc0d90db9d6d1ea69c54f36fe413a7e3.jpg"
+    assert w.reading_direction == "ltr"
+
+
+def test_list_units_and_book_file_for_a_collection():
+    a, _ = make()
+    res = a.list_units("fraszki-ksiegi-pierwsze", "pl")
+    assert res.complete and len(res.units) == 1
+    assert res.units[0].availability == "available"
+    ref = a.book_file("fraszki-ksiegi-pierwsze")
+    assert ref == FileRef(url=f"{BASE}/media/book/epub/fraszki-ksiegi-pierwsze.epub", format="epub")
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"preview": True},  # restricted to supporters: not fetched
+        {"epub": ""},
+        {"epub": "https://evil.example/book.epub"},
+        {"epub": f"{BASE}/katalog/custompdf/antygona.epub"},
+    ],
+)
+def test_book_without_a_usable_epub_is_external(changes):
+    a, http = make()
+    patched(http, **changes)
+    unit = a.list_units("antygona", "pl").units[0]
+    assert unit.availability == "external"
+    assert unit.external_url == f"{BASE}/katalog/lektura/antygona/"
+    with pytest.raises(SourceError) as e:
+        a.book_file("antygona")
+    assert e.value.code == "capability"
+
+
+def test_bad_keys_and_resolve_url():
+    a, http = make()
+    for bad in ("../x", "a/b", "A", "", "x?y"):
+        with pytest.raises(SourceError) as e:
+            a.get_work(bad)
+        assert e.value.code == "not_found"
+    assert http.calls == []
+    assert a.resolve_url(f"{BASE}/katalog/lektura/antygona/") == "antygona"
+    assert a.resolve_url(f"{BASE}/api/books/antygona/") == "antygona"
+    assert a.resolve_url(f"{BASE}/katalog/autor/sofokles/") is None
+    assert a.resolve_url("https://example.org/katalog/lektura/antygona/") is None
+    assert a.resolve_url("http://wolnelektury.pl/katalog/lektura/antygona/") is None
+    assert [i.source_key for i in a.search(f"{BASE}/katalog/lektura/antygona/", 1, languages=[]).items] == [
+        "antygona"
+    ]
+
+
+def epub_bytes() -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("mimetype", "application/epub+zip")
+    return buf.getvalue()
+
+
+def test_fetch_book(tmp_path):
+    a, http = make()
+    http.add("GET", EPUB, FakeResponse(body=epub_bytes(), media_type="application/epub+zip"))
+    dest = tmp_path / "b.epub"
+    n = a.fetch_book(FileRef(EPUB, "epub"), dest, max_bytes=10_000, ticket=Ticket(Priority.VIEW))
+    assert n == dest.stat().st_size > 0
+
+
+def test_fetch_book_refuses_non_zip_and_foreign_urls(tmp_path):
+    a, http = make()
+    http.add("GET", EPUB, FakeResponse(body=b"<html>no</html>", media_type="text/html"))
+    dest = tmp_path / "b.epub"
+    t = Ticket(Priority.VIEW)
+    with pytest.raises(SourceError):
+        a.fetch_book(FileRef(EPUB, "epub"), dest, max_bytes=10_000, ticket=t)
+    assert not dest.exists()
+    for ref in (
+        FileRef("https://evil.example/media/book/epub/antygona.epub", "epub"),
+        FileRef(f"{BASE}/szukaj/antygona.epub", "epub"),
+        FileRef(EPUB + "?x=1", "epub"),
+        FileRef(EPUB, "pdf"),
+    ):
+        with pytest.raises(SourceError):
+            a.fetch_book(ref, dest, max_bytes=10_000, ticket=t)
+    assert len(http.calls) == 1
+
+
+def test_fetch_cover_only_from_media():
+    a, http = make()
+    url = f"{BASE}/media/book/cover/antygona.jpg"
+    http.add("GET", url, FakeResponse(body=b"\xff\xd8\xff", media_type="image/jpeg"))
+    assert a.fetch_cover(url, ticket=Ticket(Priority.VIEW)).media_type == "image/jpeg"
+    for bad in (f"{BASE}/katalog/x.jpg", "https://evil.example/media/x.jpg", f"{BASE}/media/../szukaj/x.jpg"):
+        with pytest.raises(SourceError):
+            a.fetch_cover(bad, ticket=Ticket(Priority.VIEW))
+
+
+def test_no_robots_disallowed_path_is_ever_requested(tmp_path):
+    a, http = make()
+    http.add("GET", EPUB, FakeResponse(body=epub_bytes()))
+    a.search("antygona", 1, languages=[])
+    a.get_work("antygona")
+    a.list_units("antygona", "pl")
+    a.fetch_book(a.book_file("antygona"), tmp_path / "x", max_bytes=10_000, ticket=Ticket(Priority.VIEW))
+    assert all(c.url.startswith((f"{BASE}/api/", f"{BASE}/media/")) for c in http.calls)
+
+
+def test_unsupported_capabilities():
+    a, _ = make()
+    t = Ticket(Priority.VIEW)
+    for call in (lambda: a.latest(1), lambda: a.page_descriptor("antygona", ticket=t)):
+        with pytest.raises(SourceError) as e:
+            call()
+        assert e.value.code == "capability"
+    with pytest.raises(ValueError):
+        a.configure({"x": 1})

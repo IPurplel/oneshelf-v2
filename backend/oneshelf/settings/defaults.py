@@ -588,11 +588,14 @@ EBOOKSLIBRES_CLASSES: dict[str, dict[str, object]] = {
 }
 # <<< P2f-8 ebookslibres
 # >>> P2f-9 wolnelektury
-# Wolne Lektury: public domain / CC BY-SA 4.0. Values are the lead's guesses from research/round5; the package owns them.
+# Wolne Lektury: public domain / CC BY-SA 4.0 (docs/source-ledger/wolnelektury.md). The site publishes no rate limit
+# and its robots has no Crawl-delay, so the budget is our own polite one.
 WOLNELEKTURY_HOSTS = ("wolnelektury.pl",)
 WOLNELEKTURY_CLASSES: dict[str, dict[str, object]] = {
     "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1}
 }
+WOLNELEKTURY_LIST_TTL_S = 24 * 3600  # the book list (~5 MB) is downloaded at most once a day
+WOLNELEKTURY_SEARCH_PAGE_SIZE = 20
 # <<< P2f-9 wolnelektury
 # >>> P2f-10 ganjoor
 # گنجور · Ganjoor: CC BY-NC-SA 4.0, household non-commercial use. Values are the lead's guesses from research/round5; the package owns them.
