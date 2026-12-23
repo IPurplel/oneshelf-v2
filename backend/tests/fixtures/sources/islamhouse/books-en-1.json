@@ -1,0 +1,172 @@
+{
+ "data": [
+  {
+   "id": 2847107,
+   "source_id": 2847107,
+   "title": "The Virtues and Etiquettes of the Prophet's Mosque and the Rulings of Visiting the Grave of the Prophet (ﷺ) and the Graves of His Two Companions (may Allah be pleased with them)",
+   "type": "books",
+   "add_date": 1794759240,
+   "update_date": 1794847939,
+   "description": null,
+   "full_description": null,
+   "source_language": "en",
+   "translated_language": "en",
+   "image": "https://d1.islamhouse.com/data/en/ih_books/single/covers/risala_2uZ9WnXO4uTWs5ISylFc.jpg",
+   "num_attachments": 1,
+   "importance_level": "critical",
+   "api_url": "https://api3.islamhouse.com/v3/paV29H2gm56kvLPy/main/get-item/2847107/en/json",
+   "prepared_by": [
+    {
+     "id": 2828566,
+     "source_id": 2828566,
+     "title": null,
+     "type": "author",
+     "kind": "author",
+     "description": null,
+     "api_url": "https://api3.islamhouse.com/v3/paV29H2gm56kvLPy/main/get-author/2828566/en/json"
+    },
+    {
+     "id": 2828567,
+     "source_id": 2828567,
+     "title": "Message of The Two Holy Mosques:  risala.prh.gov.sa",
+     "type": "author",
+     "kind": "publisher",
+     "description": null,
+     "api_url": "https://api3.islamhouse.com/v3/paV29H2gm56kvLPy/main/get-author/2828567/en/json"
+    }
+   ],
+   "attachments": [
+    {
+     "order": 0,
+     "size": "1.44 MB",
+     "extension_type": "PDF",
+     "description": "The Virtues and Etiquettes of the Prophet's Mosque and the Rulings of Visiting the Grave of the Prophet (ﷺ) and the Graves of His Two Companions (may Allah be pleased with them)",
+     "url": "https://d1.islamhouse.com/data/en/ih_books/single/risala_en_fadhoil_waadab.pdf"
+    }
+   ],
+   "locales": []
+  },
+  {
+   "id": 2846907,
+   "source_id": 2846907,
+   "title": "Hisn Al-Muslim  (Fortress of the Muslim) Supplications from the Qur’an and Sunnah",
+   "type": "books",
+   "add_date": 1792419398,
+   "update_date": 1794847931,
+   "description": null,
+   "full_description": null,
+   "source_language": "en",
+   "translated_language": "en",
+   "image": "https://d1.islamhouse.com/data/en/ih_books/single/covers/risala_CPta0rL5nMpJHytyXuNK.png",
+   "num_attachments": 1,
+   "importance_level": "critical",
+   "api_url": "https://api3.islamhouse.com/v3/paV29H2gm56kvLPy/main/get-item/2846907/en/json",
+   "prepared_by": [
+    {
+     "id": 7261,
+     "source_id": 7261,
+     "title": "Saeed Bin Ali Bin Wahf Al-Qahtani",
+     "type": "author",
+     "kind": "author",
+     "description": null,
+     "api_url": "https://api3.islamhouse.com/v3/paV29H2gm56kvLPy/main/get-author/7261/en/json"
+    },
+    {
+     "id": 2828567,
+     "source_id": 2828567,
+     "title": "Message of The Two Holy Mosques:  risala.prh.gov.sa",
+     "type": "author",
+     "kind": "publisher",
+     "description": null,
+     "api_url": "https://api3.islamhouse.com/v3/paV29H2gm56kvLPy/main/get-author/2828567/en/json"
+    }
+   ],
+   "attachments": [
+    {
+     "order": 0,
+     "size": "2.21 MB",
+     "extension_type": "PDF",
+     "description": "Hisn Al-Muslim  (Fortress of the Muslim) Supplications from the Qur’an and Sunnah",
+     "url": "https://d1.islamhouse.com/data/en/ih_books/single/risala_en_hisnulmuslim.pdf"
+    }
+   ],
+   "locales": []
+  },
+  {
+   "id": 2843289,
+   "source_id": 2843289,
+   "title": "Learned the of Approach The Muslims New to Muslims",
+   "type": "books",
+   "add_date": 1766493377,
+   "update_date": 1766504178,
+   "description": "Learned the of Approach The Muslims New to Muslims",
+   "full_description": null,
+   "source_language": "en",
+   "translated_language": "en",
+   "image": null,
+   "num_attachments": 4,
+   "importance_level": "high",
+   "api_url": "https://api3.islamhouse.com/v3/paV29H2gm56kvLPy/main/get-item/2843289/en/json",
+   "prepared_by": [
+    {
+     "id": 2828568,
+     "source_id": 2828568,
+     "title": null,
+     "type": "author",
+     "kind": "author",
+     "description": null,
+     "api_url": "https://api3.islamhouse.com/v3/paV29H2gm56kvLPy/main/get-author/2828568/en/json"
+    },
+    {
+     "id": 2828568,
+     "source_id": 2828568,
+     "title": null,
+     "type": "source",
+     "kind": "source",
+     "description": null,
+     "api_url": "https://api3.islamhouse.com/v3/paV29H2gm56kvLPy/main/get-author/2828568/en/json"
+    }
+   ],
+   "attachments": [
+    {
+     "order": 0,
+     "size": "23.54 MB",
+     "extension_type": "PDF",
+     "description": "Learned the of Approach The Muslims New to Muslims-level 1",
+     "url": "https://d1.islamhouse.com/data/en/ih_books/chain/Approach_The_Muslim/en-the-approach-new-muslims-level-1.pdf"
+    },
+    {
+     "order": 1,
+     "size": "9.58 MB",
+     "extension_type": "PDF",
+     "description": "Learned the of Approach The Muslims New to Muslims-level 2",
+     "url": "https://d1.islamhouse.com/data/en/ih_books/chain/Approach_The_Muslim/en-the-approach-new-muslims-level-2.pdf"
+    },
+    {
+     "order": 2,
+     "size": "25.52 MB",
+     "extension_type": "PDF",
+     "description": "Learned the of Approach The Muslims New to Muslims-level 3",
+     "url": "https://d1.islamhouse.com/data/en/ih_books/chain/Approach_The_Muslim/en-the-approach-new-muslims-level-3.pdf"
+    },
+    {
+     "order": 3,
+     "size": "13.8 MB",
+     "extension_type": "PDF",
+     "description": "Learned the of Approach The Muslims New to Muslims-level 4",
+     "url": "https://d1.islamhouse.com/data/en/ih_books/chain/Approach_The_Muslim/en-the-approach-new-muslims-level-4.pdf"
+    }
+   ],
+   "locales": []
+  }
+ ],
+ "links": {
+  "next": "",
+  "prev": "",
+  "first": "https://api3.islamhouse.com/v3/paV29H2gm56kvLPy/main/books/en/en/1/50/json",
+  "last": "https://api3.islamhouse.com/v3/paV29H2gm56kvLPy/main/books/en/en/1/50/json",
+  "current_page": 1,
+  "pages_number": 1,
+  "total_items": 3
+ }
+}

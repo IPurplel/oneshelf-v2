@@ -570,12 +570,23 @@ ENWIKIBOOKS_EXPORT_MAX_BYTES = 1 * GiB
 ENWIKIBOOKS_XML_MAX_BYTES = 8 * GiB
 # <<< P2f-3 enwikibooks
 # >>> P2f-4 islamhouse
-# دار الإسلام · IslamHouse: free reuse with attribution, unaltered. Values are the lead's guesses from research/round5; the package owns them.
+# دار الإسلام · IslamHouse: reuse allowed with the source cited and the text unaltered. No published rate limit:
+# the budgets are conservative. The API key is the public one its documentation prints for every developer
+# (IslamHouse-API hub, openapi/islamhouse.json), not a secret. See docs/source-ledger/islamhouse.md.
 ISLAMHOUSE_HOSTS = ("api3.islamhouse.com", "d1.islamhouse.com")
 ISLAMHOUSE_CLASSES: dict[str, dict[str, object]] = {
     "api": {"hosts": ("api3.islamhouse.com",), "rate_per_s": 1.0, "burst": 2, "concurrency": 1},
     "files": {"hosts": ("d1.islamhouse.com",), "rate_per_s": 0.5, "burst": 1, "concurrency": 1},
 }
+ISLAMHOUSE_API_KEY = "paV29H2gm56kvLPy"
+ISLAMHOUSE_API_PAGE_SIZE = 50  # the API's maximum
+ISLAMHOUSE_INDEX_MAX_PAGES = 500  # per language; the Arabic list had 103 on 2026-12-23
+ISLAMHOUSE_INDEX_MIN_COVERAGE = 0.95  # of the list's own total (it can shift while it is walked)
+ISLAMHOUSE_INDEX_MAX_AGE_S = 7 * 24 * 3600  # the terms ask to keep the copy up to date
+ISLAMHOUSE_INDEX_RETRY_S = 600
+ISLAMHOUSE_ITEM_TTL_S = 3600
+ISLAMHOUSE_ITEM_CACHE_SIZE = 200
+ISLAMHOUSE_SEARCH_PAGE_SIZE = 20
 # <<< P2f-4 islamhouse
 # >>> P2f-5 storybooks
 # قصص Global Storybooks: CC BY / BY-NC per story, read from the project's public repositories. No rate limit is
