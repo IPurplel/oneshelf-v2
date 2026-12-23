@@ -162,6 +162,9 @@ system colours; the focus ring stays visible [DS-PATTERN-052].
 | `sepia` | `#F0E4CC` | `#3A2D1E` | `#6A5741` (5.46) | `#7E3212` (7.09) | 10.59 |
 | `dark` (night) | `#100F0D` | `#D6CDBD` | `#9C927F` (6.23) | `#E39A72` (8.33) | 12.16 |
 
+Pictures inside a book stand on the text colour in `dark`: a transparent title page or drawing is black ink meant for
+white paper and would vanish on the night background.
+
 **Highlight (phase 5, O-30):** one style in every theme, `--color-reading-highlight` — paper `#ECD9AE`
 (text 12.42, link 5.77), sepia `#E2C994` (text 8.27, link 5.53), night `#3D3322` (text 7.86, link 5.39) — drawn
 behind the text **plus** a 1 px underline in `--color-reading-muted`, so a highlight is never colour alone. No

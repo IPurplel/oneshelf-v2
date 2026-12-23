@@ -184,6 +184,7 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
       font: book.font,
       rtl: arabic,
       measure: book.measure,
+      dark: book.theme === 'dark',
       colors: {
         bg: own.getPropertyValue('--color-reading-bg').trim(),
         text: own.getPropertyValue('--color-reading-text').trim(),
@@ -213,11 +214,10 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
     style.textContent = css;
     el.scrollTop = scrollTopFor(before, el.scrollHeight, height());
     settleQuiet();
-  }, [book.font_scale, book.line_height, book.font, book.measure, arabic, settleQuiet]);
+  }, [book.font_scale, book.line_height, book.font, book.measure, book.theme, arabic, settleQuiet]);
 
   // Re-style the open document when a setting or the theme changes.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the theme is read from the wrapper's computed style
-  useEffect(() => applyStyle(), [applyStyle, book.theme]);
+  useEffect(() => applyStyle(), [applyStyle]);
 
   const goToSpine = useCallback(
     (index: number, fragment: string | null = null) => {
