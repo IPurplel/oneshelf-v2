@@ -91,7 +91,7 @@ CACHE_COVERS_MAX_BYTES = 500 * MiB
 CACHE_MIN_AGE_BEFORE_EVICT_S = 600
 CACHE_SWEEP_INTERVAL_S = 900
 PAGE_MAX_BYTES = 25 * MiB
-COVER_MAX_BYTES = 5 * MiB
+COVER_MAX_BYTES = 10 * MiB  # 3asq serves 6400x9188 covers of ~5.9 MB (measured 2026-12-23)
 IMPORT_COVER_SIDE_PX = 1600  # longest side of a re-encoded cover thumbnail made from an imported file
 # Long webtoon strips are one tall image per page: 3asq serves 1080 x 34_000-63_500 (37-69 MP)
 # (measured 2026-12-22). 65_535 is the JPEG format's own side limit; 80 MP keeps the bomb cap.
