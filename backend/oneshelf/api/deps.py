@@ -23,6 +23,7 @@ from oneshelf.profiles import accounts_repo
 from oneshelf.profiles.models import ProfileRow, SessionView
 from oneshelf.profiles.pin_guard import PinGuard
 from oneshelf.profiles.session_repo import SessionStore, count_profiles
+from oneshelf.profiles.sign_up_guard import SignUpGuard
 from oneshelf.reader.fetcher import ReaderFetcher
 from oneshelf.reader.pdf_types import PdfRenderer
 from oneshelf.settings import defaults
@@ -114,6 +115,11 @@ def get_pin_guard(request: Request) -> PinGuard:
     return guard
 
 
+def get_sign_up_guard(request: Request) -> SignUpGuard:
+    guard: SignUpGuard = request.app.state.sign_up_guard
+    return guard
+
+
 def get_sign_in_guard(request: Request) -> PinGuard:
     """Passwords count apart from PINs: a locked sign-in must not lock the owner's PIN, or the reverse."""
     guard: PinGuard = request.app.state.sign_in_guard
@@ -145,11 +151,13 @@ def session_state(
     setup_required: bool = False,
     locked: str | None = None,
 ) -> SessionState:
+    on = accounts_repo.accounts_on(conn)
     return SessionState(
         profile=profile_schema(profile) if profile else None,
         setup_required=setup_required,
         locked_profile_id=locked,
-        accounts_on=accounts_repo.accounts_on(conn),
+        accounts_on=on,
+        sign_up_open=on and accounts_repo.sign_up_open(conn),
         password_change_required=profile is not None and must_change_password(profile),
     )
 

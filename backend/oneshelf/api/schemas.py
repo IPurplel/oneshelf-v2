@@ -52,6 +52,8 @@ ErrorCode = Literal[
     "ACCOUNTS_OFF",
     "SIGN_IN_FAILED",
     "SIGN_IN_LOCKED",
+    "SIGN_UP_CLOSED",
+    "SIGN_UP_LOCKED",
     "PASSWORD_REQUIRED",
     "PASSWORD_INVALID",
     "PASSWORD_CHANGE_REQUIRED",
@@ -174,6 +176,7 @@ class Person(Profile):
 
     username: str | None = None
     has_password: bool = False
+    self_created: bool = False  # made their own account
 
 
 class PersonList(_Model):
@@ -184,6 +187,20 @@ class SignIn(_Strict):
     username: str = Field(min_length=1, max_length=80)
     password: TypedPassword
     client_label: str | None = Field(default=None, max_length=40)
+
+
+class SignUp(_Strict):
+    """Someone new, by themselves. The look (letters, colour) is chosen for them and can be changed later."""
+
+    name: str = Field(min_length=1, max_length=40)
+    username: Username
+    password: Password
+    ui_language: UiLanguage = "ar"
+    client_label: str | None = Field(default=None, max_length=40)
+
+
+class SignUpSetting(_Strict):
+    open: bool
 
 
 class PasswordCheck(_Strict):
@@ -237,6 +254,7 @@ class SessionState(_Model):
     setup_required: bool
     locked_profile_id: Id | None = None
     accounts_on: bool = False  # sign in with a username; the picker lists only this browser's accounts
+    sign_up_open: bool = False  # anyone who reaches the app may make an account
     password_change_required: bool = False  # someone else chose the password of a person who adds people
 
 
@@ -694,7 +712,12 @@ def profile_schema(row: ProfileRow) -> Profile:
 
 
 def person_schema(row: ProfileRow) -> Person:
-    return Person(**profile_schema(row).model_dump(), username=row.username, has_password=row.has_password)
+    return Person(
+        **profile_schema(row).model_dump(),
+        username=row.username,
+        has_password=row.has_password,
+        self_created=row.self_created,
+    )
 
 
 def work_summary(row: WorkRow, cover_id: str | None) -> WorkSummary:

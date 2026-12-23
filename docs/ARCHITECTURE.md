@@ -370,9 +370,15 @@ anyone else seeing those accounts. The owner rejected "households"; there are on
   (`device_accounts`) and rotates the session token. The picker lists only the accounts on the browser; selecting any
   other id is 404. No password again on that browser; the owner still needs the PIN (§4.4) to be switched to. Signing
   out of a device removes the name from its picker only.
-- **Who sees whom.** `profiles.created_by` is NULL for people the owner added. `GET /api/people` returns the people the
+- **Signing up** (owner, 2026-12-23: people make their own accounts; `0008_sign_up.sql`). While accounts are on and the
+  owner has not closed it (`household_settings` key `accounts`, a switch in Settings › Profiles, open by default),
+  `POST /api/accounts/sign-up {name, username, password}` makes an account and signs it in. It starts with the default
+  content filter, without the owner's imported files, and cannot add people. The owner sees it in the people list
+  (`self_created`) and can reset or delete it; nobody else learns of it. Limits (`profiles/sign_up_guard.py`): tries per
+  client and for everyone per hour, accounts per client per day, and `SIGN_UP_MAX_ACCOUNTS` on the server.
+- **Who sees whom.** `profiles.created_by` is NULL for people the owner added and for self-made accounts. `GET /api/people` returns the people the
   caller added (and the owner themselves); any other id is 404, the same as one that does not exist, for the owner too.
-  Only the owner grants `can_add_people`, and such a person cannot pass it on. Display names are unique per adder only;
+  Only the owner grants `can_add_people`, and such a person cannot pass it on. Display names are unique per adder only, and never checked for self-made accounts;
   usernames are unique on the server, so choosing a taken username does reveal that it is taken.
 - **What a person who adds people may do**: create, edit and delete their people, reset their passwords, and set their
   content filter and hidden sources, never beyond what the owner allowed them. They must first replace a password the

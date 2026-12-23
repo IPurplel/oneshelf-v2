@@ -23,7 +23,7 @@ export interface I18n {
   tn(base: string, count: number, vars?: Vars): string;
   lang: UiLanguage;
   dir: 'rtl' | 'ltr';
-  formatDate(iso: string, style?: 'short' | 'relative'): string;
+  formatDate(iso: string, style?: 'short' | 'relative' | 'datetime'): string;
   formatNumber(n: number): string;
   formatBytes(n: number): string;
   formatPercent(fraction: number): string;

@@ -15,6 +15,7 @@ import {
 } from '../../test';
 import { axeViolations } from '../../test/axe';
 import { AccountRows } from './AccountRows';
+import { ProfileSection } from './ProfileSection';
 import { ProfilesSection } from './ProfilesSection';
 
 const people = [personOf(owner, 'sara'), personOf(member, 'omar'), personOf(friend, 'fahad')];
@@ -39,6 +40,23 @@ describe('People someone added', () => {
     expect(screen.getByText('Only you see this list.')).toBeInTheDocument();
     expect(within(rows[1] as HTMLElement).getByText('omar')).toBeInTheDocument();
     expect(within(rows[2] as HTMLElement).getByText('Can add their own family')).toBeInTheDocument();
+  });
+
+  it('the owner closes sign-up, and sees who made their own account', async () => {
+    const api = mockApi([
+      ...routes(owner, [personOf(owner, 'sara'), { ...personOf(member, 'omar'), self_created: true }]),
+      { method: 'PUT', path: '/api/accounts/sign-up', handler: ({ body }) => ({ body }) },
+    ]);
+    renderWithProviders(<ProfilesSection />, {
+      language: 'en',
+      session: { ...session(owner), sign_up_open: true },
+    });
+    expect(await screen.findByText('Created their own account')).toBeInTheDocument();
+    const toggle = screen.getByRole('switch', { name: /People can create accounts themselves/ });
+    expect(toggle).toBeChecked();
+    await userEvent.click(toggle);
+    await vi.waitFor(() => expect(toggle).not.toBeChecked());
+    expect(api.calls.find((c) => c.method === 'PUT')?.body).toEqual({ open: false });
   });
 
   it('the owner adds a friend who may add their family', async () => {
@@ -71,6 +89,7 @@ describe('People someone added', () => {
     mockApi(routes(friend, []));
     mount(friend);
     expect(await screen.findByText('You have not added anyone yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument(); // sign-up is the owner's
     await userEvent.click(screen.getByRole('button', { name: 'Add a person' }));
     const sheet = await screen.findByRole('dialog');
     expect(within(sheet).queryByRole('switch')).not.toBeInTheDocument();
@@ -157,6 +176,17 @@ describe('People someone added', () => {
 });
 
 describe('My own account', () => {
+  it.each([true, false])('says when the account was created (accounts on: %s)', async (on) => {
+    mockApi([{ method: 'GET', path: '/api/me/account', body: personOf(member, 'omar') }]);
+    renderWithProviders(<ProfileSection profile={member} />, {
+      language: 'en',
+      session: session(member, on),
+    });
+    const line = await screen.findByText(/Account created .*December 2, 2026.*\d:\d\d/);
+    expect(line).toHaveAttribute('datetime', member.created_at);
+    expect(screen.queryAllByText('omar')).toHaveLength(on ? 1 : 0);
+  });
+
   it('signs out of this device', async () => {
     const api = mockApi([
       { method: 'GET', path: '/api/me/account', body: personOf(member, 'omar') },

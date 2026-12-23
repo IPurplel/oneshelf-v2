@@ -32,6 +32,8 @@ export const ERROR_CODES = [
   'ACCOUNTS_OFF',
   'SIGN_IN_FAILED',
   'SIGN_IN_LOCKED',
+  'SIGN_UP_CLOSED',
+  'SIGN_UP_LOCKED',
   'PASSWORD_REQUIRED',
   'PASSWORD_INVALID',
   'PASSWORD_CHANGE_REQUIRED',
@@ -100,6 +102,7 @@ export interface Profile {
 export interface Person extends Profile {
   username: string | null;
   has_password: boolean;
+  self_created?: boolean;
 }
 export interface PersonList {
   items: Person[];
@@ -109,6 +112,11 @@ export interface SignIn {
   username: string;
   password: string;
   client_label?: string;
+}
+/** Someone makes their own account; the look is chosen for them. */
+export interface SignUp extends SignIn {
+  name: string;
+  ui_language: UiLanguage;
 }
 export interface OwnAccountUpdate {
   username?: string;
@@ -149,6 +157,8 @@ export interface SessionState {
   locked_profile_id: Id | null;
   /** people sign in with a username; the picker lists only this browser's accounts */
   accounts_on?: boolean;
+  /** anyone who reaches the app may make an account */
+  sign_up_open?: boolean;
   /** someone else chose the password of a person who adds people */
   password_change_required?: boolean;
 }

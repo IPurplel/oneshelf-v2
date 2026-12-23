@@ -17,7 +17,7 @@ from oneshelf.profiles.models import ProfileRow
 
 COLS = (
     "id, name, avatar, color, is_owner, (pin_hash IS NOT NULL) AS has_pin, username,"
-    " (password_hash IS NOT NULL) AS has_password, password_temp, can_add_people, created_by, ui_language,"
+    " (password_hash IS NOT NULL) AS has_password, password_temp, can_add_people, created_by, self_created, ui_language,"
     " created_at, updated_at"
 )
 _UPDATABLE = frozenset({"name", "avatar", "color", "ui_language"})
@@ -39,6 +39,7 @@ def row_to_profile(r: sqlite3.Row) -> ProfileRow:
         password_temp=bool(r["password_temp"]),
         can_add_people=bool(r["can_add_people"]),
         created_by=r["created_by"],
+        self_created=bool(r["self_created"]),
     )
 
 
@@ -68,14 +69,27 @@ def insert_profile(
     is_owner: bool,
     pin_hash: str | None = None,
     created_by: str | None = None,
+    self_created: bool = False,
 ) -> ProfileRow:
     """IntegrityError on a duplicate name (case-insensitive) is mapped to PROFILE_NAME_TAKEN by the service."""
     pid = new_id()
     now = clock.now_iso()
     conn.execute(
         "INSERT INTO profiles(id, name, avatar, color, is_owner, ui_language, pin_hash, created_by,"
-        " created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-        (pid, name, avatar, color, 1 if is_owner else 0, ui_language, pin_hash, created_by, now, now),
+        " self_created, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        (
+            pid,
+            name,
+            avatar,
+            color,
+            1 if is_owner else 0,
+            ui_language,
+            pin_hash,
+            created_by,
+            1 if self_created else 0,
+            now,
+            now,
+        ),
     )
     row = get_profile(conn, pid)
     if row is None:

@@ -10,6 +10,13 @@ export function makeFormat(lang: UiLanguage) {
   const number = new Intl.NumberFormat(locale);
   const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 });
   const shortDate = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' });
+  const dateTime = new Intl.DateTimeFormat(locale, {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
   const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
 
   const formatNumber = (n: number): string => number.format(n);
@@ -31,9 +38,14 @@ export function makeFormat(lang: UiLanguage) {
     }).format(value);
   };
 
-  const formatDate = (iso: Iso, style: 'short' | 'relative' = 'short', now: Date = new Date()): string => {
+  const formatDate = (
+    iso: Iso,
+    style: 'short' | 'relative' | 'datetime' = 'short',
+    now: Date = new Date(),
+  ): string => {
     const date = new Date(iso);
     if (style === 'short') return shortDate.format(date);
+    if (style === 'datetime') return dateTime.format(date);
     const seconds = Math.round((date.getTime() - now.getTime()) / 1000);
     const abs = Math.abs(seconds);
     if (abs < 45) return relative.format(0, 'second');
