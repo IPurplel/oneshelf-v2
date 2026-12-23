@@ -102,3 +102,11 @@ def test_get_leaves_out_a_source_hidden_after_it_was_chosen(
     assert me.get(URL).json()["discover_sources"] == ["tapas"]
     # and the profile can save again without the hidden id blocking it
     assert me.patch(URL, json={"discover_sources": ["tapas"]}).status_code == 200
+
+
+def test_the_list_may_name_every_source() -> None:
+    from oneshelf.api.schemas import ProfileSettingsPatch, SmartQuery
+
+    ids = [f"site-{i}" for i in range(120)]
+    assert ProfileSettingsPatch(discover_sources=ids).discover_sources == ids
+    assert SmartQuery(sources=ids).sources == ids

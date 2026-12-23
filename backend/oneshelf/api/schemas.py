@@ -317,7 +317,7 @@ class ProfileSettingsPatch(_Strict):
     auto_download: AutoDownloadSettings | None = None
     # Discover (phase 6, owner request 2026-12-20): which sources this profile's Discover draws from, in order.
     # null = every source with the `latest` capability the profile can see; [] = none.
-    discover_sources: list[str] | None = Field(default=None, max_length=20)
+    discover_sources: list[str] | None = Field(default=None, max_length=defaults.SOURCE_LIST_MAX)
 
 
 class ProfileSettings(_Model):
@@ -427,7 +427,7 @@ class HiddenSources(_Strict):
     @field_validator("source_ids")
     @classmethod
     def _clean(cls, v: list[str]) -> list[str]:
-        return _clean_names(v, max_items=defaults.HIDDEN_SOURCES_MAX, max_chars=40, what="source id")
+        return _clean_names(v, max_items=defaults.SOURCE_LIST_MAX, max_chars=40, what="source id")
 
 
 class ResolveRequest(_Strict):
@@ -1454,10 +1454,15 @@ class SmartQuery(_Strict):
     text: str = Field(default="", max_length=defaults.SMART_QUERY_TEXT_MAX_CHARS)
     sort: SmartSort = "recent"
 
-    @field_validator("tags_all", "tags_any", "tags_none", "collections_any", "sources")
+    @field_validator("tags_all", "tags_any", "tags_none", "collections_any")
     @classmethod
     def _ids(cls, v: list[str]) -> list[str]:
         return _unique_ids(v, max_items=defaults.SMART_QUERY_MAX_IDS)
+
+    @field_validator("sources")
+    @classmethod
+    def _sources(cls, v: list[str]) -> list[str]:
+        return _unique_ids(v, max_items=defaults.SOURCE_LIST_MAX)
 
     @field_validator("states")
     @classmethod

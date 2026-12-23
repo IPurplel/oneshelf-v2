@@ -60,3 +60,14 @@ def test_bad_requests(client: TestClient, member: ProfileRow, as_profile: AsProf
     assert client.get("/api/search", params={"q": " ", "source": "fake"}).status_code == 422
     assert client.get("/api/search", params={"q": "x"}).status_code == 422
     assert client.get("/api/latest").status_code == 422
+
+
+@pytest.mark.parametrize("kind", ["search", "latest"])
+def test_more_than_forty_sources_in_one_call(
+    client: TestClient, member: ProfileRow, as_profile: AsProfile, kind: str
+) -> None:
+    as_profile(client, member)
+    many = ["fake", *(f"nope-{i}" for i in range(119))]
+    params: dict[str, Any] = {"source": many, **({"q": "fake"} if kind == "search" else {})}
+    got = lines(client.get(f"/api/{kind}", params=params))
+    assert len(got) == 120 and got["fake"]["status"] == 200

@@ -379,6 +379,41 @@ class EpubStore:
                 old.close()
             return z
 
+    def _from_zip[T](self, unit_id: str, local: LocalFile | None, use: Callable[[zipfile.ZipFile], T]) -> T:
+        """``use(handle)``. Another thread may evict and close the handle between lookup and read (ValueError):
+        once more with a fresh one, then the book is reported unreadable, never a 500."""
+        for attempt in (0, 1):
+            z = self._zip(unit_id, local)
+            try:
+                return use(z)
+            except (BookInvalid, ValueError) as e:  # parse_book reports a closed handle as BookInvalid
+                if attempt == 1 or z.fp is not None:  # still open: the error is about the book itself
+                    if isinstance(e, BookInvalid):
+                        raise
+                    raise BookInvalid("unreadable") from e
+        raise AssertionError("unreachable")  # pragma: no cover
+
+    def forget(self, unit_id: str) -> None:
+        """The cached book file was replaced: drop what was made from the old one (open zip, manifest, chapters,
+        pictures). The new edition may have other chapters under the same numbers."""
+        old = self.manifest_cached(unit_id)
+        got = self._caches.books.get(f"book:{unit_id}")
+        if got is not None:
+            with self._zip_lock:
+                z = self._zips.pop(f"{got.path}:{_ident(None)}", None)
+            if z is not None:
+                z.close()
+        self._caches.book_html.evict(manifest_key(unit_id))
+        if old is None:  # its size is unknown: the new one's chapters are the only ones that can be asked for
+            try:
+                old = self.manifest(unit_id)
+            except (BookInvalid, SourceError):
+                return
+        for i in range(len(old["spine"])):
+            self._caches.book_html.evict(spine_key(unit_id, i))
+        for path in old["resources"]:
+            self._caches.mem.discard("book_res", res_key(unit_id, path))
+
     def close(self) -> None:
         with self._zip_lock:
             for z in self._zips.values():
@@ -398,7 +433,7 @@ class EpubStore:
             cached = self.manifest_cached(unit_id, local)
             if cached is not None:
                 return cached
-            parsed = parse_book(self._zip(unit_id, local))
+            parsed = self._from_zip(unit_id, local, parse_book)
             self._caches.book_html.put_json(manifest_key(unit_id, local), parsed)
             return parsed
 
@@ -419,7 +454,7 @@ class EpubStore:
             if hit is not None:
                 return hit, hit.tier
             path = man["spine"][index]["path"]
-            raw = _read(self._zip(unit_id, local), path).decode("utf-8", "replace")
+            raw = self._from_zip(unit_id, local, lambda z: _read(z, path)).decode("utf-8", "replace")
             doc = sanitize_xhtml(
                 raw,
                 unit_id=unit_id,
@@ -450,7 +485,7 @@ class EpubStore:
             raise ResourceNotFound(path)
         if "svg" in man["resources"][norm]:
             return self._svg_resource(unit_id, norm, key, local)
-        data = _read(self._zip(unit_id, local), norm)
+        data = self._from_zip(unit_id, local, lambda z: _read(z, norm))
         info = check_image(data, max_bytes=defaults.PAGE_MAX_BYTES)
         self._caches.mem.put("book_res", key, data, info.media_type)
         return CachedFile(Path(norm), info.media_type, len(data), "disk", data), "miss"
@@ -463,7 +498,8 @@ class EpubStore:
             if hit is not None:
                 return CachedFile(Path(), hit.media_type, len(hit.data), "ram", hit.data), "ram"
             try:
-                data = rasterize_svg(_read(self._zip(unit_id, local), norm), width=defaults.SVG_RASTER_WIDTH)
+                raw = self._from_zip(unit_id, local, lambda z: _read(z, norm))
+                data = rasterize_svg(raw, width=defaults.SVG_RASTER_WIDTH)
             except SvgError as e:
                 raise ResourceNotFound(norm) from e
             self._caches.mem.put("book_res", key, data, "image/png")

@@ -221,3 +221,11 @@ def test_progress_routes_and_shelf_patch_are_404_for_a_hidden_source(
     as_profile(client, member)
     assert client.get(base).status_code == 200
     assert client.patch(f"/api/shelf/{work.id}", json={"is_favorite": True}).status_code == 200
+
+
+def test_every_registered_source_can_be_hidden() -> None:
+    """There are more sources than the old cap of 32: only unknown ids may be refused."""
+    from oneshelf.api.schemas import HiddenSources
+
+    ids = [f"site-{i}" for i in range(120)]
+    assert HiddenSources(source_ids=ids).source_ids == ids

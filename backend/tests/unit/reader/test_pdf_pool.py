@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import signal
+import subprocess
 import threading
 import time
 from collections.abc import Iterator
@@ -262,5 +263,31 @@ def test_background_info_never_takes_the_reserved_worker() -> None:
         blocker.join(30)
         bg_info.join(30)
         assert dispatched == [Priority.AHEAD, Priority.VIEW, Priority.BACKGROUND]
+    finally:
+        pool.close()
+
+
+def test_a_failed_respawn_does_not_lose_the_worker(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Out of processes or memory for a moment: the slot tries again on the next job instead of dying."""
+    pool = PoolPdfRenderer(workers=1)
+    try:
+        pool.info(TEXT)
+        real = subprocess.Popen
+        fails = iter([True])
+
+        def popen(*a, **kw):  # type: ignore[no-untyped-def]
+            if next(fails, False):
+                raise OSError("cannot fork")
+            return real(*a, **kw)
+
+        monkeypatch.setattr("oneshelf.reader.pdf.subprocess.Popen", popen)
+        os.kill(pool.worker_pids()[0], signal.SIGKILL)
+        time.sleep(0.2)
+        with pytest.raises(PdfError):
+            pool.render(TEXT, 0, width_px=300, priority=Priority.VIEW)
+        done: list[bytes] = []
+        t = _bg(lambda: done.append(pool.render(TEXT, 0, width_px=300, priority=Priority.VIEW)))
+        t.join(10)
+        assert done
     finally:
         pool.close()
