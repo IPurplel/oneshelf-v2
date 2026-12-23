@@ -28,7 +28,8 @@ _SESSION_SQL = (
     " (p.pin_hash IS NOT NULL) AS p_has_pin, p.ui_language AS p_ui_language,"
     " p.created_at AS p_created_at, p.updated_at AS p_updated_at, p.username AS p_username,"
     " (p.password_hash IS NOT NULL) AS p_has_password, p.password_temp AS p_password_temp,"
-    " p.can_add_people AS p_can_add_people, p.created_by AS p_created_by"
+    " p.can_add_people AS p_can_add_people, p.created_by AS p_created_by,"
+    " p.self_created AS p_self_created"
     " FROM sessions s LEFT JOIN profiles p ON p.id = s.profile_id WHERE s.token_hash = ?"
 )
 
@@ -58,6 +59,7 @@ def load_session(conn: Any, token_hash: str) -> SessionView | None:
             password_temp=bool(row["p_password_temp"]),
             can_add_people=bool(row["p_can_add_people"]),
             created_by=row["p_created_by"],
+            self_created=bool(row["p_self_created"]),
         )
     return SessionView(row["token_hash"], profile, row["pin_verified_at"], row["last_seen_at"])
 
