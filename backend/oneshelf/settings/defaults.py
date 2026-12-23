@@ -666,6 +666,10 @@ EBOOKSLIBRES_CLASSES: dict[str, dict[str, object]] = {
 EBOOKSLIBRES_DOWNLOADS_PER_DAY = 50  # different books in any 24 hours
 EBOOKSLIBRES_CATALOG_MAX_AGE_S = 7 * 24 * 3600  # walk the OPDS catalogue again at most weekly
 EBOOKSLIBRES_CATALOG_RETRY_S = 300  # after a failed walk, wait this long before resuming it
+# Waits before the walk asks for the same page again after a transport error (the site often resets TLS); the last
+# one repeats. A page that still answers an HTTP error after all of them is skipped (never the root
+# or a contemporary authors' page).
+EBOOKSLIBRES_WALK_BACKOFF_S: tuple[float, ...] = (30, 60, 120, 300, 900, 1800)
 EBOOKSLIBRES_CATALOG_MAX_PAGES = 5000  # catalogue pages in one walk (at 10 s each, about 14 hours)
 EBOOKSLIBRES_SEARCH_PAGE_SIZE = 20
 # <<< P2f-8 ebookslibres
