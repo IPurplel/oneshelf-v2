@@ -63,4 +63,9 @@ per path (quote), terms quote, limits, fixture provenance, and its row in `docs/
 gates before reporting.
 
 ## 3. Outcome
-(filled in by the lead after the packages land)
+All nine packages built (2026-12-23); 30 remote sources in `SOURCE_ORDER`. The owner allowed seven hosts for the
+cloud build (IslamHouse x2, Let's Read, Aozora, Ebooks libres, Ganjoor, Grise Bouille), so fixtures are real except
+the wiki family (synthetic exports in the real format) and Ebooks libres (the host reset every TLS handshake: fully
+synthetic, robots unread — its live test on the home server decides). Wiki ids gained `latest` from main's
+Discover change. Review: 0 critical, 4 important, 6 minor, all fixed. Live tests for every new id still need a run
+on the home server (no DNS in the cloud sandbox).

@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from itertools import groupby
 from pathlib import Path
 
+from oneshelf.settings import defaults
 from oneshelf.sources.base import HttpClientLike, Priority, SourceError, Ticket
 from oneshelf.sources.openiti.normalize import norm, terms
 from oneshelf.sources.wikisource import export, transclude
