@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -350,3 +352,60 @@ def test_latest_before_there_is_a_catalogue_says_building(tmp_path: Path) -> Non
         ad.latest(1)
     assert e.value.code == "catalog_building"
     assert ad.wait_built(10)
+
+
+CLOSED = RuntimeError("Cannot send a request, as the client has been closed.")
+
+
+class Closing(FakeSourceHttp):
+    """The request of ``RECENT_2`` waits (as for a slot) until ``close()``, the pooled client's, then raises."""
+
+    def __init__(self, error: Exception, *a: object, **kw: object) -> None:
+        super().__init__(*a, **kw)  # type: ignore[arg-type]
+        self.error = error
+        self.closed = threading.Event()
+
+    def _lookup(self, method: str, url: str) -> FakeResponse:
+        if url == RECENT_2:
+            assert self.closed.wait(10)
+            raise self.error
+        return super()._lookup(method, url)
+
+    def close(self) -> None:
+        self.closed.set()
+
+
+@pytest.mark.parametrize(
+    "error", [CLOSED, SourceError("unavailable", "transport failure: connect"), SourceError("not_found")]
+)
+def test_shutdown_ends_the_walk_quietly_and_it_resumes(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, error: Exception
+) -> None:
+    probe = EbooksLibresAdapter()
+    http = Closing(error, routes(), classes=probe.host_classes)
+    ad = EbooksLibresAdapter(data_dir=tmp_path, http=http)
+    ad._stack = http  # type: ignore[assignment]  # closed first, like the real HttpStack
+    caplog.set_level(logging.DEBUG, logger="oneshelf.ebookslibres")
+    ad.start_build()
+    until(lambda: RECENT_2 in [c.url for c in http.calls])
+    ad.close()
+    assert not ad._idx().walking
+    assert [r for r in caplog.records if r.levelno >= logging.WARNING] == []
+    assert [c.url for c in http.calls].count(RECENT_2) == 1  # not asked again
+    ad, again = make(tmp_path)
+    assert ad.resume_interrupted_build()
+    assert ad.wait_built(10)
+    assert [c.url for c in again.calls] == [RECENT_2]  # the page was neither read nor marked failed
+
+
+def test_a_closed_client_outside_shutdown_is_still_a_warning(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    probe = EbooksLibresAdapter()
+    http = Closing(CLOSED, routes(), classes=probe.host_classes)
+    http.closed.set()  # the client is gone, but nobody asked the adapter to stop
+    ad = EbooksLibresAdapter(data_dir=tmp_path, http=http)
+    ad.start_build()
+    assert not ad.wait_built(10)
+    assert any(r.levelno == logging.WARNING and "closed" in r.getMessage() for r in caplog.records)
+    assert [c.url for c in http.calls].count(RECENT_2) == 1
