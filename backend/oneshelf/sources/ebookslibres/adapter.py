@@ -1,7 +1,8 @@
 """Ebooks libres et gratuits adapter.
 
 Plain HTTP through the injected ``HttpClientLike``. Search and work details are answered from the local index of
-the OPDS catalogue (``catalog_index``); the only other request is the EPUB, ``newsendbook.php?id=<n>&format=epub``.
+the OPDS catalogue (``catalog_index``); the other requests are the latest releases feed and the EPUB, the feed's own
+acquisition link ``newsendbook.php?id=<n>&format=epub``, asked for only when a person opens or downloads a book.
 Books marked "auteur contemporain" (private use only) are never offered. See
 ``docs/source-ledger/ebookslibres.md``.
 """
@@ -24,6 +25,7 @@ from oneshelf.sources.base import (
     HttpClientLike,
     Listing,
     PageDescriptor,
+    Priority,
     SearchResult,
     SourceError,
     SourceInfo,
@@ -31,12 +33,14 @@ from oneshelf.sources.base import (
     UnitMeta,
     WorkMeta,
 )
-from oneshelf.sources.ebookslibres.catalog_index import BookRow, CatalogIndex
+from oneshelf.sources.ebookslibres import opds
+from oneshelf.sources.ebookslibres.catalog_index import ACCEPT, BookRow, CatalogIndex
 from oneshelf.sources.ebookslibres.opds import BOOK_ID, HOST, ORIGIN
 from oneshelf.sources.http import HttpStack
 
 _RECHECK_S = 600.0
 _EPUB_MAGIC = b"PK\x03\x04"
+RECENT_URL = f"{ORIGIN}/opds/feed.php"
 
 
 def _check_key(key: str) -> str:
@@ -91,7 +95,7 @@ class EbooksLibresAdapter:
             name="Ebooks libres et gratuits",
             kinds=("book",),
             languages=("fr",),
-            capabilities=frozenset({"search", "work", "catalog", "book_file"}),
+            capabilities=frozenset({"search", "work", "catalog", "book_file", "latest"}),
             homepage_url=f"{ORIGIN}/",
             attribution="Ebooks libres et gratuits — free non-commercial use",
             default_settings=defaults.SOURCE_DEFAULT_SETTINGS["ebookslibres"],
@@ -167,6 +171,10 @@ class EbooksLibresAdapter:
     def catalog_building(self) -> bool:
         return self._index is not None and self._index.empty_and_building
 
+    def resume_interrupted_build(self) -> bool:
+        """Called once at startup: continue a walk a restart interrupted, without waiting for a search."""
+        return self._index is not None and self._index.resume_interrupted()
+
     def start_build(self) -> bool:
         return self._idx().start()
 
@@ -193,6 +201,8 @@ class EbooksLibresAdapter:
         idx.ensure()
         page = max(1, page)
         rows, more = idx.search(q, page, self.page_size)
+        if not rows and page == 1:
+            idx.require_complete()
         items: tuple[Listing, ...] = tuple(_work(r) for r in rows)
         return SearchResult(items, page + 1 if more else None)
 
@@ -210,7 +220,25 @@ class EbooksLibresAdapter:
         return book_id if BOOK_ID.match(book_id) else None
 
     def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
-        raise SourceError("capability", "this source has no latest list")
+        """The "Dernières parutions" feed, one request. Only books the index lists as free are shown (a new one
+        appears after the next walk): the feed alone does not say which authors are contemporary."""
+        if not 1 <= page <= defaults.LATEST_MAX_PAGE:
+            return SearchResult((), None)
+        idx = self._idx()
+        idx.ensure()
+        priority = ticket or Priority.INTERACTIVE
+        feed = opds.parse(
+            self._call(lambda c: c.get_text(RECENT_URL, priority=priority, accept=ACCEPT)), RECENT_URL
+        )
+        if not feed.books:
+            raise SourceError("parse_error", "no books in the latest releases feed")
+        rows = [row for b in feed.books if not b.hidden and (row := idx.get(b.id)) is not None]
+        if not rows:
+            idx.require_complete()
+        size = defaults.LATEST_ROW_LIMIT
+        items: tuple[Listing, ...] = tuple(_work(r) for r in rows[(page - 1) * size : page * size])
+        more = page < defaults.LATEST_MAX_PAGE and len(rows) > page * size
+        return SearchResult(items, page + 1 if more else None)
 
     def _book(self, key: str) -> BookRow:
         """A book of the index. One the index does not list as free is not offered at all."""
@@ -219,11 +247,20 @@ class EbooksLibresAdapter:
         row = idx.get(book_id)
         if row is None:
             idx.ensure()  # raises while there is no catalogue to say anything from
+            idx.require_complete()
             raise SourceError("not_found", "not a free book of this catalogue")
         return row
 
+    def _warm_download(self) -> None:
+        """A person is looking at a book: read robots.txt now, so that opening it does not first wait one
+        Crawl-delay for it. Cached for a day; no other request."""
+        if self._http is not None:
+            self._http.warm_robots(f"{ORIGIN}/newsendbook.php")
+
     def get_work(self, source_key: str) -> WorkMeta:
-        return _work(self._book(source_key))
+        work = _work(self._book(source_key))
+        self._warm_download()
+        return work
 
     def list_units(
         self,
@@ -234,6 +271,7 @@ class EbooksLibresAdapter:
         progress: Callable[[Sequence[UnitMeta]], bool] | None = None,
     ) -> CatalogResult:
         row = self._book(source_key)
+        self._warm_download()
         unit = UnitMeta(source_key=row.id, title=row.title, unit_type="one_shot", availability="available")
         if progress is not None:
             progress((unit,))

@@ -4,6 +4,9 @@ The export is downloaded at preemptible BACKGROUND priority (resumable ``.part``
 stream-parsed and deleted; the index is swapped in atomically. One builder thread at a time; an existing index
 keeps answering while a newer one is built.
 
+The build survives a restart: ``staging.sqlite`` and the half-written index (``.tmp``) are committed in chunks
+with a checkpoint, and are deleted only when the build completes or the export run (or the schema) changes.
+
 A work is a title without "/"; it and its sub-pages are the parts of one book, kept in ``units`` in order. A
 root without prose (a table of contents) is not a part of its own; its text is kept in ``tops``. Text that a
 page transcludes from scans is put in its place at build time (``transclude``). Pages with no renderable text
@@ -53,11 +56,20 @@ SCHEMA_VERSION = 4
 _TOC_LINE = re.compile(r"^[ \t]*[*#:;]+[ \t]*\[\[[^\[\]\n]*\]\][ \t]*$", re.MULTILINE)
 
 _STAGING = """
+CREATE TABLE checkpoint (signature TEXT NOT NULL, raw_rows INTEGER NOT NULL, linked_id INTEGER NOT NULL,
+                         linked_rows INTEGER NOT NULL, page_rows INTEGER NOT NULL, budget INTEGER NOT NULL);
+CREATE TABLE parts (name TEXT PRIMARY KEY, pages INTEGER NOT NULL, done INTEGER NOT NULL) WITHOUT ROWID;
 CREATE TABLE raw (id INTEGER PRIMARY KEY, title TEXT NOT NULL, body BLOB NOT NULL);
 CREATE TABLE scans (title TEXT PRIMARY KEY, body BLOB NOT NULL) WITHOUT ROWID;
 CREATE TABLE pages (id INTEGER PRIMARY KEY, root TEXT NOT NULL, title TEXT NOT NULL, author TEXT,
                     links TEXT NOT NULL, prose INTEGER NOT NULL, chars INTEGER NOT NULL,
                     verse INTEGER NOT NULL, body BLOB NOT NULL);
+"""
+# in the new index while it is being filled; dropped before it replaces the old one
+_FILL_CHECKPOINT = """
+CREATE TABLE checkpoint (root TEXT, sorted_rows INTEGER NOT NULL, stored INTEGER NOT NULL,
+                         hidden INTEGER NOT NULL, done INTEGER NOT NULL);
+INSERT INTO checkpoint VALUES (NULL, 0, 0, 0, 0);
 """
 _SCHEMA = """
 CREATE TABLE meta (run TEXT NOT NULL);
@@ -76,6 +88,38 @@ class WorkRow:
     key: str
     title: str
     author: str | None
+
+
+_STEPS = {"reading": 1, "linking": 2, "sorting": 3}
+
+
+@dataclass
+class BuildProgress:
+    """Where the running build is. The rate is measured since this process took the stage up."""
+
+    stage: str  # a key of _STEPS
+    total: int  # bytes of the export (reading) or pages (linking, sorting)
+    done: int
+    since: float
+    base: int
+    at: float
+
+    def eta_s(self) -> float | None:
+        moved, spent = self.done - self.base, self.at - self.since
+        if moved <= 0 or spent <= 0:
+            return None
+        return max(0, self.total - self.done) * spent / moved
+
+    def describe(self) -> str:
+        percent = min(100, 100 * self.done // self.total) if self.total else 0
+        eta = self.eta_s()
+        if eta is None:
+            left = "time left not yet known"
+        elif eta >= 5400:
+            left = f"about {round(eta / 3600)} h left in this step"
+        else:
+            left = f"about {max(1, round(eta / 60))} min left in this step"
+        return f"step {_STEPS[self.stage]} of {len(_STEPS)} ({self.stage}), {percent}%, {left}"
 
 
 @dataclass(frozen=True)
@@ -135,6 +179,8 @@ class CatalogIndex:
         self._failed_at: float | None = None
         self._bad_export = False  # the last failure was the export itself (see _bad_run)
         self._current = False  # the index file is known to have SCHEMA_VERSION
+        self._progress: BuildProgress | None = None
+        self._logged_at = 0.0
 
     def close(self) -> None:
         self._stop.set()
@@ -147,6 +193,30 @@ class CatalogIndex:
     def building(self) -> bool:
         t = self._thread
         return t is not None and t.is_alive()
+
+    @property
+    def progress(self) -> str | None:
+        """The running build's step and an estimate from its measured speed; None when nothing is known."""
+        p = self._progress
+        return p.describe() if p is not None and self.building else None
+
+    def _begin(self, stage: str, total: int, done: int) -> None:
+        now = self._clock()
+        self._progress = BuildProgress(stage, total, done, since=now, base=done, at=now)
+        self._logged_at = now
+
+    def _advance(self, done: int) -> None:
+        p = self._progress
+        if p is None:
+            return
+        p.done, p.at = done, self._clock()
+        if p.at - self._logged_at >= self.project.limit("BUILD_LOG_S"):
+            self._logged_at = p.at
+            log.info("%s catalogue build: %s", self.project.source_id, p.describe())
+
+    def _check_stop(self) -> None:
+        if self._stop.is_set():
+            raise SourceError("preempted", "shutting down")
 
     @property
     def ready(self) -> bool:
@@ -182,9 +252,10 @@ class CatalogIndex:
                 f"the {self.project.label} export could not be read",
                 retry_after=self._retry_after(),
             )
-        raise SourceError(
-            "catalog_building", "building the catalogue index", retry_after=BUILDING_RETRY_AFTER_S
-        )
+        detail = "building the catalogue index"
+        if now := self.progress:
+            detail += f": {now}"
+        raise SourceError("catalog_building", detail, retry_after=BUILDING_RETRY_AFTER_S)
 
     def start(self, *, force: bool = False) -> bool:
         with self._lock:
@@ -299,140 +370,271 @@ class CatalogIndex:
         return self._current
 
     def _build(self) -> None:
+        self._progress = None
         run, found = self._newest_run()
         if run == self._indexed_run() and self._has_current_schema():
             now = self._clock()
             os.utime(self.path, (now, now))
+            shutil.rmtree(self._work_dir, ignore_errors=True)  # left over if the process died at the swap
             return
         if self._is_bad_export(run):
             self._bad_export = True
             raise SourceError("unavailable", f"export run {run} failed before; not downloading it again yet")
         self._work_dir.mkdir(parents=True, exist_ok=True)
         for old in self._work_dir.iterdir():
-            if not old.name.startswith(f"{self.project.db}-{run}-"):
+            if not old.name.startswith((f"{self.project.db}-{run}-", self._staging.name)):
                 old.unlink()
+        signature = json.dumps([run, SCHEMA_VERSION, found])
+        if self._staging.exists() and not self._belongs(signature):
+            self._discard_staging()
         self._check_space()
         files = [self._fetch(run, name, digest) for name, digest in found]
         self._check_space()
-        staging = self._work_dir / "staging.sqlite"
-        tmp = self.path.with_name(self.path.name + ".tmp")
         try:
-            staging.unlink(missing_ok=True)
-            tmp.unlink(missing_ok=True)
-            src = sqlite3.connect(staging)
-            db = sqlite3.connect(tmp)
-            try:
-                src.executescript(_STAGING)
-                for f in files:
-                    self._stage(src, f)
-                self._resolve(src)
-                src.commit()
-                db.executescript(_SCHEMA)
-                db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
-                db.execute("INSERT INTO meta(run) VALUES (?)", (run,))
-                self._fill(db, src)
-                db.commit()
-            finally:
-                src.close()
-                db.close()
-            os.replace(tmp, self.path)  # atomic swap
-        finally:
-            tmp.unlink(missing_ok=True)
-            staging.unlink(missing_ok=True)
+            self._assemble(run, signature, files)
+        except sqlite3.DatabaseError as e:
+            if type(e) is sqlite3.DatabaseError:  # damaged files would fail the same way every time
+                self._discard_staging()
+            raise
+        os.replace(self._tmp, self.path)  # atomic swap
         shutil.rmtree(self._work_dir, ignore_errors=True)
         self._bad_run.unlink(missing_ok=True)
 
+    @property
+    def _staging(self) -> Path:
+        return self._work_dir / "staging.sqlite"
+
+    @property
+    def _tmp(self) -> Path:
+        return self.path.with_name(self.path.name + ".tmp")
+
+    def _discard_staging(self) -> None:
+        for path in (self._staging, self._tmp):
+            path.unlink(missing_ok=True)
+            path.with_name(path.name + "-journal").unlink(missing_ok=True)
+
+    def _belongs(self, signature: str) -> bool:
+        """Whether the staging file is of this export run and can be continued."""
+        try:
+            db = sqlite3.connect(self._staging)
+            try:
+                row = db.execute("SELECT signature FROM checkpoint").fetchone()
+            finally:
+                db.close()
+        except sqlite3.DatabaseError:
+            return False
+        return row is not None and row[0] == signature
+
+    def _assemble(self, run: str, signature: str, files: list[Path]) -> None:
+        if not self._staging.exists():
+            self._discard_staging()  # a half-written index without its staging file
+        src = sqlite3.connect(self._staging)
+        try:
+            if not src.execute("SELECT 1 FROM sqlite_master WHERE name = 'checkpoint'").fetchone():
+                src.executescript("BEGIN;" + _STAGING)  # one transaction with the first checkpoint
+                src.execute(
+                    "INSERT INTO checkpoint VALUES (?,0,-1,0,0,?)",
+                    (signature, self.project.limit("EXPANDED_TOTAL_MAX_BYTES")),
+                )
+                src.commit()
+            self._stage(src, files)
+            self._resolve(src)
+            db = sqlite3.connect(self._tmp)
+            try:
+                if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'checkpoint'").fetchone():
+                    db.close()
+                    self._tmp.unlink(missing_ok=True)
+                    db = sqlite3.connect(self._tmp)
+                    db.executescript("BEGIN;" + _SCHEMA + _FILL_CHECKPOINT)
+                    db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+                    db.execute("INSERT INTO meta(run) VALUES (?)", (run,))
+                    db.commit()
+                self._fill(db, src)
+                db.execute("DROP TABLE checkpoint")
+                db.commit()
+            finally:
+                db.close()
+        finally:
+            src.close()  # an uncommitted chunk is rolled back; the checkpoint stays true
+
     def _check_space(self) -> None:
-        """A build that would fill the disk is not started; retried like any other failed build."""
-        if shutil.disk_usage(self._work_dir).free < self.project.limit("MIN_FREE_BYTES"):
+        """A build that would fill the disk is not started; retried like any other failed build. What an
+        earlier try of this build already holds counts towards the room it needs."""
+        held = sum(f.stat().st_size for f in (*self._work_dir.iterdir(), self._tmp) if f.is_file())
+        if shutil.disk_usage(self._work_dir).free + held < self.project.limit("MIN_FREE_BYTES"):
             raise SourceError("unavailable", "not enough free disk space to build the catalogue")
 
-    def _stage(self, src: sqlite3.Connection, path: Path) -> None:
+    def _stage(self, src: sqlite3.Connection, files: list[Path]) -> None:
         """Keep the raw text of the main pages and the bodies of all scanned pages (which may sit in another
-        part of the export than the pages that transclude them); both live on disk only until the swap."""
+        part of the export than the pages that transclude them); both live on disk only until the swap.
+        A part taken up again is decompressed from its start, and the pages already committed are skipped."""
         project = self.project
-        for page in export.pages(
-            path,
-            max_bytes=project.limit("XML_MAX_BYTES"),
-            work_namespaces=project.work_namespaces,
-            scan_names=project.scan_names,
-            default_scan_ns=project.scan_ns,
-        ):
-            if self._stop.is_set():
-                raise SourceError("preempted", "shutting down")
-            if page.scan:
-                body = transclude.body(page.text)
-                if body:
-                    src.execute(
-                        "INSERT OR REPLACE INTO scans VALUES (?,?)",
-                        (transclude.scan_key(page.title), zlib.compress(body.encode(), 1)),
-                    )
-            elif not (
-                page.title.startswith(project.skip_prefixes) or page.title.endswith(project.skip_suffixes)
-            ):
+        state = {r[0]: (r[1], r[2]) for r in src.execute("SELECT name, pages, done FROM parts")}
+        sizes = {f.name: f.stat().st_size for f in files}
+        total = sum(sizes.values())
+        before = sum(sizes[n] for n, (_, done) in state.items() if done)
+        if all(state.get(f.name, (0, 0))[1] for f in files):
+            return
+        self._begin("reading", total, before)
+        every = project.limit("BUILD_COMMIT_PAGES")
+        for path in files:
+            skip, done = state.get(path.name, (0, 0))
+            if done:
+                continue
+            seen = fresh = rows = 0
+
+            def commit(finished: int) -> None:
+                nonlocal fresh, rows
+                src.execute("INSERT OR REPLACE INTO parts VALUES (?,?,?)", (path.name, seen, finished))  # noqa: B023
+                src.execute("UPDATE checkpoint SET raw_rows = raw_rows + ?", (rows,))
+                src.commit()
+                fresh = rows = 0
+
+            with path.open("rb") as raw:
+                for page in export.pages(
+                    raw,
+                    max_bytes=project.limit("XML_MAX_BYTES"),
+                    work_namespaces=project.work_namespaces,
+                    scan_names=project.scan_names,
+                    default_scan_ns=project.scan_ns,
+                ):
+                    self._check_stop()
+                    seen += 1
+                    if seen <= skip:
+                        continue
+                    if seen == skip + 1 and skip:
+                        self._begin("reading", total, before + raw.tell())  # skipping is not the speed
+                    rows += self._store(src, page)
+                    fresh += 1
+                    if fresh >= every:
+                        commit(0)
+                    self._advance(before + raw.tell())
+            commit(1)
+            before += sizes[path.name]
+
+    def _store(self, src: sqlite3.Connection, page: export.Page) -> int:
+        """Stage one page; the number of rows that linking will have to read."""
+        project = self.project
+        if page.scan:
+            body = transclude.body(page.text)
+            if body:
                 src.execute(
-                    "INSERT OR REPLACE INTO raw VALUES (?,?,?)",
-                    (page.id, page.title, zlib.compress(page.text.encode(), 1)),
+                    "INSERT OR REPLACE INTO scans VALUES (?,?)",
+                    (transclude.scan_key(page.title), zlib.compress(body.encode(), 1)),
                 )
+        elif not (page.title.startswith(project.skip_prefixes) or page.title.endswith(project.skip_suffixes)):
+            src.execute(
+                "INSERT OR REPLACE INTO raw VALUES (?,?,?)",
+                (page.id, page.title, zlib.compress(page.text.encode(), 1)),
+            )
+            return 1
+        return 0
 
     def _resolve(self, src: sqlite3.Connection) -> None:
-        """Put the scanned text in place and keep the pages that have something to read."""
-        left = self.project.limit("EXPANDED_TOTAL_MAX_BYTES")
-        for pid, title, blob in src.execute("SELECT id, title, body FROM raw"):
-            if self._stop.is_set():
-                raise SourceError("preempted", "shutting down")
-            text = raw = zlib.decompress(blob).decode()
-            if left > 0:
-                expanded = transclude.expand(src, raw)
-                if expanded != raw:
-                    size = len(expanded.encode())
-                    if size <= left:
-                        text = expanded
-                        left -= size
-                    else:
-                        log.warning(
-                            "%s: expanded text limit reached; later pages are not transcluded",
-                            self.project.source_id,
-                        )
-                        left = 0
-            parsed = parse(text, self.project.dialect)
-            kinds = {k for k, _ in parsed.blocks}
-            if parsed.disambiguation or not kinds & {"p", "v", "li"}:
-                continue
+        """Put the scanned text in place and keep the pages that have something to read. Raw pages are taken
+        by id, a chunk at a time, each chunk committed with the last id it reached."""
+        total, last, linked, left = src.execute(
+            "SELECT raw_rows, linked_id, linked_rows, budget FROM checkpoint"
+        ).fetchone()
+        every = self.project.limit("BUILD_COMMIT_PAGES")
+        self._begin("linking", total, linked)
+        while True:
+            self._check_stop()
+            batch = src.execute(
+                "SELECT id, title, body FROM raw WHERE id > ? ORDER BY id LIMIT ?", (last, every)
+            ).fetchall()
+            if not batch:
+                return
+            kept = 0
+            for pid, title, blob in batch:
+                self._check_stop()
+                text = raw = zlib.decompress(blob).decode()
+                if left > 0:
+                    expanded = transclude.expand(src, raw)
+                    if expanded != raw:
+                        size = len(expanded.encode())
+                        if size <= left:
+                            text = expanded
+                            left -= size
+                        else:
+                            log.warning(
+                                "%s: expanded text limit reached; later pages are not transcluded",
+                                self.project.source_id,
+                            )
+                            left = 0
+                kept += self._keep(src, pid, title, text)
+                linked += 1
+                self._advance(linked)
+            last = batch[-1][0]
             src.execute(
-                "INSERT OR REPLACE INTO pages VALUES (?,?,?,?,?,?,?,?,?)",
-                (
-                    pid,
-                    title.split("/", 1)[0],
-                    title,
-                    parsed.author,
-                    json.dumps(parsed.links, ensure_ascii=False),
-                    1 if kinds & {"p", "v"} else 0,
-                    *_text_chars(text, parsed.blocks, self.project.dialect),
-                    zlib.compress(text.encode()),
-                ),
+                "UPDATE checkpoint SET linked_id = ?, linked_rows = ?, page_rows = page_rows + ?, budget = ?",
+                (last, linked, kept, left),
             )
+            src.commit()
+
+    def _keep(self, src: sqlite3.Connection, pid: int, title: str, text: str) -> int:
+        parsed = parse(text, self.project.dialect)
+        kinds = {k for k, _ in parsed.blocks}
+        if parsed.disambiguation or not kinds & {"p", "v", "li"}:
+            return 0
+        src.execute(
+            "INSERT OR REPLACE INTO pages VALUES (?,?,?,?,?,?,?,?,?)",
+            (
+                pid,
+                title.split("/", 1)[0],
+                title,
+                parsed.author,
+                json.dumps(parsed.links, ensure_ascii=False),
+                1 if kinds & {"p", "v"} else 0,
+                *_text_chars(text, parsed.blocks, self.project.dialect),
+                zlib.compress(text.encode()),
+            ),
+        )
+        return 1
 
     def _fill(self, db: sqlite3.Connection, src: sqlite3.Connection) -> None:
-        src.execute("CREATE INDEX pages_root ON pages(root)")
+        src.execute("CREATE INDEX IF NOT EXISTS pages_root ON pages(root)")
+        total = src.execute("SELECT page_rows FROM checkpoint").fetchone()[0]
+        after, sorted_rows, stored, hidden, done = db.execute("SELECT * FROM checkpoint").fetchone()
+        if done:
+            return
+        self._begin("sorting", total, sorted_rows)
         src.row_factory = sqlite3.Row
         cursor = src.execute(
-            "SELECT id, root, title, author, links, prose, chars, verse FROM pages ORDER BY root, id"
+            "SELECT id, root, title, author, links, prose, chars, verse FROM pages"
+            " WHERE ? IS NULL OR root > ? ORDER BY root, id",
+            (after, after),
         )
 
         def body(pid: int) -> bytes:
             return bytes(src.execute("SELECT body FROM pages WHERE id = ?", (pid,)).fetchone()[0])
 
-        max_bytes, stored = self.project.index_max_bytes(), 0
+        max_bytes = self.project.index_max_bytes()
         roman = self.project.roman_order
-        hidden = 0
+        every, fresh = self.project.limit("BUILD_COMMIT_PAGES"), 0
+
+        def commit(root: str | None, finished: int) -> None:
+            db.execute(
+                "UPDATE checkpoint SET root = coalesce(?, root), sorted_rows = ?, stored = ?, hidden = ?,"
+                " done = ?",
+                (root, sorted_rows, stored, hidden, finished),
+            )
+            db.commit()
+
+        previous: str | None = None
         for root, group in groupby(cursor, key=lambda r: str(r["root"])):
-            if self._stop.is_set():
-                raise SourceError("preempted", "shutting down")
+            self._check_stop()
+            if fresh >= every:  # between two works: all of the previous one is written
+                commit(previous, 0)
+                fresh = 0
+            previous = root
             if max_bytes is not None and stored >= max_bytes:
                 log.warning("%s: index size limit reached; later works are left out", self.project.source_id)
                 break
             rows = list(group)
+            fresh += len(rows)
+            sorted_rows += len(rows)
+            self._advance(sorted_rows)
             chars = sum(r["chars"] for r in rows)
             if not chars:
                 continue  # never keep a book that would open empty
@@ -483,6 +685,7 @@ class CatalogIndex:
                     "INSERT INTO units VALUES (?,?,?,?,?,?)",
                     (f"p{r['id']}", key, seq, short, name, part),
                 )
+        commit(previous, 1)
         log.info("%s: %d short works are kept but not listed", self.project.source_id, hidden)
 
     # ---- reading ---------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 # Grise Bouille (`grisebouille`) — source ledger
 
-Adapter: `backend/oneshelf/sources/grisebouille.py`. Kind `comic`, capabilities `search, work, catalog, pages`, LTR,
+Adapter: `backend/oneshelf/sources/grisebouille.py`. Kind `comic`, capabilities `search, work, catalog, pages, latest`, LTR,
 French with English translations for some series. Phase 2f (P2f-9). Read 2026-12-23 with curl from the cloud
 (owner allowed the host for that machine), User-Agent
 `OneShelf/2 (self-hosted reader; https://github.com/IPurplel/oneshelf-v2)`.
@@ -31,6 +31,7 @@ Disallow:
 | `/<post>/`, `/en/<post>/` | allowed | image list of a post |
 | `/<post>/<file>`, `/en/<post>/<file>` | allowed | page images |
 | `/content/img/logo-<series>.png` | allowed | covers |
+| `/feed.rss` | allowed | latest |
 
 No Crawl-delay.
 
@@ -51,6 +52,10 @@ Honest User-Agent, `Accept`, and `Referer` (the post) on page images. No Cookie 
   (for example an FSFE banner) are left out.
 - **Not kept:** the images' alt texts (they transcribe the panels; `PageDescriptor` has no field for them) and the
   HTML text boxes between panels (Chez les Grecs tells part of the story there, so those episodes lose narration).
+- Latest: `/feed.rss` (200, `application/rss+xml`, about 74 KB, 10 posts, newest first, French; read 2026-12-23),
+  one request, parsed with defusedxml. A post's first `<h1>` is "Series name (N)"; the name gives the series slug
+  (G.B.B.U. by a small alias). Posts of other series (news, commissions) are left out; one row per series, one page.
+  The cover is `/content/img/logo-<slug>.png`, the file `/series/` names (checked 2026-12-23 for every series).
 - `resolve_url` accepts series URLs; a post URL does not say which series it belongs to.
 - Not verified: image bytes and sizes (no image was downloaded), the live test (DNS lookup fails in the build
   sandbox, so the app's HTTP stack cannot run there).
@@ -63,6 +68,7 @@ Trimmed to `<title>` and `<main>`; lists cut to a few entries.
 - `post-pinocchiogpt.html`, `post-en-pinocchiogpt.html` — /pinocchiogpt/, /en/pinocchiogpt/
 - `post-s01e01.html` (file name with spaces) — /s01e01/
 - `post-jaime-le-logiciel-libre.html` (external banner) — /jaime-le-logiciel-libre/
+- `feed.rss` — /feed.rss, 6 of the 10 items, each description cut to its `<h1>`
 
 ## 7. Live bench numbers
 Home server, not yet run.

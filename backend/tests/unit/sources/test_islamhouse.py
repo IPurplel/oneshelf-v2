@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -77,7 +78,7 @@ def test_info_and_host_classes() -> None:
     a = IslamHouseAdapter()
     assert a.info.id == "islamhouse" and a.info.book_format == "pdf"
     assert a.info.languages == ("ar", "en")
-    assert a.info.capabilities == {"search", "work", "catalog", "book_file"}
+    assert a.info.capabilities == {"search", "work", "catalog", "book_file", "latest"}
     assert {c.name for c in a.host_classes} == {"api", "files"}
     check_caps("islamhouse", a.host_classes)
 
@@ -311,7 +312,6 @@ def test_resolve_url_and_capabilities() -> None:
     assert a.resolve_url("https://islamhouse.com/ar/articles/2380/") is None
     assert a.resolve_url("https://example.com/ar/books/2380/") is None
     t = Ticket(Priority.VIEW)
-    assert code(lambda: a.latest(1)) == "capability"
     assert code(lambda: a.page_descriptor("ar-1-1", ticket=t)) == "capability"
     with pytest.raises(ValueError):
         a.configure({"x": 1})
@@ -356,3 +356,42 @@ def test_list_pages_are_streamed_to_a_file_with_their_own_cap(
     assert not b.wait_for_index(5)  # too_large fails the build, which then waits before retrying
     assert b._failed_at is not None
     b.close()
+
+
+def test_latest_is_newest_added_first_in_both_languages(monkeypatch: pytest.MonkeyPatch) -> None:
+    a, http = built()
+    res = a.latest(1)
+    assert [i.source_key for i in res.items] == [
+        "ar-2847294",  # 1797759422
+        "ar-2847248",  # 1795918652
+        "ar-2847195",  # 1795097760
+        "en-2847107",  # 1794759240
+        "en-2846907",  # 1792419398
+        "en-2843289",  # 1766493377
+    ]
+    assert res.next_page is None and len(http.calls) == 2
+    monkeypatch.setattr(defaults, "LATEST_ROW_LIMIT", 4)
+    assert a.latest(1).next_page == 2 and len(a.latest(2).items) == 2
+    monkeypatch.setattr(defaults, "LATEST_MAX_PAGE", 1)
+    assert a.latest(1).next_page is None and a.latest(2).items == () and a.latest(0).items == ()
+
+
+def test_latest_before_the_index_exists_is_catalog_building() -> None:
+    a, _ = make()
+    assert code(lambda: a.latest(1)) == "catalog_building"
+    assert a.wait_for_index(5)
+    assert a.latest(1).items
+
+
+def test_latest_from_an_index_saved_without_dates_orders_by_id(tmp_path: Path) -> None:
+    clock = Clock()
+    built(data_dir=tmp_path, clock=clock)
+    path = tmp_path / "islamhouse_index.json"
+    rows = json.loads(path.read_text(encoding="utf-8"))
+    for row in rows:
+        del row["added"]
+    path.write_text(json.dumps(rows), encoding="utf-8")
+    os.utime(path, (clock.now, clock.now))
+    a, http = make(data_dir=tmp_path, clock=clock)
+    ids = [int(i.source_key[3:]) for i in a.latest(1).items]
+    assert ids == sorted(ids, reverse=True) and http.calls == []

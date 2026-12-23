@@ -2,7 +2,8 @@
 
 One builder thread reads one catalogue page at a time at BACKGROUND priority and commits it, together with the
 pages still to read, so a walk that fails or is cut by a restart resumes where it stopped and searches answer
-from what is already there. A stale index keeps answering while it is walked again; books a complete walk no
+from what is already there. A transport error does not end the walk: the same page is asked again after a backoff.
+An unfinished walk also resumes at startup. A stale index keeps answering while it is walked again; books a complete walk no
 longer lists are dropped. The books downloaded in the last day (the site's own limit) are kept in memory and
 saved to a small JSON file beside the index, in the background and on close.
 ``path=None`` keeps everything in a temporary directory.
@@ -31,9 +32,10 @@ log = logging.getLogger("oneshelf.ebookslibres")
 
 ROOT_URL = f"{opds.ORIGIN}/opds/index.php"
 BUILDING_RETRY_AFTER_S = 60
-_ACCEPT = "application/atom+xml"
+ACCEPT = "application/atom+xml"
 _DAY_S = 86400.0
 _SKIPPABLE = ("not_found", "parse_error", "too_large")  # one bad page does not end a walk (the root does)
+_TRANSIENT = ("unavailable", "rate_limited")  # asked again after a backoff
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS books (id TEXT PRIMARY KEY, title TEXT NOT NULL, author TEXT NOT NULL,
     description TEXT NOT NULL, language TEXT NOT NULL, title_key TEXT NOT NULL, author_key TEXT NOT NULL,
@@ -144,14 +146,12 @@ class CatalogIndex:
             and self._clock() - self._failed_at < defaults.EBOOKSLIBRES_CATALOG_RETRY_S
         )
 
-    def ensure(self) -> None:
-        """(Re)start the walk when the index is unfinished or stale, then raise ``catalog_building`` /
-        ``unavailable`` when there is nothing to answer from yet."""
-        done = self._completed_at()
-        if done is None or self._clock() - done > defaults.EBOOKSLIBRES_CATALOG_MAX_AGE_S:
-            self.start()
-        if done is not None or self.count():
-            return
+    def require_complete(self) -> None:
+        """Nothing was found: until a walk has completed, that is ``catalog_building``, not "no such book"."""
+        if self._completed_at() is None:
+            self._not_ready()
+
+    def _not_ready(self) -> None:
         if not self.walking and self._recent_failure():
             raise SourceError(
                 "unavailable",
@@ -161,6 +161,23 @@ class CatalogIndex:
         raise SourceError(
             "catalog_building", "building the catalogue index", retry_after=BUILDING_RETRY_AFTER_S
         )
+
+    def resume_interrupted(self) -> bool:
+        """Continue a walk that a restart cut off. A never-started or finished one is left alone, so an unused
+        source makes no requests at boot. True when a walk was started."""
+        unfinished = self._query("SELECT 1 FROM pages WHERE state=? LIMIT 1", (_PENDING,)) or (
+            self._completed_at() is None and self._query("SELECT 1 FROM meta WHERE key='walk'")
+        )
+        return bool(unfinished) and self.start()
+
+    def ensure(self) -> None:
+        """(Re)start the walk when the index is unfinished or stale, then raise ``catalog_building`` /
+        ``unavailable`` when there is nothing to answer from yet."""
+        done = self._completed_at()
+        if done is None or self._clock() - done > defaults.EBOOKSLIBRES_CATALOG_MAX_AGE_S:
+            self.start()
+        if done is None and not self.count():
+            self._not_ready()
 
     def start(self) -> bool:
         with self._lock:
@@ -200,6 +217,7 @@ class CatalogIndex:
 
     def _walk(self) -> None:
         walk = self._begin()
+        failures = 0  # in a row, of the page at the head of the queue
         while not self._stop.is_set():
             pending = self._query(
                 "SELECT url, hidden FROM pages WHERE state=? ORDER BY rowid LIMIT 1", (_PENDING,)
@@ -209,17 +227,29 @@ class CatalogIndex:
                 return
             url, hidden = str(pending[0][0]), bool(pending[0][1])
             try:
-                text = self._http.get_text(url, priority=Ticket(Priority.BACKGROUND), accept=_ACCEPT)
+                text = self._http.get_text(url, priority=Ticket(Priority.BACKGROUND), accept=ACCEPT)
                 page = opds.parse(text, url)
                 if url == ROOT_URL and not page.links:
                     raise SourceError("parse_error", "the OPDS root lists no catalogue page")
             except SourceError as e:
-                if url == ROOT_URL or e.code not in _SKIPPABLE:
+                backoff = defaults.EBOOKSLIBRES_WALK_BACKOFF_S
+                refused = e.code == "unavailable" and e.detail.startswith("HTTP ")
+                # never give up on the root, nor on a contemporary authors' page: its books must be hidden
+                gave_up = refused and failures >= len(backoff) and url != ROOT_URL and not hidden
+                if e.code in _TRANSIENT and not gave_up:
+                    delay = max(backoff[min(failures, len(backoff) - 1)], e.retry_after or 0.0)
+                    failures += 1
+                    log.warning("ebooks libres et gratuits: %s; asking again in %.0f s", e, delay)
+                    self._stop.wait(delay)
+                    continue
+                if not gave_up and (url == ROOT_URL or e.code not in _SKIPPABLE):
                     raise
+                failures = 0
                 log.warning("ebooks libres et gratuits: page %s skipped (%s)", url, e)
                 with self._writer() as db:
                     db.execute("UPDATE pages SET state=? WHERE url=?", (_FAILED, url))
                 continue
+            failures = 0
             self._store(walk, url, hidden, page)
 
     def _store(self, walk: int, url: str, hidden: bool, page: opds.Page) -> None:

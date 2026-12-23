@@ -59,7 +59,7 @@ def _local(tag: str) -> str:
 
 
 def pages(
-    path: Path,
+    path: Path | IO[bytes],
     *,
     max_bytes: int,
     work_namespaces: tuple[str, ...],

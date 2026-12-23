@@ -44,6 +44,9 @@ None published. Ours: `api` 1 request/s, burst 3, 1 connection; `files` 2/s, bur
 - `search`: the site's catalogue search, one request per profile language the source has (3 at most). 20 per
   page (`limit=3` answered HTTP 500). `cursor` is the number of pages already read; it is null on the last
   page. An empty query is not sent. English alone had 1317 books.
+- No `latest`: books carry `createdDate`, but the search lists them in another order and ignores
+  `sort=createdDate&sortBy=createdDate&order=desc` (one request, 2026-12-23: same 20 books in the same order,
+  not sorted by date). Newest-first would need a walk of the whole catalogue (1,317 English books, 20 a page).
 - `work`, `catalog`: the book preview; a book in one language is one work with one unit. A book without an
   EPUB is shown as external. An unknown book answers 404.
 - `book_file`: the EPUB named by the preview (English sample 18 MB, Urdu 12 MB, with embedded fonts that the

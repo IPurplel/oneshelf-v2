@@ -1,7 +1,7 @@
 # Wikisource and Wikibooks ledger
 
-One adapter (`sources/wikisource/`), four source ids. Sections 1-9 are Arabic Wikisource (`wikisource`) and,
-unless section 10 says otherwise, hold for the other three.
+One adapter (`sources/wikisource/`), twelve source ids. Sections 1-9 are Arabic Wikisource (`wikisource`) and,
+unless sections 10 and 12 say otherwise, hold for the others.
 
 Status: **implemented offline, NOT verified against the real export (P2d-1, 2026-12-22).** The listing,
 `SHA256SUMS` and XML layouts are assumptions; the fixture is hand-made. Do not treat the source as done until the
@@ -39,7 +39,8 @@ Honest User-Agent and `Accept`. No cookie, no token.
 ## 5. Capabilities
 `search`, `latest`, `work`, `catalog`, `book_file`, all served from the local index
 `{sources_dir}/wikisource_catalog.sqlite`. The export is downloaded to `{sources_dir}/wikisource-export/`
-(preemptible, resumable), checked against its SHA-256, parsed, then deleted.
+(preemptible, resumable), checked against its SHA-256, parsed, and deleted when the build completes (see
+**Resumable build** below).
 
 - Work = a main-namespace title without `/`, together with its sub-pages. It is **one unit** (`one_shot`) and one
   EPUB: the top page's text, then each sub-page as its own section, in the order the top page links them, then
@@ -59,7 +60,26 @@ Honest User-Agent and `Accept`. No cookie, no token.
   `WIKISOURCE_TRANSCLUDE_MAX_PAGES`, `WIKISOURCE_EXPANDED_MAX_BYTES`, and `WIKISOURCE_EXPANDED_TOTAL_MAX_BYTES`
   over the whole build (later pages are then not transcluded); no recursion. `header`, `step` and
   Page templates that only build layout are ignored (templates are dropped as everywhere). Scan bodies are kept
-  in a staging file during the build only.
+  in the staging file until the build completes.
+- **Resumable build** (2026-12-23, after the home-server finding that each deploy restarted the `enwikisource`
+  build: 86 minutes without finishing, staging 12.8 GB). Three steps, each committed every
+  `WIKISOURCE_BUILD_COMMIT_PAGES` pages together with its checkpoint:
+  1. reading: `<id>-export/staging.sqlite` records per part how many pages are stored and whether it is done. A
+     done part is not opened again. A half-read part is decompressed from its start (bz2 is not seekable here) and
+     the stored pages are skipped;
+  2. linking (transclusion and parsing): the last page id linked, and the transclusion budget left;
+  3. sorting: the half-written index `<id>_catalog.sqlite.tmp` records the last work written, in the same
+     transaction as the work. The checkpoint table is dropped before the swap, so the index schema is unchanged.
+
+  A shutdown or failure keeps both files and at most one chunk is redone. They are deleted when the build
+  completes, or when the newest export run, its files or `SCHEMA_VERSION` changes (a change to the parsing rules
+  during a build therefore needs a `SCHEMA_VERSION` bump), or when SQLite reports them damaged. Room already held
+  by them counts towards `<ID>_MIN_FREE_BYTES`. A staging file from before this change has no checkpoint and is
+  built again (the downloaded export is kept). A build still starts only when the source is next asked for.
+- **Time left**: the step (1 to 3), its percentage and the time left in that step, from the speed measured since
+  the process took it up (bytes of the export in step 1, pages in steps 2 and 3). Later steps are not estimated.
+  It is logged every `WIKISOURCE_BUILD_LOG_S` seconds and is in the `catalog_building` error detail. The interface
+  does not show it yet: its `CATALOG_BUILDING` text is fixed and says "a few minutes".
 - **latest** (added 2026-12-23, so the source shows on Discover): no request; the listed works of the index,
   newest first by page id (a work's key is `w` + the id of its top page, or of its first sub-page when there is
   no top page; MediaWiki gives ids in creation order, so a higher id is a newer page). Hidden short works and
@@ -155,3 +175,39 @@ Status: **implemented offline; the three new exports were never downloaded or pa
 ## 11. Open items for the family
 - Run `ONESHELF_LIVE=1 uv run pytest -m live tests/live/test_live_wikibooks.py -s` on the home server (~9 MB).
 - After the first `enwikisource` build, record time, index size, peak disk use and whether a limit was hit.
+
+## 12. Wikiquote and six more Wikisources (P2h, 2026-12-23)
+Status: **implemented offline; none of these eight exports was listed, downloaded or parsed** (the build session
+cannot reach `dumps.wikimedia.org`). Fixtures `export_<id>.xml` are hand-made with invented text.
+
+| source id / export db | language, direction | whole export, compressed (research 2026-12) | Page namespace name (fallback number) | free disk needed |
+|---|---|---|---|---|
+| `arwikiquote` | ar, rtl | 14.2 MB | none | 512 MiB |
+| `enwikiquote` | en, ltr | not looked up; assumed near 200 MB | none | 3 GiB |
+| `eswikisource` | es, ltr | 262 MB | `Página` (102) | 4 GiB |
+| `dewikisource` | de, ltr | 615 MB | `Seite` (102) | 8 GiB |
+| `itwikisource` | it, ltr | 464 MB | `Pagina` (108) | 6 GiB |
+| `fawikisource` | fa, rtl | 49 MB | `برگه` (104) | 1 GiB |
+| `trwikisource` | tr, ltr | 27 MB | `Sayfa` (104) | 768 MiB |
+| `urwikisource` | ur, rtl | 11 MB | `صفحہ` (250) | 512 MiB |
+
+- **robots, licence, connections, files on disk**: as sections 2, 6 and 10 (same host and paths with the db name
+  swapped in; CC BY-SA 4.0, not re-read per wiki; one shared download lock for all wiki ids). The wiki hosts appear
+  only in links shown to the reader.
+- **Limits** are set in proportion to the compressed size; decompressed size, build time and index size are not
+  measured. No index size cap.
+- **Wikiquote**: a work is one main-namespace page of quotes about a person or topic; bulleted quotes are list
+  lines. `quote` and, in Arabic, `اقتباس` show their first argument.
+- **From memory, not checked against any real wiki** (`project.py`): the Page, File and Category namespace names and
+  numbers above, the pseudo-namespace prefixes skipped (Author, Portal, Index), the author parameters (`autor`,
+  `autore`, `yazar`, `مؤلف`, `نویسنده`, `پدیدآورنده`, `مصنف`) and the disambiguation templates. The export's
+  `<siteinfo>` gives the number of a namespace whose name matches; a wrong name means the fallback number is used,
+  and if that is wrong too, texts held in scans come out empty and are not listed.
+- **Known limits**: verse templates of these wikis are unknown, so verse held only in a template is dropped;
+  German Wikisource's `{{#lst:...}}` section transclusion is not resolved and its author pages sit in the main
+  namespace, so they may be listed as works; search does not fold Turkish dotless `ı` to `i`, nor Arabic `ي`/`ك` to
+  Persian `ی`/`ک`.
+
+## 13. Open items (P2h)
+- After the first real build of each: does the Page namespace name match, how many works are listed, how much of
+  the text is missing, and were any limits hit.

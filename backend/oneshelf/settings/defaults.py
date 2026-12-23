@@ -469,6 +469,11 @@ WIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 4 * GiB
 # A work with less text than this (headings and link lists aside) is not listed in search, unless at least half of
 # its text is verse lines (a short poem). It still opens by its key; only a work with no text at all does not.
 WIKISOURCE_MIN_TEXT_CHARS = 100
+# a build commits its checkpoint every this many pages, and logs its step and time left every this often
+WIKISOURCE_BUILD_COMMIT_PAGES = 2000
+WIKISOURCE_BUILD_LOG_S = 600
+# A latest list (Discover) may start a wiki's first index build only in these languages; others wait for a search
+WIKI_LATEST_BUILD_LANGUAGES = ("ar", "en")
 # <<< P2d-1 wikisource
 # >>> P2d-2 oapen
 # OAPEN: open-access academic books (PDF, licence per book). Metadata via OAI-PMH /oai/request, files via
@@ -600,6 +605,100 @@ ENWIKIBOOKS_MIN_FREE_BYTES = 4 * GiB
 ENWIKIBOOKS_EXPORT_MAX_BYTES = 1 * GiB
 ENWIKIBOOKS_XML_MAX_BYTES = 8 * GiB
 # <<< P2f-3 enwikibooks
+# >>> P2h-1 arwikiquote
+# ويكي الاقتباس · Arabic Wikiquote: CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): 14.2 MB.
+ARWIKIQUOTE_HOSTS = ("dumps.wikimedia.org",)
+ARWIKIQUOTE_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+ARWIKIQUOTE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/arwikiquote/"
+ARWIKIQUOTE_MIN_FREE_BYTES = 512 * MiB
+ARWIKIQUOTE_EXPORT_MAX_BYTES = 128 * MiB
+ARWIKIQUOTE_XML_MAX_BYTES = 1 * GiB
+# <<< P2h-1 arwikiquote
+# >>> P2h-2 enwikiquote
+# Wikiquote (English): CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): not looked up; assumed near 200 MB.
+ENWIKIQUOTE_HOSTS = ("dumps.wikimedia.org",)
+ENWIKIQUOTE_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+ENWIKIQUOTE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/enwikiquote/"
+ENWIKIQUOTE_MIN_FREE_BYTES = 3 * GiB
+ENWIKIQUOTE_EXPORT_MAX_BYTES = 1 * GiB
+ENWIKIQUOTE_XML_MAX_BYTES = 6 * GiB
+# <<< P2h-2 enwikiquote
+# >>> P2h-3 eswikisource
+# Wikisource (Español): CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): 262 MB.
+ESWIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
+ESWIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+ESWIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/eswikisource/"
+ESWIKISOURCE_MIN_FREE_BYTES = 4 * GiB
+ESWIKISOURCE_EXPORT_MAX_BYTES = 1 * GiB
+ESWIKISOURCE_XML_MAX_BYTES = 8 * GiB
+ESWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 4 * GiB
+# <<< P2h-3 eswikisource
+# >>> P2h-4 dewikisource
+# Wikisource (Deutsch): CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): 615 MB.
+DEWIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
+DEWIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+DEWIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/dewikisource/"
+DEWIKISOURCE_MIN_FREE_BYTES = 8 * GiB
+DEWIKISOURCE_EXPORT_MAX_BYTES = 2 * GiB
+DEWIKISOURCE_XML_MAX_BYTES = 16 * GiB
+DEWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 8 * GiB
+# <<< P2h-4 dewikisource
+# >>> P2h-5 itwikisource
+# Wikisource (Italiano): CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): 464 MB.
+ITWIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
+ITWIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+ITWIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/itwikisource/"
+ITWIKISOURCE_MIN_FREE_BYTES = 6 * GiB
+ITWIKISOURCE_EXPORT_MAX_BYTES = 2 * GiB
+ITWIKISOURCE_XML_MAX_BYTES = 12 * GiB
+ITWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 6 * GiB
+# <<< P2h-5 itwikisource
+# >>> P2h-6 fawikisource
+# ویکی‌نبشته · Persian Wikisource: CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): 49 MB.
+FAWIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
+FAWIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+FAWIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/fawikisource/"
+FAWIKISOURCE_MIN_FREE_BYTES = 1 * GiB
+FAWIKISOURCE_EXPORT_MAX_BYTES = 256 * MiB
+FAWIKISOURCE_XML_MAX_BYTES = 2 * GiB
+FAWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 1 * GiB
+# <<< P2h-6 fawikisource
+# >>> P2h-7 trwikisource
+# Wikisource (Türkçe): CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): 27 MB.
+TRWIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
+TRWIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+TRWIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/trwikisource/"
+TRWIKISOURCE_MIN_FREE_BYTES = 768 * MiB
+TRWIKISOURCE_EXPORT_MAX_BYTES = 128 * MiB
+TRWIKISOURCE_XML_MAX_BYTES = 1 * GiB
+TRWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 512 * MiB
+# <<< P2h-7 trwikisource
+# >>> P2h-8 urwikisource
+# ویکی ماخذ · Urdu Wikisource: CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): 11 MB.
+URWIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
+URWIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+URWIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/urwikisource/"
+URWIKISOURCE_MIN_FREE_BYTES = 512 * MiB
+URWIKISOURCE_EXPORT_MAX_BYTES = 64 * MiB
+URWIKISOURCE_XML_MAX_BYTES = 512 * MiB
+URWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 256 * MiB
+# <<< P2h-8 urwikisource
 # >>> P2f-4 islamhouse
 # دار الإسلام · IslamHouse: reuse allowed with the source cited and the text unaltered. No published rate limit:
 # the budgets are conservative. The API key is the public one its documentation prints for every developer
@@ -667,6 +766,10 @@ EBOOKSLIBRES_CLASSES: dict[str, dict[str, object]] = {
 EBOOKSLIBRES_DOWNLOADS_PER_DAY = 50  # different books in any 24 hours
 EBOOKSLIBRES_CATALOG_MAX_AGE_S = 7 * 24 * 3600  # walk the OPDS catalogue again at most weekly
 EBOOKSLIBRES_CATALOG_RETRY_S = 300  # after a failed walk, wait this long before resuming it
+# Waits before the walk asks for the same page again after a transport error (the site often resets TLS); the last
+# one repeats. A page that still answers an HTTP error after all of them is skipped (never the root
+# or a contemporary authors' page).
+EBOOKSLIBRES_WALK_BACKOFF_S: tuple[float, ...] = (30, 60, 120, 300, 900, 1800)
 EBOOKSLIBRES_CATALOG_MAX_PAGES = 5000  # catalogue pages in one walk (at 10 s each, about 14 hours)
 EBOOKSLIBRES_SEARCH_PAGE_SIZE = 20
 # <<< P2f-8 ebookslibres
@@ -674,11 +777,16 @@ EBOOKSLIBRES_SEARCH_PAGE_SIZE = 20
 # Wolne Lektury: public domain / CC BY-SA 4.0 (docs/source-ledger/wolnelektury.md). The site publishes no rate limit
 # and its robots has no Crawl-delay, so the budget is our own polite one.
 WOLNELEKTURY_HOSTS = ("wolnelektury.pl",)
+# No published limit; our own polite budget. Covers and files (/media/) are counted apart from the API, so a page
+# of covers never delays a book's record.
 WOLNELEKTURY_CLASSES: dict[str, dict[str, object]] = {
-    "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1}
+    "api": {"rate_per_s": 1.0, "burst": 3, "concurrency": 2, "exclude_prefixes": ("/media/",)},
+    "media": {"rate_per_s": 1.0, "burst": 4, "concurrency": 2, "path_prefix": "/media/"},
 }
 WOLNELEKTURY_LIST_TTL_S = 24 * 3600  # the book list (~5 MB) is downloaded at most once a day
 WOLNELEKTURY_SEARCH_PAGE_SIZE = 20
+WOLNELEKTURY_DETAIL_TTL_S = 600  # one book record serves the work page, the unit list and the file link
+WOLNELEKTURY_DETAIL_MAX = 128  # records kept in memory
 # <<< P2f-9 wolnelektury
 # >>> P2f-10 ganjoor
 # گنجور · Ganjoor: CC BY-NC-SA 4.0, household non-commercial use (docs/source-ledger/ganjoor.md). No rate limit is
@@ -688,8 +796,9 @@ GANJOOR_CLASSES: dict[str, dict[str, object]] = {"api": {"rate_per_s": 0.5, "bur
 GANJOOR_LIST_TTL_S = 24 * 3600  # the poet and book lists are read at most once a day
 GANJOOR_SEARCH_PAGE_SIZE = 20
 GANJOOR_OPEN_MAX_REQUESTS = 40  # one reader open; a background download has the GANJOOR_BOOK_* caps
-GANJOOR_BOOK_MAX_CATEGORIES = 200  # one request each
-GANJOOR_BOOK_MAX_POEM_FETCHES = 800  # poems holding prose are read one by one (about 27 minutes at this rate)
+GANJOOR_BULK_MIN_POEMS = 4  # from this many prose poems in a category, they are read through the poem search
+GANJOOR_BULK_PAGE_SIZE = 100  # poems per search answer (about 3 MB; the JSON cap is HTTP_MAX_JSON_BYTES)
+GANJOOR_BOOK_MAX_POEM_FETCHES = 800  # poems read one by one (about 27 minutes at this rate)
 GANJOOR_BOOK_MAX_TEXT_CHARS = 20_000_000  # text held in memory for one EPUB
 # <<< P2f-10 ganjoor
 # >>> P2f-11 grisebouille
@@ -737,7 +846,9 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "xkcd": {},
     "enwikisource": {},
     "arwikibooks": {},
+    "arwikiquote": {},
     "enwikibooks": {},
+    "enwikiquote": {},
     "islamhouse": {},
     "storybooks": {},
     "letsread": {},
@@ -745,6 +856,12 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "ebookslibres": {},
     "wolnelektury": {},
     "ganjoor": {},
+    "eswikisource": {},
+    "dewikisource": {},
+    "itwikisource": {},
+    "fawikisource": {},
+    "trwikisource": {},
+    "urwikisource": {},
     "grisebouille": {},
     "webtoon": {"access": "link"},
     "tapas": {"access": "link"},
@@ -759,6 +876,7 @@ SOURCE_ORDER = (
     "openiti",
     "wikisource",
     "arwikibooks",
+    "arwikiquote",
     "islamhouse",
     "archive",
     "peppercarrot",
@@ -769,6 +887,7 @@ SOURCE_ORDER = (
     "fadedpage",
     "enwikisource",
     "enwikibooks",
+    "enwikiquote",
     "oapen",
     "openstax",
     "letsread",
@@ -778,6 +897,12 @@ SOURCE_ORDER = (
     "ebookslibres",
     "wolnelektury",
     "ganjoor",
+    "eswikisource",
+    "dewikisource",
+    "itwikisource",
+    "fawikisource",
+    "trwikisource",
+    "urwikisource",
     "arxiv",
     "webtoon",
     "tapas",
@@ -852,7 +977,9 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "xkcd": True,  # CC BY-NC 2.5, household non-commercial use
     "enwikisource": True,  # CC BY-SA 4.0
     "arwikibooks": True,  # CC BY-SA 4.0
+    "arwikiquote": True,  # CC BY-SA 4.0
     "enwikibooks": True,  # CC BY-SA 4.0
+    "enwikiquote": True,  # CC BY-SA 4.0
     "islamhouse": True,  # free reuse with attribution, unaltered
     "storybooks": True,  # CC BY / BY-NC per story
     "letsread": True,  # CC per book
@@ -860,6 +987,12 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "ebookslibres": True,  # free non-commercial use; robots Crawl-delay 10
     "wolnelektury": True,  # public domain / CC BY-SA 4.0
     "ganjoor": True,  # CC BY-NC-SA 4.0, household non-commercial use
+    "eswikisource": True,  # CC BY-SA 4.0
+    "dewikisource": True,  # CC BY-SA 4.0
+    "itwikisource": True,  # CC BY-SA 4.0
+    "fawikisource": True,  # CC BY-SA 4.0
+    "trwikisource": True,  # CC BY-SA 4.0
+    "urwikisource": True,  # CC BY-SA 4.0
     "grisebouille": True,  # CC BY-SA 4.0
     "local": False,
     "fake": True,

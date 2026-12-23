@@ -64,8 +64,15 @@ refreshed weekly and a work is read again after an hour.
 - Work key `{ar|en}-{id}`; one unit per PDF, `{work}-{n}` (most books have one; volumes and courses have several).
 - `get-item` answers `{"error":"Error: There is no Data"}` with status 200 for an unknown id: `not_found`.
   It names the content language `translation_language`, the list `translated_language`.
-- Covers: many Arabic books have `image: null` (none of the 50 newest had one; 22 of the 50 newest English did).
-- No `latest` capability (the lists are newest first; it could be added later). `resolve_url` accepts
+- Covers: the only cover field is `image` (string or null), which the adapter uses. Checked again 2026-12-23
+  (home server: about 1% of books have a cover): list items have no `thumb`, `thumbnail` or per-locale image
+  (`locales` is empty), `get-item` adds none, and attachments are only PDF, DOC and DOCX with no image type.
+  Arabic: 0 of 100 sampled list items (pages 1 and 60) and the 2 `get-item` answers read had an `image`;
+  English: 22 of the 50 newest, all of them accepted by the adapter. So the missing covers are missing at the
+  source; no file name is guessed on `d1`.
+- `latest`: from the index, both languages together, newest `add_date` first (then highest id); no request. The
+  contract passes no profile language to `latest`, so it is not filtered by it. An index saved before
+  `add_date` was kept orders by id until its next refresh. `resolve_url` accepts
   `https://islamhouse.com/{ar,en}/books/{id}/`.
 - Every file URL is checked: https, `d1.islamhouse.com`, under `/data/`, no query, port, dot segment or encoded
   separator. `fetch_book` also requires the `%PDF-` magic. A range request on one PDF answered 206

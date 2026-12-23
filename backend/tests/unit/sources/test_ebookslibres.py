@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -7,7 +9,7 @@ from protego import Protego
 
 from oneshelf.settings import defaults
 from oneshelf.sources.base import FileRef, Priority, SourceError, Ticket
-from oneshelf.sources.ebookslibres import EbooksLibresAdapter
+from oneshelf.sources.ebookslibres import EbooksLibresAdapter, opds
 from oneshelf.sources.governor import check_caps
 from tests.fakes.source_http import FakeResponse, FakeSourceHttp
 
@@ -53,7 +55,7 @@ def built(data_dir: Path | None, **kw: object) -> tuple[EbooksLibresAdapter, Fak
 def test_info_and_budgets() -> None:
     a = EbooksLibresAdapter()
     assert a.info.id == "ebookslibres" and a.info.book_format == "epub"
-    assert a.info.capabilities == {"search", "work", "catalog", "book_file"}
+    assert a.info.capabilities == {"search", "work", "catalog", "book_file", "latest"}
     check_caps("ebookslibres", a.host_classes)
     by_name = {c.name: c for c in a.host_classes}
     assert by_name["site"].rate_per_s <= 0.1  # robots Crawl-delay 10
@@ -113,22 +115,120 @@ def test_index_survives_a_restart(tmp_path: Path) -> None:
     assert http.calls == []
 
 
-def test_a_failed_page_keeps_what_was_read_and_resumes(tmp_path: Path) -> None:
-    now = [1_000_000.0]
-    ad, http = make(tmp_path, clock=lambda: now[0])
-    http.fail(RECENT_2, "timeout")
+class Flaky(FakeSourceHttp):
+    """``flaky[url] = [errors]``: the next requests of ``url`` fail with them, then it answers."""
+
+    def __init__(self, *a: object, **kw: object) -> None:
+        super().__init__(*a, **kw)  # type: ignore[arg-type]
+        self.flaky: dict[str, list[str | SourceError]] = {}
+
+    def _lookup(self, method: str, url: str) -> FakeResponse:
+        queue = self.flaky.get(url)
+        if queue:
+            self.fail(url, queue.pop(0))
+        else:
+            self._failures.pop(url, None)
+        return super()._lookup(method, url)
+
+
+def flaky(data_dir: Path | None) -> tuple[EbooksLibresAdapter, Flaky]:
+    probe = EbooksLibresAdapter()
+    http = Flaky(routes(), classes=probe.host_classes)
+    return EbooksLibresAdapter(data_dir=data_dir, http=http), http
+
+
+def until(cond: Callable[[], object]) -> None:
+    end = time.monotonic() + 10
+    while not cond():
+        assert time.monotonic() < end
+        time.sleep(0.005)
+
+
+@pytest.mark.parametrize("url", [ROOT, RECENT_2])
+def test_a_transport_error_is_retried_by_the_walk_itself(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, url: str
+) -> None:
+    monkeypatch.setattr(defaults, "EBOOKSLIBRES_WALK_BACKOFF_S", (0.01, 0.02))
+    ad, http = flaky(tmp_path)
+    http.flaky[url] = ["tls", "tls", "connect", "timeout", SourceError("rate_limited", "queue")]
     ad.start_build()
-    ad.wait_built(10)
-    assert ad.search("candide", 1, languages=["fr"]).items  # partial index answers
-    first = [c.url for c in http.calls]
-    now[0] += defaults.EBOOKSLIBRES_CATALOG_RETRY_S + 1
-    http._failures.clear()
-    http.calls.clear()
+    assert ad.wait_built(10)  # nobody searched again
+    assert [c.url for c in http.calls].count(url) == 6
+    assert ad.index_count() == 3
+
+
+def test_a_page_the_site_keeps_refusing_is_skipped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(defaults, "EBOOKSLIBRES_WALK_BACKOFF_S", (0.01, 0.01))
+    ad, http = flaky(tmp_path)
+    http.flaky[RECENT_2] = [SourceError("unavailable", "HTTP 500")] * 10
     ad.start_build()
     assert ad.wait_built(10)
-    assert [c.url for c in http.calls] == [RECENT_2]  # not from the start again
-    assert first[0] == ROOT
+    assert [c.url for c in http.calls].count(RECENT_2) == 3
+    assert ad.index_count() == 2
+
+
+def test_a_contemporary_authors_page_is_never_given_up(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(defaults, "EBOOKSLIBRES_WALK_BACKOFF_S", (0.01,))
+    ad, http = flaky(tmp_path)
+    http.flaky[GENRE] = [SourceError("unavailable", "HTTP 500")] * 5
+    ad.start_build()
+    assert ad.wait_built(10)
+    assert [c.url for c in http.calls].count(GENRE) == 6
     assert ad.index_count() == 3
+
+
+def test_a_walk_cut_by_a_restart_resumes_at_startup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(defaults, "EBOOKSLIBRES_WALK_BACKOFF_S", (60.0,))
+    ad, http = make(tmp_path)
+    assert not ad.resume_interrupted_build()  # never started: no request at boot
+    assert http.calls == []
+    http.fail(RECENT_2, "tls")
+    ad.start_build()
+    until(lambda: RECENT_2 in [c.url for c in http.calls])
+    started = time.monotonic()
+    ad.close()  # the backoff does not delay shutdown
+    assert time.monotonic() - started < 2
+    ad, http = make(tmp_path)
+    assert ad.resume_interrupted_build()
+    assert ad.wait_built(10)
+    assert [c.url for c in http.calls] == [RECENT_2]  # not from the start again
+    assert ad.index_count() == 3
+    ad.close()
+    ad, http = make(tmp_path)
+    assert not ad.resume_interrupted_build()  # complete
+    assert http.calls == []
+
+
+def test_no_match_says_building_until_the_walk_is_complete(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(defaults, "EBOOKSLIBRES_WALK_BACKOFF_S", (0.5,))
+    ad, http = flaky(tmp_path)
+    http.flaky[RECENT_2] = ["tls"]
+    ad.start_build()
+    until(lambda: RECENT_2 in [c.url for c in http.calls])
+    assert ad.search("candide", 1, languages=["fr"]).items  # what is there already answers
+    for call in (
+        lambda: ad.search("quatre-vingts", 1, languages=["fr"]),
+        lambda: ad.search(f"{ORIGIN}/details.php?book=611", 1, languages=["fr"]),
+        lambda: ad.get_work("611"),
+    ):
+        with pytest.raises(SourceError) as e:
+            call()
+        assert e.value.code == "catalog_building"
+    assert ad.wait_built(10)
+    assert ad.search("zzzz", 1, languages=["fr"]).items == ()
+
+
+def test_looking_at_a_book_reads_robots_ahead_of_the_open(tmp_path: Path) -> None:
+    """A cold open would otherwise spend one Crawl-delay on robots.txt before the EPUB request."""
+    built(tmp_path)[0].close()
+    ad, http = make(tmp_path)
+    ad.get_work("23")
+    assert http.warmed == [f"{ORIGIN}/newsendbook.php"]
+    assert http.calls == []
 
 
 def test_feed_with_a_dtd_is_refused(tmp_path: Path) -> None:
@@ -203,8 +303,8 @@ def test_daily_download_limit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     ad.fetch_book(ad.book_file("611"), dest, max_bytes=10_000, ticket=I)
 
 
-def test_robots_as_reported_allows_what_we_request() -> None:
-    """The robots.txt could not be read from the build machine; these are the lines research quoted."""
+def test_robots_allows_what_we_request() -> None:
+    """The live file, read 2026-12-23."""
     rules = Protego.parse(
         "User-agent: *\nDisallow: /admin/\nDisallow: /includes/\nDisallow: /newsendbook.php/\nCrawl-delay: 10\n"
     )
@@ -212,3 +312,41 @@ def test_robots_as_reported_allows_what_we_request() -> None:
         assert rules.can_fetch(url, "OneShelf"), url
     assert not rules.can_fetch(f"{ORIGIN}/newsendbook.php/x", "OneShelf")
     assert rules.crawl_delay("OneShelf") == 10
+
+
+def test_the_real_root_and_feed_parse() -> None:
+    root = opds.parse((FX / "root-real.xml").read_text(encoding="utf-8"), ROOT)
+    assert [u for u, _ in root.links] == [
+        RECENT,
+        f"{RECENT}?mode=maj",
+        f"{RECENT}?mode=rate",
+        f"{ORIGIN}/opds/authors.php",
+        f"{ORIGIN}/opds/categories.php",
+    ]
+    feed = opds.parse((FX / "feed-real.xml").read_text(encoding="utf-8"), RECENT)
+    assert [(b.id, b.title, b.hidden) for b in feed.books] == [
+        ("3543", "La Femme fidèle", False),
+        ("3542", "Nouvelles scènes de la vie russe", False),
+    ]
+    assert feed.links == ((f"{RECENT}?page=1", False),)
+
+
+def test_latest_is_one_request_and_lists_only_books_of_the_index(tmp_path: Path) -> None:
+    ad, http = built(tmp_path)
+    http.add("GET", RECENT, xml("feed-real.xml"))
+    http.calls.clear()
+    result = ad.latest(1)
+    # 3542 is not in the index yet: whether it is free is unknown, and it could not be opened
+    assert [w.source_key for w in result.items] == ["3543"]
+    assert result.next_page is None
+    assert [(c.url, c.priority) for c in http.calls] == [(RECENT, Priority.INTERACTIVE)]
+    assert ad.latest(defaults.LATEST_MAX_PAGE + 1).items == ()
+    assert "latest" in ad.info.capabilities
+
+
+def test_latest_before_there_is_a_catalogue_says_building(tmp_path: Path) -> None:
+    ad, _ = make(tmp_path)
+    with pytest.raises(SourceError) as e:
+        ad.latest(1)
+    assert e.value.code == "catalog_building"
+    assert ad.wait_built(10)

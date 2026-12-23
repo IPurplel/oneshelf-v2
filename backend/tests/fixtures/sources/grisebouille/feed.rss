@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Grise Bouille</title>
+    <link>https://grisebouille.net/</link>
+    <item>
+      <guid isPermaLink="false">faut-il-tout-deconnecter</guid>
+      <title>Faut-il tout déconnecter ?</title>
+      <description><![CDATA[<h1>Dépêches Melba (38)</h1>]]></description>
+      <pubDate>Thu, 17 Dec 2026 11:30:00 GMT</pubDate>
+      <link>https://grisebouille.net/faut-il-tout-deconnecter/?utm_source=GBRSS</link>
+    </item>
+    <item>
+      <guid isPermaLink="false">toujours-en-retard</guid>
+      <title>Toujours en retard !</title>
+      <description><![CDATA[<h1>Commandes (6)</h1>]]></description>
+      <pubDate>Mon, 14 Dec 2026 11:30:00 GMT</pubDate>
+      <link>https://grisebouille.net/toujours-en-retard/?utm_source=GBRSS</link>
+    </item>
+    <item>
+      <guid isPermaLink="false">pinocchiogpt</guid>
+      <title>PinocchioGPT</title>
+      <description><![CDATA[<h1>Cases noisette (19)</h1>]]></description>
+      <pubDate>Wed, 09 Dec 2026 11:30:00 GMT</pubDate>
+      <link>https://grisebouille.net/pinocchiogpt/?utm_source=GBRSS</link>
+    </item>
+    <item>
+      <guid isPermaLink="false">manoir-hante</guid>
+      <title>Manoir hanté</title>
+      <description><![CDATA[<h1>Cases noisette (18)</h1>]]></description>
+      <pubDate>Thu, 03 Dec 2026 11:30:00 GMT</pubDate>
+      <link>https://grisebouille.net/manoir-hante/?utm_source=GBRSS</link>
+    </item>
+    <item>
+      <guid isPermaLink="false">couper-une-tarte-avec-un-cosinus</guid>
+      <title>Couper une tarte avec un cosinus</title>
+      <description><![CDATA[<h1>Tu sais quoi ? (44)</h1>]]></description>
+      <pubDate>Wed, 25 Nov 2026 11:30:00 GMT</pubDate>
+      <link>https://grisebouille.net/couper-une-tarte-avec-un-cosinus/?utm_source=GBRSS</link>
+    </item>
+    <item>
+      <guid isPermaLink="false">chez-les-grecs-vii</guid>
+      <title>La vache et le prisonnier</title>
+      <description><![CDATA[<h1>Chez les Grecs (7)</h1>]]></description>
+      <pubDate>Thu, 05 Nov 2026 11:30:00 GMT</pubDate>
+      <link>https://grisebouille.net/chez-les-grecs-vii/?utm_source=GBRSS</link>
+    </item>
+  </channel>
+</rss>

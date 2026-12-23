@@ -7,7 +7,7 @@ project does not set itself is Arabic Wikisource's (``WIKISOURCE_*``).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from oneshelf.settings import defaults
@@ -118,5 +118,213 @@ ENWIKIBOOKS = WikiProject(
     dialect=wikitext.ENGLISH,
     skip_suffixes=("/Print version", "/Printable version", "/Print Version"),
     work_namespaces=("0", "110"),  # 110 Wikijunior; the Cookbook (102) is thousands of single recipes
+    roman_order=True,
+)
+
+
+# The namespace names, template names and author parameters below are written from memory of MediaWiki and
+# ProofreadPage localisation and were not checked against the real wikis (ledger section 12). The export's
+# <siteinfo> gives the Page namespace's number for the names listed here; the number is only a fallback.
+def _dialect(*, hidden: set[str], author: set[str], disambig: set[str]) -> wikitext.Dialect:
+    """Centring and size templates are the same names as on the English wiki; verse templates are not known."""
+    return wikitext.Dialect(
+        keep_last=wikitext.ENGLISH.keep_last,
+        keep_first=wikitext.ENGLISH.keep_first,
+        author_params=frozenset(author),
+        disambig=frozenset(disambig),
+        hidden_ns=frozenset(hidden),
+    )
+
+
+ARWIKIQUOTE = WikiProject(
+    source_id="arwikiquote",
+    db="arwikiquote",
+    prefix="ARWIKIQUOTE",
+    name="ويكي الاقتباس · Arabic Wikiquote",
+    label="Wikiquote",
+    language="ar",
+    direction="rtl",
+    site="ar.wikiquote.org",
+    attribution="مساهمو ويكي الاقتباس — CC BY-SA 4.0",
+    credit="المصدر: ويكي الاقتباس",
+    truncated="تتمة النص على ويكي الاقتباس: ",
+    wiki_name="Arabic Wikiquote",
+    dialect=replace(wikitext.ARABIC, keep_first=frozenset({"اقتباس", "quote"})),
+)
+ENWIKIQUOTE = WikiProject(
+    source_id="enwikiquote",
+    db="enwikiquote",
+    prefix="ENWIKIQUOTE",
+    name="Wikiquote (English)",
+    label="Wikiquote",
+    language="en",
+    direction="ltr",
+    site="en.wikiquote.org",
+    attribution="Wikiquote contributors — CC BY-SA 4.0",
+    credit="Source: Wikiquote",
+    truncated="The rest of the text is on Wikiquote: ",
+    wiki_name="Wikiquote",
+    dialect=replace(wikitext.ENGLISH, keep_first=wikitext.ENGLISH.keep_first | {"quote"}),
+)
+ESWIKISOURCE = WikiProject(
+    source_id="eswikisource",
+    db="eswikisource",
+    prefix="ESWIKISOURCE",
+    name="Wikisource (Español)",
+    label="Wikisource",
+    language="es",
+    direction="ltr",
+    site="es.wikisource.org",
+    attribution="Wikisource contributors — CC BY-SA 4.0",
+    credit="Fuente: Wikisource",
+    truncated="El resto del texto está en Wikisource: ",
+    wiki_name="Wikisource",
+    dialect=_dialect(
+        hidden={"archivo", "categoría"},
+        author={"autor"},
+        disambig={"desambiguación"},
+    ),
+    skip_prefixes=(
+        "Autor:",
+        "Portal:",
+        "Índice:",
+    ),
+    scan_names=("Página", "Page"),
+    scan_ns="102",
+    roman_order=True,
+)
+DEWIKISOURCE = WikiProject(
+    source_id="dewikisource",
+    db="dewikisource",
+    prefix="DEWIKISOURCE",
+    name="Wikisource (Deutsch)",
+    label="Wikisource",
+    language="de",
+    direction="ltr",
+    site="de.wikisource.org",
+    attribution="Wikisource contributors — CC BY-SA 4.0",
+    credit="Quelle: Wikisource",
+    truncated="Der Rest des Textes steht auf Wikisource: ",
+    wiki_name="Wikisource",
+    dialect=_dialect(
+        hidden={"datei", "kategorie"},
+        author={"autor"},
+        disambig={"begriffsklärung"},
+    ),
+    skip_prefixes=(
+        "Autor:",
+        "Portal:",
+        "Index:",
+    ),
+    scan_names=("Seite", "Page"),
+    scan_ns="102",
+    roman_order=True,
+)
+ITWIKISOURCE = WikiProject(
+    source_id="itwikisource",
+    db="itwikisource",
+    prefix="ITWIKISOURCE",
+    name="Wikisource (Italiano)",
+    label="Wikisource",
+    language="it",
+    direction="ltr",
+    site="it.wikisource.org",
+    attribution="Wikisource contributors — CC BY-SA 4.0",
+    credit="Fonte: Wikisource",
+    truncated="Il resto del testo è su Wikisource: ",
+    wiki_name="Wikisource",
+    dialect=_dialect(
+        hidden={"categoria"},
+        author={"autore"},
+        disambig={"disambigua"},
+    ),
+    skip_prefixes=(
+        "Autore:",
+        "Portale:",
+        "Indice:",
+    ),
+    scan_names=("Pagina", "Page"),
+    scan_ns="108",
+    roman_order=True,
+)
+FAWIKISOURCE = WikiProject(
+    source_id="fawikisource",
+    db="fawikisource",
+    prefix="FAWIKISOURCE",
+    name="ویکی\u200cنبشته · Persian Wikisource",
+    label="Wikisource",
+    language="fa",
+    direction="rtl",
+    site="fa.wikisource.org",
+    attribution="Wikisource contributors — CC BY-SA 4.0",
+    credit="منبع: ویکی\u200cنبشته",
+    truncated="ادامهٔ متن در ویکی\u200cنبشته: ",
+    wiki_name="Persian Wikisource",
+    dialect=_dialect(
+        hidden={"پرونده", "رده"},
+        author={"مؤلف", "نویسنده", "پدیدآورنده"},
+        disambig={"ابهام\u200cزدایی"},
+    ),
+    skip_prefixes=(
+        "پدیدآورنده:",
+        "درگاه:",
+        "فهرست:",
+    ),
+    scan_names=("برگه", "Page"),
+    scan_ns="104",
+    roman_order=True,
+)
+TRWIKISOURCE = WikiProject(
+    source_id="trwikisource",
+    db="trwikisource",
+    prefix="TRWIKISOURCE",
+    name="Wikisource (Türkçe)",
+    label="Wikisource",
+    language="tr",
+    direction="ltr",
+    site="tr.wikisource.org",
+    attribution="Wikisource contributors — CC BY-SA 4.0",
+    credit="Kaynak: Vikikaynak",
+    truncated="Metnin kalanı Vikikaynak'ta: ",
+    wiki_name="Turkish Wikisource",
+    dialect=_dialect(
+        hidden={"dosya", "kategori"},
+        author={"yazar"},
+        disambig={"anlamayrımı"},
+    ),
+    skip_prefixes=(
+        "Kişi:",
+        "Portal:",
+        "Dizin:",
+    ),
+    scan_names=("Sayfa", "Page"),
+    scan_ns="104",
+    roman_order=True,
+)
+URWIKISOURCE = WikiProject(
+    source_id="urwikisource",
+    db="urwikisource",
+    prefix="URWIKISOURCE",
+    name="ویکی ماخذ · Urdu Wikisource",
+    label="Wikisource",
+    language="ur",
+    direction="rtl",
+    site="ur.wikisource.org",
+    attribution="Wikisource contributors — CC BY-SA 4.0",
+    credit="ماخذ: ویکی ماخذ",
+    truncated="باقی متن ویکی ماخذ پر ہے: ",
+    wiki_name="Urdu Wikisource",
+    dialect=_dialect(
+        hidden={"فائل", "زمرہ"},
+        author={"مصنف"},
+        disambig={"ضدابہام"},
+    ),
+    skip_prefixes=(
+        "مصنف:",
+        "باب:",
+        "اشاریہ:",
+    ),
+    scan_names=("صفحہ", "Page"),
+    scan_ns="250",
     roman_order=True,
 )
