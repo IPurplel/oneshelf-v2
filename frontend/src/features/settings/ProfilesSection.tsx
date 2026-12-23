@@ -63,7 +63,7 @@ export function ProfilesSection() {
                     <span className="text-small text-text-muted">{t('settingsHousehold.owner.line')}</span>
                   ) : accountsOn ? (
                     <span className="flex flex-col text-small text-text-muted">
-                      {p.username ? <bdi>{p.username}</bdi> : t('accounts.people.noPassword')}
+                      <span>{p.username ? <bdi>{p.username}</bdi> : t('accounts.people.noPassword')}</span>
                       {p.can_add_people ? <span>{t('accounts.people.canAdd')}</span> : null}
                     </span>
                   ) : null}
