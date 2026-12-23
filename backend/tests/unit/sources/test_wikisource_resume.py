@@ -234,3 +234,28 @@ def test_the_estimate_comes_from_measured_throughput(tmp_path: Path, monkeypatch
     assert _build(idx)
     # 17 pages; after the first chunk of 3, 14 are left at one an hour
     assert "step 2 of 3" in seen[3] and "about 14 h left" in seen[3]
+
+
+def test_a_build_skipped_for_space_keeps_its_staging_and_resumes(
+    tmp_path: Path, clean: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    spy = _Spy(monkeypatch)
+    second = _interrupted(tmp_path, spy, "linked", 8)
+    staging = tmp_path / "r" / "wikisource-export" / "staging.sqlite"
+    kept = staging.read_bytes()
+    used = sum(f.stat().st_size for f in (tmp_path / "r").rglob("*") if f.is_file())
+    monkeypatch.setattr(defaults, "WIKISOURCE_MIN_FREE_BYTES", 10_000 + used)
+    free = [0]
+    monkeypatch.setattr(ci.shutil, "disk_usage", lambda _p: type("U", (), {"free": free[0]})())
+    assert not _build(second)
+    assert staging.read_bytes() == kept  # not discarded while it waits for room
+    free[0] = 10_000
+    third = _index(tmp_path / "r")
+    assert _build(third)
+    assert _dump(third) == clean
+
+
+def test_enwikisource_room_fits_its_measured_peak() -> None:
+    # home server 2026-12-23: export 3.5 GB + staging 6.8 GB so far. What a build already holds counts
+    # towards this, so it is the whole build's room (plus the new index and a margin), not free space on top
+    assert 28 * defaults.GiB == defaults.ENWIKISOURCE_MIN_FREE_BYTES
