@@ -1,0 +1,70 @@
+{
+ "poet": {
+  "id": 2,
+  "name": "حافظ شیرازی",
+  "nickname": "حافظ",
+  "fullUrl": "/hafez",
+  "rootCatId": 9,
+  "published": true,
+  "imageUrl": "/api/ganjoor/poet/image/hafez.gif",
+  "description": "خواجه شمس‌الدین محمد شیرازی متخلص به «حافظ» و مشهور به «لسان‌الغیب» غزل‌سرای بزرگ و از بزرگان شعر و ادب پارسی است. از زندگانی وی همانند دیگر بزرگان و سخنوران کهن ایرانی به رغم آوازه‌ی بی‌‌مانند او اطلاعات دقیقی در دست نیست و حتی در زمینه نام دقیق وی (محمد یا شمس‌الدین) و خاستگاه وی و سال‌های زندگانی"
+ },
+ "cat": {
+  "id": 25,
+  "title": "قطعات",
+  "urlSlug": "ghete",
+  "fullUrl": "/hafez/ghete",
+  "catType": 0,
+  "description": null,
+  "published": true,
+  "bookName": null,
+  "children": [],
+  "poems": [
+   {
+    "id": 2093,
+    "title": "قطعه شمارهٔ ۱",
+    "urlSlug": "sh1",
+    "excerpt": "تو نیک و بد خود هم از خود بپرس",
+    "mainSections": [
+     {
+      "id": 37571,
+      "index": 0,
+      "number": 1,
+      "sectionType": 0,
+      "verseType": 1,
+      "plainText": "تو نیک و بد خود هم از خود بپرس\r\nچرا بایدت دیگری محتسب\r\nو من یتق الله یجعل له\r\nو یرزقه من حیث لا یحتسب",
+      "htmlText": "<div class=\"b\" id=\"bn1\"><div class=\"m1\"><p>تو نیک و بد خود هم از خود بپرس</p></div>\r\n<div class=\"m2\"><p>چرا بایدت دیگری محتسب</p></div></div>\r\n<div class=\"b\" id=\"bn2\"><div class=\"m1\"><p>وَ مَنْ یَتَّقِ اللهَ یَجْعَلْ لَهُ</p></div>\r\n<div class=\"m2\"><p>وَ یَرْزُقْهُ مِنْ حَیْثُ لا یَحْتَسِب</p></div></div>",
+      "poemFormat": 4,
+      "excerpt": "تو نیک و بد خود هم از خود بپرس"
+     }
+    ]
+   },
+   {
+    "id": 2094,
+    "title": "قطعه شمارهٔ ۲",
+    "urlSlug": "sh2",
+    "excerpt": "سرای مدرسه و بحثِ عِلم و طاق و رَواق",
+    "mainSections": [
+     {
+      "id": 37572,
+      "index": 0,
+      "number": 1,
+      "sectionType": 0,
+      "verseType": 1,
+      "plainText": "سرای مدرسه و بحث علم و طاق و رواق\r\nچه سود چون دل دانا و چشم بینا نیست\r\nسرای قاضی یزد ارچه منبع فضل است\r\nخلاف نیست که علم نظر در آن جا نیست",
+      "htmlText": "<div class=\"b\" id=\"bn1\"><div class=\"m1\"><p>سرای مدرسه و بحثِ عِلم و طاق و رَواق</p></div>\r\n<div class=\"m2\"><p>چه سود، چون دلِ دانا و چشمِ بینا نیست؟</p></div></div>\r\n<div class=\"b\" id=\"bn2\"><div class=\"m1\"><p>سرای قاضی یزد اَرچه منبعِ فضل است</p></div>\r\n<div class=\"m2\"><p>خلاف نیست که عِلمِ نظر در آن‌جا نیست</p></div></div>",
+      "poemFormat": 4,
+      "excerpt": "سرای مدرسه و بحثِ عِلم و طاق و رَواق"
+     }
+    ]
+   }
+  ],
+  "ancestors": [
+   {
+    "id": 9,
+    "title": "حافظ",
+    "fullUrl": "/hafez"
+   }
+  ]
+ }
+}

@@ -39,6 +39,7 @@ same package. CLAUDE.md "Sources and network" is the rulebook the ledgers record
 | Let's Read | `source-ledger/letsread.md` | allowed: no robots file on `www.letsreadasia.org` (an HTML page) or `storage.googleapis.com` (404); the bare host is not used | 2026-12-23 (cloud, curl) |
 | 青空文庫 Aozora Bunko | `source-ledger/aozora.md` | allowed: robots has no group for us; only copyright-expired works | 2026-12-23 (cloud, curl) |
 | Ebooks libres et gratuits | `source-ledger/ebookslibres.md` | **not read**: the host reset every connection from the build machine; reported lines allow the paths used (`/newsendbook.php/` with a slash is disallowed, we use `/newsendbook.php?`); nothing verified live | 2026-12-23 (not reached) |
+| Ganjoor | `source-ledger/ganjoor.md` | allowed: `api.ganjoor.net` disallows only `/User/`, `/Admin/`, `/login`, `/SignUp`, `/ResetPassword`; only `/api/ganjoor/` is requested | 2026-12-23 (cloud, curl) |
 
 Phase-2 owner decisions (2026-12-19, delegated to the lead, provisional, the owner may change them; ARCHITECTURE
 §15.1): WEBTOON and Tapas = link-out only (access `link`; O-11, O-12); Safahat EPUB only if a cookie-less GET returns
