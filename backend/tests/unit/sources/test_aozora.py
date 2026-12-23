@@ -301,3 +301,13 @@ def test_close_removes_the_temporary_directory() -> None:
     directory = ad._idx().path.parent
     ad.close()
     assert not directory.exists()
+
+
+def test_without_a_data_dir_no_temporary_directory_is_made_before_use(tmp_path: Path) -> None:
+    ad, _ = make(None)
+    assert (
+        ad._index is None and not ad.catalog_building
+    )  # an adapter that is never used leaves nothing behind
+    ad.start_build()
+    assert ad.wait_built(10)
+    ad.close()

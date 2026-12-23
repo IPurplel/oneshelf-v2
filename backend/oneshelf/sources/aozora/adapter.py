@@ -94,10 +94,9 @@ class AozoraAdapter:
     # ---- plumbing --------------------------------------------------------------------------
     def bind_http(self, http: HttpClientLike) -> None:
         self._http = http
-        path = None if self._data_dir is None else self._data_dir / "aozora_catalog.sqlite"
         if self._index is not None:
             self._index.close()
-        self._index = CatalogIndex(path, http, clock=self._clock)
+            self._index = None  # made on first use: without a data_dir it takes a temporary directory
 
     def bind_stack(self, stack: HttpStack) -> None:
         self._stack = stack
@@ -123,7 +122,10 @@ class AozoraAdapter:
 
     def _idx(self) -> CatalogIndex:
         if self._index is None:
-            raise SourceError("unavailable", "Aozora Bunko has no HTTP client bound")
+            if self._http is None:
+                raise SourceError("unavailable", "Aozora Bunko has no HTTP client bound")
+            path = None if self._data_dir is None else self._data_dir / "aozora_catalog.sqlite"
+            self._index = CatalogIndex(path, self._http, clock=self._clock)
         return self._index
 
     def _call(self, fn: Callable[[HttpClientLike], Any]) -> Any:
