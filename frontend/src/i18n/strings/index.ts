@@ -12,6 +12,7 @@ import * as following from './following';
 import * as follows from './follows';
 import * as history from './history';
 import * as home from './home';
+import * as monitor from './monitor';
 import * as organise from './organise';
 import * as profiles from './profiles';
 import * as reader from './reader';
@@ -59,6 +60,7 @@ export const en = {
   ...settingsHousehold.en,
   ...settingsSources.en,
   ...settingsServer.en,
+  ...monitor.en,
 } as const;
 
 export const ar: { [K in keyof typeof en]: string } = {
@@ -90,6 +92,7 @@ export const ar: { [K in keyof typeof en]: string } = {
   ...settingsHousehold.ar,
   ...settingsSources.ar,
   ...settingsServer.ar,
+  ...monitor.ar,
 };
 
 export type StringKey = keyof typeof en;

@@ -20,6 +20,7 @@ from oneshelf.api.schemas import OwnAccountUpdate, PersonAccountUpdate, ProfileC
 from oneshelf.core import clock
 from oneshelf.core.errors import ApiError
 from oneshelf.db.connection import transaction
+from oneshelf.files import limits_repo
 from oneshelf.profiles import accounts_repo as arepo
 from oneshelf.profiles import pin as pin_mod
 from oneshelf.profiles import repo
@@ -59,6 +60,10 @@ def username_taken() -> ApiError:
 
 def is_username_clash(error: sqlite3.IntegrityError) -> bool:
     return "username_key" in str(error)
+
+
+def account_suspended() -> ApiError:
+    return ApiError(403, "ACCOUNT_SUSPENDED", "the owner has suspended this account")
 
 
 def _off() -> ApiError:
@@ -127,6 +132,8 @@ def sign_in(
     if not _check(guard, key, client, stored, password) or found is None or stored is None:
         raise failed
     profile_id = found[0]
+    if limits_repo.is_suspended(conn, profile_id):  # only told to someone who knows the password
+        raise account_suspended()
     rehash = hash_password(password) if pin_mod.needs_rehash(stored) else None
     with transaction(conn):
         if arepo.credentials(conn, key) != found:

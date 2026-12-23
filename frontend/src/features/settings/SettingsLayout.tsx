@@ -29,6 +29,7 @@ export function SettingsLayout({ profile, isOwner, visible, sectionId, desktop }
       currentId={desktop ? openId : undefined}
       showSummaries={!desktop}
       summaries={summaries}
+      isOwner={isOwner}
     />
   );
   const pane = open ? (

@@ -25,13 +25,14 @@ COLUMNS = (
 
 def drop_accounts(conn: sqlite3.Connection) -> None:
     """Back to a version-6 database (used by the older migration tests that rewind the schema)."""
-    conn.execute("DROP TABLE IF EXISTS device_accounts")
+    for table in ("download_accounts", "account_limits", "device_accounts"):  # 0009 first
+        conn.execute(f"DROP TABLE IF EXISTS {table}")
     for index in ("profiles_username_uq", "profiles_created_by", "profiles_name_uq"):
         conn.execute(f"DROP INDEX {index}")
     for column in COLUMNS:
         conn.execute(f"ALTER TABLE profiles DROP COLUMN {column}")  # noqa: S608
     conn.execute("CREATE UNIQUE INDEX profiles_name_uq ON profiles(lower(name))")
-    conn.execute("DELETE FROM schema_migrations WHERE version IN (7, 8)")
+    conn.execute("DELETE FROM schema_migrations WHERE version IN (7, 8, 9)")
 
 
 def _dump(conn: sqlite3.Connection, tables: list[str]) -> dict[str, list[tuple[object, ...]]]:
@@ -100,7 +101,9 @@ def test_0008_marks_nobody_and_lets_strangers_share_a_name(tmp_path: Path) -> No
     c.execute("DROP INDEX profiles_name_uq")
     c.execute("ALTER TABLE profiles DROP COLUMN self_created")
     c.execute("CREATE UNIQUE INDEX profiles_name_uq ON profiles(COALESCE(created_by, ''), lower(name))")
-    c.execute("DELETE FROM schema_migrations WHERE version = 8")
+    c.execute("DROP TABLE download_accounts")  # 0009 first
+    c.execute("DROP TABLE account_limits")
+    c.execute("DELETE FROM schema_migrations WHERE version >= 8")
     factories.make_owner(c)
     a, b = factories.make_profile(c, name="Omar"), factories.make_profile(c, name="Lina")
     before = [tuple(r) for r in c.execute("SELECT id, name, created_by FROM profiles ORDER BY id")]

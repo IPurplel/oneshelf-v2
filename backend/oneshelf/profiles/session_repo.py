@@ -30,7 +30,10 @@ _SESSION_SQL = (
     " (p.password_hash IS NOT NULL) AS p_has_password, p.password_temp AS p_password_temp,"
     " p.can_add_people AS p_can_add_people, p.created_by AS p_created_by,"
     " p.self_created AS p_self_created"
-    " FROM sessions s LEFT JOIN profiles p ON p.id = s.profile_id WHERE s.token_hash = ?"
+    " FROM sessions s LEFT JOIN profiles p ON p.id = s.profile_id"
+    # a suspended account, and the people it added, are signed out for as long as it lasts (4.7)
+    " AND NOT EXISTS (SELECT 1 FROM account_limits l WHERE l.profile_id = COALESCE(p.created_by, p.id)"
+    " AND l.suspended = 1) WHERE s.token_hash = ?"
 )
 
 
@@ -164,10 +167,19 @@ class SessionStore:
         age = (self._now() - clock.from_iso(view.pin_verified_at)).total_seconds()
         return age <= defaults.PEOPLE_VERIFY_S
 
+    def activity(self) -> dict[str, str]:
+        """token hash -> last request, as far as this process has seen (the database follows within minutes)."""
+        with self._lock:
+            return {th: clock.to_iso(at) for th, at in self._activity.items()}
+
     # ---- invalidation ----------------------------------------------------------------------
     def invalidate(self, token_hash: str) -> None:
         with self._lock:
             self._memo.pop(token_hash, None)
+
+    def invalidate_all(self) -> None:
+        with self._lock:
+            self._memo.clear()
 
     def invalidate_profile(self, profile_id: str) -> None:
         with self._lock:

@@ -36,7 +36,7 @@ from oneshelf.core import clock
 from oneshelf.core.caches import Caches
 from oneshelf.core.imagecheck import check_image, full_decode_ok
 from oneshelf.db.connection import connect
-from oneshelf.files import auto_download, cbz, downloads_repo, eligibility, jobs_repo, paths
+from oneshelf.files import auto_download, cbz, downloads_repo, eligibility, jobs_repo, limits, paths
 from oneshelf.files.household_repo import get_files_settings
 from oneshelf.files.jobs_repo import JobRow
 from oneshelf.files.local_index import LocalIndex
@@ -491,6 +491,7 @@ class DownloadEngine:
         if verdict == "already_local":
             self._finish(conn, job, run, None)
             return
+        self._check_limits(conn, job)
         kind, page_source = classify_unit(self._registry, self._caches, self._index, unit, track, work)
         staging = self._store.staging_dir(job.id)
         self._store.ensure_space(0)
@@ -498,13 +499,20 @@ class DownloadEngine:
         if kind == "pages" and page_source == "images":
             staged = self._pages_job(run, u, staging)
         else:
-            staged = self._book_job(run, u, staging)
+            staged = self._book_job(conn, job, run, u, staging)
         self._interrupt(run)
+        self._check_limits(conn, job, staged.size_bytes)
         self._store.ensure_space(
             0
         )  # the staged bytes already sit on this disk: counting them again would starve
         target = paths.target_rel(track.source_id, work.title, work.id, _label(unit), unit.id, staged.format)
         self._finish(conn, job, run, (staged, target))
+
+    def _check_limits(self, conn: Any, job: JobRow, need_bytes: int = 1) -> None:
+        """The account may have been limited, or have filled up, since the job was queued."""
+        refusal = limits.room(conn, job.requested_by or "", need_bytes)
+        if refusal is not None:
+            raise _Fail(refusal)
 
     def _finish(self, conn: Any, job: JobRow, run: _Run, commit: tuple[StagedFile, str] | None) -> None:
         with run.lock:
@@ -591,7 +599,7 @@ class DownloadEngine:
         os.replace(tmp, staging / f"{i + 1:04d}.{ext}")
 
     # ---- books --------------------------------------------------------------------------------------
-    def _book_job(self, run: _Run, u: _Unit, staging: Path) -> StagedFile:
+    def _book_job(self, conn: Any, job: JobRow, run: _Run, u: _Unit, staging: Path) -> StagedFile:
         source = u.track.source_id
         ref = UnitRef(u.unit.id, source, u.unit.source_key, "orig")
         part = staging / "book.part"
@@ -613,6 +621,7 @@ class DownloadEngine:
             fmt = fref.format
             run.dest, run.total_bytes = part, fref.size_hint
             self._store.ensure_space(fref.size_hint or 0)
+            self._check_limits(conn, job, fref.size_hint or 1)
             cap = defaults.PDF_MAX_BYTES if fmt == "pdf" else defaults.BOOK_MAX_BYTES
             # preemptible: between chunks the download yields to a waiting reader request and resumes with Range
             # the abort check makes cancel / pause / shutdown take effect at the next chunk, not at the end of the file
@@ -684,6 +693,8 @@ class DownloadEngine:
                 conn, self._registry, self._index, get_files_settings(conn), self._caches, profile_id, unit_id
             )
             for uid in ids:
+                if limits.refusal(conn, profile_id) is not None:
+                    break
                 jobs_repo.insert_download(conn, uid, profile_id)
             if ids:
                 self.wake()

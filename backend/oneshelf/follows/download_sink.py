@@ -18,7 +18,7 @@ from typing import Any, Protocol
 
 from oneshelf.core.caches import Caches
 from oneshelf.db.connection import connect
-from oneshelf.files import eligibility, jobs_repo
+from oneshelf.files import eligibility, jobs_repo, limits
 from oneshelf.files.household_repo import get_files_settings, source_download_allowed
 from oneshelf.files.local_index import LocalIndex
 from oneshelf.follows.types import ProfileRelease
@@ -85,7 +85,7 @@ class DownloadReleaseSink:
                         unit_id,
                         caches=self._caches,
                     )
-                    if verdict != "ok":
+                    if verdict != "ok" or limits.refusal(conn, release.profile_id) is not None:
                         skipped += 1
                         continue
                     # autocommit connection: each insert is its own transaction

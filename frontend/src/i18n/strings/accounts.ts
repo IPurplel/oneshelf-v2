@@ -63,7 +63,7 @@ export const en = {
   'accounts.people.noPassword': 'No username yet',
   'accounts.people.canAdd': 'Can add their own family',
   'accounts.people.canAddHint':
-    'They see only the people they add, and you do not see those people. They choose a new password when they first sign in.',
+    'They see only the people they add. You never see who those are, only how many and the space they use. They choose a new password when they first sign in.',
   'accounts.people.menu.account': 'Username and password',
   'accounts.people.accountTitle': 'Signing in: {name}',
   'accounts.people.resetNote': 'A new password signs them out everywhere.',
@@ -138,7 +138,8 @@ export const ar: { [K in keyof typeof en]: string } = {
   'accounts.people.firstPasswordHint': '8 أحرف على الأقل. أعطها له، ويمكنه تغييرها.',
   'accounts.people.noPassword': 'بلا اسم مستخدم بعد',
   'accounts.people.canAdd': 'يمكنه إضافة أهله',
-  'accounts.people.canAddHint': 'يرى فقط من يضيفهم، وأنت لا تراهم. ويختار كلمة مرور جديدة عند أول دخول.',
+  'accounts.people.canAddHint':
+    'يرى فقط من يضيفهم. أنت لا ترى من هم، بل عددهم والمساحة التي يستخدمونها فقط. ويختار كلمة مرور جديدة عند أول دخول.',
   'accounts.people.menu.account': 'اسم المستخدم وكلمة المرور',
   'accounts.people.accountTitle': 'دخول {name}',
   'accounts.people.resetNote': 'كلمة المرور الجديدة تسجّل خروجه من كل الأجهزة.',
