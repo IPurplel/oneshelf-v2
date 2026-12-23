@@ -1,0 +1,74 @@
+{
+  "Introduction": {
+    "Background": {
+      "text": "Various small kingdoms ruled the area of Cote d'Ivoire between the 15th and 19th centuries, when European explorers arrived and then began to expand their presence. In 1844, France established a protectorate. During this period, many of these kingdoms and tribes fought to maintain their cultural identities -- some well into the 20th century. For example, the Sanwi kingdom -- originally founded in ..."
+    }
+  },
+  "Geography": {
+    "Location": {
+      "text": "Western Africa, bordering the North Atlantic Ocean, between Ghana and Liberia"
+    },
+    "Area": {
+      "total ": {
+        "text": "322,463 sq km"
+      },
+      "land": {
+        "text": "318,003 sq km"
+      },
+      "water": {
+        "text": "4,460 sq km"
+      }
+    }
+  },
+  "Government": {
+    "Country name": {
+      "conventional long form": {
+        "text": "Republic of C&ocirc;te d'Ivoire"
+      },
+      "conventional short form": {
+        "text": "C&ocirc;te d'Ivoire"
+      },
+      "local long form": {
+        "text": "R&eacute;publique de C&ocirc;te d'Ivoire"
+      },
+      "local short form": {
+        "text": "Cote d'Ivoire"
+      },
+      "former": {
+        "text": "Ivory Coast"
+      },
+      "etymology": {
+        "text": "name, which means \"Ivory Coast\" in French, reflects the ivory trade in the region from the 15th to 17th centuries; the French version of the name has been used internationally since 1986, at the country's request"
+      },
+      "note": "<strong>note:</strong> pronounced coat-div-whar"
+    },
+    "Capital": {
+      "name": {
+        "text": "Yamoussoukro (legislative capital), Abidjan (administrative and economic capital); note - the US Embassy is in Abidjan"
+      },
+      "geographic coordinates": {
+        "text": "6 49 N, 5 16 W"
+      },
+      "time difference": {
+        "text": "UTC 0 (5 hours ahead of Washington, DC, during Standard Time)"
+      },
+      "etymology": {
+        "text": "formerly a village named N'Gokro, Yamoussoukro is named after Queen YAMOUSSOU, who ruled during the early 20th century; Abidjan's name may have come from a misunderstanding when a French explorer asked a group of women the name of the village -- thinking it was a question about what they were doing, they replied \"t'chan m&rsquo;bi djan,\" which in the Ebrie language means \"I return from cutting leaves,\" so the explorer recorded the name of the locale as Abidjan"
+      }
+    }
+  },
+  "Economy": {
+    "Real GDP growth rate": {
+      "Real GDP growth rate 2024": {
+        "text": "6% (2024 est.)"
+      },
+      "Real GDP growth rate 2023": {
+        "text": "6.5% (2023 est.)"
+      },
+      "Real GDP growth rate 2022": {
+        "text": "6.4% (2022 est.)"
+      },
+      "note": "<b>note:</b> annual GDP % growth based on constant local currency"
+    }
+  }
+}

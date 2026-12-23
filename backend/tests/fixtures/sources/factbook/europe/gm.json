@@ -1,0 +1,76 @@
+{
+  "Introduction": {
+    "Background": {
+      "text": "As Europe's largest economy and second most-populous nation (after Russia), Germany is a key member of the continent's economic, political, and defense organizations. European power struggles immersed Germany in two devastating world wars in the first half of the 20th century and left the country occupied by the victorious Allied powers of the US, UK, France, and the Soviet Union in 1945. With ..."
+    }
+  },
+  "Geography": {
+    "Location": {
+      "text": "Central Europe, bordering the Baltic Sea and the North Sea, between the Netherlands and Poland, south of Denmark"
+    },
+    "Area": {
+      "total ": {
+        "text": "357,022 sq km"
+      },
+      "land": {
+        "text": "348,672 sq km"
+      },
+      "water": {
+        "text": "8,350 sq km"
+      }
+    }
+  },
+  "Government": {
+    "Country name": {
+      "conventional long form": {
+        "text": "Federal Republic of Germany"
+      },
+      "conventional short form": {
+        "text": "Germany"
+      },
+      "local long form": {
+        "text": "Bundesrepublik Deutschland"
+      },
+      "local short form": {
+        "text": "Deutschland"
+      },
+      "former": {
+        "text": "German Reich"
+      },
+      "etymology": {
+        "text": "the origin of the name is unclear; it may come from Celtic words meaning \"neighboring people,\" or it may derive from Germanic words meaning either \"spear man\" or \"head man;\" the native designation \"Deutsch\" comes from the Old High German \"diutisc\" meaning \"national\""
+      }
+    },
+    "Capital": {
+      "name": {
+        "text": "Berlin"
+      },
+      "geographic coordinates": {
+        "text": "52 31 N, 13 24 E"
+      },
+      "time difference": {
+        "text": "UTC+1 (6 hours ahead of Washington, DC, during Standard Time)"
+      },
+      "daylight saving time": {
+        "text": "+1hr, begins last Sunday in March; ends last Sunday in October"
+      },
+      "etymology": {
+        "text": "the origin of the name is unclear but may be related to the Old Slavic (Polabian) word <em>berl </em>or <em>birl</em>, meaning \"swamp\" and referring to the original settlement site by the Spree River"
+      }
+    }
+  },
+  "Economy": {
+    "Real GDP growth rate": {
+      "Real GDP growth rate 2024": {
+        "text": "-0.2% (2024 est.)"
+      },
+      "Real GDP growth rate 2023": {
+        "text": "-0.3% (2023 est.)"
+      },
+      "Real GDP growth rate 2022": {
+        "text": "1.4% (2022 est.)"
+      },
+      "note": "<b>note:</b> annual GDP % growth based on constant local currency"
+    }
+  }
+}

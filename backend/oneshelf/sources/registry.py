@@ -28,6 +28,7 @@ from oneshelf.sources.enwikibooks import EnWikibooksAdapter
 from oneshelf.sources.enwikiquote import EnWikiquoteAdapter
 from oneshelf.sources.enwikisource import EnWikisourceAdapter
 from oneshelf.sources.eswikisource import EsWikisourceAdapter
+from oneshelf.sources.factbook import FactbookAdapter
 from oneshelf.sources.fadedpage import FadedPageAdapter
 from oneshelf.sources.fake import FakeAdapter
 from oneshelf.sources.fawikisource import FaWikisourceAdapter
@@ -138,6 +139,12 @@ def build_registry(
         ),
         "xkcd": _bound(XkcdAdapter(), "xkcd", config, defaults.XKCD_HOSTS),
         "openstax": _bound(OpenStaxAdapter(), "openstax", config, defaults.OPENSTAX_HOSTS),
+        "factbook": _bound(
+            FactbookAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "factbook")),
+            "factbook",
+            config,
+            defaults.FACTBOOK_HOSTS,
+        ),
         "dadd": _bound(DaddAdapter(), "dadd", config, defaults.DADD_HOSTS),
         "enwikisource": _bound(
             EnWikisourceAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "enwikisource")),

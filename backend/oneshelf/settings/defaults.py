@@ -844,6 +844,20 @@ OPENHADITH_SEARCH_CHAPTERS = 3  # chapters named in one search result
 # episodes (each opens on the source); read = also show free episodes' images in OneShelf.
 SOURCE_ACCESS_LEVELS = ("link", "catalog", "read")
 
+# >>> P2h-11 factbook
+# The World Factbook (frozen archive): github.com/factbook/factbook.json, CC0-1.0, profiles in the public domain
+# (docs/source-ledger/factbook.md). One request: the tarball of the pinned commit (2.7 MB). No published limit.
+FACTBOOK_HOSTS = ("codeload.github.com",)
+FACTBOOK_CLASSES: dict[str, dict[str, object]] = {
+    "codeload": {"rate_per_s": 0.2, "burst": 2, "concurrency": 2}
+}
+FACTBOOK_REF = "144d6977b2b01ac1cbd220de754c0a005616760b"
+FACTBOOK_TARBALL_MAX_BYTES = 32 * MiB
+FACTBOOK_UNPACKED_MAX_BYTES = 128 * MiB  # all files of the archive together (11 MB at the pinned commit)
+FACTBOOK_PROFILE_MAX_BYTES = 1 * MiB  # one country's JSON (the largest is 84 KB)
+FACTBOOK_TITLE_MAX_CHARS = 60  # a longer "short form" loses its parenthesis
+FACTBOOK_SEARCH_PAGE_SIZE = 20
+# <<< P2h-11 factbook
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
     "gutenberg": {},
@@ -858,6 +872,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "aco": {},
     "peppercarrot": {},
     "openstax": {},
+    "factbook": {},
     "dadd": {},
     "wikisource": {},
     "oapen": {},
@@ -910,6 +925,7 @@ SOURCE_ORDER = (
     "enwikiquote",
     "oapen",
     "openstax",
+    "factbook",
     "letsread",
     "xkcd",
     "grisebouille",
@@ -992,6 +1008,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "aco": True,  # public domain
     "peppercarrot": True,  # CC BY 4.0
     "openstax": True,  # CC licences
+    "factbook": True,  # public domain; repository CC0-1.0
     "dadd": True,  # CC BY-SA / BY-NC-SA, household non-commercial use
     "wikisource": True,  # CC BY-SA 4.0
     "oapen": True,  # open-access licences
