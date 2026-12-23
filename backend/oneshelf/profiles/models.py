@@ -18,7 +18,8 @@ class ProfileRow:
     has_password: bool = False
     password_temp: bool = False  # chosen by whoever added or reset this account, not by its person
     can_add_people: bool = False  # may add accounts for their own family; set by the server owner only
-    created_by: str | None = None  # None = added by the server owner
+    created_by: str | None = None  # None = added by the server owner, or self_created
+    self_created: bool = False  # made their own account from the sign-in screen
 
 
 @dataclass(frozen=True)

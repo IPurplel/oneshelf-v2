@@ -1,4 +1,4 @@
-"""E110-E116: sign-in with a username and password, one's own account, and the people one added (ARCHITECTURE 4.6).
+"""E110-E118: sign-in and sign-up with a username and password, one's own account, and the people one added (ARCHITECTURE 4.6).
 
 Usernames and passwords arrive in request bodies only, never in a path or query, so no access log holds them.
 """
@@ -14,6 +14,8 @@ from oneshelf.api.deps import (
     get_conn,
     get_sessions,
     get_sign_in_guard,
+    get_sign_up_guard,
+    require_owner,
     require_people_manager,
     require_profile,
     session_state,
@@ -25,6 +27,7 @@ from oneshelf.profiles import accounts, accounts_repo
 from oneshelf.profiles.models import ProfileRow
 from oneshelf.profiles.pin_guard import PinGuard
 from oneshelf.profiles.session_repo import SessionStore
+from oneshelf.profiles.sign_up_guard import SignUpGuard
 
 router = APIRouter()
 
@@ -57,6 +60,33 @@ def sign_in(
     )
     set_session_cookie(response, token, secure=request.url.scheme == "https")
     return session_state(conn, profile)
+
+
+@router.post("/accounts/sign-up", response_model=schemas.SessionState, status_code=201)
+def sign_up(
+    data: schemas.SignUp,
+    request: Request,
+    response: Response,
+    conn: LazyConnection = Depends(get_conn),
+    guard: SignUpGuard = Depends(get_sign_up_guard),
+    sessions: SessionStore = Depends(get_sessions),
+) -> schemas.SessionState:
+    profile, token = accounts.sign_up(
+        conn, guard, sessions, request.cookies.get(SESSION_COOKIE), data, client_address(request)
+    )
+    set_session_cookie(response, token, secure=request.url.scheme == "https")
+    return session_state(conn, profile)
+
+
+@router.put("/accounts/sign-up", response_model=schemas.SignUpSetting)
+def set_sign_up(
+    data: schemas.SignUpSetting,
+    _: ProfileRow = Depends(require_owner),
+    conn: LazyConnection = Depends(get_conn),
+) -> schemas.SignUpSetting:
+    """The owner opens or closes sign-up. Accounts that exist are not affected."""
+    accounts.set_sign_up_open(conn, data.open)
+    return data
 
 
 @router.delete("/accounts/device/{profile_id}", status_code=204)

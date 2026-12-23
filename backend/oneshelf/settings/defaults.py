@@ -23,6 +23,11 @@ PASSWORD_MAX = 128
 PEOPLE_VERIFY_S = (
     1800  # how long after a password a person who is not the owner may manage the people they added
 )
+# people making their own accounts: on until the owner closes it, and only while accounts are on
+SIGN_UP_MAX_ACCOUNTS = 50  # self-made accounts on the server
+SIGN_UPS_PER_CLIENT_DAY = 5
+SIGN_UP_TRIES_PER_CLIENT_HOUR = 15
+SIGN_UP_TRIES_HOUR = 60  # everyone together; each costs one scrypt
 OWNER_ONLY_SOURCES = frozenset(
     {"local"}
 )  # imported files: never shown to someone the owner lets add people, or to them

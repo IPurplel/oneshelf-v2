@@ -306,7 +306,9 @@ confirm PIN (PIN pad below), one sentence on what it protects and the reset comm
 
 **Sign-in** (accounts on; also what a new device shows first) — start-aligned column, max 420 px (360 px on desktop):
 title "تسجيل الدخول" / "Sign in", username, password, one full-width primary button, a "نسيت كلمة المرور؟" / "Forgot
-your password?" disclosure. It names nobody. Settings › Profiles then lists the people the current person added, with
+your password?" disclosure. It names nobody. While the owner allows it, a
+secondary button "إنشاء حساب" / "Create an account" swaps the form for name, username, password and repeat, nothing
+more; picture and colour are chosen for the person and changed later in Settings. Settings › Profiles then lists the people the current person added, with
 the username as the muted line and "هذه القائمة لك وحدك." / "Only you see this list." above it.
 
 **PIN pad** [UX-FORM-011/012] — phone: a bottom sheet; desktop: a 360 px dialog. Masked dots (4–8) in a row
