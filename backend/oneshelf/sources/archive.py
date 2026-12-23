@@ -44,6 +44,8 @@ _PAGE_HOSTS = frozenset({"archive.org", "www.archive.org"})
 _KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
 _DETAILS = re.compile(r"^/details/([^/]+)")
 _WS = re.compile(r"\s+")
+# A catalogue id used as a title (scanned manuscripts such as "btv1b110007497"): letters and 5+ digits, no space
+_ID_TITLE = re.compile(r"^(?=.*[A-Za-z])(?=(?:.*\d){5})[A-Za-z0-9]+$")
 _RECHECK_S = 600.0
 _CACHE_TTL_S = 300.0
 _CACHE_MAX = 32
@@ -226,11 +228,14 @@ class ArchiveAdapter:
         titles = _as_list(doc.get("title"))
         if not isinstance(ident, str) or not _KEY.fullmatch(ident) or not titles:
             return None
+        title = titles[0].strip()
+        if title.casefold() == ident.casefold() or _ID_TITLE.fullmatch(title):
+            return None  # no human title to show; the advancedsearch fields have no other title
         codes, _ = _languages(doc.get("language"))
         creators = _as_list(doc.get("creator"))
         return Listing(
             source_key=ident,
-            title=titles[0],
+            title=title,
             description=_html_text(doc.get("description")),
             creator=", ".join(creators) or None,
             content_type="book",

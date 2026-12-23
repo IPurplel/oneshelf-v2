@@ -423,3 +423,21 @@ def test_a_real_thumbnail_is_kept():
 def test_latest_is_arabic_first():
     # owner 2026-12-23: Arabic first; the mixed list was all English (1902 newspapers)
     assert defaults.ARCHIVE_LATEST_LANGUAGES == ("ara",)
+
+
+def _doc(ident: str, title: str) -> dict[str, object]:
+    return {"identifier": ident, "title": title, "language": "ara", "licenseurl": ""}
+
+
+def test_a_title_that_is_only_an_id_is_left_out():
+    # live 2026-12-23: 17 of 20 newest Arabic items were scanned manuscripts titled "btv1b110007497"
+    docs = [
+        _doc("btv1b110007497", "btv1b110007497"),
+        _doc("ark-gallica-1", "btv1b11001234x"),
+        _doc("some-item", "SOME-ITEM"),
+        _doc("alayyam", "الأيام"),
+        _doc("arabic-1902", "Al-Ahram 1902"),
+        _doc("x1", "1001"),
+    ]
+    a, _ = make({("GET", latest_url()): FakeResponse.json({"response": {"numFound": 6, "docs": docs}})})
+    assert [i.source_key for i in a.latest(1).items] == ["alayyam", "arabic-1902", "x1"]
