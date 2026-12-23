@@ -35,6 +35,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 _MAX_ROBOTS_BYTES = 512 * 1024
+_BOM = b"\xef\xbb\xbf"  # left in place, it would hide the first line, and with it the first group of rules
 _CHALLENGE = re.compile(
     r"just a moment|challenge-platform|cf-chl|cf_chl|captcha|ddos-guard|attention required|access denied",
     re.IGNORECASE,
@@ -198,7 +199,7 @@ class RobotsGate:
                 for k, v in r.headers.multi_items()
                 if k.lower() not in ("content-encoding", "content-length", "transfer-encoding")
             ]
-            return httpx.Response(r.status_code, headers=headers, content=bytes(buf))
+            return httpx.Response(r.status_code, headers=headers, content=bytes(buf.removeprefix(_BOM)))
 
     def _apply_delay(self, host: str, delay: float | None) -> None:
         if self._governor is not None:
