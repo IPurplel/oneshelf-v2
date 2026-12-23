@@ -302,3 +302,15 @@ def test_words_that_only_start_like_a_roman_number_are_left_alone() -> None:
     for title in ("Lantern", "Xylophone", "Vale of Ink", "Iron"):
         assert catalog_index.natural_key(title, roman=True) == [title]
     assert catalog_index.natural_key("Part XL", roman=True) == ["Part ", 40, ""]
+
+
+def test_latest_does_not_start_a_download_for_other_languages(tmp_path: Path) -> None:
+    from oneshelf.sources.eswikisource import EsWikisourceAdapter
+    from tests.fakes.source_http import FakeSourceHttp
+
+    a = EsWikisourceAdapter(data_dir=tmp_path)
+    http = FakeSourceHttp({}, classes=a.host_classes)
+    a.bind_http(http)
+    assert a.latest(1).items == ()
+    assert http.calls == []
+    a.close()

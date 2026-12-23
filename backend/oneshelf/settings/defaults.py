@@ -471,6 +471,8 @@ WIKISOURCE_MIN_TEXT_CHARS = 100
 # a build commits its checkpoint every this many pages, and logs its step and time left every this often
 WIKISOURCE_BUILD_COMMIT_PAGES = 2000
 WIKISOURCE_BUILD_LOG_S = 600
+# A latest list (Discover) may start a wiki's first index build only in these languages; others wait for a search
+WIKI_LATEST_BUILD_LANGUAGES = ("ar", "en")
 # <<< P2d-1 wikisource
 # >>> P2d-2 oapen
 # OAPEN: open-access academic books (PDF, licence per book). Metadata via OAI-PMH /oai/request, files via
