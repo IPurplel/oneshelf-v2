@@ -28,7 +28,7 @@ from oneshelf.api.schemas import (
 from oneshelf.core.caches import Caches
 from oneshelf.core.errors import ApiError, not_downloadable
 from oneshelf.db.connection import LazyConnection, transaction
-from oneshelf.files import downloads_repo, eligibility, importer, jobs_repo
+from oneshelf.files import downloads_repo, eligibility, importer, jobs_repo, limits
 from oneshelf.files.downloads import DownloadEngine, JobProgress
 from oneshelf.files.household_repo import get_files_settings
 from oneshelf.files.jobs_repo import JobRow
@@ -202,7 +202,12 @@ def request_downloads(
         else:
             eligible.append(unit_id)
     with transaction(conn):  # one commit (one fsync on the HDD) for the whole request, not one per unit
+        allowed = limits.allowance(conn, me.id)
+        room = len(eligible) if allowed.units is None else allowed.units
         for unit_id in eligible:
+            if len(created) >= room:
+                skipped.append(DownloadSkip(unit_id=unit_id, reason="limit"))
+                continue
             job = _insert(conn, unit_id, me)
             if job is None:  # lost a race with another request for the same unit
                 skipped.append(DownloadSkip(unit_id=unit_id, reason="queued"))
@@ -210,6 +215,8 @@ def request_downloads(
                 created.append(job)
     if not created and skipped and all(s.reason == "source_policy" for s in skipped):
         raise not_downloadable()
+    if not created and eligible and allowed.refusal is not None:
+        raise limits.refused(allowed.refusal)
     engine = _engine(request)
     if created and engine is not None:
         engine.wake()
@@ -295,6 +302,8 @@ def retry_job(
     row = _own_job(conn, me, job_id)
     if row.state not in ("failed", "cancelled"):
         raise ApiError(409, "VALIDATION_FAILED", "only a failed or cancelled job can be retried")
+    if (refusal := limits.refusal(conn, me.id)) is not None:
+        raise limits.refused(refusal)
     try:
         row = jobs_repo.transition(conn, row.id, "queued", attempts=0)
     except sqlite3.IntegrityError as e:  # another active job for the unit holds the partial unique index

@@ -26,6 +26,7 @@ from oneshelf.api import (
     downloads,
     imports,
     middleware,
+    monitor,
     multi_source,
     profiles,
     progress,
@@ -62,8 +63,10 @@ from oneshelf.files.types import ContentStore
 from oneshelf.follows import runtime as follows_runtime
 from oneshelf.history.types import HistorySink, NullHistorySink
 from oneshelf.organise.corrections import CorrectionStore
+from oneshelf.profiles.monitor_gate import MonitorGate
 from oneshelf.profiles.pin_guard import PinGuard
 from oneshelf.profiles.session_repo import SessionStore
+from oneshelf.profiles.sign_up_guard import SignUpGuard
 from oneshelf.reader.fetcher import ReaderFetcher
 from oneshelf.reader.pdf import PoolPdfRenderer
 from oneshelf.reader.pdf_types import PdfRenderer
@@ -237,6 +240,8 @@ def create_app(
         app.state.fetcher = fetcher
         app.state.pin_guard = PinGuard()
         app.state.sign_in_guard = PinGuard()
+        app.state.monitor_gate = MonitorGate()
+        app.state.sign_up_guard = SignUpGuard()
         app.state.history = _start_history(config)  # phase 5: in-memory sessions, background flush
         app.state.corrections = CorrectionStore()
         app.state.local_index = local_index
@@ -311,6 +316,7 @@ def create_app(
         storage,
         imports,
         backups,
+        monitor,
     ):
         app.include_router(module.router, prefix="/api")
     for module in (follows_api, notifications_api, events_api):  # phase 4

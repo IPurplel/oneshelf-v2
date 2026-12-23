@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { api } from '../../api/client';
 import { keys } from '../../api/keys';
-import type { OwnAccountUpdate, Person, SessionState, SignIn } from '../../api/types';
+import type { OwnAccountUpdate, Person, SessionState, SignIn, SignUp } from '../../api/types';
 import type { StringKey } from '../../i18n/strings';
 import { getClientLabel } from '../../lib/clientId';
 
@@ -16,12 +16,19 @@ export const passwordProblem = (value: string): StringKey | null =>
   value.length >= PASSWORD_MIN ? null : 'accounts.error.password';
 
 /** Sign in on this browser. Another person's cached data is dropped, as on every profile switch. */
-export function useSignIn(onSignedIn: (state: SessionState) => void) {
+export const useSignIn = (onSignedIn: (state: SessionState) => void) =>
+  useEnter<SignIn>('sign-in', onSignedIn);
+
+/** Make one's own account and be signed in with it. */
+export const useSignUp = (onSignedIn: (state: SessionState) => void) =>
+  useEnter<SignUp>('sign-up', onSignedIn);
+
+function useEnter<B extends SignIn>(way: 'sign-in' | 'sign-up', onSignedIn: (state: SessionState) => void) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationKey: ['session', 'sign-in'],
-    mutationFn: (body: SignIn) =>
-      api.post<SessionState>('/api/accounts/sign-in', { ...body, client_label: getClientLabel() }),
+    mutationKey: ['session', way],
+    mutationFn: (body: B) =>
+      api.post<SessionState>(`/api/accounts/${way}`, { ...body, client_label: getClientLabel() }),
     gcTime: 0,
     onSuccess: (state) => {
       queryClient.clear();
@@ -45,6 +52,18 @@ export function useUpdateOwnAccount() {
         queryClient.invalidateQueries({ queryKey: keys.profiles }),
       ]);
     },
+  });
+}
+
+/** The owner opens or closes sign-up. */
+export function useSetSignUpOpen() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (open: boolean) => api.put<{ open: boolean }>('/api/accounts/sign-up', { open }),
+    onSuccess: ({ open }) =>
+      queryClient.setQueryData<SessionState>(keys.session, (state) =>
+        state ? { ...state, sign_up_open: open } : state,
+      ),
   });
 }
 

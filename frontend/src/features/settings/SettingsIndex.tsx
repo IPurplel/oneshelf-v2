@@ -12,13 +12,14 @@ interface IndexProps {
   /** desktop hides the summary lines */
   showSummaries: boolean;
   summaries: Summaries;
+  isOwner: boolean;
 }
 
 const ROW =
   'relative flex min-h-14 items-center gap-3 px-1 text-body no-underline transition-colors duration-(--dur-fast) ease-standard hover:bg-surface-sunk';
 
 /** The grouped list of settings sections: icon, name, one muted summary, a chevron at inline-end (DESIGN §7). */
-export function SettingsIndex({ sections, currentId, showSummaries, summaries }: IndexProps) {
+export function SettingsIndex({ sections, currentId, showSummaries, summaries, isOwner }: IndexProps) {
   const { t } = useT();
   return (
     <nav aria-label={t('settingsNav.nav')} className="flex flex-col gap-6">
@@ -68,7 +69,7 @@ export function SettingsIndex({ sections, currentId, showSummaries, summaries }:
           {t('settingsNav.group.shortcuts')}
         </h2>
         <ul className="flex flex-col divide-y divide-border border-y border-border">
-          {SHORTCUTS.map(({ to, icon: Icon, titleKey }) => (
+          {SHORTCUTS.filter((s) => isOwner || !s.ownerOnly).map(({ to, icon: Icon, titleKey }) => (
             <li key={to}>
               <Link to={to} viewTransition className={ROW}>
                 <Icon aria-hidden="true" size={20} strokeWidth={1.75} className="shrink-0" />

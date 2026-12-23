@@ -52,6 +52,8 @@ ErrorCode = Literal[
     "ACCOUNTS_OFF",
     "SIGN_IN_FAILED",
     "SIGN_IN_LOCKED",
+    "SIGN_UP_CLOSED",
+    "SIGN_UP_LOCKED",
     "PASSWORD_REQUIRED",
     "PASSWORD_INVALID",
     "PASSWORD_CHANGE_REQUIRED",
@@ -78,6 +80,11 @@ ErrorCode = Literal[
     "STORAGE_UNAVAILABLE",
     "STORAGE_FULL",
     "NOT_DOWNLOADABLE",
+    "DOWNLOADS_BLOCKED",
+    "DAILY_LIMIT",
+    "STORAGE_LIMIT",
+    "ACCOUNT_SUSPENDED",
+    "MONITOR_LOCKED",
     "IMPORT_INVALID",
     "IMPORT_TOO_LARGE",
     "BACKUP_RUNNING",
@@ -174,6 +181,7 @@ class Person(Profile):
 
     username: str | None = None
     has_password: bool = False
+    self_created: bool = False  # made their own account
 
 
 class PersonList(_Model):
@@ -184,6 +192,20 @@ class SignIn(_Strict):
     username: str = Field(min_length=1, max_length=80)
     password: TypedPassword
     client_label: str | None = Field(default=None, max_length=40)
+
+
+class SignUp(_Strict):
+    """Someone new, by themselves. The look (letters, colour) is chosen for them and can be changed later."""
+
+    name: str = Field(min_length=1, max_length=40)
+    username: Username
+    password: Password
+    ui_language: UiLanguage = "ar"
+    client_label: str | None = Field(default=None, max_length=40)
+
+
+class SignUpSetting(_Strict):
+    open: bool
 
 
 class PasswordCheck(_Strict):
@@ -237,6 +259,7 @@ class SessionState(_Model):
     setup_required: bool
     locked_profile_id: Id | None = None
     accounts_on: bool = False  # sign in with a username; the picker lists only this browser's accounts
+    sign_up_open: bool = False  # anyone who reaches the app may make an account
     password_change_required: bool = False  # someone else chose the password of a person who adds people
 
 
@@ -694,7 +717,12 @@ def profile_schema(row: ProfileRow) -> Profile:
 
 
 def person_schema(row: ProfileRow) -> Person:
-    return Person(**profile_schema(row).model_dump(), username=row.username, has_password=row.has_password)
+    return Person(
+        **profile_schema(row).model_dump(),
+        username=row.username,
+        has_password=row.has_password,
+        self_created=row.self_created,
+    )
 
 
 def work_summary(row: WorkRow, cover_id: str | None) -> WorkSummary:
@@ -748,7 +776,7 @@ def unit_schema(row: UnitRow) -> Unit:
 JobKind = Literal["download", "import"]
 JobState = Literal["queued", "running", "waiting", "done", "failed", "cancelled"]
 WaitReason = Literal["backoff", "preempted", "storage", "space", "paused", "source_disabled"]
-SkipReason = Literal["already_local", "queued", "not_readable", "source_policy"]
+SkipReason = Literal["already_local", "queued", "not_readable", "source_policy", "limit"]
 RootKind = Literal["data", "cache", "content", "backup"]
 RootState = Literal["ok", "unavailable", "unadopted"]
 
@@ -1496,3 +1524,73 @@ class SmartShelfItems(_Model):
     smart_shelf_id: Id | None = None  # None for a preview of an unsaved query
     items: list[SmartShelfItem]
     truncated: bool = False  # more than SMART_SHELF_ITEMS_MAX matched
+
+
+# ---- the owner's monitoring page (E120-E127; ARCHITECTURE 4.7) -----------------------------------------
+LimitValue = Annotated[int, Field(ge=0, le=defaults.ACCOUNT_LIMIT_MAX)]
+
+
+class MonitorUnlock(_Strict):
+    pin: Pin
+
+
+class MonitorDefaults(_Strict):
+    storage_gib: LimitValue
+    downloads_per_day: LimitValue
+    others_total_gib: LimitValue
+
+
+class MonitorLimits(_Strict):
+    storage_gib: LimitValue | None = None  # None = the default
+    downloads_per_day: LimitValue | None = None
+    downloads_blocked: bool
+    suspended: bool
+
+
+class MonitorAccount(_Model):
+    """An account with the people it added counted in. Never what anyone reads, never who those people are."""
+
+    id: Id
+    name: str
+    avatar: str
+    color: ProfileColor
+    username: str | None = None
+    is_owner: bool
+    created_at: Iso
+    added_people: int
+    devices: int
+    last_active_at: Iso | None = None
+    files: int
+    used_bytes: int
+    downloads_24h: int  # saved in the last 24 hours, and still waiting
+    active_downloads: int
+    storage_gib: int | None = None
+    downloads_per_day: int | None = None
+    downloads_blocked: bool
+    suspended: bool
+
+
+class MonitorDeleted(_Model):
+    files: int
+    bytes: int
+
+
+class Monitor(_Model):
+    now: Iso
+    disk_free_bytes: int | None = None
+    disk_total_bytes: int | None = None
+    saved_bytes: int
+    others_bytes: int
+    downloads_paused: bool
+    defaults: MonitorDefaults
+    accounts: list[MonitorAccount]
+    deleted_accounts: MonitorDeleted
+
+
+class MonitorCancelled(_Model):
+    cancelled: int
+
+
+class MonitorFilesDeleted(_Model):
+    deleted: int
+    remaining: int

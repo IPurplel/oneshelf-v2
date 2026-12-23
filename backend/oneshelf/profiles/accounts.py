@@ -12,20 +12,22 @@ import logging
 import secrets
 import sqlite3
 import unicodedata
-from typing import Any
+from typing import Any, get_args
 
 from pydantic import SecretStr
 
-from oneshelf.api.schemas import OwnAccountUpdate, PersonAccountUpdate
+from oneshelf.api.schemas import OwnAccountUpdate, PersonAccountUpdate, ProfileColor, SignUp
 from oneshelf.core import clock
 from oneshelf.core.errors import ApiError
 from oneshelf.db.connection import transaction
+from oneshelf.files import limits_repo
 from oneshelf.profiles import accounts_repo as arepo
 from oneshelf.profiles import pin as pin_mod
 from oneshelf.profiles import repo
 from oneshelf.profiles.models import ProfileRow
 from oneshelf.profiles.pin_guard import PinGuard
 from oneshelf.profiles.session_repo import SessionStore, hash_token
+from oneshelf.profiles.sign_up_guard import SignUpGuard
 from oneshelf.settings import defaults
 
 log = logging.getLogger("oneshelf.accounts")
@@ -58,6 +60,10 @@ def username_taken() -> ApiError:
 
 def is_username_clash(error: sqlite3.IntegrityError) -> bool:
     return "username_key" in str(error)
+
+
+def account_suspended() -> ApiError:
+    return ApiError(403, "ACCOUNT_SUSPENDED", "the owner has suspended this account")
 
 
 def _off() -> ApiError:
@@ -126,28 +132,97 @@ def sign_in(
     if not _check(guard, key, client, stored, password) or found is None or stored is None:
         raise failed
     profile_id = found[0]
+    if limits_repo.is_suspended(conn, profile_id):  # only told to someone who knows the password
+        raise account_suspended()
     rehash = hash_password(password) if pin_mod.needs_rehash(stored) else None
-    label = client_label.strip()[:40] or None if client_label else None
-    token = secrets.token_urlsafe(32)
-    th, old = hash_token(token), hash_token(old_token) if old_token else None
-    now = clock.now_iso()
     with transaction(conn):
         if arepo.credentials(conn, key) != found:
             raise failed  # changed while scrypt ran
         if rehash is not None:
             arepo.set_password_rehash(conn, profile_id, stored, rehash)
-        if old is not None and arepo.rotate_token(conn, old, th):
-            repo.set_session_profile(conn, th, profile_id, label, now)
-        else:
-            repo.create_session(conn, th, profile_id, label, now)
-        arepo.add_to_device(conn, th, profile_id)
+        token = _enter(conn, old_token, profile_id, client_label)
         profile = repo.get_profile(conn, profile_id)
-    if old is not None:
-        sessions.invalidate(old)
+    if old_token:
+        sessions.invalidate(hash_token(old_token))
     if profile is None:  # cannot happen: read in the transaction that matched it
         raise failed
     log.info("sign-in outcome=ok profile=%s client=%s", profile_id, client)
     return profile, token
+
+
+def _enter(conn: Any, old_token: str | None, profile_id: str, client_label: str | None) -> str:
+    """Put an account on this browser and open it (inside the caller's transaction). Returns the new session token."""
+    label = client_label.strip()[:40] or None if client_label else None
+    token = secrets.token_urlsafe(32)
+    th, now = hash_token(token), clock.now_iso()
+    if old_token and arepo.rotate_token(conn, hash_token(old_token), th):
+        repo.set_session_profile(conn, th, profile_id, label, now)
+    else:
+        repo.create_session(conn, th, profile_id, label, now)
+    arepo.add_to_device(conn, th, profile_id)
+    return token
+
+
+# ---- sign-up ------------------------------------------------------------------------------------
+_COLORS = get_args(ProfileColor)
+
+
+def sign_up(
+    conn: Any,
+    guard: SignUpGuard,
+    sessions: SessionStore,
+    old_token: str | None,
+    data: SignUp,
+    client: str,
+) -> tuple[ProfileRow, str]:
+    """Someone makes their own account, while accounts are on and the owner has not closed sign-up. They get an empty
+    library, the default content filter and none of the owner's imported files, and they are told about nobody."""
+
+    def allowed() -> None:
+        if not arepo.accounts_on(conn):
+            raise _off()
+        if not arepo.sign_up_open(conn):
+            raise ApiError(403, "SIGN_UP_CLOSED", "the owner has closed sign-up")
+        if arepo.count_self_created(conn) >= defaults.SIGN_UP_MAX_ACCOUNTS:
+            raise ApiError(409, "PROFILE_LIMIT", "no more accounts can be made here")
+
+    allowed()
+    name = " ".join(data.name.split())
+    if not name:
+        raise _invalid("name", "name must not be blank")
+    guard.admit(client)
+    password_hash = hash_password(data.password)
+    try:
+        with transaction(conn):
+            allowed()  # again: scrypt took a while
+            row = repo.insert_profile(
+                conn,
+                name=name,
+                avatar=name[:2],
+                color=secrets.choice(_COLORS),
+                ui_language=data.ui_language,
+                is_owner=False,
+                self_created=True,
+            )
+            arepo.set_username(conn, row.id, data.username, username_key(data.username))
+            arepo.set_password_hash(conn, row.id, password_hash, temp=False)
+            token = _enter(conn, old_token, row.id, data.client_label)
+            profile = repo.get_profile(conn, row.id) or row
+    except sqlite3.IntegrityError as e:
+        if is_username_clash(e):
+            raise username_taken() from None
+        raise
+    guard.made(client)
+    if old_token:
+        sessions.invalidate(hash_token(old_token))
+    log.info("sign-up outcome=ok profile=%s client=%s", profile.id, client)
+    return profile, token
+
+
+def set_sign_up_open(conn: Any, value: bool) -> None:
+    with transaction(conn):
+        arepo.set_sign_up_open(conn, value)
+    log.info("sign-up open=%s", value)
 
 
 def forget_on_device(conn: Any, sessions: SessionStore, token: str, profile_id: str) -> None:

@@ -5,6 +5,7 @@ No function here commits: callers wrap writes in ``with transaction(conn):``.
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from oneshelf.core import clock
@@ -18,6 +19,34 @@ def accounts_on(conn: Any) -> bool:
         conn.execute("SELECT 1 FROM profiles WHERE is_owner = 1 AND password_hash IS NOT NULL").fetchone()
         is not None
     )
+
+
+# ---- people making their own accounts -----------------------------------------------------------
+_SETTINGS_KEY = "accounts"
+
+
+def sign_up_open(conn: Any) -> bool:
+    """The owner's switch. Open unless they closed it; an unreadable value counts as closed."""
+    row = conn.execute("SELECT value_json FROM household_settings WHERE key = ?", (_SETTINGS_KEY,)).fetchone()
+    if row is None:
+        return True
+    try:
+        stored = json.loads(row["value_json"])
+    except ValueError:
+        return False
+    return isinstance(stored, dict) and stored.get("sign_up_open") is True
+
+
+def set_sign_up_open(conn: Any, value: bool) -> None:
+    conn.execute(
+        "INSERT INTO household_settings(key, value_json, updated_at) VALUES (?,?,?)"
+        " ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at",
+        (_SETTINGS_KEY, json.dumps({"sign_up_open": value}), clock.now_iso()),
+    )
+
+
+def count_self_created(conn: Any) -> int:
+    return int(conn.execute("SELECT count(*) FROM profiles WHERE self_created = 1").fetchone()[0])
 
 
 # ---- who may see and manage whom ----------------------------------------------------------------
@@ -36,7 +65,9 @@ def list_people(conn: Any, me: ProfileRow) -> list[ProfileRow]:
 
 
 def count_people(conn: Any, me: ProfileRow) -> int:
+    """The people ``me`` added, for their limit: nobody who made their own account."""
     where, args = _scope(me)
+    where += " AND self_created = 0"
     return int(conn.execute(f"SELECT count(*) FROM profiles WHERE {where}", args).fetchone()[0])  # noqa: S608
 
 

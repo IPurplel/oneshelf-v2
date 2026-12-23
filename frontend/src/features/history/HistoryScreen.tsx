@@ -1,23 +1,20 @@
-import { type ReactNode, useMemo, useState } from 'react';
+import { type CSSProperties, useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import type { HistoryEntry, StatsRange } from '../../api/types';
+import type { HistoryEntry } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Cover } from '../../components/Cover';
 import { Dialog } from '../../components/Dialog';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
-import { Segmented } from '../../components/Segmented';
 import { Skeleton } from '../../components/Skeleton';
 import { type I18n, useT } from '../../i18n';
 import { ShelfSectionNav } from '../organise/ShelfSectionNav';
 import { unitLabel } from '../reader/unitLabel';
-import { Switch } from '../settings/Switch';
 import { ItemMenu } from '../shelf/ItemMenu';
 import { Pending } from '../shelf/Pending';
 import { useHistoryActions, useHistoryList, useHistorySettings, useStats } from './hooks';
 
-const RANGES: StatsRange[] = ['7d', '30d', '365d', 'all'];
-
+/** The short form of a list row: "1 h 20 min". */
 function duration(seconds: number, i18n: I18n): string {
   const minutes = Math.round(seconds / 60);
   if (minutes < 1) return i18n.t('history.duration.lt1');
@@ -28,113 +25,159 @@ function duration(seconds: number, i18n: I18n): string {
   return m === 0 ? i18n.t('history.duration.h', vars) : i18n.t('history.duration.hm', vars);
 }
 
+/** The total in words, where a day is 24 hours spent reading (owner decision), not a calendar day. */
+function readingTime(minutes: number, { t, tn }: I18n): string {
+  if (minutes < 1) return t('history.time.lt1');
+  const d = Math.floor(minutes / 1440);
+  const h = Math.floor((minutes % 1440) / 60);
+  const m = minutes % 60;
+  return [
+    d > 0 ? tn('history.day', d) : '',
+    h > 0 ? tn('history.hour', h) : '',
+    m > 0 ? tn('history.minute', m) : '',
+  ]
+    .filter(Boolean)
+    .map((part) => part.replace(' ', '\u00a0')) // a number never parts from its unit at a line end
+    .join(t('history.time.join'));
+}
+
 /** Local calendar day of an instant, as a sortable key (the browser's zone, the same one sent as `tz`). */
-const dayKey = (iso: string): string => {
-  const d = new Date(iso);
+const dayKey = (at: string | Date): string => {
+  const d = new Date(at);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-function Figure({ label, children }: { label: string; children: ReactNode }) {
+/** One work on one day: all its sessions of that day, newest first. */
+interface DayWork {
+  work: HistoryEntry['work'];
+  entries: HistoryEntry[];
+}
+
+interface Day {
+  key: string;
+  iso: string;
+  works: DayWork[];
+}
+
+/** The entries come newest first, so a day is one run of them; a work read twice that day is still one row. */
+function groupByDay(entries: HistoryEntry[]): Day[] {
+  const days: Day[] = [];
+  for (const entry of entries) {
+    const key = dayKey(entry.started_at);
+    let day = days[days.length - 1];
+    if (day?.key !== key) {
+      day = { key, iso: entry.started_at, works: [] };
+      days.push(day);
+    }
+    const row = day.works.find((w) => w.work.id === entry.work.id);
+    if (row) row.entries.push(entry);
+    else day.works.push({ work: entry.work, entries: [entry] });
+  }
+  return days;
+}
+
+function TimeRead() {
+  const i18n = useT();
+  const { t, tn } = i18n;
+  const stats = useStats('all', Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const minutes = Math.round((stats.data?.active_seconds ?? 0) / 60);
   return (
-    <div className="flex flex-col gap-0.5 border-b border-border py-3">
-      <dt className="text-small text-text-muted">{label}</dt>
-      <dd className="text-lead font-medium tabular-nums">{children}</dd>
-    </div>
+    <section aria-labelledby="history-time" className="flex flex-col gap-1">
+      <h2 id="history-time" className="text-body font-medium text-text-muted">
+        {t('history.time.title')}
+      </h2>
+      {stats.isError ? (
+        <ErrorState error={stats.error} onRetry={() => stats.refetch()} />
+      ) : !stats.data ? (
+        <Pending>
+          <Skeleton className="h-16 w-full max-w-prose" />
+        </Pending>
+      ) : (
+        <>
+          <p className="m-0 text-title-1 font-semibold tabular-nums">{readingTime(minutes, i18n)}</p>
+          <p className="m-0 text-small tabular-nums text-text-muted">
+            {minutes >= 60
+              ? t('history.time.total', { minutes: tn('history.minute', minutes) })
+              : t('history.time.hint')}
+          </p>
+        </>
+      )}
+    </section>
   );
 }
 
-function StatsBlock({ range, tz }: { range: StatsRange; tz: string }) {
-  const i18n = useT();
-  const { t, tn } = i18n;
-  const stats = useStats(range, tz);
-  if (stats.isError) return <ErrorState error={stats.error} onRetry={() => stats.refetch()} />;
-  if (!stats.data) {
-    return (
-      <Pending>
-        <Skeleton className="h-56 w-full" />
-      </Pending>
-    );
-  }
-  const s = stats.data;
-  return (
-    <dl className="m-0 flex flex-col">
-      <Figure label={t('history.stat.time')}>{duration(s.active_seconds, i18n)}</Figure>
-      <Figure label={t('history.stat.days')}>{tn('history.days', s.days_read)}</Figure>
-      <Figure label={t('history.stat.streak')}>{tn('history.days', s.current_streak_days)}</Figure>
-      <Figure label={t('history.stat.longest')}>{tn('history.days', s.longest_streak_days)}</Figure>
-      <Figure label={t('history.stat.finished')}>{tn('history.chapters', s.units_completed)}</Figure>
-      <div className="flex flex-col gap-1 border-b border-border py-3">
-        <dt className="text-small text-text-muted">{t('history.stat.top')}</dt>
-        <dd className="m-0">
-          {s.top_works.length === 0 ? (
-            <span className="text-body text-text-muted">{t('history.stat.topNone')}</span>
-          ) : (
-            <ol className="m-0 flex list-none flex-col gap-1 p-0">
-              {s.top_works.map((w) => (
-                <li key={w.work.id} className="font-read text-body tabular-nums">
-                  <Link
-                    to={`/works/${w.work.id}`}
-                    className="inline-flex min-h-11 items-center text-text lg:min-h-0"
-                  >
-                    {t('history.topWork', { title: w.work.title, time: duration(w.active_seconds, i18n) })}
-                  </Link>
-                </li>
-              ))}
-            </ol>
-          )}
-        </dd>
-      </div>
-    </dl>
-  );
+function DayLabel({ iso }: { iso: string }) {
+  const { t, lang } = useT();
+  const now = new Date();
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  const key = dayKey(iso);
+  if (key === dayKey(now)) return <>{t('history.day.today')}</>;
+  if (key === dayKey(yesterday)) return <>{t('history.day.yesterday')}</>;
+  const date = new Date(iso);
+  const format = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+    ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+  });
+  return <>{format.format(date)}</>;
 }
 
 function Row({
-  entry,
-  onRemoveOne,
+  row,
+  index,
+  onRemoveDay,
   onRemoveWork,
 }: {
-  entry: HistoryEntry;
-  onRemoveOne: () => void;
+  row: DayWork;
+  index: number;
+  onRemoveDay: () => void;
   onRemoveWork: () => void;
 }) {
   const i18n = useT();
-  const { t, lang } = i18n;
-  const time = useMemo(
-    () => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en', { timeStyle: 'short' }),
-    [lang],
-  );
-  const label = unitLabel(entry.unit, t);
+  const { t, tn } = i18n;
+  const { work, entries } = row;
+  const latest = entries[0]?.unit;
+  const chapters = new Set(entries.map((e) => e.unit.id)).size;
+  const seconds = entries.reduce((sum, e) => sum + e.active_seconds, 0);
+  const label = latest
+    ? unitLabel(chapters > 1 && latest.number ? { ...latest, title: null } : latest, t)
+    : '';
+  const count = tn('history.chapters', chapters);
+  const what =
+    chapters > 1
+      ? label
+        ? t('history.row.last', { count, label })
+        : count
+      : label === work.title
+        ? ''
+        : label;
   return (
-    <li className="flex items-center gap-3 border-b border-border py-3">
-      <Link to={`/works/${entry.work.id}`} className="shrink-0" tabIndex={-1} aria-hidden="true">
-        <Cover coverId={entry.work.cover_id} title={entry.work.title} size="sm" />
-      </Link>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <Link
-          to={`/works/${entry.work.id}`}
-          className="line-clamp-2 font-read text-lead font-medium text-text no-underline"
-        >
-          <bdi>{entry.work.title}</bdi>
-        </Link>
-        {label ? <span className="text-small text-text-muted">{label}</span> : null}
-        <span className="text-caption tabular-nums text-text-muted">
-          {t('history.row.range', {
-            from: time.format(new Date(entry.started_at)),
-            to: time.format(new Date(entry.ended_at)),
-          })}{' '}
-          · {duration(entry.active_seconds, i18n)}
-          {entry.completed ? (
-            <>
-              {' · '}
-              <span>{t('history.row.finished')}</span>
-            </>
+    <li
+      className="flex items-center gap-3 border-b border-border py-3 lg:border-b-0"
+      style={{ '--i': index } as CSSProperties}
+    >
+      <Link
+        to={`/works/${work.id}`}
+        viewTransition
+        className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-text no-underline"
+      >
+        <Cover coverId={work.cover_id} title={work.title} size="sm" className="os-lift os-press" />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="line-clamp-2 font-read text-lead font-medium">
+            <bdi>{work.title}</bdi>
+          </span>
+          {what ? <span className="line-clamp-1 text-small text-text-muted">{what}</span> : null}
+          {seconds > 0 ? (
+            <span className="text-small tabular-nums text-text-muted">{duration(seconds, i18n)}</span>
           ) : null}
         </span>
-      </div>
+      </Link>
       <ItemMenu
-        label={t('history.row.menu', { title: entry.work.title })}
+        label={t('history.row.menu', { title: work.title })}
         actions={[
-          { key: 'one', label: t('history.row.removeOne'), onSelect: onRemoveOne },
+          { key: 'day', label: t('history.row.removeDay'), onSelect: onRemoveDay },
           { key: 'work', label: t('history.row.removeWork'), onSelect: onRemoveWork },
         ]}
       />
@@ -143,123 +186,106 @@ function Row({
 }
 
 export default function HistoryScreen() {
-  const i18n = useT();
-  const { t, lang } = i18n;
-  const [range, setRange] = useState<StatsRange>('30d');
+  const { t } = useT();
   const [confirming, setConfirming] = useState(false);
   const [removing, setRemoving] = useState<{ id: string; title: string } | null>(null);
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const list = useHistoryList();
   const settings = useHistorySettings();
   const actions = useHistoryActions();
-  const dayFormat = useMemo(
-    () =>
-      new Intl.DateTimeFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en', {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      }),
-    [lang],
-  );
-
-  const groups = useMemo(() => {
-    const out: { key: string; label: string; items: HistoryEntry[] }[] = [];
-    for (const page of list.data?.pages ?? []) {
-      for (const entry of page.items) {
-        const key = dayKey(entry.started_at);
-        const last = out[out.length - 1];
-        if (last && last.key === key) last.items.push(entry);
-        else out.push({ key, label: dayFormat.format(new Date(entry.started_at)), items: [entry] });
-      }
-    }
-    return out;
-  }, [list.data, dayFormat]);
+  const days = useMemo(() => groupByDay((list.data?.pages ?? []).flatMap((p) => p.items)), [list.data]);
+  const paused = settings.data?.enabled === false;
 
   return (
-    <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
-      <h1 className="text-title-2 font-semibold">{t('history.title')}</h1>
+    <div className="mx-auto flex w-full max-w-(--page-max) flex-col overflow-x-clip gap-5 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-title-2 font-semibold">{t('history.title')}</h1>
+        <ItemMenu
+          label={t('history.menu')}
+          actions={[
+            ...(settings.data
+              ? [
+                  {
+                    key: 'pause',
+                    label: t(paused ? 'history.pause.resume' : 'history.pause.action'),
+                    onSelect: () => actions.setEnabled.mutate(paused),
+                  },
+                ]
+              : []),
+            {
+              key: 'clear',
+              label: t('history.clear.action'),
+              danger: true,
+              onSelect: () => {
+                actions.clearAll.reset();
+                setConfirming(true);
+              },
+            },
+          ]}
+        />
+      </div>
       <ShelfSectionNav />
 
-      <div className="flex w-full flex-col gap-5 lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-10">
-        <section aria-labelledby="history-stats" className="flex flex-col gap-3 lg:sticky lg:top-6">
-          <h2 id="history-stats" className="text-title-3 font-semibold">
-            {t('history.stats.title')}
-          </h2>
-          <Segmented
-            label={t('history.range.label')}
-            value={range}
-            onChange={setRange}
-            options={RANGES.map((r) => ({ value: r, label: t(`history.range.${r}`) }))}
-          />
-          <StatsBlock range={range} tz={tz} />
-        </section>
-
-        <section aria-labelledby="history-list" className="flex flex-col gap-3">
-          <h2 id="history-list" className="text-title-3 font-semibold">
-            {t('history.list.title')}
-          </h2>
-          <Switch
-            label={t('history.pause.label')}
-            description={t('history.pause.hint')}
-            checked={settings.data ? !settings.data.enabled : false}
-            disabled={!settings.data || actions.setEnabled.isPending}
-            onChange={(paused) => actions.setEnabled.mutate(!paused)}
-          />
-          {actions.setEnabled.isError ? <ErrorState error={actions.setEnabled.error} /> : null}
-          {list.isError ? (
-            <ErrorState error={list.error} onRetry={() => list.refetch()} />
-          ) : !list.data ? (
-            <Pending>
-              <Skeleton className="h-40 w-full" />
-            </Pending>
-          ) : groups.length === 0 ? (
-            <EmptyState title={t('history.list.empty')} />
-          ) : (
-            <>
-              {groups.map((group) => (
-                <div key={group.key} className="flex flex-col">
-                  <h3 className="pt-3 text-small font-medium text-text-muted">{group.label}</h3>
-                  <ul className="m-0 flex list-none flex-col p-0">
-                    {group.items.map((entry) => (
-                      <Row
-                        key={entry.id}
-                        entry={entry}
-                        onRemoveOne={() => actions.removeEntry.mutate(entry.id)}
-                        onRemoveWork={() => {
-                          actions.removeWork.reset();
-                          setRemoving({ id: entry.work.id, title: entry.work.title });
-                        }}
-                      />
-                    ))}
-                  </ul>
-                </div>
-              ))}
-              {list.hasNextPage ? (
-                <Button
-                  variant="secondary"
-                  className="self-start"
-                  loading={list.isFetchingNextPage}
-                  onClick={() => list.fetchNextPage()}
-                >
-                  {t('history.list.more')}
-                </Button>
-              ) : null}
-            </>
-          )}
-          {actions.removeEntry.isError ? <ErrorState error={actions.removeEntry.error} /> : null}
-          <Button
-            variant="danger"
-            className="self-start"
-            onClick={() => {
-              actions.clearAll.reset();
-              setConfirming(true);
-            }}
-          >
-            {t('history.clear.action')}
+      {actions.setEnabled.isError ? <ErrorState error={actions.setEnabled.error} /> : null}
+      {paused ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+          <p className="m-0 text-body">{t('history.pause.on')}</p>
+          <Button loading={actions.setEnabled.isPending} onClick={() => actions.setEnabled.mutate(true)}>
+            {t('history.pause.resume')}
           </Button>
-        </section>
-      </div>
+        </div>
+      ) : null}
+
+      <TimeRead />
+
+      {actions.removeEntries.isError ? <ErrorState error={actions.removeEntries.error} /> : null}
+      {list.isError && days.length === 0 ? (
+        <ErrorState error={list.error} onRetry={() => list.refetch()} />
+      ) : !list.data ? (
+        <Pending>
+          <Skeleton className="h-40 w-full" />
+        </Pending>
+      ) : days.length === 0 ? (
+        <EmptyState title={t('history.list.empty')} />
+      ) : (
+        <>
+          {days.map((day) => (
+            <section
+              key={day.key}
+              aria-labelledby={`day-${day.key}`}
+              className="flex flex-col lg:grid lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-6 lg:border-t lg:border-border lg:pt-3"
+            >
+              <h2 id={`day-${day.key}`} className="text-title-3 font-semibold lg:pt-3">
+                <DayLabel iso={day.iso} />
+              </h2>
+              <ul className="os-stagger m-0 flex list-none flex-col p-0 xl:grid xl:grid-cols-2 xl:gap-x-8">
+                {day.works.map((row, i) => (
+                  <Row
+                    key={row.work.id}
+                    row={row}
+                    index={i}
+                    onRemoveDay={() => actions.removeEntries.mutate(row.entries.map((e) => e.id))}
+                    onRemoveWork={() => {
+                      actions.removeWork.reset();
+                      setRemoving({ id: row.work.id, title: row.work.title });
+                    }}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
+          {list.isError ? <ErrorState error={list.error} onRetry={() => list.fetchNextPage()} /> : null}
+          {list.hasNextPage ? (
+            <Button
+              variant="secondary"
+              className="self-start"
+              loading={list.isFetchingNextPage}
+              onClick={() => list.fetchNextPage()}
+            >
+              {t('history.list.more')}
+            </Button>
+          ) : null}
+        </>
+      )}
 
       <Dialog
         open={removing !== null}

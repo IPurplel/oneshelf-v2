@@ -12,9 +12,12 @@ const RESET_COMMAND = 'python -m oneshelf.cli reset-owner-password';
 export function SignInForm({
   onSignedIn,
   onBack,
+  onSignUp,
 }: {
   onSignedIn: (state: SessionState) => void;
   onBack?: (() => void) | undefined;
+  /** absent while the owner keeps sign-up closed */
+  onSignUp?: (() => void) | undefined;
 }) {
   const { t } = useT();
   const [username, setUsername] = useState('');
@@ -74,6 +77,11 @@ export function SignInForm({
       <Button type="submit" variant="primary" loading={signIn.isPending}>
         {t('accounts.signIn.submit')}
       </Button>
+      {onSignUp ? (
+        <Button variant="secondary" onClick={onSignUp}>
+          {t('accounts.signUp.open')}
+        </Button>
+      ) : null}
       {onBack ? (
         <Button variant="quiet" onClick={onBack}>
           {t('accounts.signIn.back')}

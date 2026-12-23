@@ -54,7 +54,7 @@ def adopt_root(kind: RootKind, _: Owner, roots: Roots) -> schemas.StorageRoot:
         raise ApiError(409, "VALIDATION_FAILED", "this root cannot be adopted", reason=e.reason) from None
 
 
-def _forget_local(request: Request, conn: Conn, unit_id: str) -> None:
+def forget_local(request: Request, conn: Conn, unit_id: str) -> None:
     """An imported file has no other source: its catalogue rows go with it unless a profile references them
     (``catalog_local.prune_after_file_delete``); the in-memory title index follows."""
     key = catalog_local.prune_after_file_delete(conn, unit_id)
@@ -71,7 +71,7 @@ def delete_unit_file(unit_id: str, request: Request, conn: Conn, _: Owner, store
         raise errors.storage_unavailable() from None
     if not deleted:
         raise ApiError(404, "NOT_FOUND", "not found")
-    _forget_local(request, conn, unit_id)
+    forget_local(request, conn, unit_id)
     return Response(status_code=204)
 
 
@@ -86,7 +86,7 @@ def delete_work_files(
         for unit_id in content_repo.local_unit_ids_for_work(conn, work_id):
             if store.delete(conn, unit_id):  # one journal op per file
                 deleted += 1
-                _forget_local(request, conn, unit_id)
+                forget_local(request, conn, unit_id)
     except StorageUnavailable:
         raise errors.storage_unavailable() from None
     return schemas.DeleteFilesResult(deleted=deleted)

@@ -370,9 +370,15 @@ anyone else seeing those accounts. The owner rejected "households"; there are on
   (`device_accounts`) and rotates the session token. The picker lists only the accounts on the browser; selecting any
   other id is 404. No password again on that browser; the owner still needs the PIN (§4.4) to be switched to. Signing
   out of a device removes the name from its picker only.
-- **Who sees whom.** `profiles.created_by` is NULL for people the owner added. `GET /api/people` returns the people the
+- **Signing up** (owner, 2026-12-23: people make their own accounts; `0008_sign_up.sql`). While accounts are on and the
+  owner has not closed it (`household_settings` key `accounts`, a switch in Settings › Profiles, open by default),
+  `POST /api/accounts/sign-up {name, username, password}` makes an account and signs it in. It starts with the default
+  content filter, without the owner's imported files, and cannot add people. The owner sees it in the people list
+  (`self_created`) and can reset or delete it; nobody else learns of it. Limits (`profiles/sign_up_guard.py`): tries per
+  client and for everyone per hour, accounts per client per day, and `SIGN_UP_MAX_ACCOUNTS` on the server.
+- **Who sees whom.** `profiles.created_by` is NULL for people the owner added and for self-made accounts. `GET /api/people` returns the people the
   caller added (and the owner themselves); any other id is 404, the same as one that does not exist, for the owner too.
-  Only the owner grants `can_add_people`, and such a person cannot pass it on. Display names are unique per adder only;
+  Only the owner grants `can_add_people`, and such a person cannot pass it on. Display names are unique per adder only, and never checked for self-made accounts;
   usernames are unique on the server, so choosing a taken username does reveal that it is taken.
 - **What a person who adds people may do**: create, edit and delete their people, reset their passwords, and set their
   content filter and hidden sources, never beyond what the owner allowed them. They must first replace a password the
@@ -386,6 +392,45 @@ anyone else seeing those accounts. The owner rejected "households"; there are on
 - **Honest limits.** This hides people from each other in the app. Whoever runs the server can read its database and
   backups, and passwords cross the LAN over plain HTTP unless Tailscale or HTTPS carries them. A neighbour joins over
   Tailscale or the home network; the port is still never opened to the internet.
+
+### 4.7 Limits per account and the owner's monitor (owner, 2026-12-23; `0009_account_limits.sql`)
+
+The people who sign up are not all known to the owner, so nobody but the owner can fill the disk, and the owner can see
+who uses what and step in. An **account** here is a profile with `created_by IS NULL`; the people it added share its
+usage and its limits, and the owner sees them **only as a number**, never by name (§4.6 "Who sees whom").
+
+- **Limits** (`files/limits.py`, SQL in `files/limits_repo.py`): space for saved files, downloads in a rolling 24 hours
+  (saved in that window plus still active), and one total for everyone but the owner, which stops many new accounts from
+  doing together what one may not. General values: `household_settings` key `account_limits`, first values in
+  `defaults.py`. An account's own values: `account_limits` (NULL = the general one, no row = all general), so a new
+  account is covered at once. The owner has none. Checked when a download is asked for (the part that fits is queued,
+  the rest is skipped as `limit`; none fits → 409 `DAILY_LIMIT` / `STORAGE_LIMIT` / `DOWNLOADS_BLOCKED`), on retry, by
+  automatic downloads, and again before a file is saved.
+- **Whose file it is**: `download_accounts`, written in the transaction that lists the file. NULL = the account was
+  deleted; the file still counts towards the total and can be deleted from the monitor. Files saved before 0009 whose
+  job is no longer listed count for nobody. The reading cache is shared and already bounded (§8), and imports are the
+  owner's only.
+- **Stepping in**: stop an account's downloads (its waiting jobs are cancelled, reading goes on), suspend it (it and the
+  people it added are signed out on every device, sign-in answers `ACCOUNT_SUSPENDED` only after the right password;
+  undoing it brings the sessions back), cancel what it has waiting, or delete the files it saved. **Nothing here deletes
+  a shelf or reading progress** (INV-10).
+- **Protection**: `/monitor` in the app and `/api/monitor` (E120–E127) answer 404 to everyone but the owner. The owner
+  types the PIN again even in an unlocked session (`POST /api/monitor/unlock`, counted by the PIN guard, §4.4); that
+  opens it for `MONITOR_UNLOCK_S` (15 min) from that moment, for that browser session only, in memory only
+  (`profiles/monitor_gate.py`). Otherwise 401 `MONITOR_LOCKED`.
+- **What it shows**: free disk space, saved files, and per account its devices, last activity (a time only), space,
+  downloads and waiting jobs. **Never titles, searches or anything about what someone reads.**
+
+| ID | Call | |
+|---|---|---|
+| E120 | `POST /api/monitor/unlock {pin}` | 204, or the PIN errors of §4.4 |
+| E121 | `POST /api/monitor/lock` | 204 |
+| E122 | `GET /api/monitor` | everything the page shows |
+| E123 | `PUT /api/monitor/defaults` | the general limits |
+| E124 | `PUT /api/monitor/accounts/{id}` | an account's own limits, `downloads_blocked`, `suspended` |
+| E125 | `POST /api/monitor/accounts/{id}/cancel-downloads` | `{cancelled}` |
+| E126 | `POST /api/monitor/accounts/{id}/delete-files` | `{deleted, remaining}`, a few files per call |
+| E127 | `POST /api/monitor/deleted-accounts/delete-files` | the same, for accounts deleted since |
 
 ## 5. Data model
 
