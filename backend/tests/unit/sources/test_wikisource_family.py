@@ -1,5 +1,5 @@
-"""The wiki family: one adapter, four projects (enwikisource, arwikibooks, enwikibooks, and Arabic Wikisource,
-whose own tests are in test_wikisource*.py). Fixtures are hand-made."""
+"""The wiki family: one adapter for Wikisource, Wikibooks and Wikiquote in several languages (Arabic
+Wikisource's own tests are in test_wikisource*.py). Fixtures are hand-made."""
 
 from __future__ import annotations
 
@@ -15,11 +15,19 @@ import pytest
 from oneshelf.reader.books import validate_epub
 from oneshelf.settings import defaults
 from oneshelf.sources.arwikibooks import ArWikibooksAdapter
+from oneshelf.sources.arwikiquote import ArWikiquoteAdapter
 from oneshelf.sources.base import Priority, SourceError, Ticket
+from oneshelf.sources.dewikisource import DeWikisourceAdapter
 from oneshelf.sources.enwikibooks import EnWikibooksAdapter
+from oneshelf.sources.enwikiquote import EnWikiquoteAdapter
 from oneshelf.sources.enwikisource import EnWikisourceAdapter
+from oneshelf.sources.eswikisource import EsWikisourceAdapter
+from oneshelf.sources.fawikisource import FaWikisourceAdapter
 from oneshelf.sources.governor import check_caps
+from oneshelf.sources.itwikisource import ItWikisourceAdapter
 from oneshelf.sources.registry_core import StubAdapter
+from oneshelf.sources.trwikisource import TrWikisourceAdapter
+from oneshelf.sources.urwikisource import UrWikisourceAdapter
 from oneshelf.sources.wikisource import WikisourceAdapter
 from tests.fakes.source_http import FakeResponse, FakeSourceHttp
 
@@ -31,11 +39,38 @@ CASES = [
     (EnWikibooksAdapter, "enwikibooks", "export_enwikibooks.xml", "en", "ltr"),
     (ArWikibooksAdapter, "arwikibooks", "export_arwikibooks.xml", "ar", "rtl"),
 ]
+# the Wikisources of the other languages: (class, id, language, direction, search word, scanned text)
+SOURCES = [
+    (EsWikisourceAdapter, "eswikisource", "es", "ltr", "faro", "La noche cae despacio"),
+    (DeWikisourceAdapter, "dewikisource", "de", "ltr", "leuchtturm", "Der Abend sinkt langsam"),
+    (ItWikisourceAdapter, "itwikisource", "it", "ltr", "citta", "La sera scende piano"),
+    (FaWikisourceAdapter, "fawikisource", "fa", "rtl", "چراغ", "شب آرام"),
+    (TrWikisourceAdapter, "trwikisource", "tr", "ltr", "kulesi", "Akşam kulenin"),
+    (UrWikisourceAdapter, "urwikisource", "ur", "rtl", "مینار", "شام آہستہ"),
+]
+QUOTES = [
+    (ArWikiquoteAdapter, "arwikiquote", "ar", "rtl", "الصبر", "الصبر مفتاح", "من انتظر الفجر"),
+    (EnWikiquoteAdapter, "enwikiquote", "en", "ltr", "patience", "Patience opens", "Who waits for dawn"),
+]
+CASES += [(c, sid, f"export_{sid}.xml", lang, d) for c, sid, lang, d, *_ in [*SOURCES, *QUOTES]]
+QUERIES = {
+    "enwikisource": "lantern road",
+    "enwikibooks": "garden",
+    "arwikibooks": "الفلك",
+    **{case[1]: case[4] for case in [*SOURCES, *QUOTES]},
+}
+
+
+# read before the fixture below sets them to 0
+_MIN_FREE = {
+    k.removesuffix("_MIN_FREE_BYTES"): v for k, v in vars(defaults).items() if k.endswith("_MIN_FREE_BYTES")
+}
 
 
 @pytest.fixture(autouse=True)
 def _tiny_texts(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(defaults, "ENWIKISOURCE_MIN_FREE_BYTES", 0)
+    for _, sid, *_rest in CASES:
+        monkeypatch.setattr(defaults, f"{sid.upper()}_MIN_FREE_BYTES", 0)
     monkeypatch.setattr(defaults, "WIKISOURCE_MIN_TEXT_CHARS", 10)
 
 
@@ -89,7 +124,7 @@ def test_info_index_and_epub_language(
     assert (tmp_path / f"{sid}_catalog.sqlite").exists()
     assert not list(tmp_path.rglob("*.bz2*"))
     assert ad.search("x", 1, languages=["fa"]).items == ()
-    query = {"enwikisource": "lantern road", "enwikibooks": "garden", "arwikibooks": "الفلك"}[sid]
+    query = QUERIES[sid]
     [item] = ad.search(query, 1, languages=[lang]).items
     assert item.original_language == lang and item.source_url is not None
     host = f"{lang}.{sid[2:]}.org"
@@ -116,6 +151,42 @@ def test_english_wikisource_scans_order_templates_and_namespaces(tmp_path: Path)
     assert "Source: Wikisource, CC BY-SA 4.0." in text
     poem = text_of(book(ad, "harbour song", "en", tmp_path / "p.epub"))
     assert "<p>The tide comes in at seven</p><p>and leaves again by nine</p>" in poem
+
+
+@pytest.mark.parametrize(("cls", "sid", "lang", "direction", "query", "scanned"), SOURCES)
+def test_localized_page_namespace_is_read_from_siteinfo(
+    cls: type[WikisourceAdapter],
+    sid: str,
+    lang: str,
+    direction: str,
+    query: str,
+    scanned: str,
+    tmp_path: Path,
+) -> None:
+    ad = built(cls, sid, f"export_{sid}.xml", tmp_path)
+    assert ad.index_count() == 1  # the leaf is not a work
+    text = text_of(book(ad, query, lang, tmp_path / "b.epub"))
+    assert scanned in text and "CABECERA" not in text
+    assert "Oculta" not in text  # the localized category link is not text
+    assert ("،" if direction == "rtl" else ",") + " CC BY-SA 4.0." in text
+
+
+@pytest.mark.parametrize(("cls", "sid", "lang", "direction", "query", "first", "templated"), QUOTES)
+def test_wikiquote_page_of_quotes_is_one_work(
+    cls: type[WikisourceAdapter],
+    sid: str,
+    lang: str,
+    direction: str,
+    query: str,
+    first: str,
+    templated: str,
+    tmp_path: Path,
+) -> None:
+    ad = built(cls, sid, f"export_{sid}.xml", tmp_path)
+    assert ad.index_count() == 1
+    text = text_of(book(ad, query, lang, tmp_path / "q.epub"))
+    assert first in text and templated in text
+    assert "تصنيف" not in text and "Virtues" not in text
 
 
 def test_roman_numbered_parts_sort_by_value_without_links(tmp_path: Path) -> None:
@@ -158,6 +229,14 @@ def test_each_project_has_its_own_limits() -> None:
     assert defaults.ENWIKISOURCE_XML_MAX_BYTES > defaults.WIKISOURCE_XML_MAX_BYTES
     assert defaults.ENWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES > defaults.WIKISOURCE_EXPANDED_TOTAL_MAX_BYTES
     assert defaults.GiB == defaults.WIKISOURCE_EXPORT_MAX_BYTES
+    # above the compressed size of the whole export (research 2026-12), so above any one part
+    sizes_mb = {"es": 262, "de": 615, "it": 464, "fa": 49, "tr": 27, "ur": 11}
+    for lang, mb in sizes_mb.items():
+        prefix = f"{lang.upper()}WIKISOURCE"
+        assert getattr(defaults, f"{prefix}_EXPORT_MAX_BYTES") > mb * 1_000_000
+        assert getattr(defaults, f"{prefix}_XML_MAX_BYTES") >= 10 * mb * 1_000_000
+    free = [_MIN_FREE[f"{lang.upper()}WIKISOURCE"] for lang in ("de", "it", "es", "ur")]
+    assert free == sorted(free, reverse=True) and len(set(free)) == 4
 
 
 def test_the_wiki_ids_download_one_file_at_a_time(tmp_path: Path) -> None:

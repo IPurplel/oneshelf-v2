@@ -79,7 +79,7 @@ def write_epub(
     project: WikiProject,
 ) -> int:
     lang, direction = project.language, project.direction
-    comma = "، " if lang == "ar" else ", "
+    comma = "، " if direction == "rtl" else ", "
     credit = f"{project.credit}{comma}{LICENCE}. {source_url}"
     files, nav = _sections(title, [*sections[:-1], [*sections[-1], ("p", credit)]])
     names = [f"s{i:04d}.xhtml" for i in range(1, len(files) + 1)]

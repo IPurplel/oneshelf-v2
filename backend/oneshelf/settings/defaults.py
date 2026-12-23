@@ -599,6 +599,100 @@ ENWIKIBOOKS_MIN_FREE_BYTES = 4 * GiB
 ENWIKIBOOKS_EXPORT_MAX_BYTES = 1 * GiB
 ENWIKIBOOKS_XML_MAX_BYTES = 8 * GiB
 # <<< P2f-3 enwikibooks
+# >>> P2h-1 arwikiquote
+# ويكي الاقتباس · Arabic Wikiquote: CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): 14.2 MB.
+ARWIKIQUOTE_HOSTS = ("dumps.wikimedia.org",)
+ARWIKIQUOTE_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+ARWIKIQUOTE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/arwikiquote/"
+ARWIKIQUOTE_MIN_FREE_BYTES = 512 * MiB
+ARWIKIQUOTE_EXPORT_MAX_BYTES = 128 * MiB
+ARWIKIQUOTE_XML_MAX_BYTES = 1 * GiB
+# <<< P2h-1 arwikiquote
+# >>> P2h-2 enwikiquote
+# Wikiquote (English): CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): not looked up; assumed near 200 MB.
+ENWIKIQUOTE_HOSTS = ("dumps.wikimedia.org",)
+ENWIKIQUOTE_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+ENWIKIQUOTE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/enwikiquote/"
+ENWIKIQUOTE_MIN_FREE_BYTES = 3 * GiB
+ENWIKIQUOTE_EXPORT_MAX_BYTES = 1 * GiB
+ENWIKIQUOTE_XML_MAX_BYTES = 6 * GiB
+# <<< P2h-2 enwikiquote
+# >>> P2h-3 eswikisource
+# Wikisource (Español): CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): 262 MB.
+ESWIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
+ESWIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+ESWIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/eswikisource/"
+ESWIKISOURCE_MIN_FREE_BYTES = 4 * GiB
+ESWIKISOURCE_EXPORT_MAX_BYTES = 1 * GiB
+ESWIKISOURCE_XML_MAX_BYTES = 8 * GiB
+ESWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 4 * GiB
+# <<< P2h-3 eswikisource
+# >>> P2h-4 dewikisource
+# Wikisource (Deutsch): CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): 615 MB.
+DEWIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
+DEWIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+DEWIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/dewikisource/"
+DEWIKISOURCE_MIN_FREE_BYTES = 8 * GiB
+DEWIKISOURCE_EXPORT_MAX_BYTES = 2 * GiB
+DEWIKISOURCE_XML_MAX_BYTES = 16 * GiB
+DEWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 8 * GiB
+# <<< P2h-4 dewikisource
+# >>> P2h-5 itwikisource
+# Wikisource (Italiano): CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): 464 MB.
+ITWIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
+ITWIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+ITWIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/itwikisource/"
+ITWIKISOURCE_MIN_FREE_BYTES = 6 * GiB
+ITWIKISOURCE_EXPORT_MAX_BYTES = 2 * GiB
+ITWIKISOURCE_XML_MAX_BYTES = 12 * GiB
+ITWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 6 * GiB
+# <<< P2h-5 itwikisource
+# >>> P2h-6 fawikisource
+# ویکی‌نبشته · Persian Wikisource: CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): 49 MB.
+FAWIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
+FAWIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+FAWIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/fawikisource/"
+FAWIKISOURCE_MIN_FREE_BYTES = 1 * GiB
+FAWIKISOURCE_EXPORT_MAX_BYTES = 256 * MiB
+FAWIKISOURCE_XML_MAX_BYTES = 2 * GiB
+FAWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 1 * GiB
+# <<< P2h-6 fawikisource
+# >>> P2h-7 trwikisource
+# Wikisource (Türkçe): CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): 27 MB.
+TRWIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
+TRWIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+TRWIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/trwikisource/"
+TRWIKISOURCE_MIN_FREE_BYTES = 768 * MiB
+TRWIKISOURCE_EXPORT_MAX_BYTES = 128 * MiB
+TRWIKISOURCE_XML_MAX_BYTES = 1 * GiB
+TRWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 512 * MiB
+# <<< P2h-7 trwikisource
+# >>> P2h-8 urwikisource
+# ویکی ماخذ · Urdu Wikisource: CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): 11 MB.
+URWIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
+URWIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+URWIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/urwikisource/"
+URWIKISOURCE_MIN_FREE_BYTES = 512 * MiB
+URWIKISOURCE_EXPORT_MAX_BYTES = 64 * MiB
+URWIKISOURCE_XML_MAX_BYTES = 512 * MiB
+URWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 256 * MiB
+# <<< P2h-8 urwikisource
 # >>> P2f-4 islamhouse
 # دار الإسلام · IslamHouse: reuse allowed with the source cited and the text unaltered. No published rate limit:
 # the budgets are conservative. The API key is the public one its documentation prints for every developer
@@ -746,7 +840,9 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "xkcd": {},
     "enwikisource": {},
     "arwikibooks": {},
+    "arwikiquote": {},
     "enwikibooks": {},
+    "enwikiquote": {},
     "islamhouse": {},
     "storybooks": {},
     "letsread": {},
@@ -754,6 +850,12 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "ebookslibres": {},
     "wolnelektury": {},
     "ganjoor": {},
+    "eswikisource": {},
+    "dewikisource": {},
+    "itwikisource": {},
+    "fawikisource": {},
+    "trwikisource": {},
+    "urwikisource": {},
     "grisebouille": {},
     "webtoon": {"access": "link"},
     "tapas": {"access": "link"},
@@ -768,6 +870,7 @@ SOURCE_ORDER = (
     "openiti",
     "wikisource",
     "arwikibooks",
+    "arwikiquote",
     "islamhouse",
     "archive",
     "peppercarrot",
@@ -778,6 +881,7 @@ SOURCE_ORDER = (
     "fadedpage",
     "enwikisource",
     "enwikibooks",
+    "enwikiquote",
     "oapen",
     "openstax",
     "letsread",
@@ -787,6 +891,12 @@ SOURCE_ORDER = (
     "ebookslibres",
     "wolnelektury",
     "ganjoor",
+    "eswikisource",
+    "dewikisource",
+    "itwikisource",
+    "fawikisource",
+    "trwikisource",
+    "urwikisource",
     "arxiv",
     "webtoon",
     "tapas",
@@ -858,7 +968,9 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "xkcd": True,  # CC BY-NC 2.5, household non-commercial use
     "enwikisource": True,  # CC BY-SA 4.0
     "arwikibooks": True,  # CC BY-SA 4.0
+    "arwikiquote": True,  # CC BY-SA 4.0
     "enwikibooks": True,  # CC BY-SA 4.0
+    "enwikiquote": True,  # CC BY-SA 4.0
     "islamhouse": True,  # free reuse with attribution, unaltered
     "storybooks": True,  # CC BY / BY-NC per story
     "letsread": True,  # CC per book
@@ -866,6 +978,12 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "ebookslibres": True,  # free non-commercial use; robots Crawl-delay 10
     "wolnelektury": True,  # public domain / CC BY-SA 4.0
     "ganjoor": True,  # CC BY-NC-SA 4.0, household non-commercial use
+    "eswikisource": True,  # CC BY-SA 4.0
+    "dewikisource": True,  # CC BY-SA 4.0
+    "itwikisource": True,  # CC BY-SA 4.0
+    "fawikisource": True,  # CC BY-SA 4.0
+    "trwikisource": True,  # CC BY-SA 4.0
+    "urwikisource": True,  # CC BY-SA 4.0
     "grisebouille": True,  # CC BY-SA 4.0
     "local": False,
     "fake": True,
