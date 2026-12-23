@@ -126,6 +126,7 @@ class _Book:
     creator: str | None
     description: str
     cover_url: str | None
+    added: int = 0  # the API's add_date (epoch seconds); 0 in an index saved before it was kept
 
     @property
     def key(self) -> str:
@@ -159,6 +160,7 @@ def _book(raw: object, lang: str) -> tuple[_Book, tuple[_Pdf, ...]] | None:
     ]
     credits = " · ".join(f"{_ROLES[lang][kind]}: {name}" for kind, name in named if kind in _ROLES[lang])
     cover = raw.get("image")
+    added = raw.get("add_date")
     book = _Book(
         lang=lang,
         id=item_id,
@@ -166,6 +168,7 @@ def _book(raw: object, lang: str) -> tuple[_Book, tuple[_Pdf, ...]] | None:
         creator="، ".join(n for k, n in named if k == "author") or None,
         description="\n\n".join(x for x in (_text(raw.get("description")), credits, _CITE[lang]) if x),
         cover_url=str(cover) if _is_file_url(cover, _COVER_EXT) else None,
+        added=added if isinstance(added, int) and not isinstance(added, bool) else 0,
     )
     return book, pdfs
 
@@ -215,7 +218,7 @@ class IslamHouseAdapter:
             name="دار الإسلام · IslamHouse",
             kinds=("book",),
             languages=_LANGUAGES,
-            capabilities=frozenset({"search", "work", "catalog", "book_file"}),
+            capabilities=frozenset({"search", "work", "catalog", "book_file", "latest"}),
             homepage_url=f"{SITE}/",
             attribution="IslamHouse.com — republishing allowed with the source cited and the text unaltered",
             default_settings=defaults.SOURCE_DEFAULT_SETTINGS["islamhouse"],
@@ -436,7 +439,15 @@ class IslamHouseAdapter:
         )
 
     def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
-        raise SourceError("capability", "this source has no latest list")
+        """The index's books of both languages, newest added first (then highest id); no request. Like search,
+        it raises ``catalog_building`` until the index exists."""
+        if not 1 <= page <= defaults.LATEST_MAX_PAGE:
+            return SearchResult((), None)
+        books = sorted((e.book for e in self._entries()), key=lambda b: (b.added, b.id), reverse=True)
+        size = defaults.LATEST_ROW_LIMIT
+        end = page * size
+        more = end < len(books) and page < defaults.LATEST_MAX_PAGE
+        return SearchResult(tuple(_listing(b) for b in books[end - size : end]), page + 1 if more else None)
 
     def resolve_url(self, url: str) -> str | None:
         try:

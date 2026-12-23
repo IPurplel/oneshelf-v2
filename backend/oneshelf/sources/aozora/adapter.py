@@ -73,7 +73,7 @@ class AozoraAdapter:
             name="青空文庫 · Aozora Bunko",
             kinds=("book",),
             languages=("ja",),
-            capabilities=frozenset({"search", "work", "catalog", "book_file"}),
+            capabilities=frozenset({"search", "work", "catalog", "book_file", "latest"}),
             homepage_url=f"{ORIGIN}/",
             attribution="青空文庫 — public-domain works; catalogue data CC BY 4.0",
             default_settings=defaults.SOURCE_DEFAULT_SETTINGS["aozora"],
@@ -183,7 +183,15 @@ class AozoraAdapter:
         return SearchResult(tuple(_listing(r) for r in rows), page + 1 if more else None)
 
     def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
-        raise SourceError("capability", "Aozora Bunko has no latest list here")
+        """The index's works, latest release (公開日) first; no request. Like search, it raises
+        ``catalog_building`` until the index exists (or holds release dates)."""
+        if not 1 <= page <= defaults.LATEST_MAX_PAGE:
+            return SearchResult((), None)
+        idx = self._idx()
+        idx.ensure()
+        rows, more = idx.latest(page, defaults.LATEST_ROW_LIMIT)
+        more = more and page < defaults.LATEST_MAX_PAGE
+        return SearchResult(tuple(_listing(r) for r in rows), page + 1 if more else None)
 
     def resolve_url(self, url: str) -> str | None:
         try:
