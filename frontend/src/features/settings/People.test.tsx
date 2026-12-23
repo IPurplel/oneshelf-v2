@@ -41,6 +41,23 @@ describe('People someone added', () => {
     expect(within(rows[2] as HTMLElement).getByText('Can add their own family')).toBeInTheDocument();
   });
 
+  it('the owner closes sign-up, and sees who made their own account', async () => {
+    const api = mockApi([
+      ...routes(owner, [personOf(owner, 'sara'), { ...personOf(member, 'omar'), self_created: true }]),
+      { method: 'PUT', path: '/api/accounts/sign-up', handler: ({ body }) => ({ body }) },
+    ]);
+    renderWithProviders(<ProfilesSection />, {
+      language: 'en',
+      session: { ...session(owner), sign_up_open: true },
+    });
+    expect(await screen.findByText('Created their own account')).toBeInTheDocument();
+    const toggle = screen.getByRole('switch', { name: /People can create accounts themselves/ });
+    expect(toggle).toBeChecked();
+    await userEvent.click(toggle);
+    await vi.waitFor(() => expect(toggle).not.toBeChecked());
+    expect(api.calls.find((c) => c.method === 'PUT')?.body).toEqual({ open: false });
+  });
+
   it('the owner adds a friend who may add their family', async () => {
     const password = randomPassword();
     const api = mockApi([
@@ -71,6 +88,7 @@ describe('People someone added', () => {
     mockApi(routes(friend, []));
     mount(friend);
     expect(await screen.findByText('You have not added anyone yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument(); // sign-up is the owner's
     await userEvent.click(screen.getByRole('button', { name: 'Add a person' }));
     const sheet = await screen.findByRole('dialog');
     expect(within(sheet).queryByRole('switch')).not.toBeInTheDocument();

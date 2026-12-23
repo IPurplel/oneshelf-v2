@@ -1,5 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { SessionState } from '../../api/types';
 import { RequireProfile } from '../../app/RequireProfile';
 import {
   friend,
@@ -138,5 +139,74 @@ describe('A password someone else chose', () => {
       new_password: fresh,
     });
     await waitFor(() => expect(changed).toBe(true));
+  });
+});
+
+describe('Making an account', () => {
+  const open: SessionState = { ...withAccounts(sessionNone), sign_up_open: true };
+  const start = async (session = open) => {
+    const view = renderWithProviders(<ProfilePickerScreen />, {
+      route: '/profiles?next=%2Fshelf',
+      path: '/profiles',
+      language: 'en',
+      session,
+      routes: [{ path: '/shelf', element: <p>shelf reached</p> }],
+    });
+    await screen.findByRole('heading', { name: 'Sign in' });
+    return view;
+  };
+  const fill = async (password: string, again = password) => {
+    await userEvent.click(screen.getByRole('button', { name: 'Create an account' }));
+    await userEvent.type(screen.getByLabelText('Your name'), 'نورة');
+    await userEvent.type(screen.getByLabelText('Username'), 'noura');
+    await userEvent.type(screen.getByLabelText('Password'), password);
+    await userEvent.type(screen.getByLabelText('Repeat the password'), again);
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+  };
+
+  it('is offered only while the owner allows it', async () => {
+    mockApi([list()]);
+    await start(withAccounts(sessionNone));
+    expect(screen.queryByRole('button', { name: 'Create an account' })).not.toBeInTheDocument();
+  });
+
+  it('creates the account and goes straight in', async () => {
+    const password = randomPassword();
+    const api = mockApi([
+      list(),
+      { method: 'POST', path: '/api/accounts/sign-up', status: 201, body: withAccounts(sessionFor(member)) },
+    ]);
+    const { queryClient } = await start();
+    await fill(password);
+    await screen.findByText('shelf reached');
+    expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({
+      name: 'نورة',
+      username: 'noura',
+      password,
+      ui_language: 'en',
+      client_label: 'Desktop',
+    });
+    expect(cached(queryClient)).not.toContain(password);
+  });
+
+  it('catches a mistyped password before sending anything', async () => {
+    const api = mockApi([list()]);
+    await start();
+    await fill(randomPassword(), randomPassword());
+    expect(screen.getByText("The two passwords don't match.")).toBeInTheDocument();
+    expect(api.calls.some((c) => c.method === 'POST')).toBe(false);
+  });
+
+  it('a taken username is said at the username, and the rest stays', async () => {
+    const password = randomPassword();
+    mockApi([
+      list(),
+      { method: 'POST', path: '/api/accounts/sign-up', status: 409, body: problem('USERNAME_TAKEN', 409) },
+    ]);
+    await start();
+    await fill(password);
+    expect(await screen.findByText('This username is taken. Choose another.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Your name')).toHaveValue('نورة');
+    expect(screen.getByLabelText('Password')).toHaveValue(password);
   });
 });
