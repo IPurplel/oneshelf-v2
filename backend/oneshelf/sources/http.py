@@ -128,6 +128,7 @@ class _Req:
     json_body: Any = None
     has_json: bool = False
     headers_fn: Callable[[], dict[str, str]] | None = None  # recomputed per attempt (resumable downloads)
+    tracks_status: bool = True  # False for fire-and-forget telemetry: its failures never mark the source down
 
 
 class SourceHttp:
@@ -226,7 +227,7 @@ class SourceHttp:
                 self._robots.check(checked, ticket)
             except SourceError as e:
                 if (
-                    e.code == "unavailable"
+                    e.code == "unavailable" and req.tracks_status
                 ):  # robots.txt unreachable: the site is, too (source status follows it)
                     self._transport_error = "connect"
                 raise
@@ -239,7 +240,8 @@ class SourceHttp:
                     elif content is not None:
                         kwargs["content"] = content
                     with client.stream(method, checked, **kwargs) as resp:
-                        self._transport_error = None
+                        if req.tracks_status:
+                            self._transport_error = None
                         status = resp.status_code
                         if status in _REDIRECTS and resp.headers.get("Location"):
                             nxt = checked.join(resp.headers["Location"])
@@ -270,7 +272,8 @@ class SourceHttp:
                         return sink(resp)
                 except httpx.TransportError as e:
                     cls = _transport_class(e)
-                    self._transport_error = cls
+                    if req.tracks_status:
+                        self._transport_error = cls
                     err = SourceError("unavailable", f"transport failure: {cls}")
                     if cls == "tls":
                         raise err from e
@@ -374,7 +377,12 @@ class SourceHttp:
 
     def post_json(self, url: str, body: Any, *, priority: Priority | Ticket) -> None:
         req = _Req(
-            "POST", httpx.URL(url), self._headers("application/json", {}), json_body=body, has_json=True
+            "POST",
+            httpx.URL(url),
+            self._headers("application/json", {}),
+            json_body=body,
+            has_json=True,
+            tracks_status=False,  # only image reports POST; a report host outage is not the source's
         )
         self._execute(req, Ticket.of(priority), lambda r: self._read_capped(r, 64 * 1024), retry=False)
 

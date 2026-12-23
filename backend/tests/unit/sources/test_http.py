@@ -281,3 +281,18 @@ def test_unreachable_robots_counts_as_a_transport_failure(tmp_path: Path) -> Non
         r.http.get_json("https://api.mangadex.org/x", priority=I)
     assert e.value.code == "unavailable"
     assert r.http.last_transport_error() == "connect"
+
+
+@pytest.mark.parametrize("fail_robots", [True, False])
+def test_a_failed_fire_and_forget_post_leaves_source_status_alone(tmp_path: Path, fail_robots: bool) -> None:
+    # live 2026-12-23: api.mangadex.network (image reports) answered 522, and MangaDex showed "unavailable"
+    # in Settings while search and reading worked. Reports are telemetry, not the source.
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/robots.txt" and not fail_robots:
+            return robots_ok()
+        raise httpx.ConnectError("timed out")
+
+    r = Rig(tmp_path, handler)
+    with pytest.raises(SourceError):
+        r.http.post_json("https://api.mangadex.network/report", {"success": True}, priority=I)
+    assert r.http.last_transport_error() is None

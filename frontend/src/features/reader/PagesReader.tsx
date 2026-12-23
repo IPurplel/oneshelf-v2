@@ -397,6 +397,7 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
       marked={marked}
       markPending={markRead.isPending}
       backTo={backTo}
+      attribution={ctx.attribution}
       error={
         markRead.isError ? <InlineError error={markRead.error} onRetry={() => markRead.mutate()} /> : null
       }
