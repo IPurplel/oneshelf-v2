@@ -162,6 +162,13 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def _free(path: Path) -> int:
+    """Free bytes on the disk that holds ``path``, which may not exist yet."""
+    while not path.exists() and path != path.parent:
+        path = path.parent
+    return int(shutil.disk_usage(path).free)
+
+
 class CatalogIndex:
     def __init__(
         self,
@@ -177,6 +184,8 @@ class CatalogIndex:
         old = directory / f"{project.source_id}-export"  # where builds without a work_dir write
         self._work_dir = old if work_dir is None else work_dir
         self._old_dir = None if work_dir is None else old
+        self._cache_work, self._data_work = work_dir, old
+        self._reserve = 0  # cache-disk room kept for the caches while the build works there
         self._bad_run = directory / f"{project.source_id}_failed.json"  # outside _work_dir, which is cleaned
         self._http = http
         self._clock = clock
@@ -387,6 +396,7 @@ class CatalogIndex:
         if self._is_bad_export(run):
             self._bad_export = True
             raise SourceError("unavailable", f"export run {run} failed before; not downloading it again yet")
+        self._choose_disk()
         self._work_dir.mkdir(parents=True, exist_ok=True)
         self._move_old_scratch()
         for old in self._work_dir.iterdir():
@@ -407,6 +417,34 @@ class CatalogIndex:
         build_io.install(self._tmp, self.path)  # atomic swap
         self._drop_scratch()
         self._bad_run.unlink(missing_ok=True)
+
+    def _choose_disk(self) -> None:
+        """Build on the cache disk when it has room beside the caches' caps, else on the data disk (where
+        scratch commits are unsynced and chunked), so a big build never waits forever for room. What the build
+        already holds on either disk counts, and is moved to the chosen one."""
+        cache, data = self._cache_work, self._data_work
+        if cache is None:
+            return
+        need = self.project.limit("MIN_FREE_BYTES")
+        old_tmp = [self._old_tmp, self._old_tmp.with_name(self._old_tmp.name + "-journal")]
+        on_data = [f for f in (list(data.iterdir()) if data.is_dir() else []) + old_tmp if f.is_file()]
+        on_cache = [f for f in (list(cache.iterdir()) if cache.is_dir() else []) if f.is_file()]
+        held = sum(f.stat().st_size for f in on_data + on_cache)
+        reserve = build_io.cache_reserve(cache)
+        if _free(cache) + held - reserve >= need or _free(data) + held < need:
+            self._work_dir, self._old_dir, self._reserve = cache, data, reserve
+            return
+        log.info(
+            "%s catalogue build: the cache disk is kept for the caches; building on the data disk",
+            self.project.source_id,
+        )
+        self._work_dir, self._old_dir, self._reserve = data, None, 0
+        data.mkdir(parents=True, exist_ok=True)
+        for f in on_cache:
+            self._check_stop()
+            tmp = f.name.startswith(self._old_tmp.name)
+            build_io.install(f, self._old_tmp.with_name(f.name) if tmp else data / f.name)
+        shutil.rmtree(cache, ignore_errors=True)
 
     def _move_old_scratch(self) -> None:
         """An export and a half-finished build that an earlier version left in the data directory are moved
@@ -496,7 +534,7 @@ class CatalogIndex:
         earlier try of this build already holds counts towards the room it needs."""
         files = set(self._work_dir.iterdir()) | {self._tmp}
         held = sum(f.stat().st_size for f in files if f.is_file())
-        if shutil.disk_usage(self._work_dir).free + held < self.project.limit("MIN_FREE_BYTES"):
+        if _free(self._work_dir) + held - self._reserve < self.project.limit("MIN_FREE_BYTES"):
             raise SourceError("unavailable", "not enough free disk space to build the catalogue")
 
     def _stage(self, src: sqlite3.Connection, files: list[Path]) -> None:
@@ -510,6 +548,8 @@ class CatalogIndex:
         before = sum(sizes[n] for n, (_, done) in state.items() if done)
         if all(state.get(f.name, (0, 0))[1] for f in files):
             return
+        if saved := sum(pages for pages, _ in state.values()):
+            log.info("%s catalogue build: resuming, %d pages already saved", project.source_id, saved)
         self._begin("reading", total, before)
         every = project.limit("BUILD_COMMIT_PAGES")
         for path in files:
