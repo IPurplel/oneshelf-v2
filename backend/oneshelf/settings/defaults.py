@@ -826,6 +826,19 @@ GRISEBOUILLE_SERIES: dict[str, str | None] = {
     "grease-boy-bullshitgraphic-universe": None,
 }
 # <<< P2f-11 grisebouille
+# >>> P2h-1 openhadith
+# كتب الحديث التسعة · Open-Hadith-Data: ODbL 1.0 / DbCL 1.0 (docs/source-ledger/openhadith.md). One download of the
+# pinned commit's archive builds the local index; no published rate limit, so the budget is our own.
+OPENHADITH_HOSTS = ("codeload.github.com",)
+OPENHADITH_CLASSES: dict[str, dict[str, object]] = {
+    "source": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+OPENHADITH_REF = "1515f6cba21efed20d8916bf55acef1dffa0d2d5"  # master on 2026-12-23 (last push 2022-07-30)
+OPENHADITH_ARCHIVE_MAX_BYTES = 128 * MiB  # 40 MB on 2026-12-23
+OPENHADITH_CSV_MAX_BYTES = 64 * MiB  # one book's file unpacked (the largest is 47 MB)
+OPENHADITH_CHAPTER_HADITHS = 100  # hadiths in one EPUB chapter (the files have no kitab field)
+OPENHADITH_SEARCH_CHAPTERS = 3  # chapters named in one search result
+# <<< P2h-1 openhadith
 
 # Source access levels (WEBTOON, Tapas): link = paste a URL and open on the source; catalog = also list the
 # episodes (each opens on the source); read = also show free episodes' images in OneShelf.
@@ -841,6 +854,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "standardebooks": {},
     "archive": {},
     "openiti": {},
+    "openhadith": {},
     "aco": {},
     "peppercarrot": {},
     "openstax": {},
@@ -879,6 +893,7 @@ SOURCE_ORDER = (
     "safahat",
     "aco",
     "openiti",
+    "openhadith",
     "wikisource",
     "arwikibooks",
     "arwikiquote",
@@ -972,6 +987,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "standardebooks": True,
     "archive": True,  # open licence or public-domain mark only (ARCHIVE_LICENSE_PATTERNS)
     "openiti": True,  # CC BY-NC-SA 4.0, household non-commercial use
+    "openhadith": True,  # ODbL 1.0 / DbCL 1.0
     "aco": True,  # public domain
     "peppercarrot": True,  # CC BY 4.0
     "openstax": True,  # CC licences
