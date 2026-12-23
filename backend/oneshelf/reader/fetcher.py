@@ -15,7 +15,7 @@ import threading
 import time
 from collections import OrderedDict
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -496,6 +496,7 @@ class ReaderFetcher:
                 adapter.fetch_book(ref, dest, max_bytes=max_bytes, ticket=t.ticket)
                 media = books_mod.validate_book(dest, ref.format)
                 self.caches.books.put_file(book_key(unit), dest, media)
+                self._forget_derived(unit, ref.format)
             except BaseException:
                 dest.unlink(missing_ok=True)
                 self._book_refs.pop(unit.unit_id)  # the link may be stale: the next attempt asks again
@@ -509,6 +510,14 @@ class ReaderFetcher:
                 self.epub.warm(unit.unit_id, t.index)
             except books_mod.BookInvalid:
                 log.info("warm of %s failed: invalid book", unit.unit_id)
+
+    def _forget_derived(self, unit: UnitRef, fmt: str) -> None:
+        """A file fetched again may be another edition: what was made from the old one must not be served with it.
+        (Rendered PDF pages carry the content version in their key, so only the descriptor is stale.)"""
+        if fmt == "pdf":
+            self.caches.descriptors.evict(desc_key(replace(unit, page_source="pdf", local=None)))
+        else:
+            self.epub.forget(unit.unit_id)
 
     # ---- prefetch ----------------------------------------------------------------------------
     def schedule(self, unit: UnitRef, jobs: Sequence[Job]) -> None:

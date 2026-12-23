@@ -40,7 +40,7 @@ def test_frames_and_retry(app: FastAPI, client: TestClient, member: ProfileRow, 
         app.state.events.publish(member.id, Event("notification", {"unread": 3}))
         lines = read_until(r.iter_lines(), lambda g: any(x.startswith("data:") for x in g))
     assert lines[0] == f"retry: {defaults.EVENTS_RETRY_MS}"
-    assert "id: 1" in lines
+    assert sum(x.startswith("id: ") and x[4:].isdigit() for x in lines) == 1
     assert "event: notification" in lines
     data = json.loads(next(x for x in lines if x.startswith("data:"))[5:])
     assert data == {"type": "notification", "unread": 3}
@@ -50,9 +50,10 @@ def test_last_event_id_replays(app: FastAPI, client: TestClient, member: Profile
     as_profile(client, member)
     for n in (1, 2, 3):
         app.state.events.publish(member.id, Event("notification", {"unread": n}))
-    with client.stream("GET", "/api/events", headers={"Last-Event-ID": "1"}) as r:
+    first = app.state.events._rings[member.id][0].id  # noqa: SLF001
+    with client.stream("GET", "/api/events", headers={"Last-Event-ID": str(first)}) as r:
         lines = read_until(r.iter_lines(), lambda g: sum(x.startswith("data:") for x in g) == 2)
-    assert [x for x in lines if x.startswith("id:")] == ["id: 2", "id: 3"]
+    assert [x for x in lines if x.startswith("id:")] == [f"id: {first + 1}", f"id: {first + 2}"]
 
 
 def test_member_never_receives_owner_events(

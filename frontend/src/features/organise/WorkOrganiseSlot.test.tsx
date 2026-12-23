@@ -228,6 +228,64 @@ describe('WorkOrganiseSlot', () => {
     expect(m.calls.filter((c) => c.method === 'PUT')).toHaveLength(2);
   });
 
+  it('two tags added one right after the other are both kept', async () => {
+    const puts: string[][] = [];
+    let current = [tag('t1', 'Isekai')];
+    let release = () => {};
+    const first = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    api({
+      extra: [
+        {
+          method: 'GET',
+          path: '/api/works/w-op/tags',
+          handler: () => ({ body: { work_id: 'w-op', tags: current } }),
+        },
+        {
+          method: 'PUT',
+          path: '/api/works/w-op/tags',
+          wait: first,
+          handler: ({ body }: { body: { names: string[] } }) => {
+            puts.push(body.names);
+            current = body.names.map((n, i) => tag(`x${i}`, n));
+            return { body: { work_id: 'w-op', tags: current } };
+          },
+        },
+      ],
+    });
+    mount();
+    await screen.findByText('Isekai');
+    await userEvent.type(screen.getByLabelText('Add a tag'), 'Pirates{Enter}');
+    await userEvent.type(screen.getByLabelText('Add a tag'), 'Sea{Enter}');
+    release();
+    await waitFor(() => expect(puts.at(-1)).toEqual(['Isekai', 'Pirates', 'Sea']));
+    expect(puts[0]).toEqual(['Isekai', 'Pirates']); // sent in order, never side by side
+  });
+
+  it('does not let a tag be added over a list that could not be read', async () => {
+    const m = api({
+      extra: [
+        { method: 'GET', path: '/api/works/w-op/tags', status: 503, body: problem('INTERNAL', 503) },
+        { method: 'PUT', path: '/api/works/w-op/tags', body: { work_id: 'w-op', tags: [] } },
+      ],
+    });
+    mount();
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Add a tag')).toBeNull();
+    expect(m.calls.some((c) => c.method === 'PUT')).toBe(false);
+  });
+
+  it('gives the typed tag back when saving it fails', async () => {
+    api({
+      extra: [{ method: 'PUT', path: '/api/works/w-op/tags', status: 503, body: problem('INTERNAL', 503) }],
+    });
+    mount();
+    const field = await screen.findByLabelText('Add a tag');
+    await userEvent.type(field, 'Pirates{Enter}');
+    await waitFor(() => expect(screen.getByLabelText('Add a tag')).toHaveValue('Pirates'));
+  });
+
   it('previews the note and links to the note and annotations screens', async () => {
     api({ note: { work_id: 'w-op', text: 'سطر أول\nسطر ثانٍ', revision: 2, updated_at: at } });
     mount();

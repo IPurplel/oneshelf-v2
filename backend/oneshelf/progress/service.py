@@ -143,8 +143,6 @@ def continue_items(
     units_by_track: dict[str, list[catalog_read.UnitRow]] = {}
     prefs_by_track: dict[str, list[str]] = {}
     for r in repo.continue_rows(conn, profile_id, allowed, hidden):
-        if r["source_id"] in hidden:
-            continue  # a work reachable through another source stays, but not through the hidden one
         next_id: str | None = None
         next_unit: ContinueUnit | None = None
         if r["state"] == "read":

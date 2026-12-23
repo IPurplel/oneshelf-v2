@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -167,3 +169,26 @@ def _wait_idle(c: TestClient, track_id: str, timeout: float = 10.0) -> dict[str,
         if not body["catalog"]["refreshing"] or time.monotonic() > end:
             return body
         time.sleep(0.05)
+
+
+def test_an_added_track_brings_its_own_cover(
+    client: TestClient,
+    app: FastAPI,
+    member: ProfileRow,
+    as_profile: AsProfile,
+    conn: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    as_profile(client, member)
+    r = resolve(client, lang="ar").json()
+    fake = fake_of(app)
+    real = fake.get_work
+    monkeypatch.setattr(
+        fake,
+        "get_work",
+        lambda key, **kw: replace(real(key, **kw), cover_url="https://fake.test/covers/en.png"),
+    )
+    before = count(conn, "covers")
+    t = client.post(f"/api/works/{r['work_id']}/tracks", json={"source_id": "fake", "language": "en"})
+    assert t.status_code == 201
+    assert count(conn, "covers") == before + 1  # without the row its picture is a 404

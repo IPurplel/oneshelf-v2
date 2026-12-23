@@ -464,13 +464,14 @@ def book_manifest(
     if session_key is not None:
         fetcher.opened(session_key, unit_id)
     man = fetcher.epub.manifest_cached(unit_id, ctx.ref.local)
+    # the manifest is small and can outlive the book file in the cache: without the file no chapter would open
+    st = fetcher.book_state(ref)
+    if st.kind == "failed" and man is None:
+        raise _book_error(st.error)
+    if st.kind in ("absent", "downloading"):
+        fetcher.start_book(ref, Priority.VIEW)
+        return BookPreparing(received_bytes=st.received, total_bytes=st.total)
     if man is None:
-        st = fetcher.book_state(ref)
-        if st.kind == "failed":
-            raise _book_error(st.error)
-        if st.kind != "cached":
-            fetcher.start_book(ref, Priority.VIEW)
-            return BookPreparing(received_bytes=st.received, total_bytes=st.total)
         try:
             man = fetcher.epub.manifest(unit_id, ctx.ref.local)
         except BookInvalid as e:
@@ -486,13 +487,28 @@ def book_manifest(
     )
 
 
+def _with_book_file[T](fetcher: ReaderFetcher, ref: UnitRef, use: Callable[[], T]) -> T:
+    """``use()``; when it needs the book file and the cache has dropped it since the book was opened, fetch the file
+    (the reader is waiting for this section) and try once more."""
+    try:
+        return use()
+    except SourceError:
+        if fetcher.book_state(ref).kind == "cached":
+            raise
+        wait = defaults.GOVERNOR_MAX_WAIT_S[Priority.VIEW] + defaults.HTTP_READ_TIMEOUT_S
+        fetcher.book(ref, Priority.VIEW, timeout_s=wait)
+        return use()
+
+
 def book_spine(
     conn: Any, registry: SourceRegistry, fetcher: ReaderFetcher, profile: ProfileRow, unit_id: str, index: int
 ) -> tuple[CachedFile, Literal["ram", "disk", "miss"]]:
     ctx, _ = _load(conn, registry, fetcher, profile, unit_id)
     _require(ctx, "epub")
     try:
-        cf, source = fetcher.epub.spine(unit_id, index, ctx.ref.local)
+        cf, source = _with_book_file(
+            fetcher, ctx.ref, lambda: fetcher.epub.spine(unit_id, index, ctx.ref.local)
+        )
     except ResourceNotFound as e:
         raise ApiError(404, "NOT_FOUND", "no such spine item") from e
     except BookInvalid as e:
@@ -509,7 +525,7 @@ def book_resource(
     ctx, _ = _load(conn, registry, fetcher, profile, unit_id)
     _require(ctx, "epub")
     try:
-        return fetcher.epub.resource(unit_id, path, ctx.ref.local)
+        return _with_book_file(fetcher, ctx.ref, lambda: fetcher.epub.resource(unit_id, path, ctx.ref.local))
     except ResourceNotFound as e:
         raise ApiError(404, "NOT_FOUND", "no such resource") from e
     except BookInvalid as e:

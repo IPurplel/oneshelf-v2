@@ -81,6 +81,7 @@ export function useWorkTags(workId: string) {
 export function useSetWorkTags(workId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    scope: { id: `tags:${workId}` }, // each PUT replaces the set: in order, never side by side
     mutationFn: (names: string[]) => api.put<WorkTags>(`/api/works/${workId}/tags`, { names }),
     onSuccess: (data) => queryClient.setQueryData(keys.tags.work(workId), data),
     onSettled: () =>

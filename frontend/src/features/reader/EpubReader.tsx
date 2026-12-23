@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, List, Settings } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { api } from '../../api/client';
 import { keys } from '../../api/keys';
 import type {
   BookManifest,
@@ -131,7 +132,17 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
   const [tocOpen, setTocOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [firstShown, setFirstShown] = useState(false);
-  const chrome = useChrome(tocOpen || settingsOpen || annOpen || noteFor !== null);
+  /** the section on screen was answered with an error instead of its text */
+  const [frameError, setFrameError] = useState<{ url: string; error: unknown } | null>(null);
+  const [frameTry, setFrameTry] = useState(0);
+  const frameRetried = useRef<string | null>(null);
+  const failed = frameError !== null && frameError.url === manifest.spine[spine]?.url;
+  // on an error the bars stay: they are the way back and to the other chapters
+  const chrome = useChrome(tocOpen || settingsOpen || annOpen || noteFor !== null || failed);
+  const { show: showChrome } = chrome;
+  useEffect(() => {
+    if (failed) showChrome();
+  }, [failed, showChrome]);
 
   const frame = useRef<HTMLIFrameElement>(null);
   const wrapper = useRef<HTMLDivElement>(null);
@@ -286,6 +297,7 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
     if (here) {
       mutations.deleteBookmark.mutate(here, {
         onSuccess: () => setNotice(t('annotations.announce.bookmarkRemoved')),
+        onError: () => setAnnOpen(true),
       });
       return;
     }
@@ -294,7 +306,10 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
         unitId: ctx.unit.id,
         locator: { type: 'epub', spine_index: spine, progression, spine_count: count },
       },
-      { onSuccess: () => setNotice(t('annotations.announce.bookmarkAdded')) },
+      {
+        onSuccess: () => setNotice(t('annotations.announce.bookmarkAdded')),
+        onError: () => setAnnOpen(true), // the sheet says what went wrong
+      },
     );
   };
 
@@ -363,7 +378,14 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
   const addHighlight = (anchor: EpubTextAnchor, note: string | null) => {
     mutations.createHighlight.mutate(
       { unitId: ctx.unit.id, anchor, note },
-      { onSuccess: () => setNotice(t('annotations.announce.highlightAdded')) },
+      {
+        onSuccess: () => {
+          setNotice(t('annotations.announce.highlightAdded'));
+          setNoteFor(null);
+        },
+        // with a note the sheet is still open and says it; without one, the list does
+        onError: () => note === null && setAnnOpen(true),
+      },
     );
     docRef.current?.getSelection()?.removeAllRanges();
     setSelected(null);
@@ -421,9 +443,34 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
     return () => window.removeEventListener('keydown', handleKey);
   }, [handleKey]);
 
+  const current = manifest.spine[spine];
+
+  /** The frame shows whatever the server sent, also a problem JSON: ask again to learn which error it is. */
+  const explainFrame = async (url: string) => {
+    docRef.current = null;
+    let error: unknown;
+    try {
+      const response = await api.stream(url);
+      void response.body?.cancel();
+      if (frameRetried.current !== url) {
+        frameRetried.current = url; // it was a passing failure: load the section once more by itself
+        setFrameTry((n) => n + 1);
+        return;
+      }
+      error = new Error('the section did not load');
+    } catch (e) {
+      error = e;
+    }
+    if (manifest.spine[spineRef.current]?.url === url) setFrameError({ url, error });
+  };
+
   const onFrameLoad = () => {
     const doc = frame.current?.contentDocument;
-    if (!doc) return;
+    if (!doc || (doc.contentType && !doc.contentType.includes('html'))) {
+      if (current) void explainFrame(current.url);
+      return;
+    }
+    frameRetried.current = null;
     docRef.current = doc;
     doc.documentElement.dir = manifest.direction;
     if (manifest.language) doc.documentElement.lang = manifest.language;
@@ -539,7 +586,6 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
     patch({ reader_book: patch_ });
   };
 
-  const current = manifest.spine[spine];
   const prevIcon = rtl ? ChevronRight : ChevronLeft;
   const nextIcon = rtl ? ChevronLeft : ChevronRight;
 
@@ -562,9 +608,20 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
           if (event.pointerType === 'mouse' && !chrome.visible) chrome.show();
         }}
       >
-        {current ? (
+        {failed ? (
+          <div className="flex size-full items-center justify-center p-5">
+            <InlineError
+              error={frameError.error}
+              source={sourceName(ctx)}
+              onRetry={() => {
+                setFrameError(null);
+                setFrameTry((n) => n + 1);
+              }}
+            />
+          </div>
+        ) : current ? (
           <iframe
-            key={current.url}
+            key={`${current.url}#${frameTry}`}
             ref={frame}
             title={t('reader.epub.frame')}
             sandbox="allow-same-origin"
@@ -621,8 +678,10 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
           }}
           onHighlightWithNote={() => {
             const anchor = anchorOfSelection();
-            if (anchor) setNoteFor(anchor);
-            else refuseSelection();
+            if (anchor) {
+              mutations.createHighlight.reset();
+              setNoteFor(anchor);
+            } else refuseSelection();
           }}
         />
       ) : null}
@@ -632,14 +691,18 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
       <NoteSheet
         open={noteFor !== null}
         onClose={() => setNoteFor(null)}
+        saving={mutations.createHighlight.isPending}
+        error={mutations.createHighlight.error}
         onSave={(note) => {
           if (noteFor) addHighlight(noteFor, note);
-          setNoteFor(null);
         }}
       />
       <AnnotationsSheet
         open={annOpen}
-        onClose={() => setAnnOpen(false)}
+        onClose={() => {
+          setAnnOpen(false);
+          if (mutations.error) mutations.reset();
+        }}
         bookmarks={bookmarks}
         highlights={highlights}
         mutations={mutations}

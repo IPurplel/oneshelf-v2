@@ -134,6 +134,7 @@ function MemberCell({ item, first, last, onMove, onRemove }: MemberCellProps) {
         caption={item.work.creator ? <bdi>{item.work.creator}</bdi> : undefined}
         action={<ItemMenu label={t('collections.item.menu', { title: item.work.title })} actions={actions} />}
       />
+      {add.isError ? <ErrorState error={add.error} className="mt-2" /> : null}
     </li>
   );
 }

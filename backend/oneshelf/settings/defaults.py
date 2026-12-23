@@ -914,7 +914,9 @@ LATEST_ROW_LIMIT = 20
 LATEST_MAX_PAGE = 10
 TRACK_PREF_MAX_GROUPS = 5
 TRACK_PREF_GROUP_MAX_CHARS = 80
-HIDDEN_SOURCES_MAX = 32  # O-8: owner-set hidden sources per profile (E45)
+SOURCE_LIST_MAX = (
+    200  # source ids in one list (hidden, Discover, search, smart shelf): above the number of sources
+)
 TARGET_FIRST_PAGE_COLD_WEBCOMIC_S = 2.5  # S-1b (only at access "read")
 TARGET_BOOK_FILE_OVERHEAD_S = 1.0  # S-8: first EPUB spine item <= download time + 1 s
 TARGET_SEARCH_FIRST_ANSWER_S = 3.0  # S-9 medians, live
@@ -950,6 +952,7 @@ DOWNLOAD_REQUEST_MAX_UNITS = 500
 DOWNLOAD_RETRY_BASE_S = 60
 DOWNLOAD_RETRY_MAX_S = 6 * 3600
 DOWNLOAD_MAX_ATTEMPTS = 8  # full jitter
+DOWNLOAD_SPACE_RETRY_S = 300  # the disk has room, but not for this job: look again after this long
 DOWNLOAD_PREEMPT_BACKOFF_S = 30  # a preempted job waits this long, no attempt consumed
 DOWNLOAD_CHUNK_BYTES = 256 * KiB  # preemption is checked between chunks
 DOWNLOAD_JOB_RETENTION_S = 7 * 86400  # done/cancelled jobs pruned after this (API-ASYNC-007)

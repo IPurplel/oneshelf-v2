@@ -142,4 +142,39 @@ describe('ShelfScreen filter box', () => {
     expect(screen.getByLabelText('Filter this shelf')).toHaveValue('');
     expect(router.state.location.search).toBe('');
   });
+
+  it('a view chosen while the filter is still being typed is kept', async () => {
+    const api = mockApi([shelf()]);
+    mount();
+    await screen.findAllByRole('link', { name: /Vagabond/ });
+    await userEvent.type(screen.getByLabelText('Filter this shelf'), 'solo');
+    await userEvent.selectOptions(screen.getByLabelText('Sort'), 'title');
+    const last = () => api.calls.filter((c) => c.path === '/api/shelf').at(-1)?.url.searchParams;
+    await vi.waitFor(() => expect(last()?.get('q')).toBe('solo'));
+    expect(last()?.get('sort')).toBe('title');
+    expect(screen.getByLabelText('Sort')).toHaveValue('title');
+  });
+
+  it('says so when a menu action or the removal fails, and forgets it the next time', async () => {
+    mockApi([
+      shelf(),
+      { method: 'PATCH', path: /^\/api\/shelf\//, status: 503, body: problem('INTERNAL', 503) },
+      { method: 'DELETE', path: /^\/api\/shelf\//, status: 503, body: problem('INTERNAL', 503) },
+    ]);
+    mount();
+    const menu = (await screen.findAllByRole('button', { name: /Vagabond/ }))[0] as HTMLElement;
+    await userEvent.click(menu);
+    await userEvent.click(await screen.findByRole('menuitem', { name: /favourite/i }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await userEvent.click(menu);
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Remove/ }));
+    let dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: /Remove/ }));
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(menu);
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Remove/ }));
+    dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+  });
 });

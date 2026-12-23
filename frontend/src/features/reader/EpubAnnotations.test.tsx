@@ -213,4 +213,32 @@ describe('EPUB highlight that is too long', () => {
     expect(within(bar.parentElement as HTMLElement).getByText(/Too long to highlight/)).toBeInTheDocument();
     expect(server.posted).toHaveLength(0);
   });
+
+  it('a note that could not be saved stays in the sheet', async () => {
+    const { server, doc } = await openBook();
+    const real = server.routes.find((r) => r.method === 'POST' && r.path === '/api/units/u1/highlights');
+    (real as { handler: unknown }).handler = () => ({
+      status: 503,
+      body: { type: 'about:blank', title: 'down', status: 503, code: 'UNAVAILABLE' },
+    });
+    select(doc, 0, 5);
+    await userEvent.click(await screen.findByRole('button', { name: 'Highlight with note' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Note'), 'long thought');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Note')).toHaveValue('long thought');
+  });
+
+  it('a highlight that could not be saved says so', async () => {
+    const { server, doc } = await openBook();
+    const real = server.routes.find((r) => r.method === 'POST' && r.path === '/api/units/u1/highlights');
+    (real as { handler: unknown }).handler = () => ({
+      status: 503,
+      body: { type: 'about:blank', title: 'down', status: 503, code: 'UNAVAILABLE' },
+    });
+    select(doc, 0, 5);
+    await userEvent.click(await screen.findByRole('button', { name: 'Highlight' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
 });

@@ -34,11 +34,10 @@ from oneshelf.settings import defaults
 router = APIRouter()
 
 _MAX_Q = 200
-_MAX_SOURCES = 40
 _CREATE_LOCK = threading.Lock()
 
 Ask = Callable[[Any, str], schemas.SearchPage]  # (connection, source id)
-Sources = Annotated[list[str], Query(min_length=1, max_length=_MAX_SOURCES)]
+Sources = Annotated[list[str], Query(min_length=1, max_length=defaults.SOURCE_LIST_MAX)]
 
 
 def _pool(request: Request) -> ThreadPoolExecutor:

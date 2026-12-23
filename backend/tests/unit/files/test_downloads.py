@@ -18,7 +18,7 @@ from oneshelf.core.diskcache import DiskCache
 from oneshelf.db.connection import connect
 from oneshelf.files import cbz, jobs_repo
 from oneshelf.files.downloads import _quality
-from oneshelf.files.types import StorageUnavailable
+from oneshelf.files.types import StorageFull, StorageUnavailable
 from oneshelf.reader.books import validate_book
 from oneshelf.reader.fetcher import UnitRef, book_key, desc_key, page_key
 from oneshelf.settings import defaults
@@ -693,3 +693,28 @@ def test_cancel_during_the_commit_keeps_the_finished_job(rig: Rig, db: sqlite3.C
     worker.join()
     canceller.join()
     assert seen == ["done"] and rig.job(job.id).state == "done"
+
+
+def test_a_job_too_big_for_the_free_space_waits_instead_of_looping(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Room above the floor, but not for this job: without a retry time the engine started it again at once, for ever."""
+    ids = _manga(rig, "fake-manga")
+    real = rig.store.ensure_space
+
+    def small(need: int) -> None:
+        if need > 0:
+            raise StorageFull("not enough room for this one")
+        real(need)
+
+    monkeypatch.setattr(rig.store, "ensure_space", small)
+    job = rig.job_for(ids[0])
+    assert rig.engine.step() is True
+    row = rig.job(job.id)
+    assert (row.state, row.wait_reason, row.attempts) == ("waiting", "space", 0)
+    assert row.next_attempt_at is not None
+    assert rig.engine.step() is False
+    monkeypatch.setattr(rig.store, "ensure_space", real)
+    rig.advance(defaults.DOWNLOAD_SPACE_RETRY_S + 1, monkeypatch)
+    assert rig.engine.step() is True
+    assert rig.job(job.id).state == "done"

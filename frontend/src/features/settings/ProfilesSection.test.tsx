@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { member, mockApi, owner, renderWithProviders, sessionFor } from '../../test';
+import { member, mockApi, owner, problem, renderWithProviders, sessionFor } from '../../test';
 import { axeViolations } from '../../test/axe';
 import { sources } from '../shelf/testdata';
 import { ProfilesSection } from './ProfilesSection';
@@ -92,6 +92,23 @@ describe('ProfilesSection', () => {
     const { container } = mount(language);
     await screen.findAllByRole('listitem');
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('an old error is gone when the form is opened again', async () => {
+    mockApi([
+      ...routes,
+      { method: 'POST', path: '/api/profiles', status: 409, body: problem('NAME_TAKEN', 409) },
+    ]);
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: 'New profile' }));
+    let dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Name'), 'Sara');
+    await userEvent.click(within(dialog).getByRole('button', { name: /Create/ }));
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(screen.getByRole('button', { name: 'New profile' }));
+    dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByRole('alert')).toBeNull();
   });
 });
 

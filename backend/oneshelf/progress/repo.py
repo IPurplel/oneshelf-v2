@@ -104,8 +104,17 @@ def continue_rows(
     conn: Any, profile_id: str, allowed: frozenset[str] | None, hidden: frozenset[str] = frozenset()
 ) -> list[Any]:
     """The latest non-unread row per work, newest first, minus completed shelf entries, filtered works and works
-    of sources hidden from the profile (O-8)."""
+    of sources hidden from the profile (O-8). Units on a hidden source do not count as the latest one, so a work
+    read on two sources continues on the visible one."""
     cond, params = rating_sql(allowed, "w")
+    on_visible, on_visible_args = "1=1", list[str]()
+    if hidden:
+        marks = ",".join("?" for _ in hidden)
+        on_visible = (
+            "NOT EXISTS (SELECT 1 FROM units hu JOIN tracks ht ON ht.id = hu.track_id"  # noqa: S608  (bound ids)
+            f" WHERE hu.id = reading_state.unit_id AND ht.source_id IN ({marks}))"
+        )
+        on_visible_args = sorted(hidden)
     visible, visible_args = hidden_sources_sql(hidden, "w")
     return list(
         conn.execute(
@@ -113,14 +122,14 @@ def continue_rows(
             " w.title AS w_title, w.content_type, w.creator,"
             " u.track_id, u.title AS u_title, u.number AS u_number, t.source_id, t.cover_url"
             " FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY work_id ORDER BY updated_at DESC, unit_id) AS rn"
-            "       FROM reading_state WHERE profile_id = ? AND state != 'unread') rs"
+            f"       FROM reading_state WHERE profile_id = ? AND state != 'unread' AND {on_visible}) rs"
             " JOIN works w ON w.id = rs.work_id"
             " JOIN units u ON u.id = rs.unit_id"
             " JOIN tracks t ON t.id = u.track_id"
             " LEFT JOIN shelf_entries se ON se.profile_id = ? AND se.work_id = rs.work_id"
             f" WHERE rs.rn = 1 AND se.completed_at IS NULL AND {cond} AND {visible}"
             " ORDER BY rs.updated_at DESC, rs.unit_id",
-            [profile_id, profile_id, *params, *visible_args],
+            [profile_id, *on_visible_args, profile_id, *params, *visible_args],
         ).fetchall()
     )
 

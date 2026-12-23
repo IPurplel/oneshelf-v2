@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
+import { ErrorState } from '../../components/ErrorState';
 import { Field } from '../../components/Field';
 import { Sheet } from '../../components/Sheet';
 import { useT } from '../../i18n';
@@ -59,26 +60,29 @@ export function NoteSheet({
   open,
   onClose,
   onSave,
+  saving = false,
+  error = null,
 }: {
   open: boolean;
   onClose: () => void;
+  /** the sheet stays open, with the text, until the caller closes it after a successful save */
   onSave: (note: string | null) => void;
+  saving?: boolean;
+  error?: unknown;
 }) {
   const { t } = useT();
   const [text, setText] = useState('');
-  // a cancelled note must not turn up on the next highlight
-  const close = () => {
-    setText('');
-    onClose();
-  };
+  // a saved or cancelled note must not turn up on the next highlight
+  useEffect(() => {
+    if (!open) setText('');
+  }, [open]);
   return (
-    <Sheet open={open} onClose={close} title={t('annotations.note.title')}>
+    <Sheet open={open} onClose={onClose} title={t('annotations.note.title')}>
       <form
         className="flex flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           onSave(text.trim() === '' ? null : text.trim());
-          setText('');
         }}
       >
         <Field
@@ -90,11 +94,12 @@ export function NoteSheet({
           maxLength={HIGHLIGHT_NOTE_MAX_CHARS}
           autoFocus
         />
+        {error ? <ErrorState error={error} /> : null}
         <div className="flex gap-2">
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="secondary" loading={saving}>
             {t('annotations.save')}
           </Button>
-          <Button variant="quiet" onClick={close}>
+          <Button variant="quiet" onClick={onClose}>
             {t('annotations.cancel')}
           </Button>
         </div>

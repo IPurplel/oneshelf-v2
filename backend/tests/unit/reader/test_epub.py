@@ -272,3 +272,39 @@ def test_an_svg_that_fails_to_render_is_not_served(rig: Rig, monkeypatch: pytest
     store = store_book(rig, _svg_book('<img src="images/title.svg"/>', title=SVG))
     with pytest.raises(ResourceNotFound):
         store.resource("u1", "OEBPS/images/title.svg")
+
+
+@pytest.mark.parametrize("use", ["manifest", "spine", "resource"])
+def test_a_zip_closed_by_another_thread_is_opened_again(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch, use: str
+) -> None:
+    store = store_book(rig, build.valid())
+    if use != "manifest":
+        store.manifest("u1")
+    real, first = store._zip, [True]  # noqa: SLF001
+
+    def racing(unit_id: str, local: object = None) -> zipfile.ZipFile:
+        z = real(unit_id)
+        if first[0]:  # four other books were opened right after our lookup
+            first[0] = False
+            store.close()
+        return z
+
+    monkeypatch.setattr(store, "_zip", racing)
+    if use == "manifest":
+        assert store.manifest("u1")["spine"]
+    elif use == "spine":
+        assert store.spine("u1", 0)[0].data
+    else:
+        assert store.resource("u1", "OEBPS/images/pic.png")[0].data
+
+
+def test_forget_drops_everything_made_from_the_old_file(rig: Rig) -> None:
+    store = store_book(rig, build.valid())
+    store.spine("u1", 0)
+    store.resource("u1", "OEBPS/images/pic.png")
+    store_book(rig, build.epub({"new.xhtml": "<p>second edition</p>"}))
+    store.forget("u1")
+    assert [s["path"] for s in store.manifest("u1")["spine"]] == ["OEBPS/new.xhtml"]
+    assert b"second edition" in (store.spine("u1", 0)[0].data or b"")
+    assert store.resource("u1", "OEBPS/images/pic.png")[1] == "miss"  # not the old edition's picture

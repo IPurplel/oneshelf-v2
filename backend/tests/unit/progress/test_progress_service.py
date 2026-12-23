@@ -209,3 +209,18 @@ def test_the_place_inside_a_tall_page_is_kept_and_bounded(conn: Any, seeded: Any
     assert isinstance(got, PagesLocator) and got.offset == 0.42
     with pytest.raises(ValidationError):
         PagesLocator(type="pages", page_index=1, page_count=3, offset=1.5)
+
+
+def test_continue_falls_back_to_the_visible_source_of_a_work(
+    conn: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ticks = iter(f"2026-01-01T00:00:{i:02d}.000Z" for i in range(60))
+    monkeypatch.setattr(clock, "now_iso", lambda: next(ticks))
+    profile = factories.make_profile(conn, name="H")
+    w = factories.make_work(conn, title="Two sources")
+    seen = factories.make_units(conn, factories.make_track(conn, w.id, source_id="fake").id, 2)
+    gone = factories.make_units(conn, factories.make_track(conn, w.id, source_id="tapas").id, 2)
+    service.write(conn, profile.id, seen[0].id, write(0, fraction=0.3))
+    service.write(conn, profile.id, gone[0].id, write(0, fraction=0.5))  # newer, then its source was hidden
+    items = service.continue_items(conn, profile.id, 20, allowed=None, hidden=frozenset({"tapas"}))
+    assert [i.unit.id for i in items] == [seen[0].id]
