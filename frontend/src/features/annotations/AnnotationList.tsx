@@ -90,13 +90,18 @@ export function AnnotationList({ bookmarks, highlights, mutations, unplaced, onJ
       </Button>
     );
 
-  const editor = (save: (text: string | null) => void, kind: 'bookmark' | 'highlight') => (
+  const editor = (
+    save: (text: string | null, done: () => void) => void,
+    busy: boolean,
+    kind: 'bookmark' | 'highlight',
+  ) => (
     <form
       className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
-        save(draft.trim() === '' ? null : draft.trim());
-        setEditing(null);
+        // what was typed stays on screen until it is stored; another row may be open by then
+        const id = editing;
+        save(draft.trim() === '' ? null : draft.trim(), () => setEditing((now) => (now === id ? null : now)));
       }}
     >
       <Field
@@ -109,7 +114,7 @@ export function AnnotationList({ bookmarks, highlights, mutations, unplaced, onJ
         autoFocus
       />
       <div className="flex gap-2">
-        <Button type="submit" variant="secondary">
+        <Button type="submit" variant="secondary" loading={busy}>
           {t('annotations.save')}
         </Button>
         <Button variant="quiet" onClick={() => setEditing(null)}>
@@ -135,7 +140,11 @@ export function AnnotationList({ bookmarks, highlights, mutations, unplaced, onJ
               return (
                 <li key={b.id} className="flex flex-col gap-1 py-2">
                   {editing === b.id ? (
-                    editor((label) => mutations.patchBookmark.mutate({ row: b, label }), 'bookmark')
+                    editor(
+                      (label, done) => mutations.patchBookmark.mutate({ row: b, label }, { onSuccess: done }),
+                      mutations.patchBookmark.isPending,
+                      'bookmark',
+                    )
                   ) : (
                     <>
                       <p className="text-body">
@@ -171,7 +180,11 @@ export function AnnotationList({ bookmarks, highlights, mutations, unplaced, onJ
               return (
                 <li key={h.id} className="flex flex-col gap-1 py-2">
                   {editing === h.id ? (
-                    editor((note) => mutations.patchHighlight.mutate({ row: h, note }), 'highlight')
+                    editor(
+                      (note, done) => mutations.patchHighlight.mutate({ row: h, note }, { onSuccess: done }),
+                      mutations.patchHighlight.isPending,
+                      'highlight',
+                    )
                   ) : (
                     <>
                       {h.anchor.type === 'epub_text' ? (

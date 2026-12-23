@@ -21,6 +21,7 @@ export function ReadingSettings({ isOwner }: { isOwner: boolean }) {
   const profiles = useProfilesList(!isOwner);
   const accountsOn = useSession().data?.accounts_on === true;
   const update = useUpdateSettings();
+  const languages = useUpdateSettings();
   const [hint, setHint] = useState(false);
   const owner = profiles.data?.items.find((p) => p.is_owner);
 
@@ -35,7 +36,9 @@ export function ReadingSettings({ isOwner }: { isOwner: boolean }) {
 
   if (settings.isPending) return <Skeleton className="h-40 w-full" />;
   if (settings.isError) return <ErrorState error={settings.error} onRetry={() => settings.refetch()} />;
-  const chosen = settings.data.content_languages;
+  // while a change is on its way the next tap builds on it, not on the older list
+  const chosen =
+    (languages.isPending ? languages.variables.content_languages : null) ?? settings.data.content_languages;
   const options = [...LANGUAGES, ...chosen.filter((l) => !LANGUAGES.includes(l))];
 
   const toggle = (tag: string) => {
@@ -46,7 +49,7 @@ export function ReadingSettings({ isOwner }: { isOwner: boolean }) {
     }
     if (next.length > MAX_LANGUAGES) return;
     setHint(false);
-    update.mutate({ content_languages: next });
+    languages.mutate({ content_languages: next });
   };
 
   return (
@@ -79,7 +82,7 @@ export function ReadingSettings({ isOwner }: { isOwner: boolean }) {
             <p aria-live="polite" className="min-h-5 text-small text-text-muted">
               {hint ? t('settingsReading.languages.keepOne') : ''}
             </p>
-            {update.isError ? <ErrorState error={update.error} /> : null}
+            {languages.isError ? <ErrorState error={languages.error} /> : null}
           </fieldset>
         </SettingRow>
       </SettingGroup>
@@ -102,6 +105,7 @@ export function ReadingSettings({ isOwner }: { isOwner: boolean }) {
               label: t(`settings.reading.autoDownload.${value}`),
             }))}
           />
+          {update.isError ? <ErrorState error={update.error} /> : null}
         </SettingRow>
       </SettingGroup>
 

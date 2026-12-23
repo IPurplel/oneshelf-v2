@@ -867,6 +867,26 @@ describe('the place inside a tall strip page', () => {
     });
     expect(await screen.findByRole('heading', { name: 'End of chapter 12' })).toBeInTheDocument();
   });
+
+  it('jumping back from the end takes the end card away and saves the page again', async () => {
+    const api = mockApi(readerRoutes({ ctx: strip, settings: auto, pages: pageList(1) }));
+    const view = open();
+    await waitFor(() => expect(document.querySelector('[data-strip-index] img')).not.toBeNull());
+    fireEvent.load(document.querySelector('[data-strip-index] img') as HTMLImageElement);
+    await waitFor(() => expect(ends.length).toBeGreaterThan(0));
+    act(() => {
+      for (const end of ends) end();
+    });
+    await screen.findByRole('heading', { name: 'End of chapter 12' });
+    fireEvent.keyDown(window, { key: 'Home' });
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'End of chapter 12' })).not.toBeInTheDocument(),
+    );
+    view.unmount();
+    await waitFor(() =>
+      expect(api.calls.filter((c) => c.method === 'PUT').at(-1)?.body).toMatchObject({ state: 'partial' }),
+    );
+  });
 });
 
 it('a failed open names the source, not "the source"', async () => {

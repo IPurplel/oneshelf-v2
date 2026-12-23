@@ -72,6 +72,18 @@ describe('CollectionScreen', () => {
     );
   });
 
+  it('says so when adding to the shelf fails', async () => {
+    mockApi([
+      detail(),
+      { method: 'PUT', path: '/api/shelf/w-vg', status: 503, body: problem('INTERNAL', 503) },
+    ]);
+    mount();
+    await screen.findByRole('link', { name: /Vagabond/ });
+    await userEvent.click(screen.getByRole('button', { name: 'Options for Vagabond' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Add to shelf' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
   it('stops offering Add to shelf once the work is on the shelf', async () => {
     let added = false;
     const api = mockApi([

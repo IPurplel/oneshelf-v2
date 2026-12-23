@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { WorkAnnotations } from '../../api/types';
-import { mockApi, renderWithProviders } from '../../test';
+import { mockApi, problem, renderWithProviders } from '../../test';
 import { axeViolations } from '../../test/axe';
 import { unit } from '../reader/readerFixtures';
 import { atParam } from './anchors';
@@ -135,5 +135,21 @@ describe('WorkAnnotationsScreen', () => {
     expect(await screen.findByRole('heading', { name: 'العلامات والتمييزات', level: 1 })).toBeInTheDocument();
     await within(container).findByText('the cliff');
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('keeps the edited note open when saving it fails', async () => {
+    mockApi([
+      { method: 'GET', path: '/api/works/w1/annotations', body: data() },
+      { method: 'PATCH', path: '/api/highlights/h1', status: 503, body: problem('INTERNAL', 503) },
+    ]);
+    open();
+    await screen.findByText('first line');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Edit note' })[0] as HTMLElement);
+    const field = screen.getByLabelText('Note');
+    await userEvent.clear(field);
+    await userEvent.type(field, 'second thought');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByLabelText('Note')).toHaveValue('second thought');
   });
 });

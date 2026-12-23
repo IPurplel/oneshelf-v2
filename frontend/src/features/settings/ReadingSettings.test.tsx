@@ -95,6 +95,23 @@ describe('ReadingSettings: languages', () => {
     });
   });
 
+  it('two languages tapped one right after the other are both kept', async () => {
+    let release = () => {};
+    const wait = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const api = mockApi([...routes(), { ...patchRoute, wait }]);
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: 'French' }));
+    expect(screen.getByRole('button', { name: 'French' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Spanish' }));
+    release();
+    await vi.waitFor(() => expect(api.calls.filter((c) => c.method === 'PATCH')).toHaveLength(2));
+    expect(api.calls.filter((c) => c.method === 'PATCH')[1]?.body).toEqual({
+      content_languages: ['ar', 'en', 'fr', 'es'],
+    });
+  });
+
   it('removing the primary language promotes the next one', async () => {
     mockApi([...routes(), patchRoute]);
     mount();

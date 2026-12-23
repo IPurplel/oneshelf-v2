@@ -190,6 +190,19 @@ describe('ProgressSyncCore', () => {
     expect(writes.at(-1)).toMatchObject({ base_revision: 7, locator: loc(6), fraction: 0.35 });
   });
 
+  it('a place saved before the first answer arrived is not replaced by the old one', async () => {
+    const { core, writes, conflicts, setServer } = setup(progress(3, 2));
+    const loading = core.load();
+    core.save(loc(9), 0.5);
+    await loading;
+    await core.flush();
+    expect(writes[0]).toMatchObject({ base_revision: 3, locator: loc(9) });
+    setServer(progress(8, 9)); // another device reached the same page
+    await core.refetch();
+    expect(conflicts).toEqual([]);
+    core.dispose();
+  });
+
   it('a refetch with a newer revision and a different locator is a conflict', async () => {
     const { core, conflicts, setServer } = setup();
     await core.load();

@@ -1,6 +1,8 @@
 import { type FormEvent, useState } from 'react';
 import { Chip } from '../../components/Chip';
+import { ErrorState } from '../../components/ErrorState';
 import { Field } from '../../components/Field';
+import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { errorText } from '../../i18n/errors';
 import { normalizeDigits } from '../../lib/digits';
@@ -17,19 +19,33 @@ export function TagsEditor({ workId }: { workId: string }) {
   const save = useSetWorkTags(workId);
   const [draft, setDraft] = useState('');
 
-  const names = (own.data?.tags ?? []).map((x) => x.name);
-  const put = (next: string[]) => save.mutate(next);
+  // every change sends the whole set: the next one builds on the one still on its way
+  const names = save.isPending ? save.variables : (own.data?.tags ?? []).map((x) => x.name);
 
   const add = (raw: string) => {
     const name = raw.trim().normalize('NFC');
     if (!name || names.some((n) => key(n) === key(name))) return;
-    put([...names, name]);
+    // a tag that could not be saved goes back to the field
+    save.mutate([...names, name], { onError: () => setDraft((now) => now || name) });
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     add(draft);
     setDraft('');
   };
+
+  // without the current set a new tag would replace the others
+  if (!own.data)
+    return (
+      <div className="flex flex-col gap-2">
+        <h3 className="text-small font-medium">{t('organise.tags.title')}</h3>
+        {own.isError ? (
+          <ErrorState error={own.error} onRetry={() => own.refetch()} />
+        ) : (
+          <Skeleton className="h-11 w-full" />
+        )}
+      </div>
+    );
 
   const q = key(draft.trim());
   const suggestions = (all.data?.items ?? [])
@@ -45,15 +61,15 @@ export function TagsEditor({ workId }: { workId: string }) {
             <li key={name}>
               <Chip
                 label={name}
-                onRemove={() => put(names.filter((n) => n !== name))}
+                onRemove={() => save.mutate(names.filter((n) => n !== name))}
                 removeLabel={t('organise.tags.remove', { name })}
               />
             </li>
           ))}
         </ul>
-      ) : own.isSuccess ? (
+      ) : (
         <p className="text-small text-text-muted">{t('organise.tags.none')}</p>
-      ) : null}
+      )}
       <form onSubmit={submit}>
         <Field
           label={t('organise.tags.add')}

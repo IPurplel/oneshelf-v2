@@ -29,21 +29,24 @@ export default function NoteScreen() {
   const save = useSaveNote(workId);
 
   const [draft, setDraft] = useState<string | null>(null);
-  const [revision, setRevision] = useState(0);
+  /** the stored note the draft started from; a save is checked against its revision */
+  const [base, setBase] = useState({ text: '', revision: 0 });
   const [saved, setSaved] = useState(false);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [copy, setCopy] = useState<string | null>(null);
 
-  // seed the draft once, when the note first arrives
+  // the stored note fills the field; a newer one (another device) replaces it only while nothing was typed
   useEffect(() => {
-    if (draft === null && note.data) {
-      setDraft(note.data.text);
-      setRevision(note.data.revision);
+    if (!note.data || note.data.revision === base.revision) {
+      if (draft === null && note.data) setDraft(note.data.text);
+      return;
     }
-  }, [note.data, draft]);
+    if (draft !== null && draft !== base.text) return;
+    setDraft(note.data.text);
+    setBase({ text: note.data.text, revision: note.data.revision });
+  }, [note.data, draft, base]);
 
-  const base = note.data && draft !== null ? (conflict ? conflict.theirs.text : note.data.text) : '';
-  const draftDirty = draft !== null && draft !== base && !(saved && note.data?.text === draft);
+  const draftDirty = draft !== null && draft !== base.text;
   // the person's own text kept in the copy field after "Load the newer note" is unsaved too
   const dirty = draftDirty || (copy !== null && copy.trim() !== '');
 
@@ -61,7 +64,8 @@ export default function NoteScreen() {
       { text, base_revision: baseRevision },
       {
         onSuccess: (data) => {
-          setRevision(data.revision);
+          setBase({ text: data.text, revision: data.revision });
+          setDraft((now) => (now === text ? data.text : now));
           setConflict(null);
           setSaved(true);
         },
@@ -83,14 +87,13 @@ export default function NoteScreen() {
     if (!conflict) return;
     setCopy(conflict.mine);
     setDraft(conflict.theirs.text);
-    setRevision(conflict.theirs.revision);
+    setBase({ text: conflict.theirs.text, revision: conflict.theirs.revision });
     setConflict(null);
     setSaved(true);
   };
   const keepMine = () => {
     if (!conflict) return;
     const { mine, theirs } = conflict;
-    setRevision(theirs.revision);
     put(mine, theirs.revision);
   };
 
@@ -118,7 +121,7 @@ export default function NoteScreen() {
           className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
-            if (draftDirty) put(draft, revision);
+            if (draftDirty) put(draft, base.revision);
           }}
         >
           <Field
@@ -143,7 +146,7 @@ export default function NoteScreen() {
               {t('note.save')}
             </Button>
             <p role="status" className="text-small text-text-muted">
-              {saved ? t('note.saved') : ''}
+              {saved && !draftDirty ? t('note.saved') : ''}
             </p>
           </div>
         </form>
