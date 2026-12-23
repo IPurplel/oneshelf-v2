@@ -306,6 +306,7 @@ _CAPS: dict[str, dict[str, dict[str, object]]] = {
     "tapas": defaults.TAPAS_CLASSES,
     "archive": defaults.ARCHIVE_CLASSES,
     "openiti": defaults.OPENITI_CLASSES,
+    "openhadith": defaults.OPENHADITH_CLASSES,
     "aco": defaults.ACO_CLASSES,
     "peppercarrot": defaults.PEPPERCARROT_CLASSES,
     "openstax": defaults.OPENSTAX_CLASSES,

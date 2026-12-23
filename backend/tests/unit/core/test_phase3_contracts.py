@@ -47,6 +47,7 @@ def test_phase3_defaults_match_the_plan() -> None:
         "standardebooks": True,
         "archive": True,
         "openiti": True,
+        "openhadith": True,
         "aco": True,
         "peppercarrot": True,
         "openstax": True,
