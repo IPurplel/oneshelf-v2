@@ -20,6 +20,7 @@ function setup(
   const list = pageList(5);
   renderWithProviders(
     <PagedView
+      source="3asq"
       pages={list.pages}
       index={over.index ?? 2}
       pairWith={over.pairWith ?? null}

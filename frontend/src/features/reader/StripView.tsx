@@ -24,6 +24,8 @@ interface StripViewProps {
   startOffset?: number;
   scrollRef: RefObject<HTMLDivElement | null>;
   urlFor: (index: number) => string;
+  /** the source's name, for a page it has removed */
+  source: string;
   isLoaded: (index: number) => boolean;
   onSettled: (index: number, ok: boolean) => void;
   onRetry: (index: number) => void;
@@ -51,6 +53,7 @@ export function StripView({
   startOffset = 0,
   scrollRef,
   urlFor,
+  source,
   isLoaded,
   onSettled,
   onRetry,
@@ -177,6 +180,7 @@ export function StripView({
         <PageImage
           src={loaded ? urlFor(i) : undefined}
           alt={t('reader.page.alt', { n: formatNumber(i + 1), total: formatNumber(pages.length) })}
+          source={source}
           priority={i === center}
           aspect={aspectOf(i)}
           onSettled={(ok, natural) => {

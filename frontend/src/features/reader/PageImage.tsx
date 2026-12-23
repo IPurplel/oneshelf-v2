@@ -1,4 +1,5 @@
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
+import { ApiError, api } from '../../api/client';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
 import { ChromeButton } from './ChromeControls';
@@ -7,6 +8,8 @@ interface PageImageProps {
   /** undefined: not requested yet (a placeholder that keeps its size) */
   src: string | undefined;
   alt: string;
+  /** the source's name, for a page it has removed */
+  source: string;
   /** the page the reader is looking at: fetchpriority="high" (PERF-FRONTEND-002) */
   priority: boolean;
   /** reserved box (width / height) so nothing jumps when the image arrives (PERF-FRONTEND-004) */
@@ -24,6 +27,7 @@ interface PageImageProps {
 export function PageImage({
   src,
   alt,
+  source,
   priority,
   aspect,
   fill,
@@ -33,9 +37,19 @@ export function PageImage({
   children,
 }: PageImageProps) {
   const { t } = useT();
-  const [failed, setFailed] = useState(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new source (e.g. after a retry) clears the failure
-  useEffect(() => setFailed(false), [src]);
+  // Both belong to one address: a new one (e.g. after a retry) starts clean.
+  const [failedSrc, setFailedSrc] = useState<string>();
+  const [removedSrc, setRemovedSrc] = useState<string>();
+  const failed = src !== undefined && failedSrc === src;
+  // An <img> error says nothing about why, so ask once: a page the source has removed will not come back by itself.
+  useEffect(() => {
+    if (!failedSrc) return;
+    const ask = new AbortController();
+    api.get(failedSrc, { signal: ask.signal }).catch((error: unknown) => {
+      if (error instanceof ApiError && error.code === 'NOT_FOUND') setRemovedSrc(failedSrc);
+    });
+    return () => ask.abort();
+  }, [failedSrc]);
   const style: CSSProperties | undefined = aspect ? { aspectRatio: String(aspect) } : undefined;
   return (
     <div className={cx('relative', fill ? 'size-full' : 'w-full', className)} style={style}>
@@ -54,7 +68,7 @@ export function PageImage({
             })
           }
           onError={() => {
-            setFailed(true);
+            setFailedSrc(src);
             onSettled(false);
           }}
         />
@@ -62,7 +76,9 @@ export function PageImage({
       {src && !failed ? children : null}
       {failed ? (
         <div className="absolute inset-0 flex min-h-40 flex-col items-center justify-center gap-3 p-4 text-center text-reader-chrome-text">
-          <p className="text-body">{t('reader.page.failed')}</p>
+          <p className="text-body">
+            {removedSrc === src ? t('reader.page.removed', { source }) : t('reader.page.failed')}
+          </p>
           <ChromeButton onClick={onRetry}>{t('reader.page.retry')}</ChromeButton>
         </div>
       ) : null}

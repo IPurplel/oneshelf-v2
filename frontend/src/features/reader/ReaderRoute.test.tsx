@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mockApi, renderWithProviders } from '../../test';
+import { mockApi, problem, renderWithProviders } from '../../test';
 import { axeViolations } from '../../test/axe';
 import { annotationServer } from '../annotations/testSupport';
 import ReaderRoute from './ReaderRoute';
@@ -402,12 +402,22 @@ describe('PagesReader', () => {
   });
 
   it('a page that fails shows an inline retry that requests it again', async () => {
-    mockApi(readerRoutes({ pages: pageList(18) }));
+    const api = mockApi([
+      ...readerRoutes({ pages: pageList(18) }),
+      {
+        method: 'GET',
+        path: '/api/reader/units/u1/pages/0',
+        status: 503,
+        body: problem('SOURCE_UNAVAILABLE', 503),
+      },
+    ]);
     open('en');
     fireEvent.error(await pageImg());
     expect(await screen.findByText("This page didn't load.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect((await pageImg()).getAttribute('src')).toContain('hint=view&r=1');
+    // asked why once, and not again for the retry
+    expect(api.calls.filter((c) => c.path.endsWith('/pages/0'))).toHaveLength(1);
   });
 
   it('page turns and chrome use no transition classes on the page itself', async () => {

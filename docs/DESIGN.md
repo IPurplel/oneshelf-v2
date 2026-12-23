@@ -591,6 +591,7 @@ standard Arabic with a light, friendly register, proofread by the owner (native 
 | `work.unit.external` | عند الناشر | On the publisher's site |
 | `work.remove.confirm` | إزالة «{title}» من رفّك؟ يبقى تقدّمك في القراءة محفوظًا. | Remove “{title}” from your shelf? Your reading progress is kept. |
 | `reader.page.failed` | لم تُحمَّل هذه الصفحة. | This page didn't load. |
+| `reader.page.removed` | لم تعد هذه الصفحة موجودة في {source}. ربما أُزيلت من هناك. | {source} no longer has this page. It may have been removed there. |
 | `reader.page.retry` | أعد المحاولة | Try again |
 | `reader.offline` | لا نصل إلى المصدر الآن؛ الصفحات المحفوظة فقط تعمل. | The source can't be reached; only saved pages open. |
 | `reader.external` | هذا الفصل منشور عند الناشر فقط. | This chapter is only on the publisher's site. |
