@@ -9,7 +9,7 @@ import pytest
 
 from oneshelf.settings import defaults
 from oneshelf.sources.archive import ArchiveAdapter
-from oneshelf.sources.base import FileRef, Priority, SourceError, Ticket
+from oneshelf.sources.base import FileRef, Priority, SearchResult, SourceError, Ticket
 from oneshelf.sources.governor import check_caps
 from tests.fakes.source_http import FakeResponse, FakeSourceHttp
 
@@ -320,13 +320,59 @@ def test_fetch_cover_on_covers_class_and_allowlist():
         assert e.value.code == "forbidden_host"
 
 
-def test_latest_and_pages_are_capability_errors():
+def latest_url(page: int = 1) -> str:
+    q = TAIL.removeprefix(" AND ") + " AND language:(ara OR eng)"
+    return (
+        f"{BASE}/advancedsearch.php?q={quote(q, safe='')}{FL}&sort[]=publicdate%20desc"
+        f"&rows={defaults.LATEST_ROW_LIMIT}&page={page}&output=json"
+    )
+
+
+def test_latest_is_a_capability():
+    assert ArchiveAdapter().info.capabilities == {"search", "work", "catalog", "book_file", "latest"}
+
+
+def test_latest_is_the_filtered_search_newest_first():
+    a, http = make({("GET", latest_url()): FakeResponse(path=FIX / "latest.json")})
+    res = a.latest(1)
+    [call] = http.calls
+    assert call.url == latest_url() and call.host_classes == ("api",)
+    assert call.priority == Priority.INTERACTIVE
+    assert [i.source_key for i in res.items] == ["alayyam-taha-hussein", "open-physics-notes-2026"]
+    first = res.items[0]
+    assert first.title == "الأيام" and first.creator == "طه حسين" and first.languages == ("ar",)
+    assert first.description == "كتاب في الأدب العربي"
+    assert first.cover_url == f"{BASE}/services/img/alayyam-taha-hussein"
+    assert res.next_page == 2  # numFound 36476 > 20
+
+
+def test_latest_forwards_the_ticket():
+    a, http = make({("GET", latest_url(3)): FakeResponse(path=FIX / "latest.json")})
+    a.latest(3, ticket=Ticket(Priority.BACKGROUND))
+    assert http.calls[0].priority == Priority.BACKGROUND
+
+
+def test_latest_page_bounds():
+    last = defaults.LATEST_MAX_PAGE
+    a, http = make({("GET", latest_url(last)): FakeResponse(path=FIX / "latest.json")})
+    assert a.latest(last).next_page is None  # more results, but the latest list stops here
+    assert a.latest(0) == a.latest(last + 1) == SearchResult((), None)
+    assert len(http.calls) == 1
+
+
+def test_latest_unexpected_answer_is_a_parse_error():
+    a, _ = make({("GET", latest_url()): FakeResponse.json({"error": "x"})})
+    with pytest.raises(SourceError) as e:
+        a.latest(1)
+    assert e.value.code == "parse_error"
+
+
+def test_pages_are_capability_errors():
     a, _ = make()
     t = Ticket(Priority.VIEW)
-    for fn in (lambda: a.latest(1), lambda: a.page_descriptor(ID, ticket=t)):
-        with pytest.raises(SourceError) as e:
-            fn()
-        assert e.value.code == "capability"
+    with pytest.raises(SourceError) as e:
+        a.page_descriptor(ID, ticket=t)
+    assert e.value.code == "capability"
 
 
 def test_transport_failure_marks_down():

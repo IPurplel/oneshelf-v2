@@ -26,7 +26,7 @@ Live test `tests/live/test_live_archive.py` (home server) still to run.
 
 | path we request | capability | verdict |
 |---|---|---|
-| `/advancedsearch.php?...` | search | allowed |
+| `/advancedsearch.php?...` | search, latest | allowed |
 | `/metadata/{id}` | work, catalogue | allowed |
 | `/services/img/{id}` | covers | allowed |
 | `/download/{id}/{file}` (302 to a data node) | book_file | allowed; node robots 404 |
@@ -54,6 +54,19 @@ q = ("w1" AND "w2") AND mediatype:texts
   missing, `language` string or list. `next_page` = page+1 while `page*24 < numFound` and page < 40.
   The server rewrites a bare term into `text:` / `text__reviews:` searches (full text, so hits can be loose).
 
+### Latest (2026-12-23, offline only)
+```
+GET https://archive.org/advancedsearch.php?q={q}&fl[]=identifier&...&fl[]=description
+    &sort[]=publicdate%20desc&rows=20&page={p}&output=json
+q = mediatype:texts AND (licenseurl:*creativecommons.org* OR licenseurl:*publicdomain*)
+    AND NOT collection:(inlibrary OR printdisabled OR lendinglibrary OR internetarchivebooks)
+    AND language:(ara OR eng)
+```
+The search's filters with no query text; the language clause is always both of `ARCHIVE_LANGUAGES` (the source's
+languages), sort `defaults.ARCHIVE_LATEST_SORT`, `LATEST_ROW_LIMIT` rows, pages 1..`LATEST_MAX_PAGE`, `api` class,
+INTERACTIVE unless a ticket is given. `publicdate desc` is a standard advancedsearch sort field but this exact
+request has **not been run live** (the fixture is synthetic); check it on the home server.
+
 ## 5. Work, licence re-check, file choice
 - `GET /metadata/{id}`: an unknown id answers `{}` (not_found). `metadata.title/creator/description/language/
   licenseurl/collection/date`; `creator`, `collection`, `language` may be string or list; `description` may be HTML
@@ -76,6 +89,8 @@ q = ("w1" AND "w2") AND mediatype:texts
 - `metadata.json`: `https://archive.org/metadata/taalam-altadawul-hisham-ramadan`, curl 2026-12-20, trimmed:
   files cut to cover/PDF/text, one synthetic "Image Container PDF" derivative added; `uploader`, `curation`,
   `alternate_locations`, `workable_servers`, `d1`, `d2` removed.
+- `latest.json`: **SYNTHETIC** (hand-written to the answer shape of `search.json`, 2026-12-23): two valid docs
+  (one Arabic with HTML description, one English with a list language) and one with a bad identifier.
 - Refused-item variants (no licence, excluded collection, restricted) are built from this file inside the tests.
 - PDF bodies are tiny synthetic `%PDF-` byte strings built in the tests.
 

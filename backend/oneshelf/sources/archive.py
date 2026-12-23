@@ -119,7 +119,7 @@ class ArchiveAdapter:
             name="Internet Archive",
             kinds=("book",),
             languages=("ar", "en"),
-            capabilities=frozenset({"search", "work", "catalog", "book_file"}),
+            capabilities=frozenset({"search", "work", "catalog", "book_file", "latest"}),
             homepage_url="https://archive.org/",
             attribution="Internet Archive — items with an open licence or the public-domain mark",
             default_settings=defaults.SOURCE_DEFAULT_SETTINGS["archive"],
@@ -195,10 +195,17 @@ class ArchiveAdapter:
         q = terms + _licence_clause()
         if codes:
             q += f" AND language:({' OR '.join(codes)})"
+        return self._advanced(
+            q, "", defaults.ARCHIVE_SEARCH_ROWS, page, defaults.ARCHIVE_MAX_PAGE, Priority.INTERACTIVE
+        )
+
+    def _advanced(
+        self, q: str, extra: str, rows: int, page: int, max_page: int, priority: Priority | Ticket
+    ) -> SearchResult:
+        """One advancedsearch request; ``extra`` is appended to the parameters (the latest list's sort)."""
         fl = "".join(f"&fl[]={f}" for f in _FIELDS)
-        rows = defaults.ARCHIVE_SEARCH_ROWS
-        url = f"{ORIGIN}/advancedsearch.php?q={quote(q, safe='')}{fl}&rows={rows}&page={page}&output=json"
-        data = self._call(lambda c: c.get_json(url, priority=Priority.INTERACTIVE))
+        url = f"{ORIGIN}/advancedsearch.php?q={quote(q, safe='')}{fl}{extra}&rows={rows}&page={page}&output=json"
+        data = self._call(lambda c: c.get_json(url, priority=priority))
         resp = data.get("response") if isinstance(data, dict) else None
         if not isinstance(resp, dict) or not isinstance(resp.get("docs"), list):
             raise SourceError("parse_error", "unexpected advancedsearch answer")
@@ -209,7 +216,7 @@ class ArchiveAdapter:
                 if item is not None:
                     items.append(item)
         total = resp.get("numFound")
-        more = isinstance(total, int) and page * rows < total and page < defaults.ARCHIVE_MAX_PAGE
+        more = isinstance(total, int) and page * rows < total and page < max_page
         return SearchResult(tuple(items), page + 1 if more else None)
 
     @staticmethod
@@ -233,7 +240,16 @@ class ArchiveAdapter:
         )
 
     def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
-        raise SourceError("capability", "this source has no latest list")
+        """The search's licence, media-type and collection filters with no query text, in the source's two
+        languages, newest public first."""
+        if not 1 <= page <= defaults.LATEST_MAX_PAGE:
+            return SearchResult((), None)
+        langs = " OR ".join(dict.fromkeys(defaults.ARCHIVE_LANGUAGES.values()))
+        q = _licence_clause().removeprefix(" AND ") + f" AND language:({langs})"
+        sort = f"&sort[]={quote(defaults.ARCHIVE_LATEST_SORT, safe='')}"
+        return self._advanced(
+            q, sort, defaults.LATEST_ROW_LIMIT, page, defaults.LATEST_MAX_PAGE, ticket or Priority.INTERACTIVE
+        )
 
     def resolve_url(self, url: str) -> str | None:
         try:

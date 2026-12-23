@@ -48,7 +48,7 @@ def make(
 def test_info_and_host_classes():
     a = StandardEbooksAdapter()
     assert a.info.id == "standardebooks"
-    assert a.info.capabilities == {"search", "work", "catalog", "book_file"}
+    assert a.info.capabilities == {"search", "work", "catalog", "book_file", "latest"}
     assert a.info.book_format == "epub"
     assert {c.name for c in a.host_classes} == {"site", "images", "source"}
     check_caps("standardebooks", a.host_classes)
@@ -313,12 +313,45 @@ def test_fetch_cover_uses_images_class_and_allowlist():
     assert e.value.code == "forbidden_host"
 
 
-def test_latest_and_pages_are_capability_errors(tmp_path):
+def latest_url(page: int = 1) -> str:
+    return f"{BASE}/ebooks?sort=newest&page={page}&per-page={defaults.STANDARDEBOOKS_SEARCH_PER_PAGE}"
+
+
+def test_latest_is_the_ebooks_list_sorted_newest_first():
+    a, http = make({("GET", latest_url()): fx("latest.html")})
+    res = a.latest(1)
+    [call] = http.calls
+    assert call.url == latest_url() and call.priority == Priority.INTERACTIVE
+    assert call.host_classes == ("site",)
+    assert [i.source_key for i in res.items] == [
+        KEY,
+        "arthur-conan-doyle/the-hound-of-the-baskervilles",
+        "fyodor-dostoevsky/crime-and-punishment/constance-garnett",
+    ]
+    first = res.items[0]
+    assert first.title == "The Adventures of Sherlock Holmes" and first.creator == "Arthur Conan Doyle"
+    assert first.cover_url and first.cover_url.startswith(f"{BASE}/images/covers/")
+    assert res.next_page == 2
+
+
+def test_latest_forwards_the_ticket():
+    a, http = make({("GET", latest_url(2)): fx("search-page2.html")})
+    res = a.latest(2, ticket=Ticket(Priority.BACKGROUND))
+    assert http.calls[0].priority == Priority.BACKGROUND
+    assert res.next_page is None  # no rel=next link
+
+
+def test_latest_page_bounds():
+    last = defaults.LATEST_MAX_PAGE
+    a, http = make({("GET", latest_url(last)): fx("latest.html")})
+    assert a.latest(last).next_page is None  # the page has a next link, the latest list stops here
+    assert a.latest(0).items == () and a.latest(last + 1).items == ()
+    assert len(http.calls) == 1
+
+
+def test_pages_are_capability_errors(tmp_path):
     a, _ = make()
     t = Ticket(Priority.VIEW)
-    with pytest.raises(SourceError) as e:
-        a.latest(1)
-    assert e.value.code == "capability"
     with pytest.raises(SourceError) as e:
         a.page_descriptor(KEY, ticket=t)
     assert e.value.code == "capability"

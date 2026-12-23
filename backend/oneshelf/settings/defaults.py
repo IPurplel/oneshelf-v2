@@ -321,6 +321,7 @@ ARXIV_CLASSES: dict[str, dict[str, object]] = {
 ARXIV_SEARCH_PAGE = 20
 ARXIV_MAX_PAGE = 10
 ARXIV_REDUCED = False  # the lead sets True only if V-4 finds export.arxiv.org /api disallowed (O-15)
+ARXIV_LATEST_DAYS = 7  # latest = papers submitted in the last N days (UTC), newest first; absent when reduced
 
 # Standard Ebooks (public website, no credentials: O-14; V-5)
 # Books come from the CC0 source repositories on GitHub (codeload.github.com: no robots.txt, checked 2026-12-23);
@@ -386,6 +387,7 @@ ARCHIVE_MAX_PAGE = 40
 ARCHIVE_LICENSE_PATTERNS = ("creativecommons.org", "publicdomain")
 ARCHIVE_EXCLUDED_COLLECTIONS = ("inlibrary", "printdisabled", "lendinglibrary", "internetarchivebooks")
 ARCHIVE_LANGUAGES = {"ar": "ara", "en": "eng"}  # profile content language -> IA MARC language code
+ARCHIVE_LATEST_SORT = "publicdate desc"  # advancedsearch sort[] for the latest list (newest public first)
 
 # OpenITI (Open Islamicate Texts Initiative): premodern Arabic texts in OpenITI mARkdown, served from GitHub's
 # raw host (robots.txt answers 404 = allow all, 2026-12-20). The adapter keeps a local search index of the
