@@ -69,6 +69,11 @@ CREATE TABLE pages (id INTEGER PRIMARY KEY, root TEXT NOT NULL, title TEXT NOT N
                     links TEXT NOT NULL, prose INTEGER NOT NULL, chars INTEGER NOT NULL,
                     verse INTEGER NOT NULL, body BLOB NOT NULL);
 """
+# where to take a half-read part up again; added to a staging file that has none, which keeps working
+_POSITIONS = """
+CREATE TABLE IF NOT EXISTS positions (name TEXT PRIMARY KEY, pages INTEGER NOT NULL, offset INTEGER NOT NULL,
+                                      skip INTEGER NOT NULL, bytes INTEGER NOT NULL) WITHOUT ROWID
+"""
 # in the new index while it is being filled; dropped before it replaces the old one
 _FILL_CHECKPOINT = """
 CREATE TABLE checkpoint (root TEXT, sorted_rows INTEGER NOT NULL, stored INTEGER NOT NULL,
@@ -550,9 +555,14 @@ class CatalogIndex:
     def _stage(self, src: sqlite3.Connection, files: list[Path]) -> None:
         """Keep the raw text of the main pages and the bodies of all scanned pages (which may sit in another
         part of the export than the pages that transclude them); both live on disk only until the swap.
-        A part taken up again is decompressed from its start, and the pages already committed are skipped."""
+        A part taken up again is read from the bz2 stream where the last commit was (``export.Position``)."""
         project = self.project
         state = {r[0]: (r[1], r[2]) for r in src.execute("SELECT name, pages, done FROM parts")}
+        src.execute(_POSITIONS)
+        saved_at = {
+            r[0]: (r[1], export.Position(r[2], r[3], r[4]))
+            for r in src.execute("SELECT name, pages, offset, skip, bytes FROM positions")
+        }
         sizes = {f.name: f.stat().st_size for f in files}
         total = sum(sizes.values())
         before = sum(sizes[n] for n, (_, done) in state.items() if done)
@@ -566,11 +576,39 @@ class CatalogIndex:
             skip, done = state.get(path.name, (0, 0))
             if done:
                 continue
-            seen = fresh = rows = 0
+            # a position may lie before the last commit (saved while passing, or by this code before an
+            # older version went on with the part): the rest up to the commit is then passed by counting
+            seen, start = saved_at.get(path.name, (0, None))
+            if seen > skip:
+                seen, start = 0, None
+            fresh = rows = 0
+            position = start
+            if start:
+                log.info(
+                    "%s catalogue build: taking %s up at byte %d, passing %d pages",
+                    project.source_id,
+                    path.name,
+                    start.offset,
+                    start.skip,
+                )
+            elif skip:
+                log.info(
+                    "%s catalogue build: no saved position in %s; reading it from its start",
+                    project.source_id,
+                    path.name,
+                )
+
+            def save_position() -> None:
+                if position is not None:  # noqa: B023
+                    src.execute(
+                        "INSERT OR REPLACE INTO positions VALUES (?,?,?,?,?)",
+                        (path.name, seen, position.offset, position.skip, position.bytes),  # noqa: B023
+                    )
 
             def commit(finished: int) -> None:
                 nonlocal fresh, rows
                 src.execute("INSERT OR REPLACE INTO parts VALUES (?,?,?)", (path.name, seen, finished))  # noqa: B023
+                save_position()  # noqa: B023
                 src.execute("UPDATE checkpoint SET raw_rows = raw_rows + ?", (rows,))
                 src.commit()
                 fresh = rows = 0
@@ -582,14 +620,21 @@ class CatalogIndex:
                     work_namespaces=project.work_namespaces,
                     scan_names=project.scan_names,
                     default_scan_ns=project.scan_ns,
+                    start=start,
+                    check=self._check_stop,
                 ):
                     self._check_stop()
                     seen += 1
                     if seen <= skip:
+                        if seen % every == 0:  # so that a stop while passing does not start over
+                            position = page.position
+                            save_position()
+                            src.commit()
                         continue
                     if seen == skip + 1 and skip:
                         self._begin("reading", total, before + raw.tell())  # skipping is not the speed
                     rows += self._store(src, page)
+                    position = page.position
                     fresh += 1
                     if fresh >= every:
                         commit(0)

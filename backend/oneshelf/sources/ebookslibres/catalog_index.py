@@ -3,7 +3,7 @@
 One builder thread reads one catalogue page at a time at BACKGROUND priority and commits it, together with the
 pages still to read, so a walk that fails or is cut by a restart resumes where it stopped and searches answer
 from what is already there. A transport error does not end the walk: the same page is asked again after a backoff.
-An unfinished walk also resumes at startup. A stale index keeps answering while it is walked again; books a complete walk no
+An unfinished walk also resumes at startup. Shutdown ends a walk quietly. A stale index keeps answering while it is walked again; books a complete walk no
 longer lists are dropped. The books downloaded in the last day (the site's own limit) are kept in memory and
 saved to a small JSON file beside the index, in the background and on close.
 ``path=None`` keeps everything in a temporary directory.
@@ -83,9 +83,13 @@ class CatalogIndex:
         self._claiming: set[str] = set()  # downloads in flight, counted against the limit
         self._save_lock = threading.Lock()
 
+    def request_stop(self) -> None:
+        """Shutdown begins: no further request or backoff; what the walk meets from now on is not a failure."""
+        self._stop.set()
+
     def close(self) -> None:
         """Stop a running walk after the request in flight."""
-        self._stop.set()
+        self.request_stop()
         t = self._thread
         if t is not None:
             t.join(5.0)
@@ -200,6 +204,9 @@ class CatalogIndex:
             self._walk()
             self._failed_at = None
         except Exception as e:  # noqa: BLE001  (a failed walk must not kill the server; reported via search)
+            if self._stop.is_set():  # for example the HTTP client closed under the request
+                log.debug("ebooks libres et gratuits catalogue walk stopped: %s", e)
+                return
             self._failed_at = self._clock()
             log.warning("ebooks libres et gratuits catalogue walk failed: %s", e)
 
@@ -232,6 +239,8 @@ class CatalogIndex:
                 if url == ROOT_URL and not page.links:
                     raise SourceError("parse_error", "the OPDS root lists no catalogue page")
             except SourceError as e:
+                if self._stop.is_set():
+                    return  # the page stays pending: the next start asks for it
                 backoff = defaults.EBOOKSLIBRES_WALK_BACKOFF_S
                 refused = e.code == "unavailable" and e.detail.startswith("HTTP ")
                 # never give up on the root, nor on a contemporary authors' page: its books must be hidden

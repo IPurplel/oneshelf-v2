@@ -457,6 +457,7 @@ WIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_cur
 WIKISOURCE_MIN_FREE_BYTES = 2 * GiB  # free disk needed before downloading and before staging
 WIKISOURCE_EXPORT_MAX_BYTES = 1 * GiB  # one compressed part; the whole export was 275 MB (2026-12)
 WIKISOURCE_XML_MAX_BYTES = 8 * GiB  # decompressed, per part (bomb limit)
+WIKISOURCE_XML_HEADER_MAX_BYTES = 4 * MiB  # before the first page (all wikis); read again on a resume
 WIKISOURCE_CATALOG_MAX_AGE_S = 30 * 24 * 3600
 WIKISOURCE_FAILURE_RETRY_S = 600  # after a failed build with nothing to answer from
 # after a failed refresh of an existing index, or a bad export (which is itself not fetched again for MAX_AGE)

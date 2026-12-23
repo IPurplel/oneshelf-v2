@@ -131,6 +131,8 @@ class EbooksLibresAdapter:
             raise ValueError("Ebooks libres et gratuits has no settings")
 
     def close(self) -> None:
+        if self._index is not None:
+            self._index.request_stop()  # before the client closes, so the walk knows why its request failed
         if self._stack is not None:
             self._stack.close()  # first: it unblocks a walk request in flight
             self._stack = None

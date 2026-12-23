@@ -60,7 +60,8 @@ at BACKGROUND priority (never `mode=search`, never a book's "same author" link),
 again at most weekly. A transport error or 429/503 does not end it: the same page is asked again after
 `EBOOKSLIBRES_WALK_BACKOFF_S` (30 s up to 30 min, the last value repeating). A page that still answers an HTTP error
 after all of them is skipped (never the root or a contemporary authors' page). A walk a restart cut off resumes at
-startup; a never-used source makes no request at boot. Search answers from what has been read so far; until a walk
+startup; a never-used source makes no request at boot. A server stop ends the walk without a warning or retry; the
+page being read stays pending. Search answers from what has been read so far; until a walk
 has completed, a search with no match answers `catalog_building`.
 
 Latest list: one request, `/opds/feed.php` ("Dernières parutions", 100 entries, about 250 KB), cached by the app.
