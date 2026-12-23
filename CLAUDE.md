@@ -24,7 +24,7 @@ Skills and references do **not** trigger by themselves in this project. Invoke t
 | Before saying a package (or any step) is done, fixed or passing | `superpowers:verification-before-completion` — run the commands below and paste their output |
 | When the package is complete, before asking for merge | `superpowers:requesting-code-review` |
 
-**Reference library** (`/home/user/refs/`; on the owner's machine `G:\work\Refrence`):
+**Reference library** (`/home/user/refs/`):
 
 1. Read `/home/user/refs/REFERENCE_INDEX.md` first (it is short; it is the only file you read whole).
 2. Pick the **smallest** set of libraries for your task (its §3 routing table). Your package's

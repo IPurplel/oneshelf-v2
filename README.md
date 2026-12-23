@@ -308,3 +308,16 @@ python scripts/bench_open.py --base http://server:8420 --source standardebooks -
 
 قرارات المالك المؤقتة (O-8، O-11…O-15) مسجّلة في `docs/ARCHITECTURE.md` §15؛ يستطيع المالك تغييرها بعد الفحص.
 · Provisional owner decisions O-8, O-11…O-15 are in ARCHITECTURE §15 and may be changed after these checks.
+
+## 9. الرخصة والمحتوى · Licence and content
+
+الكود مفتوح المصدر برخصة [GNU AGPL v3.0](LICENSE): استعمله وعدّله وانشره كما تشاء، ومن يوزّع نسخة معدّلة أو يشغّلها لغيره عبر
+الشبكة ينشر كودها بالرخصة نفسها. الرخصة تشمل كود OneShelf فقط، ولا تشمل الكتب ولا المانغا ولا الأغلفة ولا أسماء المواقع:
+هذه لأصحابها. المستودع لا يحمل أي مكتبة محتوى، و`backend/tests/fixtures/` فيه عيّنات قصيرة من ردود المواقع للاختبار فقط.
+OneShelf غير تابع لأي من هذه المصادر، ومن يشغّله مسؤول عن الالتزام بشروط كل موقع وبقوانين بلده.
+
+The code is free software under the [GNU AGPL v3.0](LICENSE): use, change and share it; if you distribute a modified
+version or run one for others over a network, publish its source under the same licence. The licence covers OneShelf's
+code only, not books, manga, covers or site names, which belong to their owners. This repository ships no content
+library; `backend/tests/fixtures/` holds short samples of site responses for tests only. OneShelf is not affiliated with
+any of its sources, and whoever runs it is responsible for following each site's terms and local law.
