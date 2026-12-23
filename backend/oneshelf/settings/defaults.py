@@ -594,9 +594,16 @@ LETSREAD_HOSTS = ("letsreadasia.org", "www.letsreadasia.org", "storage.googleapi
 LETSREAD_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1}}
 # <<< P2f-6 letsread
 # >>> P2f-7 aozora
-# 青空文庫 · Aozora Bunko: public domain. Values are the lead's guesses from research/round5; the package owns them.
+# 青空文庫 · Aozora Bunko: only works whose copyright has expired (docs/source-ledger/aozora.md). No rate limit is
+# published and robots has no group for us, so the budget is our own polite one.
 AOZORA_HOSTS = ("www.aozora.gr.jp",)
 AOZORA_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 0.5, "burst": 1, "concurrency": 1}}
+AOZORA_CATALOG_MAX_AGE_S = 7 * 24 * 3600  # the catalogue CSV is re-read weekly
+AOZORA_CATALOG_RETRY_S = 600  # after a failed build
+AOZORA_CATALOG_MAX_BYTES = 16 * MiB  # the zipped CSV (2 MiB on 2026-12-23)
+AOZORA_CSV_MAX_BYTES = 128 * MiB  # the CSV unpacked (17 MiB on 2026-12-23)
+AOZORA_TEXT_MAX_BYTES = 8 * MiB  # one work's XHTML
+AOZORA_SEARCH_PAGE_SIZE = 20
 # <<< P2f-7 aozora
 # >>> P2f-8 ebookslibres
 # Ebooks libres et gratuits: free non-commercial use; robots Crawl-delay 10. Values are the lead's guesses from research/round5; the package owns them.
