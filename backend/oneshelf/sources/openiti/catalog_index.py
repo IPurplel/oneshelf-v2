@@ -288,3 +288,13 @@ class CatalogIndex:
                 _row(r) for r in db.execute(sql, (match, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE)).fetchall()
             ]
         return rows[:PAGE_SIZE], len(rows) > PAGE_SIZE
+
+    def latest(self, page: int) -> tuple[list[WorkRow], bool]:
+        """One version per book (the one search shows), the latest authors first: the release metadata records
+        no date of addition, only the author's death year (AH), which also leads every version URI. Ties keep
+        the corpus's own order (by version URI). Pages of ``LATEST_ROW_LIMIT`` rows; whether another follows."""
+        size = defaults.LATEST_ROW_LIMIT
+        sql = "SELECT * FROM works WHERE rep = 1 ORDER BY CAST(died AS INTEGER) DESC, key LIMIT ? OFFSET ?"
+        with self._reader() as db:
+            rows = [_row(r) for r in db.execute(sql, (size + 1, (page - 1) * size)).fetchall()]
+        return rows[:size], len(rows) > size

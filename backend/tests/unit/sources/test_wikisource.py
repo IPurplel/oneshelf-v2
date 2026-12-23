@@ -75,7 +75,7 @@ def epub_text(path: Path) -> str:
 def test_info_and_host_classes() -> None:
     a = WikisourceAdapter()
     assert a.info.id == "wikisource" and a.info.book_format == "epub" and a.info.languages == ("ar",)
-    assert a.info.capabilities == {"search", "work", "catalog", "book_file"}
+    assert a.info.capabilities == {"search", "work", "catalog", "book_file", "latest"}
     check_caps("wikisource", a.host_classes)
     assert [c.concurrency for c in a.host_classes] == [1]
 

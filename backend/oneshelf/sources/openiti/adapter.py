@@ -1,6 +1,6 @@
 """OpenITI adapter. Corpus: github.com/OpenITI/RELEASE (CC BY-NC-SA 4.0), read only through raw.githubusercontent.com.
 
-search/work/catalog are answered from the local FTS5 index of the release metadata TSV (no request). Only
+search/latest/work/catalog are answered from the local FTS5 index of the release metadata TSV (no request). Only
 ``fetch_book`` touches the network (one text file per book, converted to an EPUB on the server).
 The unit and its ``book_file`` URL come from the index's ``local_path`` column; see docs/source-ledger/openiti.md.
 """
@@ -88,7 +88,7 @@ class OpenItiAdapter:
             name="OpenITI",
             kinds=("book",),
             languages=("ar",),
-            capabilities=frozenset({"search", "work", "catalog", "book_file"}),
+            capabilities=frozenset({"search", "work", "catalog", "book_file", "latest"}),
             homepage_url="https://openiti.org/",
             attribution="Open Islamicate Texts Initiative (OpenITI / KITAB), CC BY-NC-SA 4.0",
             default_settings=defaults.SOURCE_DEFAULT_SETTINGS["openiti"],
@@ -226,7 +226,16 @@ class OpenItiAdapter:
         return row
 
     def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
-        raise SourceError("capability", "this source has no latest list")
+        """A browse list from the local index, no request. OpenITI records no date of addition, so "latest" is
+        the latest authors first: by death year (AH), newest first, then by version URI; one version per book,
+        the one search shows. Like search, it raises ``catalog_building`` until the index exists."""
+        if not 1 <= page <= defaults.LATEST_MAX_PAGE:
+            return SearchResult((), None)
+        idx = self._idx()
+        idx.ensure()
+        rows, more = idx.latest(page)
+        more = more and page < defaults.LATEST_MAX_PAGE
+        return SearchResult(tuple(_listing(r) for r in rows), page + 1 if more else None)
 
     def get_work(self, source_key: str) -> WorkMeta:
         lst = _listing(self._row(source_key))
