@@ -375,3 +375,29 @@ def test_an_unsafe_svg_gives_no_cover() -> None:
     with pytest.raises(SourceError) as e:
         a.fetch_cover(SVG_URL, ticket=Ticket(Priority.NEAR))
     assert e.value.code == "unavailable"
+
+
+def test_a_cover_under_original_images_is_kept() -> None:
+    # live 2026-12-23: Biology for AP Courses 2e has its SVG card under /media/original_images/
+    url = "https://assets.openstax.org/oscms-prodcms/media/original_images/biology_2e_for_AP_courses_web_card.svg"
+    a, http = make(with_book(cover_url=url))
+    (hit,) = a.search("calculus", 1, languages=["en"]).items
+    assert hit.cover_url == url
+    http.add("GET", url, FakeResponse(body=SVG, media_type="image/svg+xml"))
+    assert a.fetch_cover(url, ticket=Ticket(Priority.NEAR)).media_type == "image/png"
+
+
+def test_a_square_cover_is_padded_to_the_shelf_shape() -> None:
+    # live 2026-12-23: OpenStax cards are square, and the shelf crops covers to 2:3, cutting titles
+    import io
+
+    from PIL import Image
+
+    square = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#2a6"/></svg>'
+    a, http = make()
+    http.add("GET", SVG_URL, FakeResponse(body=square, media_type="image/svg+xml"))
+    img = Image.open(io.BytesIO(a.fetch_cover(SVG_URL, ticket=Ticket(Priority.NEAR)).data)).convert("RGB")
+    w, h = img.size
+    assert (w, h) == (defaults.SVG_RASTER_WIDTH, defaults.SVG_RASTER_WIDTH * 3 // 2)
+    assert img.getpixel((w // 2, h // 2)) == (0x22, 0xAA, 0x66)  # the card, whole, in the middle
+    assert img.getpixel((w // 2, 2)) == (0x22, 0xAA, 0x66)  # padding in the card's own edge colour
