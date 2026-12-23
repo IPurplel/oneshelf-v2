@@ -19,8 +19,8 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, Response
 
 from oneshelf import __version__
-from oneshelf.api import annotations as annotations_api  # phase 5 routers (plan 4.5)
 from oneshelf.api import (
+    accounts,
     backups,
     covers,
     downloads,
@@ -36,6 +36,7 @@ from oneshelf.api import (
     system,
     works,
 )
+from oneshelf.api import annotations as annotations_api  # phase 5 routers (plan 4.5)
 from oneshelf.api import collections as collections_api
 from oneshelf.api import corrections as corrections_api
 from oneshelf.api import events as events_api
@@ -235,6 +236,7 @@ def create_app(
         app.state.sessions = sessions
         app.state.fetcher = fetcher
         app.state.pin_guard = PinGuard()
+        app.state.sign_in_guard = PinGuard()
         app.state.history = _start_history(config)  # phase 5: in-memory sessions, background flush
         app.state.corrections = CorrectionStore()
         app.state.local_index = local_index
@@ -297,6 +299,7 @@ def create_app(
     for module in (
         system,
         profiles,
+        accounts,
         shelf,
         sources,
         multi_source,

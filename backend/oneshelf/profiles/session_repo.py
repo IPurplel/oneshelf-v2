@@ -26,7 +26,9 @@ _SESSION_SQL = (
     "SELECT s.token_hash, s.pin_verified_at, s.last_seen_at,"
     " p.id AS p_id, p.name AS p_name, p.avatar AS p_avatar, p.color AS p_color, p.is_owner AS p_is_owner,"
     " (p.pin_hash IS NOT NULL) AS p_has_pin, p.ui_language AS p_ui_language,"
-    " p.created_at AS p_created_at, p.updated_at AS p_updated_at"
+    " p.created_at AS p_created_at, p.updated_at AS p_updated_at, p.username AS p_username,"
+    " (p.password_hash IS NOT NULL) AS p_has_password, p.password_temp AS p_password_temp,"
+    " p.can_add_people AS p_can_add_people, p.created_by AS p_created_by"
     " FROM sessions s LEFT JOIN profiles p ON p.id = s.profile_id WHERE s.token_hash = ?"
 )
 
@@ -51,6 +53,11 @@ def load_session(conn: Any, token_hash: str) -> SessionView | None:
             ui_language=row["p_ui_language"],
             created_at=row["p_created_at"],
             updated_at=row["p_updated_at"],
+            username=row["p_username"],
+            has_password=bool(row["p_has_password"]),
+            password_temp=bool(row["p_password_temp"]),
+            can_add_people=bool(row["p_can_add_people"]),
+            created_by=row["p_created_by"],
         )
     return SessionView(row["token_hash"], profile, row["pin_verified_at"], row["last_seen_at"])
 
@@ -146,6 +153,14 @@ class SessionStore:
     def is_unlocked(self, view: SessionView) -> bool:
         """Member -> True; owner -> PIN verified AND within OWNER_PIN_IDLE_S of its last activity. Pure."""
         return self._unlocked(view, self._now())
+
+    def is_password_fresh(self, view: SessionView) -> bool:
+        """The person typed their password on this browser within PEOPLE_VERIFY_S. Not extended by activity: a child
+        reading on a parent's session must not keep it open."""
+        if view.pin_verified_at is None:
+            return False
+        age = (self._now() - clock.from_iso(view.pin_verified_at)).total_seconds()
+        return age <= defaults.PEOPLE_VERIFY_S
 
     # ---- invalidation ----------------------------------------------------------------------
     def invalidate(self, token_hash: str) -> None:

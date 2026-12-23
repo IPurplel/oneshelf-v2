@@ -1,7 +1,7 @@
 """E46-E49: the download queue. Routes are thin; the engine and ``files.eligibility`` hold the logic.
 
 Members see and cancel only their own jobs (P-1; another member's job is a 404, never a 403); the owner sees and
-cancels all. Every job shown honours the viewer's hidden sources and content filter (P-9)."""
+cancels all while accounts are off, and only their own once they are on (4.6). Every job shown honours the viewer's hidden sources and content filter (P-9)."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ from oneshelf.files.jobs_repo import JobRow
 from oneshelf.files.local_index import LocalIndex
 from oneshelf.files.types import ContentStore
 from oneshelf.library import catalog_read
-from oneshelf.profiles import settings_repo
+from oneshelf.profiles import accounts_repo, settings_repo
 from oneshelf.profiles.models import ProfileRow
 from oneshelf.settings import defaults
 from oneshelf.sources.base import SourceRegistry
@@ -155,6 +155,12 @@ def _jobs(
     return out
 
 
+def _sees_all(conn: LazyConnection, me: ProfileRow) -> bool:
+    """The owner sees the whole queue only while accounts are off; after that everyone, the owner too, sees their
+    own downloads (ARCHITECTURE 4.6)."""
+    return me.is_owner and not accounts_repo.accounts_on(conn)
+
+
 @router.get("/files/jobs", response_model=FileJobList)
 def list_jobs(
     request: Request,
@@ -163,7 +169,7 @@ def list_jobs(
     conn: LazyConnection = Depends(get_conn),
     registry: SourceRegistry = Depends(get_registry),
 ) -> FileJobList:
-    rows = jobs_repo.list_for(conn, None if me.is_owner else me.id, scope)
+    rows = jobs_repo.list_for(conn, None if _sees_all(conn, me) else me.id, scope)
     engine = _engine(request)
     paused = get_files_settings(conn).downloads_paused or (engine is not None and engine.paused)
     return FileJobList(jobs=_jobs(conn, request, registry, me, rows, check_visibility=True), paused=paused)
@@ -237,7 +243,7 @@ def _track_units(
 
 def _own_job(conn: LazyConnection, me: ProfileRow, job_id: str, *, imports: bool = False) -> JobRow:
     row = jobs_repo.get(conn, job_id)
-    if row is None or not (me.is_owner or row.requested_by == me.id):
+    if row is None or not (row.requested_by == me.id or row.kind == "import" or _sees_all(conn, me)):
         raise _not_found()  # another member's job does not exist for this profile
     if row.kind == "import" and not (imports and me.is_owner):
         raise _not_found()  # imports are the owner's (O-18); only cancel reaches them

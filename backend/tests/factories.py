@@ -29,6 +29,10 @@ def random_pin(digits: int | None = None) -> str:
     return "".join(str(secrets.randbelow(10)) for _ in range(n))
 
 
+def random_password() -> str:
+    return secrets.token_urlsafe(12)
+
+
 def make_profile(
     conn: Any,
     *,

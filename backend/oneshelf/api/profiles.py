@@ -20,43 +20,37 @@ from oneshelf.api.deps import (
     get_registry,
     get_sessions,
     require_owner,
+    require_people_manager,
     require_profile,
+    session_state,
     set_session_cookie,
 )
 from oneshelf.api.schemas import (
     ContentFilter,
     HiddenSources,
+    Person,
+    PersonCreate,
     PinChange,
     Profile,
-    ProfileCreate,
     ProfileList,
     ProfileSettings,
     ProfileUpdate,
     SessionSelect,
     SessionState,
     SetupRequest,
+    person_schema,
     profile_schema,
 )
 from oneshelf.core.errors import ApiError
 from oneshelf.db.connection import LazyConnection
-from oneshelf.profiles import repo, service
+from oneshelf.profiles import accounts_repo, repo, service
 from oneshelf.profiles.models import ProfileRow, SessionView
 from oneshelf.profiles.pin_guard import PinGuard
-from oneshelf.profiles.session_repo import SessionStore, count_profiles
+from oneshelf.profiles.session_repo import SessionStore, count_profiles, hash_token
 from oneshelf.reader.fetcher import ReaderFetcher
 from oneshelf.sources.base import SourceRegistry
 
 router = APIRouter()
-
-
-def _state(
-    profile: ProfileRow | None, *, setup_required: bool = False, locked: str | None = None
-) -> SessionState:
-    return SessionState(
-        profile=profile_schema(profile) if profile else None,
-        setup_required=setup_required,
-        locked_profile_id=locked,
-    )
 
 
 # ---- E3-E6 ----------------------------------------------------------------------------------
@@ -72,7 +66,7 @@ def setup(
         raise ApiError(503, "STORAGE_UNAVAILABLE", "storage unavailable", reason="data_root")
     owner, token = service.setup_owner(conn, data)
     set_session_cookie(response, token, secure=request.url.scheme == "https")
-    return _state(owner)
+    return session_state(conn, owner)
 
 
 @router.get("/session", response_model=SessionState)
@@ -84,9 +78,9 @@ def get_session(
 ) -> SessionState:
     if session is not None and session.profile is not None:
         if sessions.is_unlocked(session):
-            return _state(session.profile)
-        return _state(None, locked=session.profile.id)
-    return _state(None, setup_required=count_profiles(conn) == 0)
+            return session_state(conn, session.profile)
+        return session_state(conn, None, locked=session.profile.id)
+    return session_state(conn, None, setup_required=count_profiles(conn) == 0)
 
 
 @router.put("/session", response_model=SessionState)
@@ -109,7 +103,7 @@ def select_session(
         client_address(request),
     )
     set_session_cookie(response, token, secure=request.url.scheme == "https")
-    return _state(profile)
+    return session_state(conn, profile)
 
 
 @router.delete("/session", status_code=204)
@@ -118,7 +112,13 @@ def delete_session(
     conn: LazyConnection = Depends(get_conn),
     sessions: SessionStore = Depends(get_sessions),
 ) -> Response:
-    service.end_session(conn, sessions, request.cookies.get(SESSION_COOKIE))
+    """Leave the profile ("switch profile"). With accounts on the browser keeps the accounts signed in on it;
+    signing one out is ``DELETE /accounts/device/{id}``."""
+    token = request.cookies.get(SESSION_COOKIE)
+    if token and accounts_repo.accounts_on(conn):
+        service.leave_profile(conn, sessions, token)
+        return Response(status_code=204)
+    service.end_session(conn, sessions, token)
     response = Response(status_code=204)
     clear_session_cookie(response)
     return response
@@ -126,36 +126,44 @@ def delete_session(
 
 # ---- E7-E10 ---------------------------------------------------------------------------------
 @router.get("/profiles", response_model=ProfileList)
-def list_profiles(conn: LazyConnection = Depends(get_conn)) -> ProfileList:
-    return ProfileList(items=[profile_schema(p) for p in repo.list_profiles(conn)])
+def list_profiles(request: Request, conn: LazyConnection = Depends(get_conn)) -> ProfileList:
+    """The picker. With accounts on: only those signed in on this browser (nothing says that others exist)."""
+    if accounts_repo.accounts_on(conn):
+        token = request.cookies.get(SESSION_COOKIE)
+        rows = accounts_repo.list_device(conn, hash_token(token)) if token else []
+    else:
+        rows = repo.list_profiles(conn)
+    return ProfileList(items=[profile_schema(p) for p in rows])
 
 
-@router.post("/profiles", status_code=201, response_model=Profile)
+@router.post("/profiles", status_code=201, response_model=Person)
 def create_profile(
-    data: ProfileCreate, _: ProfileRow = Depends(require_owner), conn: LazyConnection = Depends(get_conn)
-) -> Profile:
-    return profile_schema(service.create_profile(conn, data))
+    data: PersonCreate,
+    me: ProfileRow = Depends(require_people_manager),
+    conn: LazyConnection = Depends(get_conn),
+) -> Person:
+    return person_schema(service.create_profile(conn, me, data))
 
 
-@router.patch("/profiles/{profile_id}", response_model=Profile)
+@router.patch("/profiles/{profile_id}", response_model=Person)
 def update_profile(
     profile_id: str,
     data: ProfileUpdate,
-    _: ProfileRow = Depends(require_owner),
+    me: ProfileRow = Depends(require_people_manager),
     conn: LazyConnection = Depends(get_conn),
     sessions: SessionStore = Depends(get_sessions),
-) -> Profile:
-    return profile_schema(service.update_profile(conn, sessions, profile_id, data))
+) -> Person:
+    return person_schema(service.update_profile(conn, sessions, me, profile_id, data))
 
 
 @router.delete("/profiles/{profile_id}", status_code=204)
 def delete_profile(
     profile_id: str,
-    _: ProfileRow = Depends(require_owner),
+    me: ProfileRow = Depends(require_people_manager),
     conn: LazyConnection = Depends(get_conn),
     sessions: SessionStore = Depends(get_sessions),
 ) -> Response:
-    service.delete_profile(conn, sessions, profile_id)
+    service.delete_profile(conn, sessions, me, profile_id)
     return Response(status_code=204)
 
 
@@ -172,7 +180,7 @@ def patch_me(
     conn: LazyConnection = Depends(get_conn),
     sessions: SessionStore = Depends(get_sessions),
 ) -> Profile:
-    return profile_schema(service.update_profile(conn, sessions, me.id, data))
+    return profile_schema(service.update_profile(conn, sessions, me, me.id, data))
 
 
 @router.get("/me/settings", response_model=ProfileSettings)
@@ -211,40 +219,44 @@ def change_pin(
 
 @router.get("/profiles/{profile_id}/content-filter", response_model=ContentFilter)
 def get_content_filter(
-    profile_id: str, _: ProfileRow = Depends(require_owner), conn: LazyConnection = Depends(get_conn)
+    profile_id: str,
+    me: ProfileRow = Depends(require_people_manager),
+    conn: LazyConnection = Depends(get_conn),
 ) -> ContentFilter:
-    return service.get_content_filter(conn, profile_id)
+    return service.get_content_filter(conn, me, profile_id)
 
 
 @router.put("/profiles/{profile_id}/content-filter", response_model=ContentFilter)
 def put_content_filter(
     profile_id: str,
     data: ContentFilter,
-    _: ProfileRow = Depends(require_owner),
+    me: ProfileRow = Depends(require_people_manager),
     conn: LazyConnection = Depends(get_conn),
     fetcher: ReaderFetcher = Depends(get_fetcher),
 ) -> ContentFilter:
-    out = service.set_content_filter(conn, profile_id, data)
+    out = service.set_content_filter(conn, me, profile_id, data)
     fetcher.unit_memo.clear()  # as for hidden sources: the new filter applies to the reader at once
     return out
 
 
 @router.get("/profiles/{profile_id}/hidden-sources", response_model=HiddenSources)
 def get_hidden_sources(
-    profile_id: str, _: ProfileRow = Depends(require_owner), conn: LazyConnection = Depends(get_conn)
+    profile_id: str,
+    me: ProfileRow = Depends(require_people_manager),
+    conn: LazyConnection = Depends(get_conn),
 ) -> HiddenSources:
-    return service.get_hidden_sources(conn, profile_id)
+    return service.get_hidden_sources(conn, me, profile_id)
 
 
 @router.put("/profiles/{profile_id}/hidden-sources", response_model=HiddenSources)
 def put_hidden_sources(
     profile_id: str,
     data: HiddenSources,
-    _: ProfileRow = Depends(require_owner),
+    me: ProfileRow = Depends(require_people_manager),
     conn: LazyConnection = Depends(get_conn),
     registry: SourceRegistry = Depends(get_registry),
     fetcher: ReaderFetcher = Depends(get_fetcher),
 ) -> HiddenSources:
-    out = service.set_hidden_sources(conn, registry.ids(), profile_id, data)
+    out = service.set_hidden_sources(conn, registry.ids(), me, profile_id, data)
     fetcher.unit_memo.clear()  # the reader's per-unit decisions must not outlive the owner's change
     return out
