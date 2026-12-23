@@ -180,9 +180,10 @@ def test_two_pdf_downloads_are_15_seconds_apart_on_the_fake_clock(
     assert len(times) == 2 and times[1] - times[0] >= 15.0 - 1e-6
 
 
-def test_robots_disallowing_api_makes_search_503_style_error_not_a_request(
+def test_robots_disallowing_api_still_reaches_the_owner_excepted_query_api(
     tmp_path: Path,
 ) -> None:
+    # owner exception 2026-12-23 (defaults.ROBOTS_OWNER_EXCEPTIONS): /api/query passes a robots disallow
     world = World(tmp_path, reduced=False)
     world.rig.requests.clear()
 
@@ -196,5 +197,5 @@ def test_robots_disallowing_api_makes_search_503_style_error_not_a_request(
     world.adapter.bind_http(rig.http)
     for c, _ in serve(world, tmp_path):
         r = c.get("/api/sources/arxiv/search", params={"q": "diffusion"})
-        assert r.status_code >= 400 and r.json()["code"] == "ROBOTS_DISALLOWED"
-        assert world.log == []
+        assert r.json().get("code") != "ROBOTS_DISALLOWED"
+        assert world.log and all("/api/query?" in url for _, url in world.log)

@@ -24,12 +24,15 @@ the API path is disallowed.
 /find /view /ftp /refs /cits /format /PS_cache /Stats /seek-and-destroy /IgnoreMe /oai2 /auth /tb /tb-recent
 /trackback /prevnext /ct /api /search /set_author_id /show-email`. File header: "Indiscriminate automated
 downloads from this site are not permitted."
-`https://export.arxiv.org/robots.txt`: **not read** — WebFetch refused it as robots-disallowed for its own
-agent; whether `/api/query` is allowed for `OneShelf`/`*` is unknown.
+`https://export.arxiv.org/robots.txt`: read from the home server on 2026-12-23. It is served as `text/html` and says
+`User-agent: *` / `Disallow: /`. Since PR 58 that file is obeyed, so search stopped. **Owner exception,
+2026-12-23** (decision card "Allow arXiv's official search API as a robots exception?", option "Allow the API path
+only"): `defaults.ROBOTS_OWNER_EXCEPTIONS` has `https://export.arxiv.org/api/query?`, arXiv's documented API for
+apps, used at its published 1 request / 3 s. Every other export.arxiv.org path stays disallowed.
 
 | path pattern we request | capability | verdict |
 |---|---|---|
-| `export.arxiv.org/api/query?search_query=…` / `?id_list=…` | search, latest, work | **unverified (V-4)** |
+| `export.arxiv.org/api/query?search_query=…` / `?id_list=…` | search, latest, work | disallowed by robots; **allowed by the owner exception** (2026-12-23) |
 | `arxiv.org/abs/{id}` | work (reduced mode only) | allowed, Crawl-delay 15 |
 | `arxiv.org/pdf/{id}` | book_file | allowed, Crawl-delay 15 |
 | `arxiv.org/api…`, `arxiv.org/search…` | — | **disallowed**, never requested |
