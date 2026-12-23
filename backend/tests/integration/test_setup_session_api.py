@@ -23,6 +23,7 @@ def test_state_before_setup(client: TestClient) -> None:
         "setup_required": True,
         "locked_profile_id": None,
         "accounts_on": False,
+        "sign_up_open": False,
         "password_change_required": False,
     }
     assert client.get("/api/profiles").json() == {"items": []}

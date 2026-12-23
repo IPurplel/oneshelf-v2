@@ -481,3 +481,17 @@ describe('Settings layout fixes (review E1-E3)', () => {
       expect(a.textContent).not.toContain('·');
   });
 });
+
+describe('the way to the monitor (ARCHITECTURE §4.7)', () => {
+  it('is listed for the owner', async () => {
+    mockApi(ownerRoutes);
+    mount(owner);
+    expect(await screen.findByRole('link', { name: 'Monitoring' })).toHaveAttribute('href', '/monitor');
+  });
+  it('is not mentioned to anyone else', async () => {
+    mockApi(ownerRoutes);
+    mount(member);
+    expect(await screen.findByRole('link', { name: 'Downloads' })).toBeInTheDocument();
+    expect(screen.queryByText('Monitoring')).toBeNull();
+  });
+});

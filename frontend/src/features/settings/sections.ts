@@ -1,4 +1,5 @@
 import {
+  Activity,
   BookOpen,
   Download,
   HardDrive,
@@ -130,7 +131,13 @@ export const GROUPS: readonly { id: GroupId; titleKey: StringKey }[] = [
   { id: 'server', titleKey: 'settingsNav.group.server' },
 ];
 
-export const SHORTCUTS: readonly { to: string; icon: LucideIcon; titleKey: StringKey }[] = [
+export const SHORTCUTS: readonly {
+  to: string;
+  icon: LucideIcon;
+  titleKey: StringKey;
+  ownerOnly?: boolean;
+}[] = [
+  { to: '/monitor', icon: Activity, titleKey: 'monitor.title', ownerOnly: true },
   { to: '/downloads', icon: Download, titleKey: 'settingsNav.shortcut.downloads' },
   { to: '/following', icon: Rss, titleKey: 'settingsNav.shortcut.following' },
 ];

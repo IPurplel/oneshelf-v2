@@ -48,6 +48,21 @@ describe('ProfilePickerScreen', () => {
     expect(localStorage.getItem('oneshelf.ui_language')).toBeNull();
   });
 
+  it('a name that is no longer on this device brings the sign-in form, not a "not found"', async () => {
+    let on = false; // the owner turns accounts on while this screen is open
+    mockApi([
+      { method: 'GET', path: '/api/profiles', handler: () => ({ body: on ? { items: [] } : profiles }) },
+      { method: 'GET', path: '/api/session', handler: () => ({ body: { ...sessionNone, accounts_on: on } }) },
+      { method: 'PUT', path: '/api/session', status: 404, body: problem('NOT_FOUND', 404) },
+    ]);
+    mount('/profiles');
+    const name = await screen.findByRole('button', { name: /Omar/ });
+    on = true;
+    await userEvent.click(name);
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('ignores an off-site next and goes home', async () => {
     mockApi([...base, { method: 'PUT', path: '/api/session', body: sessionFor(member) }]);
     mount('/profiles?next=%2F%2Fevil.example');

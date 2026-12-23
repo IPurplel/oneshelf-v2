@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import threading
 import time
 from pathlib import Path
@@ -41,20 +42,23 @@ def make(
 def test_info_full_mode() -> None:
     ad, _ = make()
     assert ad.info.id == "arxiv" and ad.info.kinds == ("paper",) and ad.info.book_format == "pdf"
-    assert ad.info.capabilities == {"search", "work", "catalog", "book_file"}
+    assert ad.info.capabilities == {"search", "work", "catalog", "book_file", "latest"}
     assert ad.status() == ("ok", None)
 
 
-def test_info_reduced_mode_has_no_search() -> None:
+def test_info_reduced_mode_has_no_search_and_no_latest() -> None:
     ad, _ = make(reduced=True)
     assert ad.info.capabilities == {"work", "catalog", "book_file"}
+    with pytest.raises(SourceError) as e:
+        ad.latest(1)
+    assert e.value.code == "capability"
 
 
 def test_reduced_follows_the_default_flag(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(defaults, "ARXIV_REDUCED", True)
-    assert "search" not in ArxivAdapter().info.capabilities
+    assert not {"search", "latest"} & ArxivAdapter().info.capabilities
     monkeypatch.setattr(defaults, "ARXIV_REDUCED", False)
-    assert "search" in ArxivAdapter().info.capabilities
+    assert {"search", "latest"} <= ArxivAdapter().info.capabilities
 
 
 def test_host_classes_obey_the_terms_of_use() -> None:
@@ -65,13 +69,70 @@ def test_host_classes_obey_the_terms_of_use() -> None:
     assert by["site"].hosts == ("arxiv.org",) and by["site"].rate_per_s <= 1 / 15  # Crawl-delay 15
 
 
-def test_no_settings_and_no_latest() -> None:
+def test_no_settings() -> None:
     ad, _ = make()
     with pytest.raises(ValueError):
         ad.configure({"access": "read"})
-    with pytest.raises(SourceError) as e:
-        ad.latest(1)
-    assert e.value.code == "capability"
+
+
+# ---- latest --------------------------------------------------------------------------------------
+TODAY = datetime.date(2026, 12, 23)
+
+
+def latest_url(page: int = 1) -> str:
+    start = (page - 1) * defaults.LATEST_ROW_LIMIT
+    return (
+        f"{API}?search_query=submittedDate:%5B202612160000+TO+202612232359%5D"
+        f"&sortBy=submittedDate&sortOrder=descending&start={start}&max_results={defaults.LATEST_ROW_LIMIT}"
+    )
+
+
+def make_latest(page: int = 1) -> tuple[ArxivAdapter, FakeSourceHttp]:
+    probe = ArxivAdapter()
+    http = FakeSourceHttp({("GET", latest_url(page)): atom("latest.xml")}, classes=probe.host_classes)
+    return ArxivAdapter(http, today=lambda: TODAY), http
+
+
+def test_latest_is_newest_submissions_first() -> None:
+    ad, http = make_latest()
+    res = ad.latest(1)
+    [call] = http.calls
+    assert call.url == latest_url() and call.host_classes == ("api",)
+    assert call.priority == Priority.INTERACTIVE and call.headers["Accept"] == ATOM
+    assert [i.source_key for i in res.items] == ["2612.18001", "2612.17950"]
+    first = res.items[0]
+    assert first.title == "A Newest Paper on Sparse Attention" and first.creator == "Amal Haddad, Ben Ortiz"
+    assert first.content_type == "paper" and first.source_url == "https://arxiv.org/abs/2612.18001"
+    assert res.next_page == 2  # 5321 results
+
+
+def test_latest_window_is_the_last_days_in_utc(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(defaults, "ARXIV_LATEST_DAYS", 7)
+    ad, http = make_latest()
+    ad.latest(1)
+    assert "submittedDate:%5B202612160000+TO+202612232359%5D" in http.calls[0].url
+
+
+def test_latest_forwards_the_ticket_and_pages() -> None:
+    ad, http = make_latest(3)
+    ad.latest(3, ticket=Ticket(Priority.BACKGROUND))
+    assert http.calls[0].priority == Priority.BACKGROUND
+    assert f"start={2 * defaults.LATEST_ROW_LIMIT}&" in http.calls[0].url
+
+
+def test_latest_page_bounds() -> None:
+    last = defaults.LATEST_MAX_PAGE
+    ad, http = make_latest(last)
+    assert ad.latest(last).next_page is None
+    assert ad.latest(0).items == () and ad.latest(last + 1).items == ()
+    assert len(http.calls) == 1
+
+
+def test_latest_papers_are_cached_for_work() -> None:
+    ad, http = make_latest()
+    ad.latest(1)
+    assert ad.get_work("2612.17950").title == "Second Newest Paper"
+    assert len(http.calls) == 1
 
 
 # ---- search --------------------------------------------------------------------------------------

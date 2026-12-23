@@ -54,6 +54,8 @@ None asked. Honest User-Agent; `Accept`, and `Referer` (the strip's page) on pag
   for more of them.
 - image bytes: not fetched (robots of the image host not determined).
 - cover: strip 1's image (`XKCD_COVER_URL`).
+- latest (2026-12-23): xkcd is one work, so the Discover "latest" list is that work alone (the same listing as
+  search, cover included), on page 1 only. It sends no request; new strips show up inside the work.
 
 A unit is a volume of 100 strips, so the follow checker sees a new unit only when a new volume starts; new strips
 in the newest volume appear as added pages. Alt text is not shown (the page contract has no caption field).

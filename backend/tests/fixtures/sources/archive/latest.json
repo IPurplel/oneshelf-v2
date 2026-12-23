@@ -1,0 +1,39 @@
+{
+ "responseHeader": {
+  "status": 0,
+  "QTime": 41,
+  "params": {
+   "query": "mediatype:texts AND (licenseurl:*creativecommons.org* OR licenseurl:*publicdomain*) AND NOT collection:(inlibrary OR printdisabled OR lendinglibrary OR internetarchivebooks) AND language:(ara OR eng)",
+   "fields": "identifier,title,creator,language,licenseurl,description",
+   "sort": "publicdate desc",
+   "wt": "json",
+   "rows": 3,
+   "start": 0
+  }
+ },
+ "_comment": "SYNTHETIC fixture (hand-written to the advancedsearch answer shape of search.json); replace with a recording.",
+ "response": {
+  "numFound": 36476,
+  "start": 0,
+  "docs": [
+   {
+    "creator": "طه حسين",
+    "description": "<p>كتاب في <b>الأدب</b> العربي</p>",
+    "identifier": "alayyam-taha-hussein",
+    "language": "ara",
+    "licenseurl": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "title": "الأيام"
+   },
+   {
+    "identifier": "open-physics-notes-2026",
+    "language": ["eng"],
+    "licenseurl": "https://creativecommons.org/licenses/by/4.0/",
+    "title": "Open Physics Notes"
+   },
+   {
+    "identifier": "../not-an-identifier",
+    "title": "Rejected: bad identifier"
+   }
+  ]
+ }
+}

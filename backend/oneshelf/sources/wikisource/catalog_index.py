@@ -544,6 +544,21 @@ class CatalogIndex:
             rows = db.execute("SELECT key, body FROM units WHERE work = ?", (work,)).fetchall()
         return None if top is None else top["body"], {r["key"]: r["body"] for r in rows}
 
+    def latest(self, page: int) -> tuple[list[WorkRow], bool]:
+        """The listed works, newest first: a work's key is ``w`` + the id of its top page (or of its first
+        sub-page), and MediaWiki gives page ids in creation order. Pages of ``LATEST_ROW_LIMIT`` rows; whether
+        another page follows."""
+        size = defaults.LATEST_ROW_LIMIT
+        sql = (
+            "SELECT key, title, author FROM works"  # noqa: S608
+            f" WHERE {self._listed_only()}"
+            " ORDER BY CAST(substr(key, 2) AS INTEGER) DESC LIMIT ? OFFSET ?"
+        )
+        with self._reader() as db:
+            rows = db.execute(sql, (size + 1, (page - 1) * size)).fetchall()
+        out = [WorkRow(r["key"], r["title"], r["author"]) for r in rows]
+        return out[:size], len(out) > size
+
     def search(self, query: str, page: int) -> tuple[list[WorkRow], bool]:
         ts = terms(query)
         if not ts:

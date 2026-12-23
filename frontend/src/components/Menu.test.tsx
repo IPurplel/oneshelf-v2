@@ -109,4 +109,29 @@ describe('Menu', () => {
     await user.click(screen.getByRole('button', { name: 'after' }));
     expect(screen.queryByRole('menu')).toBeNull();
   });
+
+  it('opens upwards where the bottom bar would cover it', async () => {
+    const bar = document.createElement('nav');
+    bar.dataset.bottomBar = '';
+    document.body.append(bar);
+    const rect = (top: number, height: number) => new DOMRect(0, top, 100, height);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this === bar) return rect(700, 68);
+      return this.getAttribute('role') === 'menu' ? rect(674, 180) : rect(630, 44);
+    });
+    render(
+      <Menu
+        items={[{ key: 'a', label: 'Delete', onSelect: vi.fn() }]}
+        trigger={(p) => (
+          <button type="button" {...p}>
+            More
+          </button>
+        )}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    expect(screen.getByRole('menu')).toHaveClass('bottom-full');
+    bar.remove();
+    vi.restoreAllMocks();
+  });
 });

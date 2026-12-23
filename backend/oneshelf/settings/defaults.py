@@ -23,6 +23,11 @@ PASSWORD_MAX = 128
 PEOPLE_VERIFY_S = (
     1800  # how long after a password a person who is not the owner may manage the people they added
 )
+# people making their own accounts: on until the owner closes it, and only while accounts are on
+SIGN_UP_MAX_ACCOUNTS = 50  # self-made accounts on the server
+SIGN_UPS_PER_CLIENT_DAY = 5
+SIGN_UP_TRIES_PER_CLIENT_HOUR = 15
+SIGN_UP_TRIES_HOUR = 60  # everyone together; each costs one scrypt
 OWNER_ONLY_SOURCES = frozenset(
     {"local"}
 )  # imported files: never shown to someone the owner lets add people, or to them
@@ -321,6 +326,7 @@ ARXIV_CLASSES: dict[str, dict[str, object]] = {
 ARXIV_SEARCH_PAGE = 20
 ARXIV_MAX_PAGE = 10
 ARXIV_REDUCED = False  # the lead sets True only if V-4 finds export.arxiv.org /api disallowed (O-15)
+ARXIV_LATEST_DAYS = 7  # latest = papers submitted in the last N days (UTC), newest first; absent when reduced
 
 # Standard Ebooks (public website, no credentials: O-14; V-5)
 # Books come from the CC0 source repositories on GitHub (codeload.github.com: no robots.txt, checked 2026-12-23);
@@ -386,6 +392,7 @@ ARCHIVE_MAX_PAGE = 40
 ARCHIVE_LICENSE_PATTERNS = ("creativecommons.org", "publicdomain")
 ARCHIVE_EXCLUDED_COLLECTIONS = ("inlibrary", "printdisabled", "lendinglibrary", "internetarchivebooks")
 ARCHIVE_LANGUAGES = {"ar": "ara", "en": "eng"}  # profile content language -> IA MARC language code
+ARCHIVE_LATEST_SORT = "publicdate desc"  # advancedsearch sort[] for the latest list (newest public first)
 
 # OpenITI (Open Islamicate Texts Initiative): premodern Arabic texts in OpenITI mARkdown, served from GitHub's
 # raw host (robots.txt answers 404 = allow all, 2026-12-20). The adapter keeps a local search index of the
@@ -510,11 +517,20 @@ XKCD_COVER_URL = "https://imgs.xkcd.com/comics/barrel_cropped_(1).jpg"  # strip 
 # >>> P2e-1 openstax
 # OpenStax: CC-licensed textbooks; catalogue JSON on openstax.org/apps/cms/api, PDFs on assets.openstax.org
 # (its robots.txt answers 403 = no rules published, RFC 9309 2.3.1.3, as robots.py now treats it).
+# SVG covers (OpenStax) are rasterised in a limited one-shot process (core/svg_raster.py); only PNG leaves it.
+SVG_MAX_BYTES = 2 * MiB
+SVG_RASTER_WIDTH = 640
+SVG_RASTER_MAX_WIDTH = 2_000
+SVG_RASTER_TIMEOUT_S = 15.0
+SVG_WORKER_MEM_BYTES = 512 * MiB
+SVG_WORKER_CPU_S = 10
 OPENSTAX_CATALOG_TTL_S = 24 * 3600  # the whole catalogue (~130 pages, ~1 MiB) kept in memory
 OPENSTAX_HOSTS = ("openstax.org", "assets.openstax.org")
 OPENSTAX_CLASSES: dict[str, dict[str, object]] = {
     "site": {"hosts": ("openstax.org",), "rate_per_s": 0.5, "burst": 2, "concurrency": 1},
-    "files": {"hosts": ("assets.openstax.org",), "rate_per_s": 0.2, "burst": 1, "concurrency": 1},
+    # assets.openstax.org is a CDN; no published limit. 1 req/s burst 4 lets the ~70 small SVG covers load in
+    # seconds; PDFs stay one at a time (concurrency 1).
+    "files": {"hosts": ("assets.openstax.org",), "rate_per_s": 1.0, "burst": 4, "concurrency": 1},
 }
 # <<< P2e-1 openstax
 # >>> P2e-2 dadd
@@ -946,3 +962,11 @@ HISTORY_PAGE_DEFAULT = 50
 HISTORY_PAGE_MAX = 100
 STATS_RANGES = ("7d", "30d", "365d", "all")
 STATS_TOP_WORKS = 5
+
+# ---- the owner's monitoring page and limits per account (ARCHITECTURE 4.7) ----
+ACCOUNT_STORAGE_GIB_DEFAULT = 20  # saved files of one account, the people it added included
+ACCOUNT_DOWNLOADS_PER_DAY_DEFAULT = 100  # chapters or books in any 24 hours
+OTHERS_TOTAL_GIB_DEFAULT = 200  # everyone but the owner, together: many new accounts cannot fill the disk
+ACCOUNT_LIMIT_MAX = 100_000
+MONITOR_UNLOCK_S = 900  # how long the PIN opens the page, however busy it is
+MONITOR_DELETE_BATCH = 20  # files deleted per request

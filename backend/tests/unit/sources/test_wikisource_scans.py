@@ -234,3 +234,65 @@ def test_hostile_markup_does_not_make_transclusion_slow(tmp_path: Path) -> None:
             start = time.monotonic()
             transclude.expand(db, text)
             assert time.monotonic() - start < 2
+
+
+# ---- latest: the newest listed works of the local index -----------------------------------------------------
+def latest_keys(ad: WikisourceAdapter, page: int = 1) -> list[str]:
+    return [i.source_key for i in ad.latest(page).items]
+
+
+def test_latest_lists_the_newest_listed_works_first(tmp_path: Path) -> None:
+    ad = scans(tmp_path)
+    found = latest_keys(ad)
+    assert len(found) == ad.index_count()  # every listed work, and only those
+    assert found == sorted(found, key=lambda k: -int(k[1:]))  # a higher page id is a newer page
+    for hidden in ("w505", "w506", "w507"):  # empty works are not in the index; a short one is not listed
+        assert hidden not in found
+    assert all(keys(ad, ad.get_work(k).title) for k in found)  # search shows each of them too
+
+
+def test_latest_items_carry_the_fields_search_gives(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(defaults, "WIKISOURCE_MIN_TEXT_CHARS", 10)  # the sample's texts are a line or two
+    ad, _ = built(tmp_path)
+    for item in ad.latest(1).items:
+        (same,) = [
+            i for i in ad.search(item.title, 1, languages=["ar"]).items if i.source_key == item.source_key
+        ]
+        assert item == same
+
+
+def test_latest_is_answered_from_the_index_without_a_request(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(defaults, "WIKISOURCE_MIN_TEXT_CHARS", 10)  # the sample's texts are a line or two
+    ad, http = built(tmp_path)
+    n = len(http.calls)
+    assert latest_keys(ad) == ["w20", "w10"]
+    assert len(http.calls) == n
+
+
+def test_latest_pages_with_the_latest_defaults(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(defaults, "LATEST_ROW_LIMIT", 2)
+    ad = scans(tmp_path)
+    everything = []
+    page: int | None = 1
+    while page is not None:
+        res = ad.latest(page)
+        assert len(res.items) <= 2
+        everything += [i.source_key for i in res.items]
+        page = res.next_page
+    assert len(everything) == ad.index_count() > 2
+    monkeypatch.setattr(defaults, "LATEST_ROW_LIMIT", 1)
+    monkeypatch.setattr(defaults, "LATEST_MAX_PAGE", 2)
+    assert ad.latest(1).next_page == 2 and ad.latest(2).next_page is None
+    for page in (0, 3):
+        res = ad.latest(page)
+        assert res.items == () and res.next_page is None
+
+
+def test_latest_before_build_is_catalog_building(tmp_path: Path) -> None:
+    ad, _ = make(tmp_path)
+    with pytest.raises(SourceError) as e:
+        ad.latest(1)
+    assert e.value.code == "catalog_building"
+    assert ad.wait_built(10)

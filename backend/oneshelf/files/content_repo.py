@@ -8,6 +8,7 @@ from typing import Any
 
 from oneshelf.core import clock
 from oneshelf.db.connection import transaction
+from oneshelf.files import limits_repo
 from oneshelf.files.types import LazyNames, LocalFile
 
 _COLUMNS = "unit_id, rel_path, format, size_bytes, sha256, page_count, meta_json, origin, created_at"
@@ -116,6 +117,8 @@ def finish_add(conn: Any, op_id: str, entry: LocalFile) -> None:
     """Journal step 4 (add): the row and the op's removal in ONE transaction (idempotent)."""
     with transaction(conn):
         insert_local_file(conn, entry)
+        if entry.origin == "download":
+            limits_repo.record_download(conn, entry.unit_id)
         conn.execute("DELETE FROM file_ops WHERE id = ?", (op_id,))
 
 

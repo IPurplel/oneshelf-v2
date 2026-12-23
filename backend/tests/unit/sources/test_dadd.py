@@ -70,7 +70,7 @@ def pdf_url(n: int, story: int, kind: str) -> str:
 def test_info_and_host_classes() -> None:
     a = DaddAdapter()
     assert a.info.id == "dadd" and a.info.book_format == "pdf"
-    assert a.info.capabilities == {"search", "work", "catalog", "book_file"}
+    assert a.info.capabilities == {"search", "work", "catalog", "book_file", "latest"}
     assert {c.name for c in a.host_classes} == {"site", "files"}
     check_caps("dadd", a.host_classes)
 
@@ -318,9 +318,46 @@ def test_resolve_url_of_a_story_file() -> None:
     assert a.resolve_url("https://evil.example/library/dadd-stories-1/001-a/b.pdf") is None
 
 
+def test_latest_is_the_catalogue_arabic_originals_first() -> None:
+    a, http = make()
+    res = a.latest(1)
+    # no dates in the data: collection 2 (original Arabic, the later collection) first, each in file order
+    keys = ["2-001", "2-002", "2-003", "1-001", "1-002", "1-003", "1-019"]
+    assert [i.source_key for i in res.items] == keys
+    assert res.next_page is None
+    lion = res.items[-1]
+    assert lion == a.search("الاسد", 1, languages=ALL).items[0]  # the same fields as search, cover included
+    assert lion.cover_url and lion.cover_url.endswith(".webp")
+    assert [c.url for c in http.calls] == [URL1, URL2]
+    assert {c.priority for c in http.calls} == {Priority.INTERACTIVE}
+
+
+def test_latest_pages_with_the_latest_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(defaults, "LATEST_ROW_LIMIT", 3)
+    a, http = make()
+    first, second, third = a.latest(1), a.latest(2), a.latest(3)
+    assert (first.next_page, second.next_page, third.next_page) == (2, 3, None)
+    assert [len(r.items) for r in (first, second, third)] == [3, 3, 1]
+    assert a.latest(0).items == () and a.latest(defaults.LATEST_MAX_PAGE + 1).items == ()
+    assert len(http.calls) == 2  # the catalogue in memory serves every page
+
+
+def test_latest_last_page_is_the_latest_max_page(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(defaults, "LATEST_ROW_LIMIT", 1)
+    monkeypatch.setattr(defaults, "LATEST_MAX_PAGE", 2)
+    a, _ = make()
+    assert a.latest(2).next_page is None and a.latest(3).items == ()
+
+
+def test_latest_forwards_the_ticket() -> None:
+    a, http = make()
+    t = Ticket(Priority.BACKGROUND)
+    a.latest(1, ticket=t)
+    assert [c.ticket for c in http.calls] == [t, t]
+
+
 def test_unsupported_capabilities() -> None:
     a, _ = make()
-    assert code(lambda: a.latest(1)) == "capability"
     assert code(lambda: a.page_descriptor("1-001-ar", ticket=Ticket(Priority.VIEW))) == "capability"
     with pytest.raises(ValueError):
         a.configure({"x": 1})

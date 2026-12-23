@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { HistoryEntry, HistoryPage, ReadingStats, StatsRange } from '../../api/types';
+import type { HistoryEntry, HistoryPage, ReadingStats } from '../../api/types';
 import { member, mockApi, problem, renderWithProviders, sessionFor } from '../../test';
 import { axeViolations } from '../../test/axe';
 import HistoryScreen from './HistoryScreen';
@@ -21,10 +21,10 @@ const entry = (id: string, workId: string, title: string, start: string, seconds
   active_seconds: seconds,
   completed: id === 'h1',
 });
-const stats = (range: StatsRange, extra: Partial<ReadingStats> = {}): ReadingStats => ({
-  range,
+const stats = (activeSeconds: number): ReadingStats => ({
+  range: 'all',
   tz: 'UTC',
-  active_seconds: 7500,
+  active_seconds: activeSeconds,
   sessions: 9,
   days_read: 4,
   units_completed: 6,
@@ -32,12 +32,15 @@ const stats = (range: StatsRange, extra: Partial<ReadingStats> = {}): ReadingSta
   current_streak_days: 3,
   longest_streak_days: 5,
   top_works: [{ work: work('w1', 'Vagabond'), active_seconds: 5400 }],
-  ...extra,
 });
 const page1: HistoryPage = {
   items: [
     entry('h1', 'w1', 'Vagabond', '2026-12-19T10:00:00Z', 1500),
-    entry('h2', 'w2', 'Berserk', '2026-12-19T12:30:00Z', 600),
+    entry('h2', 'w2', 'Berserk', '2026-12-19T09:30:00Z', 600),
+    {
+      ...entry('h5', 'w1', 'Vagabond', '2026-12-19T09:00:00Z', 1200),
+      unit: { id: 'u-h5', track_id: 't1', title: null, number: '11' },
+    },
     entry('h3', 'w1', 'Vagabond', '2026-12-18T12:00:00Z', 900),
   ],
   next_before: 'cur1',
@@ -47,17 +50,13 @@ const page2: HistoryPage = {
   next_before: null,
 };
 
-function routes(opts: { enabled?: boolean } = {}) {
+function routes(opts: { enabled?: boolean; seconds?: number } = {}) {
   const state = { enabled: opts.enabled ?? true };
   return [
     {
       method: 'GET' as const,
       path: '/api/history/stats',
-      handler: ({ url }: { url: URL }) => ({
-        body: stats((url.searchParams.get('range') ?? '30d') as StatsRange, {
-          active_seconds: url.searchParams.get('range') === '7d' ? 600 : 7500,
-        }),
-      }),
+      body: stats(opts.seconds ?? 7500),
     },
     {
       method: 'GET' as const,
@@ -92,33 +91,55 @@ const mount = (language: 'ar' | 'en' = 'en') =>
     session: sessionFor(member),
   });
 
+/** Every h2 but "Time read" is a day. */
+const dayHeadings = async () => {
+  await screen.findAllByRole('listitem');
+  return screen.getAllByRole('heading', { level: 2 }).filter((h) => h.id.startsWith('day-'));
+};
+const choose = async (menu: string, item: string) => {
+  await userEvent.click((await screen.findAllByRole('button', { name: menu }))[0] as HTMLElement);
+  await userEvent.click(await screen.findByRole('menuitem', { name: item }));
+};
+
 describe('HistoryScreen', () => {
-  it('groups by local day', async () => {
+  it('groups by local day, one row per work with its chapters and time together', async () => {
     mockApi(routes());
     mount();
-    const headings = await screen.findAllByRole('heading', { level: 3 });
+    const headings = await dayHeadings();
     expect(headings).toHaveLength(2);
-    const first = headings[0]?.nextElementSibling as HTMLElement;
-    expect(within(first).getAllByRole('listitem')).toHaveLength(2);
-    expect(within(first).getByText(/25 min/)).toBeInTheDocument();
-    expect(within(first).getByText('Finished')).toBeInTheDocument();
+    const rows = within(headings[0]?.nextElementSibling as HTMLElement).getAllByRole('listitem');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent(/2 chapters, last: .*12/);
+    expect(rows[0]).toHaveTextContent('45 min');
+    expect(rows[1]).toHaveTextContent('10 min');
   });
 
   it('sends the browser time zone as tz', async () => {
     const api = mockApi(routes());
     mount();
-    await screen.findAllByRole('heading', { level: 3 });
+    await dayHeadings();
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     expect(api.calls.find((c) => c.path === '/api/history/stats')?.url.searchParams.get('tz')).toBe(tz);
   });
 
-  it('shows the figures as text', async () => {
-    mockApi(routes());
+  it.each([
+    ['en', 20, 'Under 1 minute'],
+    ['en', 7500, '2 hours 5 minutes'],
+    ['en', 86400 + 3600, '1 day 1 hour'],
+    ['ar', 2 * 86400 + 5 * 3600 + 12 * 60, 'يومان و5 ساعات و12 دقيقة'],
+    ['ar', 86400, 'يوم واحد'],
+  ] as const)('time read counts 24 hours of reading as a day (%s, %d s)', async (language, seconds, text) => {
+    mockApi(routes({ seconds }));
+    mount(language);
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
+  it('says the same time in minutes and leaves the other figures out', async () => {
+    const api = mockApi(routes({ seconds: 191520 }));
     mount();
-    expect(await screen.findByText('2 h 5 min')).toBeInTheDocument();
-    expect(screen.getByText('3 days')).toBeInTheDocument();
-    expect(screen.getByText('5 days')).toBeInTheDocument();
-    expect(screen.getByText('Vagabond · 1 h 30 min')).toBeInTheDocument();
+    expect(await screen.findByText(/3,192 minutes in all/)).toBeInTheDocument();
+    expect(api.calls.find((c) => c.path === '/api/history/stats')?.url.searchParams.get('range')).toBe('all');
+    expect(screen.queryByText(/streak|finished|most read|days read/i)).not.toBeInTheDocument();
   });
 
   it('loads more with the cursor', async () => {
@@ -128,24 +149,13 @@ describe('HistoryScreen', () => {
     await screen.findAllByText(/Berserk/);
     expect(api.calls.some((c) => c.url.searchParams.get('before') === 'cur1')).toBe(true);
     expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(3);
-  });
-
-  it('stats range switches', async () => {
-    const api = mockApi(routes());
-    mount();
-    await screen.findByText('2 h 5 min');
-    await userEvent.click(screen.getByRole('radio', { name: '7 days' }));
-    expect(await screen.findByText('10 min')).toBeInTheDocument();
-    expect(
-      api.calls.some((c) => c.path === '/api/history/stats' && c.url.searchParams.get('range') === '7d'),
-    ).toBe(true);
+    expect(await dayHeadings()).toHaveLength(3);
   });
 
   it('clear history confirms and says what is kept', async () => {
     const api = mockApi(routes());
     mount();
-    await userEvent.click(await screen.findByRole('button', { name: 'Clear history' }));
+    await choose('History options', 'Clear history');
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent(/progress, shelf, notes, bookmarks and collections stay/i);
     expect(api.calls.some((c) => c.method === 'DELETE')).toBe(false);
@@ -155,15 +165,15 @@ describe('HistoryScreen', () => {
     );
   });
 
-  it('row menu removes one entry or every entry of the work', async () => {
+  it('row menu removes the work from that day or every entry of the work', async () => {
     const api = mockApi(routes());
     mount();
-    await screen.findAllByRole('heading', { level: 3 });
-    await userEvent.click(screen.getAllByRole('button', { name: 'Options for Vagabond' })[0] as HTMLElement);
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Remove this entry' }));
-    await vi.waitFor(() => expect(api.calls.some((c) => c.path === '/api/history/h1')).toBe(true));
-    await userEvent.click(screen.getAllByRole('button', { name: 'Options for Berserk' })[0] as HTMLElement);
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Remove all of this work' }));
+    await dayHeadings();
+    await choose('Options for Vagabond', "Remove this day's entry");
+    await vi.waitFor(() => expect(api.calls.some((c) => c.path === '/api/history/h5')).toBe(true));
+    expect(api.calls.some((c) => c.path === '/api/history/h1')).toBe(true);
+    expect(api.calls.some((c) => c.path === '/api/history/h2')).toBe(false);
+    await choose('Options for Berserk', 'Remove all of this work');
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent(/Berserk/);
     expect(api.calls.some((c) => c.method === 'DELETE' && c.url.searchParams.has('work_id'))).toBe(false);
@@ -189,9 +199,8 @@ describe('HistoryScreen', () => {
       },
     ]);
     mount();
-    await screen.findAllByRole('heading', { level: 3 });
-    await userEvent.click(screen.getAllByRole('button', { name: 'Options for Vagabond' })[0] as HTMLElement);
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Remove this entry' }));
+    await dayHeadings();
+    await choose('Options for Vagabond', "Remove this day's entry");
     expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 
@@ -201,7 +210,7 @@ describe('HistoryScreen', () => {
       { method: 'PUT', path: '/api/history/settings', status: 500, body: problem('INTERNAL', 500) },
     ]);
     mount();
-    await userEvent.click(await screen.findByRole('switch', { name: 'Pause history' }));
+    await choose('History options', 'Pause history');
     expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 
@@ -211,7 +220,7 @@ describe('HistoryScreen', () => {
       { method: 'DELETE', path: '/api/history', status: 500, body: problem('INTERNAL', 500) },
     ]);
     mount();
-    await userEvent.click(await screen.findByRole('button', { name: 'Clear history' }));
+    await choose('History options', 'Clear history');
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Clear history' }));
     expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
@@ -220,22 +229,23 @@ describe('HistoryScreen', () => {
   it('aligns to the shelf-area container, not a centred narrow column', async () => {
     mockApi(routes());
     const { container } = mount();
-    await screen.findAllByRole('heading', { level: 3 });
+    await dayHeadings();
     expect((container.firstElementChild as HTMLElement).className).toContain('max-w-(--page-max)');
   });
 
-  it('pause history toggles', async () => {
+  it('pause history toggles, and says so while paused', async () => {
     const api = mockApi(routes());
     mount();
-    const toggle = await screen.findByRole('switch', { name: 'Pause history' });
-    expect(toggle).toHaveAttribute('aria-checked', 'false');
-    await userEvent.click(toggle);
-    await vi.waitFor(() =>
-      expect(api.calls.find((c) => c.method === 'PUT')?.body).toEqual({ enabled: false }),
-    );
-    await vi.waitFor(() =>
-      expect(screen.getByRole('switch', { name: 'Pause history' })).toHaveAttribute('aria-checked', 'true'),
-    );
+    await dayHeadings();
+    expect(screen.queryByText(/History is paused/)).not.toBeInTheDocument();
+    await choose('History options', 'Pause history');
+    expect(await screen.findByText(/History is paused/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Resume history' }));
+    await vi.waitFor(() => expect(screen.queryByText(/History is paused/)).not.toBeInTheDocument());
+    expect(api.calls.filter((c) => c.method === 'PUT').map((c) => c.body)).toEqual([
+      { enabled: false },
+      { enabled: true },
+    ]);
   });
 
   it('empty history says so', async () => {
@@ -250,7 +260,7 @@ describe('HistoryScreen', () => {
   it.each(['en', 'ar'] as const)('axe green (%s)', async (language) => {
     mockApi(routes());
     const { container } = mount(language);
-    await screen.findAllByRole('heading', { level: 3 });
+    await dayHeadings();
     expect(await axeViolations(container)).toEqual([]);
   });
 });

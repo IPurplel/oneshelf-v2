@@ -37,7 +37,7 @@ The same result is in the research notes (`research/round4/arabic-books.md` sect
 Honest User-Agent and `Accept`. No cookie, no token.
 
 ## 5. Capabilities
-`search`, `work`, `catalog`, `book_file`, all served from the local index
+`search`, `latest`, `work`, `catalog`, `book_file`, all served from the local index
 `{sources_dir}/wikisource_catalog.sqlite`. The export is downloaded to `{sources_dir}/wikisource-export/`
 (preemptible, resumable), checked against its SHA-256, parsed, then deleted.
 
@@ -60,6 +60,12 @@ Honest User-Agent and `Accept`. No cookie, no token.
   over the whole build (later pages are then not transcluded); no recursion. `header`, `step` and
   Page templates that only build layout are ignored (templates are dropped as everywhere). Scan bodies are kept
   in a staging file during the build only.
+- **latest** (added 2026-12-23, so the source shows on Discover): no request; the listed works of the index,
+  newest first by page id (a work's key is `w` + the id of its top page, or of its first sub-page when there is
+  no top page; MediaWiki gives ids in creation order, so a higher id is a newer page). Hidden short works and
+  empty works are left out exactly as search leaves them out; items are the same listings search gives (no
+  covers: Wikisource has none). `LATEST_ROW_LIMIT` per page up to `LATEST_MAX_PAGE`; `catalog_building` until the
+  index exists. No index schema change (the order is read from the key).
 - Skipped: other namespaces, redirects, disambiguation pages, pages with no renderable text.
 - A work with no paragraph, verse or list text (lines that are only a link do not count) is left out and its keys
   answer `not_found`. A work with less than `WIKISOURCE_MIN_TEXT_CHARS` is kept but not listed in search, unless at

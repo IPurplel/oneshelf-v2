@@ -44,7 +44,7 @@ def view() -> Ticket:
 def test_info_and_host_classes():
     a = XkcdAdapter()
     assert a.info.id == "xkcd" and a.info.kinds == ("comic",) and a.info.languages == ("en",)
-    assert a.info.capabilities == {"search", "work", "catalog", "pages"}
+    assert a.info.capabilities == {"search", "work", "catalog", "pages", "latest"}
     assert a.info.attribution == "xkcd by Randall Munroe — CC BY-NC 2.5"
     assert {c.name: c.hosts for c in a.host_classes} == {
         "api": ("xkcd.com",),
@@ -215,12 +215,28 @@ def test_resolve_url():
         assert a.resolve_url(bad) is None
 
 
-def test_latest_and_book_file_are_capability_errors():
+def test_latest_is_the_one_work_and_needs_no_request():
+    a, http = make({})
+    res = a.latest(1)
+    assert res.next_page is None and not http.calls
+    assert res.items == a.search("xkcd", 1, languages=["en"]).items
+    item = res.items[0]
+    assert (item.source_key, item.title, item.creator) == ("xkcd", "xkcd", "Randall Munroe")
+    assert item.cover_url == defaults.XKCD_COVER_URL
+    assert a.latest(1, ticket=Ticket(Priority.BACKGROUND)).items == res.items
+
+
+@pytest.mark.parametrize("page", [0, 2, defaults.LATEST_MAX_PAGE + 1])
+def test_latest_has_one_page(page: int):
+    a, http = make({})
+    assert a.latest(page).items == () and a.latest(page).next_page is None and not http.calls
+
+
+def test_book_file_is_a_capability_error():
     a, _ = make()
-    for fn in (lambda: a.latest(1), lambda: a.book_file("v1")):
-        with pytest.raises(SourceError) as e:
-            fn()
-        assert e.value.code == "capability"
+    with pytest.raises(SourceError) as e:
+        a.book_file("v1")
+    assert e.value.code == "capability"
 
 
 @pytest.mark.parametrize("query", ["", "   ", "kc", "xk"])

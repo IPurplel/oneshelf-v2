@@ -4,7 +4,8 @@ Two modes, chosen by ``defaults.ARXIV_REDUCED`` (owner decision O-15, set by the
 
 * full: the Atom API on ``export.arxiv.org`` (``api`` class: one request per 3 s, one connection) answers
   search, work and catalogue;
-* reduced (``export.arxiv.org`` robots disallows ``/api``): no ``search``; a pasted link or id is answered from
+  ``latest`` is the papers submitted in the last ``ARXIV_LATEST_DAYS`` days, newest first;
+* reduced (``export.arxiv.org`` robots disallows ``/api``): no ``search`` and no ``latest``; a pasted link or id is answered from
   the ``arxiv.org/abs`` page's ``citation_*`` meta tags (``site`` class, Crawl-delay 15).
 
 The PDF always comes from ``arxiv.org/pdf/{id}`` (``site`` class) and goes through the server-side PDF renderer.
@@ -13,6 +14,7 @@ A paper is one work: the version suffix is dropped everywhere (``1109.2262v3`` -
 
 from __future__ import annotations
 
+import datetime
 import re
 import threading
 import time
@@ -127,12 +129,14 @@ class ArxivAdapter:
         *,
         reduced: bool | None = None,
         clock: Callable[[], float] = time.monotonic,
+        today: Callable[[], datetime.date] | None = None,
     ) -> None:
         self.host_classes = host_classes_from_defaults()
+        self._today = today or (lambda: datetime.datetime.now(datetime.UTC).date())
         self._reduced = defaults.ARXIV_REDUCED if reduced is None else reduced
         caps: set[Capability] = {"work", "catalog", "book_file"}
         if not self._reduced:
-            caps.add("search")
+            caps |= {"search", "latest"}
         self.info = SourceInfo(
             id="arxiv",
             name="arXiv",
@@ -307,7 +311,24 @@ class ArxivAdapter:
         return SearchResult(tuple(_listing(p) for p in papers), page + 1 if more else None)
 
     def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
-        raise SourceError("capability", "this source has no latest list")
+        """Papers submitted in the last ``ARXIV_LATEST_DAYS`` days (UTC, whole days, so the URL and the search
+        cache stay stable for a day), newest first through the same Atom API as search."""
+        if self._reduced:
+            raise SourceError("capability", "arXiv has no latest list in reduced mode")
+        if not 1 <= page <= defaults.LATEST_MAX_PAGE:
+            return SearchResult((), None)
+        end = self._today()
+        start_day = end - datetime.timedelta(days=defaults.ARXIV_LATEST_DAYS)
+        window = f"submittedDate:%5B{start_day:%Y%m%d}0000+TO+{end:%Y%m%d}2359%5D"
+        size = defaults.LATEST_ROW_LIMIT
+        start = (page - 1) * size
+        papers, total = self._atom(
+            f"{API}?search_query={window}&sortBy=submittedDate&sortOrder=descending"
+            f"&start={start}&max_results={size}",
+            ticket or Priority.INTERACTIVE,
+        )
+        more = start + size < total and page < defaults.LATEST_MAX_PAGE
+        return SearchResult(tuple(_listing(p) for p in papers), page + 1 if more else None)
 
     def resolve_url(self, url: str) -> str | None:
         return _key_from_url(url)

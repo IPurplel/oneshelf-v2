@@ -17,7 +17,7 @@ import { useNewUnitsLookup } from '../follows/NewBadge';
 import { Pending } from '../shelf/Pending';
 import { warmUnit } from '../work/prefetch';
 import { HomeTile } from './HomeTile';
-import { LatestRow } from './LatestRow';
+import { LatestFailures, LatestRow } from './LatestRow';
 import { LeadItem, nextLabel } from './LeadItem';
 import { SectionHeader } from './SectionHeader';
 
@@ -189,6 +189,7 @@ export default function HomeScreen() {
       {discover.chosen.map((source) => (
         <LatestRow key={source.id} source={source} />
       ))}
+      <LatestFailures sources={discover.chosen} />
 
       <Link
         to="/discover"

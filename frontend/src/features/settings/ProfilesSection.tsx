@@ -9,6 +9,7 @@ import { ErrorState } from '../../components/ErrorState';
 import { Sheet } from '../../components/Sheet';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
+import { useSetSignUpOpen } from '../profiles/accounts';
 import { ItemMenu } from '../shelf/ItemMenu';
 import { TurnOnAccounts } from './AccountRows';
 import { ContentFilterEditor } from './ContentFilterEditor';
@@ -17,6 +18,7 @@ import { useCreateProfile, useDeleteProfile, useEditProfile, usePeople } from '.
 import { PersonAccountForm } from './PersonAccountForm';
 import { ProfileForm } from './ProfileForm';
 import { SettingGroup } from './SettingRow';
+import { Switch } from './Switch';
 import { VerifyPassword } from './VerifyPassword';
 
 /** The people the current profile added: list, add, edit, delete, how they sign in, and what they may see. For the
@@ -34,6 +36,7 @@ export function ProfilesSection() {
   const [editing, setEditing] = useState<Person | null>(null);
   const [deleting, setDeleting] = useState<Person | null>(null);
   const [filtering, setFiltering] = useState<Person | null>(null);
+  const signUp = useSetSignUpOpen();
   const [account, setAccount] = useState<Person | null>(null);
   const [hiding, setHiding] = useState<Person | null>(null);
 
@@ -42,6 +45,18 @@ export function ProfilesSection() {
   return (
     <div className="flex flex-col gap-4">
       {asOwner && !accountsOn ? <TurnOnAccounts /> : null}
+      {asOwner && accountsOn ? (
+        <div className="flex flex-col gap-2">
+          <Switch
+            label={t('accounts.signUp.switch')}
+            description={t('accounts.signUp.switchHint')}
+            checked={session?.sign_up_open === true}
+            disabled={signUp.isPending}
+            onChange={(open) => signUp.mutate(open)}
+          />
+          {signUp.isError ? <ErrorState error={signUp.error} /> : null}
+        </div>
+      ) : null}
       {accountsOn ? <p className="text-small text-text-muted">{t('accounts.people.private')}</p> : null}
       {list.isPending ? (
         <Skeleton className="h-28 w-full" />
@@ -64,6 +79,7 @@ export function ProfilesSection() {
                   ) : accountsOn ? (
                     <span className="flex flex-col text-small text-text-muted">
                       <span>{p.username ? <bdi>{p.username}</bdi> : t('accounts.people.noPassword')}</span>
+                      {p.self_created ? <span>{t('accounts.people.selfCreated')}</span> : null}
                       {p.can_add_people ? <span>{t('accounts.people.canAdd')}</span> : null}
                     </span>
                   ) : null}

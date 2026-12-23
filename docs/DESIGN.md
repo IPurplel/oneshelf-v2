@@ -306,7 +306,9 @@ confirm PIN (PIN pad below), one sentence on what it protects and the reset comm
 
 **Sign-in** (accounts on; also what a new device shows first) — start-aligned column, max 420 px (360 px on desktop):
 title "تسجيل الدخول" / "Sign in", username, password, one full-width primary button, a "نسيت كلمة المرور؟" / "Forgot
-your password?" disclosure. It names nobody. Settings › Profiles then lists the people the current person added, with
+your password?" disclosure. It names nobody. While the owner allows it, a
+secondary button "إنشاء حساب" / "Create an account" swaps the form for name, username, password and repeat, nothing
+more; picture and colour are chosen for the person and changed later in Settings. Settings › Profiles then lists the people the current person added, with
 the username as the muted line and "هذه القائمة لك وحدك." / "Only you see this list." above it.
 
 **PIN pad** [UX-FORM-011/012] — phone: a bottom sheet; desktop: a 360 px dialog. Masked dots (4–8) in a row
@@ -325,6 +327,9 @@ inside `<bdi dir="ltr">`; the 3×4 keypad (1–9, then empty · 0 · backspace) 
   Desktop — a 4–6 column grid of the same items, no row scrolling. One tap opens the reader at the saved position.
 - *Recently on your shelf*: same item without the ribbon, up to 12, then "عرض الرف" / "Open shelf".
 - Nothing else on Home in phase 1 (no Discover, no banners, S-9).
+- *New on {source}* rows (one per site of the profile's Discover, 2026-12): a site whose list fails has no row. All
+  the failed ones are named in one muted line after the rows, with one retry; Discover itself shows each site's error.
+  A site whose last request failed is still asked: "unavailable" is a result, not a reason to leave it out.
 - *ui-refresh (2026-12-20, "too silent")*: the first *Continue reading* item is the **lead item** — on desktop a
   wide row (cover 160 px, title `--text-title-3` reading face, chapter line, progress line with its percentage,
   and the screen's one primary button «تابع: الفصل 12» / "Continue: Ch. 12") set on an `.os-tint` band coloured from
@@ -435,6 +440,16 @@ the chapter list ("3 فصول جديدة" with links that open the reader).
   automated access", "لا يمكن الوصول إليه من هذا الخادم" / "Not reachable from this server") and the attribution
   line; the detailed controls of a source open on demand (disclosure per row, UX-NAV-010), never all at once.
 
+**Monitoring** ("المراقبة" / "Monitoring", `/monitor`, owner only, ARCHITECTURE §4.7) — its own page, reached from
+Settings › Shortcuts (the row exists for the owner only; anyone else gets the not-found screen). First the PIN pad, in
+the page, max 22.5rem, every time; then a "أقفل الآن" / "Lock now" button beside the title. Three plain figures (free on
+the disk, all saved files, everyone but the owner against their total), then the accounts as a hairline-separated list,
+most space first after the owner: name and username, one state in words with an icon when there is one, last activity,
+and two figures with a 4 px neutral meter (ink on track; danger only at the limit, which the words also say). No charts,
+no cards. "إدارة" / "Manage" opens a `Sheet` with the two switches, the account's own limits (empty = the general limit)
+and, below a rule, cancelling and deleting; deleting files asks in a `Dialog` that says what stays. The people an
+account added are one line with a number, never a name.
+
 **Downloads** ("التنزيلات" / "Downloads", `/downloads`, phase 3) — single column, the two sections side by side at wide, reached from Settings and
 from the work page when the profile has jobs. Two sections with `--text-title-3` headings, "جارٍ" / "Active" and
 "انتهى" / "Finished", each a hairline-separated list (no cards, no shadows): work title in the reading face, chapter
@@ -469,10 +484,12 @@ inline-start, control at inline-end).
   Sheet of this chapter's bookmarks and highlights. EPUB selection shows a small action bar above the selection
   (Highlight · Highlight with note), in the chrome colours; page images offer "Highlight this page" and, with a
   pointer, a drawn rectangle.
-- *History*: single column; on desktop the stats are a sticky 22rem side column. Stats first as plain figures in text (time read, days, current and
-  longest streak, chapters finished, top works) with a range `Segmented`; no charts, rings or gauges. Then the
-  list grouped by day headings; each row a 56 px cover, title, chapter, time and minutes. "مسح السجل" / "Clear
-  history" is a danger button whose dialog says what is kept.
+- *History* (redesigned 2026-12-23; owner: the old one was cluttered): one figure, **time read**, in words at
+  `--text-title-1` — 24 hours of actual reading make one day, so "يومان و5 ساعات و12 دقيقة" — with the same total in
+  minutes on one muted line. No streaks, days read, chapters finished, top works, periods or charts. Then the days
+  ("اليوم" · "أمس" · date) as headings, beside their rows on desktop; **one row per work per day**: cover, title, the
+  chapter (or "3 فصول، آخرها الفصل 14") and the time. Pausing and clearing sit in the "⋯" beside the screen title; while
+  paused, one line says so with "استئناف السجل" / "Resume history". The clear dialog says what is kept.
 
 ---
 

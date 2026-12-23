@@ -52,16 +52,16 @@ def allowed_ratings(conn: Any, profile_id: str, rating_scheme: str | None) -> fr
 
 def get_hidden_sources(conn: Any, profile_id: str) -> frozenset[str]:
     """Every source this profile must not see: hidden from them, hidden from the person who added them, and the
-    owner's imported files for anyone who adds their own family and for that family (4.6)."""
+    owner's imported files for anyone who made their own account, or adds their own family, and for that family (4.6)."""
     row = conn.execute(
-        "SELECT created_by, can_add_people FROM profiles WHERE id = ?", (profile_id,)
+        "SELECT created_by, can_add_people, self_created FROM profiles WHERE id = ?", (profile_id,)
     ).fetchone()
     hidden = _own_hidden(conn, profile_id)
     if row is None:
         return hidden
     if row["created_by"] is not None:
         hidden |= _own_hidden(conn, row["created_by"])
-    if row["created_by"] is not None or row["can_add_people"]:
+    if row["created_by"] is not None or row["can_add_people"] or row["self_created"]:
         hidden |= defaults.OWNER_ONLY_SOURCES
     return hidden
 

@@ -101,7 +101,7 @@ class XkcdAdapter:
         name="xkcd",
         kinds=("comic",),
         languages=("en",),
-        capabilities=frozenset({"search", "work", "catalog", "pages"}),
+        capabilities=frozenset({"search", "work", "catalog", "pages", "latest"}),
         homepage_url=f"{ORIGIN}/",
         attribution="xkcd by Randall Munroe — CC BY-NC 2.5",
         default_settings=defaults.SOURCE_DEFAULT_SETTINGS["xkcd"],
@@ -230,7 +230,8 @@ class XkcdAdapter:
         return SearchResult((self._listing(),), None)
 
     def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
-        raise SourceError("capability", "this source has no latest list")
+        """xkcd is one work, so its latest list is that work, on one page; it needs no request."""
+        return SearchResult((self._listing(),) if page == 1 else (), None)
 
     def get_work(self, source_key: str) -> WorkMeta:
         _check_work(source_key)

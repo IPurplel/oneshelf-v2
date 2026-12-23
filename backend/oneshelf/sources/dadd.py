@@ -203,7 +203,7 @@ class DaddAdapter:
             name="حكايات ض · DADD",
             kinds=("book",),
             languages=("ar", "en"),
-            capabilities=frozenset({"search", "work", "catalog", "book_file"}),
+            capabilities=frozenset({"search", "work", "catalog", "book_file", "latest"}),
             homepage_url=f"{ORIGIN}/library/",
             attribution="DADD Initiative e.V. — CC BY-SA 4.0 / CC BY-NC-SA 4.0 per story",
             default_settings=defaults.SOURCE_DEFAULT_SETTINGS["dadd"],
@@ -324,7 +324,17 @@ class DaddAdapter:
         )
 
     def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
-        raise SourceError("capability", "this source has no latest list")
+        """The catalogue in memory, no further request. The data has no dates, so the order is the data files'
+        own: collection 2 (original Arabic stories, the later collection) first, then collection 1."""
+        if not 1 <= page <= defaults.LATEST_MAX_PAGE:
+            return SearchResult((), None)
+        stories = self._stories(ticket or Priority.INTERACTIVE).values()
+        ordered = [s for s in stories if s.collection == 2] + [s for s in stories if s.collection == 1]
+        size = defaults.LATEST_ROW_LIMIT
+        more = page < defaults.LATEST_MAX_PAGE and len(ordered) > page * size
+        return SearchResult(
+            tuple(_listing(s) for s in ordered[(page - 1) * size : page * size]), page + 1 if more else None
+        )
 
     def resolve_url(self, url: str) -> str | None:
         """A pasted story file link (stories have no page of their own)."""

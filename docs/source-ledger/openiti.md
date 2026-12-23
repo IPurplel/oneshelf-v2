@@ -50,6 +50,11 @@ No published rate limit for `raw.githubusercontent.com` raw files; GitHub thrott
   of words of 5+ letters removed, typed `ʿ` becomes `c` (OpenITI's ayn). Build in a background thread at BACKGROUND
   priority, atomic swap, rebuilt after `OPENITI_CATALOG_MAX_AGE_S`; until built, calls raise `catalog_building`.
   Index file `{sources_dir}/openiti_catalog.sqlite`; with no `data_dir` the index lives in memory.
+- **latest** (added 2026-12-23, so the source shows on Discover): no request; a browse list from the index. The
+  release metadata records no date of addition or version date (`date` is the author's death year AH, which
+  also leads every version URI), so "latest" is the latest authors first: death year descending, then version URI
+  (the corpus's own order); one version per book, the one search shows; no covers (search has none).
+  `LATEST_ROW_LIMIT` per page up to `LATEST_MAX_PAGE`; `catalog_building` until the index exists. No index change.
 
 ## 5. Text format and EPUB conversion
 mARkdown: header `######OpenITI#`, `#META# key :: value` lines, `#META#Header#End#`; `### |`, `### ||` headings

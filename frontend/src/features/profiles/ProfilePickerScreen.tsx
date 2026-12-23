@@ -13,7 +13,8 @@ import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { PinDialog } from './PinDialog';
 import { SignInForm } from './SignInForm';
-import { safeNext, useSelectProfile } from './useSelectProfile';
+import { SignUpForm } from './SignUpForm';
+import { isGone, safeNext, useSelectProfile } from './useSelectProfile';
 
 /** "Who's reading?" (DESIGN §7). Phone: a list of 64 px rows. Desktop: one centred row of 96 px avatars,
  * the one screen where centring is the content (S-7). */
@@ -30,12 +31,14 @@ export default function ProfilePickerScreen() {
   const [picked, setPicked] = useState<string | null>(params.get('unlock'));
   const [dialogOpen, setDialogOpen] = useState(params.get('unlock') !== null);
   const [signingIn, setSigningIn] = useState(false);
+  const [signingUp, setSigningUp] = useState(false);
   const listRef = useRef<HTMLUListElement>(null);
   const select = useSelectProfile(() => navigate(next, { replace: true }));
 
   if (session.data?.setup_required) return <Navigate to="/setup" replace />;
 
   const accountsOn = session.data?.accounts_on === true;
+  const signUpOpen = session.data?.sign_up_open === true;
   const items = profiles.data?.items ?? [];
   const target = items.find((p) => p.id === picked) ?? null;
 
@@ -77,11 +80,21 @@ export default function ProfilePickerScreen() {
         id="main"
         className="mx-auto flex min-h-dvh w-full max-w-105 flex-col justify-center gap-6 px-4 py-7 lg:max-w-90"
       >
-        <h1 className="text-title-2 font-semibold">{t('accounts.signIn.title')}</h1>
-        <SignInForm
-          onSignedIn={() => navigate(next, { replace: true })}
-          onBack={items.length > 0 ? () => setSigningIn(false) : undefined}
-        />
+        <h1 className="text-title-2 font-semibold">
+          {t(signingUp ? 'accounts.signUp.title' : 'accounts.signIn.title')}
+        </h1>
+        {signingUp ? (
+          <SignUpForm
+            onSignedIn={() => navigate(next, { replace: true })}
+            onBack={() => setSigningUp(false)}
+          />
+        ) : (
+          <SignInForm
+            onSignedIn={() => navigate(next, { replace: true })}
+            onBack={items.length > 0 ? () => setSigningIn(false) : undefined}
+            onSignUp={signUpOpen ? () => setSigningUp(true) : undefined}
+          />
+        )}
       </main>
     );
   }
@@ -127,7 +140,7 @@ export default function ProfilePickerScreen() {
           ))}
         </ul>
       )}
-      {select.isError && !dialogOpen ? <ErrorState error={select.error} /> : null}
+      {select.isError && !dialogOpen && !isGone(select.error) ? <ErrorState error={select.error} /> : null}
       {accountsOn && profiles.isSuccess ? (
         <div className="flex flex-col gap-2 lg:items-center">
           <Button variant="secondary" onClick={() => setSigningIn(true)}>

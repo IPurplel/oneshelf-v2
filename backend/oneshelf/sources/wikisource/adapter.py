@@ -6,7 +6,7 @@ A work split over sub-pages ("X", "X/...") is one unit and one book: the top pag
 unit key is ``b{n}`` for the work ``w{n}``, so it does not change when an export reorders the pages. The ``p{n}``
 page keys of earlier versions still open the whole book.
 
-search/work/catalog/fetch_book are all answered from the local index (``catalog_index``); the only requests are
+search/latest/work/catalog/fetch_book are all answered from the local index (``catalog_index``); the only requests are
 the background export download. See docs/source-ledger/wikisource.md.
 """
 
@@ -114,7 +114,7 @@ class WikisourceAdapter:
             name=project.name,
             kinds=("book",),
             languages=(project.language,),
-            capabilities=frozenset({"search", "work", "catalog", "book_file"}),
+            capabilities=frozenset({"search", "work", "catalog", "book_file", "latest"}),
             homepage_url=f"https://{project.site}/",
             attribution=project.attribution,
             default_settings=defaults.SOURCE_DEFAULT_SETTINGS[project.source_id],
@@ -256,7 +256,15 @@ class WikisourceAdapter:
         return units
 
     def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
-        raise SourceError("capability", "this source has no latest list")
+        """The most recently created works in the local index (highest page id first), listed works only, as
+        search lists them; no request. Like search, it raises ``catalog_building`` until the index exists."""
+        if not 1 <= page <= defaults.LATEST_MAX_PAGE:
+            return SearchResult((), None)
+        idx = self._idx()
+        idx.ensure()
+        rows, more = idx.latest(page)
+        more = more and page < defaults.LATEST_MAX_PAGE
+        return SearchResult(tuple(_listing(self.project, r) for r in rows), page + 1 if more else None)
 
     def get_work(self, source_key: str) -> WorkMeta:
         lst = _listing(self.project, self._work(source_key))

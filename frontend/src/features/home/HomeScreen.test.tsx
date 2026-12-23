@@ -243,6 +243,8 @@ describe('HomeScreen', () => {
       expect(await screen.findByRole('heading', { name: 'New on ⁨العاشق⁩' })).toBeInTheDocument();
       const row = screen.getByRole('region', { name: 'New on ⁨العاشق⁩' });
       expect(within(row).getAllByRole('button')).toHaveLength(3);
+      // a button is as wide as its content unless told otherwise: a short title without a cover shrank its tile
+      for (const tile of within(row).getAllByRole('button')) expect(tile).toHaveClass('w-full');
       expect(within(row).getByRole('button', { name: /هجوم العمالقة/ })).toBeInTheDocument();
       const call = api.calls.find((c) => c.path === '/api/sources/3asq/latest');
       expect(call?.url.searchParams.get('page')).toBe('1');
@@ -278,14 +280,12 @@ describe('HomeScreen', () => {
       });
     });
 
-    it('has no row when the source lacks the latest capability, is off, or is not working', async () => {
+    it('has no row when the source lacks the latest capability or is off', async () => {
       const api = mockApi(
         routes(
           [],
-          sources.map((s) =>
-            s.id === '3asq'
-              ? { ...s, capabilities: [...s.capabilities, 'latest' as const], status: 'unavailable' as const }
-              : s,
+          withLatest.map((s) =>
+            s.id === '3asq' ? { ...s, enabled: false, status: 'disabled' as const } : s,
           ),
         ),
       );
@@ -294,6 +294,17 @@ describe('HomeScreen', () => {
       await screen.findAllByRole('link', { name: /ون بيس/ });
       expect(screen.queryByRole('region', { name: /New on/ })).not.toBeInTheDocument();
       expect(api.calls.some((c) => c.path.endsWith('/latest'))).toBe(false);
+    });
+
+    it('asks a source again after its last request failed: "unavailable" is only what happened then', async () => {
+      mockApi(
+        routes(
+          [latest()],
+          withLatest.map((s) => (s.id === '3asq' ? { ...s, status: 'unavailable' as const } : s)),
+        ),
+      );
+      mount('en');
+      expect(await screen.findByRole('region', { name: 'New on ⁨العاشق⁩' })).toBeInTheDocument();
     });
 
     it('hides the row when E43 returns nothing', async () => {
@@ -306,7 +317,7 @@ describe('HomeScreen', () => {
       expect(screen.queryByRole('heading', { name: /New on/ })).not.toBeInTheDocument();
     });
 
-    it('shows an error with retry that asks E43 again', async () => {
+    it('a site that fails has no row, only its name in one line whose retry asks E43 again', async () => {
       let n = 0;
       const api = mockApi(
         routes(
@@ -324,8 +335,11 @@ describe('HomeScreen', () => {
         ),
       );
       mount('en');
-      const region = await screen.findByRole('region', { name: 'New on ⁨العاشق⁩' });
-      await userEvent.click(await within(region).findByRole('button', { name: 'Try again' }));
+      const line = await screen.findByRole('status');
+      expect(line).toHaveTextContent('Couldn’t get what is new on');
+      expect(line).toHaveTextContent('العاشق');
+      expect(screen.queryByRole('region', { name: /New on/ })).not.toBeInTheDocument();
+      await userEvent.click(within(line).getByRole('button', { name: 'Try again' }));
       await vi.waitFor(() =>
         expect(
           within(screen.getByRole('region', { name: 'New on ⁨العاشق⁩' })).getByRole('button', {
@@ -333,6 +347,7 @@ describe('HomeScreen', () => {
           }),
         ).toBeInTheDocument(),
       );
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
       expect(api.calls.filter((c) => c.path === '/api/sources/3asq/latest')).toHaveLength(2);
     });
 

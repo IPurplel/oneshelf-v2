@@ -52,6 +52,12 @@ the policy is not loosened.
 - `book_file` -> `https://mc.dlib.nyu.edu/files/books/{id}/{id}_lo.pdf`; `fetch_book` accepts only that exact
   https URL (no port, query, other path, hi-res or `/files/nyupress/`) and requires the `%PDF-` magic.
 - The high-resolution PDF (`_hi.pdf`, 79 MB in the sample) is never used. No cover images (the listing has none).
+- No `latest` list (checked 2026-12-23). The search page has a sort menu (`select#sort-select-el`) with a
+  "Recently added / وضِعت مؤخراً" option (`value="ds_created"`, `data-sort-dir="desc"`), but a script turns the choice
+  into the request, and the scripts were removed from the fixtures, so the query parameters it sends are not
+  recorded. robots.txt would allow `/search` with any query; what is missing is a recorded request and answer. To
+  add `latest`: capture one sorted search on the home server (URL and HTML) as a fixture, then reuse
+  `_parse_items`.
 
 ## 5. Fixtures (`backend/tests/fixtures/sources/aco/`)
 | file | URL | captured | notes |

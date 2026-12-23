@@ -1,8 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '../../api/client';
+import { ApiError, api } from '../../api/client';
 import { keys } from '../../api/keys';
 import type { SessionSelect, SessionState } from '../../api/types';
 import { getClientLabel } from '../../lib/clientId';
+
+/** The chosen profile does not exist for this browser. */
+export const isGone = (error: unknown): boolean => error instanceof ApiError && error.code === 'NOT_FOUND';
 
 /** E5. `mutationKey: ['session', 'select']` so RequireProfile leaves PIN errors to the dialog (review A2).
  * A profile switch clears the whole cache: one profile's data is never shown to another (plan §5.3). */
@@ -21,6 +24,13 @@ export function useSelectProfile(onSelected?: (state: SessionState) => void) {
       queryClient.clear();
       queryClient.setQueryData(keys.session, state);
       onSelected?.(state);
+    },
+    // The name is not on this device any more: signed out in another tab, or accounts were turned on meanwhile.
+    // The picker asks again and shows what is true now.
+    onError: (error) => {
+      if (!isGone(error)) return;
+      void queryClient.invalidateQueries({ queryKey: keys.session });
+      void queryClient.invalidateQueries({ queryKey: keys.profiles });
     },
   });
   const { mutate, reset } = mutation;

@@ -23,7 +23,7 @@ high). Arabic/light is the owner profile (سارة); English/dark is a member pr
 | Collections | `collections` | The list and the smart-shelves section in the same 880 px column with the same row sizes | S6 |
 | Smart shelf | `smart-shelf` | Items grid; "Collections" is the current section tab | S15 |
 | Smart-shelf editor | `smart-editor` | The live count and Save/Cancel in a sticky footer, visible at 390 without scrolling | S12, S16 strings |
-| History | `history` | Start-aligned 720 px column under the shelf-area tabs; stats as text; zero/one/two forms | S10, S16 |
+| History | `history` | Re-taken 2026-12-23 at scale 2 after the redesign: time read as the one figure, one row per work per day (seeded sessions, no cover files) | owner request |
 | Reader, pages | `reader-pages-bookmark`, `reader-pages-annotations` | The ribbon filled in the chrome accent; the chapter's annotations sheet | S4, S13 (delete asks when a note or label goes with it) |
 | Work annotations | `work-annotations` | All bookmarks and highlights of the work, grouped by chapter | M2 (no visual change) |
 

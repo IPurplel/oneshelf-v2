@@ -67,6 +67,8 @@ const screens: RouteObject[] = [
       { path: 'works/:workId/note', lazy: page(() => import('../features/organise/NoteScreen')) },
       { path: 'settings', lazy: page(() => import('../features/settings/SettingsScreen')) },
       { path: 'settings/:section', lazy: page(() => import('../features/settings/SettingsScreen')) },
+      // the owner's monitor (ARCHITECTURE §4.7): its own page, not a settings section; anyone else gets NotFound
+      { path: 'monitor', lazy: page(() => import('../features/monitor/MonitorScreen')) },
       { path: 'updates', lazy: page(() => import('../features/updates/UpdatesScreen')) },
       { path: 'following', lazy: page(() => import('../features/following/FollowingScreen')) },
       { path: '*', element: <NotFoundScreen /> },

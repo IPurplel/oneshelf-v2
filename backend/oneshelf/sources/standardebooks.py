@@ -123,7 +123,7 @@ class StandardEbooksAdapter:
             name="Standard Ebooks",
             kinds=("book",),
             languages=("en",),
-            capabilities=frozenset({"search", "work", "catalog", "book_file"}),
+            capabilities=frozenset({"search", "work", "catalog", "book_file", "latest"}),
             homepage_url=f"{ORIGIN}/",
             attribution="Standard Ebooks — CC0 public-domain editions",
             default_settings=defaults.SOURCE_DEFAULT_SETTINGS["standardebooks"],
@@ -207,6 +207,10 @@ class StandardEbooksAdapter:
             f"&per-page={defaults.STANDARDEBOOKS_SEARCH_PER_PAGE}"
         )
         doc = self._page(url, Priority.INTERACTIVE)
+        return SearchResult(self._cards(doc, url), self._next_page(doc, url, page))
+
+    def _cards(self, doc: Any, url: str) -> tuple[Listing, ...]:
+        """The book cards of an ``/ebooks`` list page (search results or the sorted listing)."""
         items: list[Listing] = []
         seen: set[str] = set()
         for li in doc.css("ol.ebooks-list > li, main li[typeof='schema:Book']"):
@@ -235,7 +239,7 @@ class StandardEbooksAdapter:
                     source_url=_page_url(key),
                 )
             )
-        return SearchResult(tuple(items), self._next_page(doc, url, page))
+        return tuple(items)
 
     @staticmethod
     def _next_page(doc: Any, base: str, page: int) -> int | None:
@@ -259,7 +263,14 @@ class StandardEbooksAdapter:
 
     # ---- work ------------------------------------------------------------------------------
     def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
-        raise SourceError("capability", "this source has no latest list")
+        """The site's own ebooks list sorted newest first, read with the search-page parser. The site offers
+        12/24/48 per page, so a page is the search size (24), not ``LATEST_ROW_LIMIT``."""
+        if not 1 <= page <= defaults.LATEST_MAX_PAGE:
+            return SearchResult((), None)
+        url = f"{ORIGIN}/ebooks?sort=newest&page={page}&per-page={defaults.STANDARDEBOOKS_SEARCH_PER_PAGE}"
+        doc = self._page(url, ticket or Priority.INTERACTIVE)
+        nxt = self._next_page(doc, url, page) if page < defaults.LATEST_MAX_PAGE else None
+        return SearchResult(self._cards(doc, url), nxt)
 
     def get_work(self, source_key: str) -> WorkMeta:
         key = _check_key(source_key)
