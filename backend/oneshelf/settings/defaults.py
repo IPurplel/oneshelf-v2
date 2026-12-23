@@ -831,7 +831,7 @@ GRISEBOUILLE_SERIES: dict[str, str | None] = {
 # episodes (each opens on the source); read = also show free episodes' images in OneShelf.
 SOURCE_ACCESS_LEVELS = ("link", "catalog", "read")
 
-# >>> P2h-2 factbook
+# >>> P2h-11 factbook
 # The World Factbook (frozen archive): github.com/factbook/factbook.json, CC0-1.0, profiles in the public domain
 # (docs/source-ledger/factbook.md). One request: the tarball of the pinned commit (2.7 MB). No published limit.
 FACTBOOK_HOSTS = ("codeload.github.com",)
@@ -844,7 +844,7 @@ FACTBOOK_UNPACKED_MAX_BYTES = 128 * MiB  # all files of the archive together (11
 FACTBOOK_PROFILE_MAX_BYTES = 1 * MiB  # one country's JSON (the largest is 84 KB)
 FACTBOOK_TITLE_MAX_CHARS = 60  # a longer "short form" loses its parenthesis
 FACTBOOK_SEARCH_PAGE_SIZE = 20
-# <<< P2h-2 factbook
+# <<< P2h-11 factbook
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
     "gutenberg": {},
