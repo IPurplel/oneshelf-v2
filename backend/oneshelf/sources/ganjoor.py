@@ -4,9 +4,10 @@ Plain HTTP through the injected ``HttpClientLike``, using the public REST API on
 category: one of the books of ``/book-catalog``, or a poet's whole collection (the poet's root category). The API
 has no usable title search, so the two lists are kept in memory for ``GANJOOR_LIST_TTL_S`` and searched locally.
 
-The book is the category and everything under it, one request per category. A category listing carries only the
-verse sections of a poem, so where a listing shows that a poem holds prose, the poems of that category are read
-one by one. See ``docs/source-ledger/ganjoor.md``.
+A unit is one category's own poems, so a work with sections has one unit (one EPUB) per section, listed from the
+poet's category tree in one request. A category listing carries only the verse sections of a poem, so where a
+listing shows that a poem holds prose, the category's poems are read in full: in bulk through the poem search, and
+one by one for the few it does not return. See ``docs/source-ledger/ganjoor.md``.
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ import threading
 import time
 import zipfile
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from html import escape
 from pathlib import Path
@@ -78,15 +79,6 @@ class _Row:
     cover: str | None
     title_key: str
     search_key: str
-
-
-@dataclass(slots=True)
-class _Part:
-    """One category of a book: its title, its depth below the work, and its poems."""
-
-    title: str
-    depth: int
-    poems: list[tuple[str, list[Block]]] = field(default_factory=list)
 
 
 def _str(value: Any) -> str:
@@ -179,6 +171,43 @@ def _poem_url(poem: int) -> str:
     return f"{_API}/poem/{poem}?{_POEM_QUERY}"
 
 
+def _tree_url(poet: int) -> str:
+    return f"{_API}/search-category-tree/{poet}"
+
+
+def _bulk_url(poet: int, cat: int, page: int) -> str:
+    """The poem search for the letter alef inside a category: it answers whole poems, many at a time."""
+    size = defaults.GANJOOR_BULK_PAGE_SIZE
+    return f"{_API}/poems/search?term=%D8%A7&poetId={poet}&catId={cat}&PageNumber={page}&PageSize={size}"
+
+
+def _sections(tree: Any, root: int, hidden: set[int]) -> list[tuple[int, str]]:
+    """The categories with poems of their own under ``root`` (itself included), depth first: id and the titles from
+    below the root down to it. ``hidden`` categories are left out with all they hold."""
+    nodes = {i: n for n in _list(tree) if (i := _int(n.get("id"))) is not None}
+    children: dict[int, list[int]] = {}
+    for i, node in nodes.items():
+        parent = _int(node.get("parentId"))
+        if parent is not None:
+            children.setdefault(parent, []).append(i)
+    out: list[tuple[int, str]] = []
+    stack: list[tuple[int, tuple[str, ...]]] = [(root, ())] if root in nodes else []
+    seen: set[int] = set()
+    while stack:
+        i, path = stack.pop()
+        if i in seen:
+            continue
+        seen.add(i)
+        if nodes[i].get("hasDirectPoems") is True:
+            out.append((i, " » ".join(path) or _str(nodes[i].get("title"))))
+        stack.extend(
+            (c, (*path, _str(nodes[c].get("title"))))
+            for c in reversed(children.get(i, []))
+            if c not in hidden
+        )
+    return out
+
+
 # ---- text ------------------------------------------------------------------------------------
 def _blocks(markup: Any) -> list[Block]:
     """A poem's ``htmlText`` as blocks: ``div.n`` is prose, every other ``div`` is verse (``div.b`` holds the two
@@ -247,12 +276,14 @@ def _render(blocks: list[Block]) -> str:
     return "".join(out)
 
 
-def _files(title: str, parts: list[_Part], credit: str) -> tuple[list[str], list[tuple[str, str]]]:
-    """A file per category, split between poems when it grows large."""
+def _files(
+    title: str, poems: list[tuple[str, list[Block]]], credit: str
+) -> tuple[list[str], list[tuple[str, str]]]:
+    """The poems in order, split between poems into several files when they grow large."""
     files: list[str] = []
     nav: list[tuple[str, str]] = [("s0001.xhtml", title)]
     buf = [f"<h1>{escape(title)}</h1>"]
-    chars = heads = 0
+    chars = 0
 
     def flush() -> None:
         nonlocal chars
@@ -261,33 +292,29 @@ def _files(title: str, parts: list[_Part], credit: str) -> tuple[list[str], list
             buf.clear()
         chars = 0
 
-    def heading(level: int, text: str) -> None:
-        nonlocal heads
-        heads += 1
-        nav.append((f"s{len(files) + 1:04d}.xhtml#h{heads}", text))
-        buf.append(f'<h{level} id="h{heads}">{escape(text)}</h{level}>')
-
-    for part in parts:
-        if part.depth:
-            if chars:
-                flush()
-            heading(min(part.depth + 1, 3), part.title)
-        for poem_title, blocks in part.poems:
-            if chars >= _SPLIT_CHARS:
-                flush()
-            heading(4, poem_title)
-            buf.append(_render(blocks))
-            chars += sum(len(t) for _, t in blocks) + len(poem_title)
+    for head, (poem_title, blocks) in enumerate(poems, 1):
+        if chars >= _SPLIT_CHARS:
+            flush()
+        nav.append((f"s{len(files) + 1:04d}.xhtml#h{head}", poem_title))
+        buf.append(f'<h2 id="h{head}">{escape(poem_title)}</h2>')
+        buf.append(_render(blocks))
+        chars += sum(len(t) for _, t in blocks) + len(poem_title)
     buf.append(f"<p>{escape(credit)}</p>")
     flush()
     return files, nav
 
 
 def _write_epub(
-    dest: Path, parts: list[_Part], *, title: str, author: str, identifier: str, source_url: str
+    dest: Path,
+    poems: list[tuple[str, list[Block]]],
+    *,
+    title: str,
+    author: str,
+    identifier: str,
+    source_url: str,
 ) -> None:
     credit = f"{_CREDIT}، {_LICENCE}. {source_url} {_DATASET}"
-    files, nav = _files(title, parts, credit)
+    files, nav = _files(title, poems, credit)
     names = [f"s{i:04d}.xhtml" for i in range(1, len(files) + 1)]
     items = "".join(f'<li><a href="{escape(href)}">{escape(t)}</a></li>' for href, t in nav)
     manifest = "".join(
@@ -502,19 +529,34 @@ class GanjoorAdapter:
         ticket: Ticket | None = None,
         progress: Callable[[Sequence[UnitMeta]], bool] | None = None,
     ) -> CatalogResult:
-        cat, poet = self._category(_meta_url(_cat_id(source_key)), ticket or Priority.INTERACTIVE)
-        unit = UnitMeta(
-            source_key=source_key,
-            title=self._title(cat, poet),
-            unit_type="one_shot",
-            availability="available",
+        root, asked = _cat_id(source_key), ticket or Priority.INTERACTIVE
+        cat, poet = self._category(_meta_url(root), asked)
+        title = self._title(cat, poet)
+        children = _list(cat.get("children"))
+        hidden = {i for c in children if c.get("published") is False and (i := _int(c.get("id"))) is not None}
+        sections = [(root, title)]
+        if len(children) > len(hidden):
+            poet_id = _int(poet.get("id"))
+            if poet_id is None:
+                raise SourceError("parse_error", "not a Ganjoor category")
+            sections = _sections(self._json(_tree_url(poet_id), asked), root, hidden)
+            if not sections:
+                raise SourceError("parse_error", "the tree holds no sections of this work")
+        units = tuple(
+            UnitMeta(
+                source_key=f"c{i}",
+                title=name or title,
+                unit_type="other" if len(sections) > 1 else "one_shot",
+                availability="available",
+            )
+            for i, name in sections
         )
         if progress is not None:
-            progress((unit,))
-        return CatalogResult((unit,), complete=True)
+            progress(units)
+        return CatalogResult(units, complete=True)
 
     def book_file(self, unit_key: str, *, ticket: Ticket | None = None) -> FileRef:
-        # No request: the URL names the work's top category.
+        # No request: the URL names the unit's category.
         return FileRef(url=_full_url(_cat_id(unit_key)), format="epub")
 
     # ---- building the book -----------------------------------------------------------------
@@ -524,66 +566,68 @@ class GanjoorAdapter:
             raise SourceError("parse_error", "not a Ganjoor poem")
         return _blocks(data.get("htmlText"))
 
-    def _collect(self, root: int, ticket: Ticket) -> tuple[list[_Part], dict[str, Any], dict[str, Any]]:
-        """The category tree under ``root`` in reading order, with the root's and its poet's records."""
-        parts: list[_Part] = []
-        first: tuple[dict[str, Any], dict[str, Any]] | None = None
-        stack: list[tuple[int, int]] = [(root, 0)]
-        seen: set[int] = set()
-        fetched = chars = 0
+    def _collect(
+        self, cat_id: int, ticket: Ticket
+    ) -> tuple[list[tuple[str, list[Block]]], dict[str, Any], dict[str, Any]]:
+        """The category's own poems in order, with its record and its poet's."""
+        requests = fetched = 0
 
         def check() -> None:
+            """Before each request."""
+            nonlocal requests
             if ticket.aborted:
                 raise SourceError("preempted", "the download was stopped")
+            requests += 1
             # someone is waiting on the screen (the priority can be raised while the book is being read)
-            if (
-                ticket.priority < Priority.BACKGROUND
-                and len(seen) + fetched > defaults.GANJOOR_OPEN_MAX_REQUESTS
-            ):
+            if ticket.priority < Priority.BACKGROUND and requests > defaults.GANJOOR_OPEN_MAX_REQUESTS:
                 raise SourceError("too_large", "the book is too large to open at once")
 
-        while stack:
-            cat_id, depth = stack.pop()
-            if cat_id in seen:
+        check()
+        cat, poet = self._category(_full_url(cat_id), ticket)
+        listed = [
+            (p, [_blocks(s.get("htmlText")) for s in _list(p.get("mainSections"))])
+            for p in _list(cat.get("poems"))
+        ]
+        prose = any(_holds_prose(p, sections) for p, sections in listed)
+        wanted = {
+            i
+            for p, sections in listed
+            if (prose or len(sections) > 1) and (i := _int(p.get("id"))) is not None
+        }
+        full: dict[int, list[Block]] = {}
+        poet_id = _int(poet.get("id"))
+        if poet_id is not None and len(wanted) >= defaults.GANJOOR_BULK_MIN_POEMS:
+            size = defaults.GANJOOR_BULK_PAGE_SIZE
+            for page in range(1, len(listed) // size + 2):
+                check()
+                found = _list(self._json(_bulk_url(poet_id, cat_id, page), ticket))
+                for poem in found:
+                    if (i := _int(poem.get("id"))) in wanted and (blocks := _blocks(poem.get("htmlText"))):
+                        full[i] = blocks
+                if len(found) < size or len(full) == len(wanted):
+                    break
+
+        poems: list[tuple[str, list[Block]]] = []
+        chars = 0
+        for poem, sections in listed:
+            poem_id = _int(poem.get("id"))
+            if poem_id not in wanted:
+                blocks = [b for s in sections for b in s]
+            elif poem_id in full:
+                blocks = full[poem_id]
+            else:
+                if fetched >= defaults.GANJOOR_BOOK_MAX_POEM_FETCHES:
+                    raise SourceError("too_large", "the book has too many poems to read one by one")
+                fetched += 1
+                check()
+                blocks = self._poem(poem_id, ticket)
+            if not blocks:
                 continue
-            if len(seen) >= defaults.GANJOOR_BOOK_MAX_CATEGORIES:
-                raise SourceError("too_large", "the book has too many parts")
-            seen.add(cat_id)
-            check()
-            cat, poet = self._category(_full_url(cat_id), ticket)
-            first = first or (cat, poet)
-            poems = [
-                (p, [_blocks(s.get("htmlText")) for s in _list(p.get("mainSections"))])
-                for p in _list(cat.get("poems"))
-            ]
-            prose = any(_holds_prose(p, sections) for p, sections in poems)
-            part = _Part(_str(cat["title"]), depth)
-            for poem, sections in poems:
-                poem_id = _int(poem.get("id"))
-                if poem_id is not None and (prose or len(sections) > 1):
-                    if fetched >= defaults.GANJOOR_BOOK_MAX_POEM_FETCHES:
-                        raise SourceError("too_large", "the book has too many poems to read one by one")
-                    fetched += 1
-                    check()
-                    blocks = self._poem(poem_id, ticket)
-                else:
-                    blocks = [b for s in sections for b in s]
-                if not blocks:
-                    continue
-                chars += sum(len(t) for _, t in blocks)
-                if chars > defaults.GANJOOR_BOOK_MAX_TEXT_CHARS:
-                    raise SourceError("too_large", "the book exceeds the size cap")
-                part.poems.append((_str(poem.get("title")) or part.title, blocks))
-            parts.append(part)
-            children = [
-                i
-                for c in _list(cat.get("children"))
-                if c.get("published") is not False and (i := _int(c.get("id"))) is not None
-            ]
-            stack.extend((i, depth + 1) for i in reversed(children))
-        if first is None:
-            raise SourceError("parse_error", "not a Ganjoor category")
-        return parts, *first
+            chars += sum(len(t) for _, t in blocks)
+            if chars > defaults.GANJOOR_BOOK_MAX_TEXT_CHARS:
+                raise SourceError("too_large", "the book exceeds the size cap")
+            poems.append((_str(poem.get("title")) or _str(cat["title"]), blocks))
+        return poems, cat, poet
 
     def fetch_book(self, ref: FileRef, dest: Path, *, max_bytes: int, ticket: Ticket) -> int:
         if ref.format != "epub":
@@ -591,13 +635,13 @@ class GanjoorAdapter:
         m = _FILE_URL.match(ref.url)
         if m is None:
             raise SourceError("forbidden_host", "not a Ganjoor category")
-        parts, cat, poet = self._collect(int(m.group(1)), ticket)
-        if not any(p.poems for p in parts):
+        poems, cat, poet = self._collect(int(m.group(1)), ticket)
+        if not poems:
             raise SourceError("not_found", "this Ganjoor book is empty")
         try:
             _write_epub(
                 dest,
-                parts,
+                poems,
                 title=self._title(cat, poet),
                 author=_str(poet.get("nickname")),
                 identifier=f"c{m.group(1)}",

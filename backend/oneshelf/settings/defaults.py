@@ -687,8 +687,9 @@ GANJOOR_CLASSES: dict[str, dict[str, object]] = {"api": {"rate_per_s": 0.5, "bur
 GANJOOR_LIST_TTL_S = 24 * 3600  # the poet and book lists are read at most once a day
 GANJOOR_SEARCH_PAGE_SIZE = 20
 GANJOOR_OPEN_MAX_REQUESTS = 40  # one reader open; a background download has the GANJOOR_BOOK_* caps
-GANJOOR_BOOK_MAX_CATEGORIES = 200  # one request each
-GANJOOR_BOOK_MAX_POEM_FETCHES = 800  # poems holding prose are read one by one (about 27 minutes at this rate)
+GANJOOR_BULK_MIN_POEMS = 4  # from this many prose poems in a category, they are read through the poem search
+GANJOOR_BULK_PAGE_SIZE = 100  # poems per search answer (about 3 MB; the JSON cap is HTTP_MAX_JSON_BYTES)
+GANJOOR_BOOK_MAX_POEM_FETCHES = 800  # poems read one by one (about 27 minutes at this rate)
 GANJOOR_BOOK_MAX_TEXT_CHARS = 20_000_000  # text held in memory for one EPUB
 # <<< P2f-10 ganjoor
 # >>> P2f-11 grisebouille

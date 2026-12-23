@@ -93,9 +93,9 @@ def test_ganjoor_reader_open_is_capped_but_a_download_is_not(
     monkeypatch.setattr(defaults, "GANJOOR_OPEN_MAX_REQUESTS", 2)
     a, http = gj.make()
     with pytest.raises(SourceError) as e:
-        gj.fetch(a, "c9", tmp_path)
+        gj.fetch(a, "c1666", tmp_path)
     assert e.value.code == "too_large" and len(http.calls) == 2
-    gj.fetch(a, "c9", tmp_path, Ticket(Priority.BACKGROUND))
+    gj.fetch(a, "c1666", tmp_path, Ticket(Priority.BACKGROUND))
 
 
 def test_ganjoor_malformed_items_are_skipped(tmp_path: Path) -> None:
