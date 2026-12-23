@@ -12,6 +12,18 @@ describe('WorkTile', () => {
     expect(title?.className).not.toContain('text-lead');
   });
 
+  it('a title is cut at its own end and never in the middle of a line edge, in either direction', () => {
+    renderWithProviders(<WorkTile to="/works/w-1" title="Attention Is All You Need" coverId={null} />, {
+      language: 'ar',
+    });
+    const [onCover, under] = screen.getAllByText('Attention Is All You Need');
+    for (const el of [onCover, under]) {
+      expect(el).toHaveAttribute('dir', 'auto'); // on the clamped box itself, or "…" lands on the wrong side
+      expect(el).toHaveClass('os-title');
+      expect(el?.className).toMatch(/line-clamp-/);
+    }
+  });
+
   it('with onOpen it is a button, not a link', async () => {
     const onOpen = vi.fn();
     renderWithProviders(<WorkTile onOpen={onOpen} title="الأيام" coverId={null} />);

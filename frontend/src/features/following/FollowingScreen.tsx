@@ -218,8 +218,8 @@ function RemovedFollowRow({
     >
       <div className="flex items-center gap-3">
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="line-clamp-2 font-read text-lead font-medium text-text-muted">
-            <bdi>{item.work_title}</bdi>
+          <span dir="auto" className="os-title line-clamp-2 font-read text-lead font-medium text-text-muted">
+            {item.work_title}
           </span>
           <span className="text-small text-text-muted">{t('follows.toast.unfollowed')}</span>
         </span>
@@ -273,8 +273,8 @@ function FollowRow({
         <Link to={`/works/${item.work_id}`} className="flex min-w-0 flex-1 items-center gap-3 no-underline">
           <Cover coverId={item.cover_id} title={item.work_title} size="sm" />
           <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="line-clamp-2 font-read text-lead font-medium text-text">
-              <bdi>{item.work_title}</bdi>
+            <span dir="auto" className="os-title line-clamp-2 font-read text-lead font-medium text-text">
+              {item.work_title}
             </span>
             <span className="text-small text-text-muted">
               {t('following.row.source', { source: sourceName, language })}

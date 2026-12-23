@@ -16,7 +16,15 @@ interface CoverProps {
 }
 
 const WIDTH: Record<CoverSize, string> = { sm: 'w-14', md: 'w-28', lg: 'w-full' };
-const TEXT: Record<CoverSize, string> = { sm: 'text-caption', md: 'text-small', lg: 'text-body' };
+/** Hyphenation needs a language, and the work's is not known here; silent for screen readers (aria-hidden). */
+const LATIN = /^[^\u0600-\u06ff]*$/;
+
+/** The title standing in for a picture: centred in a small box, a printed title page (top, a rule under it) in a tile. */
+const STAND_IN: Record<CoverSize, string> = {
+  sm: 'items-center justify-center p-2 text-center font-medium text-caption',
+  md: 'items-center justify-center p-2 text-center font-medium text-small',
+  lg: 'flex-col gap-3 p-3 text-start font-semibold text-small sm:text-lead',
+};
 
 /**
  * The server answers a cover it does not have yet with an empty 202 after a moment instead of holding one of the
@@ -54,9 +62,17 @@ export function Cover({ coverId, title, size, className, lift, transitionName }:
   );
   const style = transitionName ? { viewTransitionName: transitionName } : undefined;
   const standIn = (
-    <span aria-hidden="true" className="line-clamp-5">
-      <bdi>{title}</bdi>
-    </span>
+    <>
+      <span
+        dir="auto"
+        lang={LATIN.test(title) ? 'en' : undefined}
+        aria-hidden="true"
+        className="os-title line-clamp-5 w-full"
+      >
+        {title}
+      </span>
+      {size === 'lg' ? <span aria-hidden="true" className="h-px w-8 shrink-0 bg-border-strong" /> : null}
+    </>
   );
   if (!coverId || waiting) {
     return (
@@ -66,8 +82,9 @@ export function Cover({ coverId, title, size, className, lift, transitionName }:
         style={style}
         className={cx(
           box,
-          'flex items-center justify-center bg-surface-sunk p-2 text-center font-read font-medium text-text',
-          TEXT[size],
+          'flex bg-surface-sunk font-read text-text',
+          size === 'lg' && 'border-border-strong',
+          STAND_IN[size],
         )}
       >
         {standIn}
@@ -78,14 +95,7 @@ export function Cover({ coverId, title, size, className, lift, transitionName }:
   return (
     <div style={style} className={cx(box, 'relative bg-surface-sunk')}>
       {covering ? (
-        <div
-          className={cx(
-            'absolute inset-0 flex items-center justify-center p-2 text-center font-read font-medium text-text',
-            TEXT[size],
-          )}
-        >
-          {standIn}
-        </div>
+        <div className={cx('absolute inset-0 flex font-read text-text', STAND_IN[size])}>{standIn}</div>
       ) : null}
       <img
         src={coverUrl(coverId)}

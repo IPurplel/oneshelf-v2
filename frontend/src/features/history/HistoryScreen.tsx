@@ -165,8 +165,8 @@ function Row({
       >
         <Cover coverId={work.cover_id} title={work.title} size="sm" className="os-lift os-press" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="line-clamp-2 font-read text-lead font-medium">
-            <bdi>{work.title}</bdi>
+          <span dir="auto" className="os-title line-clamp-2 font-read text-lead font-medium">
+            {work.title}
           </span>
           {what ? <span className="line-clamp-1 text-small text-text-muted">{what}</span> : null}
           {seconds > 0 ? (

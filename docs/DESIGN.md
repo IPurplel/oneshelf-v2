@@ -711,7 +711,12 @@ the UI language.
   tile's cover. The chip is decorative (`aria-hidden`); the full phrase ("12 new chapters") is `sr-only` text placed
   after the title, and the nav link's `aria-label` carries the count [DS-PATTERN-019]. No other badge look is added.
 - `Cover` draws the fallback for a missing image as the title set in the reading face on `--color-surface-sunk`
-  inside the same 2:3 box — not a generic icon.
+  inside the same 2:3 box — not a generic icon. In a tile (`lg`) it reads like a title page: from the top, at the
+  start, a short rule under it, the same on Home, Discover and the shelf; small covers centre it.
+- A clamped title carries `dir="auto"` and `os-title` on the clamped element itself (not a `bdi` inside): the "…" then
+  stands at the title's own end, the text keeps to the page's side, and a word longer than the box breaks.
+- The site chips on Discover are one sideways-scrolling row on a phone, however many sites there are, with the open
+  site scrolled into view; they wrap from `sm` up.
 
 ## 14. Design review (acceptance step for P0-FE, P4, P5)
 

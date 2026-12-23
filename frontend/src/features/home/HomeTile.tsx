@@ -60,8 +60,8 @@ export function HomeTile({
           <ProgressLine value={fraction} label={progressLabel ?? title} className="mt-1" />
         ) : null}
       </span>
-      <span className="line-clamp-2 font-read text-body font-medium">
-        <bdi>{title}</bdi>
+      <span dir="auto" className="os-title line-clamp-2 font-read text-body font-medium">
+        {title}
       </span>
       {newUnits && newLabel ? <span className="sr-only">{newLabel}</span> : null}
       {caption ? <span className="text-caption text-text-muted">{caption}</span> : null}
