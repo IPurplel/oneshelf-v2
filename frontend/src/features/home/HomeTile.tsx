@@ -73,7 +73,12 @@ export function HomeTile({
       {body}
     </Link>
   ) : (
-    <button type="button" onPointerDown={onArm} onClick={onOpen} className={cx(tileClass, 'text-start')}>
+    <button
+      type="button"
+      onPointerDown={onArm}
+      onClick={onOpen}
+      className={cx(tileClass, 'w-full text-start')}
+    >
       {body}
     </button>
   );

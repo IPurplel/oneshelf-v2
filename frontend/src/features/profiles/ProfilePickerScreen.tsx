@@ -14,7 +14,7 @@ import { useT } from '../../i18n';
 import { PinDialog } from './PinDialog';
 import { SignInForm } from './SignInForm';
 import { SignUpForm } from './SignUpForm';
-import { safeNext, useSelectProfile } from './useSelectProfile';
+import { isGone, safeNext, useSelectProfile } from './useSelectProfile';
 
 /** "Who's reading?" (DESIGN §7). Phone: a list of 64 px rows. Desktop: one centred row of 96 px avatars,
  * the one screen where centring is the content (S-7). */
@@ -140,7 +140,7 @@ export default function ProfilePickerScreen() {
           ))}
         </ul>
       )}
-      {select.isError && !dialogOpen ? <ErrorState error={select.error} /> : null}
+      {select.isError && !dialogOpen && !isGone(select.error) ? <ErrorState error={select.error} /> : null}
       {accountsOn && profiles.isSuccess ? (
         <div className="flex flex-col gap-2 lg:items-center">
           <Button variant="secondary" onClick={() => setSigningIn(true)}>

@@ -5,6 +5,7 @@ import {
   type Ref,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -37,12 +38,20 @@ interface MenuProps {
   widthClass?: string;
 }
 
+/** Whether a panel of this height has no room under the trigger, above the phone's bottom bar, but has it over it. */
+function opensUp(trigger: DOMRect, height: number): boolean {
+  const bar = document.querySelector('[data-bottom-bar]')?.getBoundingClientRect();
+  const floor = bar && bar.height > 0 ? Math.min(window.innerHeight, bar.top) : window.innerHeight;
+  return trigger.bottom + height > floor && trigger.top >= height;
+}
+
 /**
  * WAI-ARIA menu button: ArrowUp/Down (wrapping), Home/End, Escape closes and returns focus, Tab closes,
  * an outside press closes. Opening focuses the first item; ArrowDown/ArrowUp on the trigger opens too.
  */
 export function Menu({ label, items, trigger, widthClass = 'w-56' }: MenuProps): ReactNode {
   const [open, setOpen] = useState(false);
+  const [up, setUp] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -54,6 +63,13 @@ export function Menu({ label, items, trigger, widthClass = 'w-56' }: MenuProps):
     setOpen(false);
     if (restoreFocus) triggerRef.current?.focus();
   }, []);
+
+  useLayoutEffect(() => {
+    const panel = root.current?.querySelector('[role="menu"]');
+    const button = triggerRef.current;
+    if (open && panel && button)
+      setUp(opensUp(button.getBoundingClientRect(), panel.getBoundingClientRect().height));
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -107,7 +123,8 @@ export function Menu({ label, items, trigger, widthClass = 'w-56' }: MenuProps):
           aria-label={label}
           onKeyDown={onMenuKey}
           className={cx(
-            'os-enter absolute end-0 top-full z-(--layer-overlay) mt-1 rounded-control border border-border bg-surface p-1 shadow-overlay',
+            'os-enter absolute end-0 z-(--layer-overlay) rounded-control border border-border bg-surface p-1 shadow-overlay',
+            up ? 'bottom-full mb-1' : 'top-full mt-1',
             widthClass,
           )}
         >
