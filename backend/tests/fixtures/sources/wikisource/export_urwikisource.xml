@@ -1,0 +1,33 @@
+<!-- HAND-MADE, invented titles and text; shaped after MediaWiki export-0.11, not copied. -->
+<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/" version="0.11" xml:lang="ur">
+  <siteinfo>
+    <namespaces>
+      <namespace key="0" case="first-letter" />
+      <namespace key="252" case="first-letter">صفحہ</namespace>
+    </namespaces>
+  </siteinfo>
+  <page>
+    <title>روشنی کا مینار</title>
+    <ns>0</ns>
+    <id>100</id>
+    <revision>
+      <id>1100</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">فرضی کتاب کے بارے میں ایک مختصر نوٹ۔
+&lt;pages index="Libro.djvu" from="1" to="1" /&gt;
+[[زمرہ:Oculta]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>صفحہ:Libro.djvu/1</title>
+    <ns>252</ns>
+    <id>101</id>
+    <revision>
+      <id>1101</id>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text xml:space="preserve">&lt;noinclude&gt;CABECERA&lt;/noinclude&gt;شام آہستہ آہستہ مینار پر اترتی ہے۔</text>
+    </revision>
+  </page>
+</mediawiki>

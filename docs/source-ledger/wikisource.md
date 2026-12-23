@@ -1,7 +1,7 @@
 # Wikisource and Wikibooks ledger
 
-One adapter (`sources/wikisource/`), four source ids. Sections 1-9 are Arabic Wikisource (`wikisource`) and,
-unless section 10 says otherwise, hold for the other three.
+One adapter (`sources/wikisource/`), twelve source ids. Sections 1-9 are Arabic Wikisource (`wikisource`) and,
+unless sections 10 and 12 say otherwise, hold for the others.
 
 Status: **implemented offline, NOT verified against the real export (P2d-1, 2026-12-22).** The listing,
 `SHA256SUMS` and XML layouts are assumptions; the fixture is hand-made. Do not treat the source as done until the
@@ -175,3 +175,39 @@ Status: **implemented offline; the three new exports were never downloaded or pa
 ## 11. Open items for the family
 - Run `ONESHELF_LIVE=1 uv run pytest -m live tests/live/test_live_wikibooks.py -s` on the home server (~9 MB).
 - After the first `enwikisource` build, record time, index size, peak disk use and whether a limit was hit.
+
+## 12. Wikiquote and six more Wikisources (P2h, 2026-12-23)
+Status: **implemented offline; none of these eight exports was listed, downloaded or parsed** (the build session
+cannot reach `dumps.wikimedia.org`). Fixtures `export_<id>.xml` are hand-made with invented text.
+
+| source id / export db | language, direction | whole export, compressed (research 2026-12) | Page namespace name (fallback number) | free disk needed |
+|---|---|---|---|---|
+| `arwikiquote` | ar, rtl | 14.2 MB | none | 512 MiB |
+| `enwikiquote` | en, ltr | not looked up; assumed near 200 MB | none | 3 GiB |
+| `eswikisource` | es, ltr | 262 MB | `Página` (102) | 4 GiB |
+| `dewikisource` | de, ltr | 615 MB | `Seite` (102) | 8 GiB |
+| `itwikisource` | it, ltr | 464 MB | `Pagina` (108) | 6 GiB |
+| `fawikisource` | fa, rtl | 49 MB | `برگه` (104) | 1 GiB |
+| `trwikisource` | tr, ltr | 27 MB | `Sayfa` (104) | 768 MiB |
+| `urwikisource` | ur, rtl | 11 MB | `صفحہ` (250) | 512 MiB |
+
+- **robots, licence, connections, files on disk**: as sections 2, 6 and 10 (same host and paths with the db name
+  swapped in; CC BY-SA 4.0, not re-read per wiki; one shared download lock for all wiki ids). The wiki hosts appear
+  only in links shown to the reader.
+- **Limits** are set in proportion to the compressed size; decompressed size, build time and index size are not
+  measured. No index size cap.
+- **Wikiquote**: a work is one main-namespace page of quotes about a person or topic; bulleted quotes are list
+  lines. `quote` and, in Arabic, `اقتباس` show their first argument.
+- **From memory, not checked against any real wiki** (`project.py`): the Page, File and Category namespace names and
+  numbers above, the pseudo-namespace prefixes skipped (Author, Portal, Index), the author parameters (`autor`,
+  `autore`, `yazar`, `مؤلف`, `نویسنده`, `پدیدآورنده`, `مصنف`) and the disambiguation templates. The export's
+  `<siteinfo>` gives the number of a namespace whose name matches; a wrong name means the fallback number is used,
+  and if that is wrong too, texts held in scans come out empty and are not listed.
+- **Known limits**: verse templates of these wikis are unknown, so verse held only in a template is dropped;
+  German Wikisource's `{{#lst:...}}` section transclusion is not resolved and its author pages sit in the main
+  namespace, so they may be listed as works; search does not fold Turkish dotless `ı` to `i`, nor Arabic `ي`/`ك` to
+  Persian `ی`/`ک`.
+
+## 13. Open items (P2h)
+- After the first real build of each: does the Page namespace name match, how many works are listed, how much of
+  the text is missing, and were any limits hit.
