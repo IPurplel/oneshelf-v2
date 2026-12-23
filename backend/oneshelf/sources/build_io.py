@@ -22,6 +22,17 @@ def scratch_db(path: Path) -> sqlite3.Connection:
     return db
 
 
+def cache_reserve(work_dir: Path) -> int:
+    """Room on the cache disk that the caches may still grow into (their caps less what they hold now), so a
+    build there does not leave them short. Zero for a work dir that is not ``<cache_dir>/build/<id>``."""
+    if work_dir.parent.name != "build":
+        return 0
+    root, builds = work_dir.parent.parent, work_dir.parent
+    used = sum(f.stat().st_size for f in root.rglob("*") if f.is_file() and not f.is_relative_to(builds))
+    caps = defaults.CACHE_PAGES_MAX_BYTES + defaults.CACHE_BOOKS_MAX_BYTES + defaults.BOOK_OFFLINE_MAX_BYTES
+    return max(0, caps - used)
+
+
 def _sync(path: Path) -> None:
     fd = os.open(path, os.O_RDONLY)
     try:

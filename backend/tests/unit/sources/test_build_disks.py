@@ -257,3 +257,83 @@ def test_a_copy_that_would_fill_the_data_disk_is_not_started(
     with pytest.raises(OSError, match="free space"):
         build_io.install(src, dest)
     assert src.read_text() == "new" and _files(dest.parent) == []
+
+
+def _disks(monkeypatch: pytest.MonkeyPatch, cache: Path, cache_free: int, data_free: int) -> None:
+    def usage(p: Any) -> Any:
+        free = cache_free if Path(p).is_relative_to(cache) else data_free
+        return type("U", (), {"free": free})()
+
+    monkeypatch.setattr(ci.shutil, "disk_usage", usage)
+    cache.mkdir(parents=True, exist_ok=True)  # the cache dir exists on a running server
+
+
+def test_the_cache_caps_are_kept_free_for_the_caches(tmp_path: Path) -> None:
+    cache = tmp_path / "cache"
+    (cache / "pages").mkdir(parents=True)
+    (cache / "pages" / "a").write_bytes(b"x" * 1000)
+    (cache / "build" / "wikisource").mkdir(parents=True)
+    (cache / "build" / "wikisource" / "big").write_bytes(b"y" * 5000)  # a build's own files are not cache
+    caps = defaults.CACHE_PAGES_MAX_BYTES + defaults.CACHE_BOOKS_MAX_BYTES + defaults.BOOK_OFFLINE_MAX_BYTES
+    assert build_io.cache_reserve(cache / "build" / "wikisource") == caps - 1000
+    assert build_io.cache_reserve(tmp_path / "elsewhere") == 0  # a work dir outside a cache dir
+
+
+def test_a_build_falls_back_to_the_data_disk_when_the_caches_need_the_cache_disk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, scratch_dbs: list[tuple[Path, int]]
+) -> None:
+    data, cache = tmp_path / "data", tmp_path / "cache"
+    work = cache / "build" / "wikisource"
+    monkeypatch.setattr(build_io, "cache_reserve", lambda _w: 10 * defaults.GiB)
+    _disks(monkeypatch, cache, cache_free=11 * defaults.GiB, data_free=50 * defaults.GiB)
+    idx = _index(data, work_dir=work)
+    _stop_while_sorting(monkeypatch, idx)
+    assert (data / "wikisource-export" / "staging.sqlite").exists()
+    assert not work.exists() or _files(work) == []
+    assert {s for _, s in scratch_dbs} == {0}
+    second = _index(
+        data, work_dir=work
+    )  # restarted: the half-built index on the data disk is continued there
+    assert _build(second)
+    assert _fetched(second) == []
+    assert _files(data) == ["wikisource_catalog.sqlite"]
+    clean = _index(tmp_path / "clean")
+    assert _build(clean)
+    assert _dump(second) == _dump(clean)
+
+
+def test_a_build_on_the_data_disk_moves_to_the_cache_disk_once_it_has_room(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data, cache = tmp_path / "data", tmp_path / "cache"
+    work = cache / "build" / "wikisource"
+    monkeypatch.setattr(build_io, "cache_reserve", lambda _w: 0)
+    _disks(monkeypatch, cache, cache_free=50 * defaults.GiB, data_free=50 * defaults.GiB)
+    _stop_while_sorting(monkeypatch, _index(data))  # a build on the data disk
+    second = _index(data, work_dir=work)
+    assert _build(second)
+    assert _fetched(second) == []
+    assert _files(data) == ["wikisource_catalog.sqlite"]
+
+
+def test_a_resumed_build_says_how_far_it_had_got(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    data, work = tmp_path / "data", tmp_path / "cache" / "build" / "wikisource"
+    real = ci.CatalogIndex._store
+    count = [0]
+
+    def store(self: ci.CatalogIndex, src: sqlite3.Connection, page: Any) -> int:
+        count[0] += 1
+        if count[0] == 5:
+            self._stop.set()
+        return real(self, src, page)
+
+    monkeypatch.setattr(ci.CatalogIndex, "_store", store)
+    assert not _build(_index(data, work_dir=work))
+    monkeypatch.setattr(ci.CatalogIndex, "_store", real)
+    caplog.set_level("INFO", logger=ci.log.name)
+    assert _build(_index(data, work_dir=work))
+    assert any(
+        "resuming" in r.getMessage() and "3 pages already saved" in r.getMessage() for r in caplog.records
+    )
