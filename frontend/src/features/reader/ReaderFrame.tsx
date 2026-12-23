@@ -61,7 +61,16 @@ export function PreparingView({ preparing, backTo }: { preparing: BookPreparing;
 }
 
 /** An error on the black canvas: icon + text, never raw server text (DESIGN S-14, §9). */
-export function InlineError({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+export function InlineError({
+  error,
+  source,
+  onRetry,
+}: {
+  error: unknown;
+  /** the source's name, for "Couldn't reach …" */
+  source?: string;
+  onRetry?: () => void;
+}) {
   const { t } = useT();
   return (
     <div role="alert" className="flex max-w-sm flex-col items-start gap-3">
@@ -72,7 +81,7 @@ export function InlineError({ error, onRetry }: { error: unknown; onRetry?: () =
           strokeWidth={1.75}
           className="mt-0.5 shrink-0 text-reader-chrome-accent"
         />
-        <span>{errorText(error, t)}</span>
+        <span>{errorText(error, t, source ? { source } : {})}</span>
       </p>
       {onRetry ? <ChromeButton onClick={onRetry}>{t('common.retry')}</ChromeButton> : null}
     </div>

@@ -1266,7 +1266,8 @@ increases by 1 on every write `[DB-TXN-003, API-REL-005]`.
   (`fetch` with `keepalive`).
 - `fraction ≥ 0.97` marks the unit `read`; `read` is sticky — later partial writes update the locator but
   keep `state = 'read'` until an explicit "mark unread" `[DB §6 monotonic upsert]`.
-- Locators: pages (manga pages and PDF pages alike) `{type:"pages", page_index, page_count}`; EPUB `{type:"epub", spine_index, progression,
+- Locators: pages (manga pages and PDF pages alike) `{type:"pages", page_index, page_count, offset?}` (`offset`: how far
+  down a page taller than the screen, 0..1, long strips only); EPUB `{type:"epub", spine_index, progression,
   spine_count}`. Moving progress between different sources' tracks is manual and approximate (INV-25).
 - "Continue reading" on Home is the profile's most recently updated reading_state per work (one entry per
   work `[FEAT-MEDIA-005]`, `[LIB-UX-001]`), with the next unit offered when the last one is read

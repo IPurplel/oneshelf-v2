@@ -189,24 +189,27 @@ describe('SearchScreen', () => {
     }
   });
 
-  it('an unavailable source sends no request and shows its reason', async () => {
-    const down = sources.map((s) =>
-      s.id === 'noorbook'
-        ? { ...s, status: 'unavailable' as const, status_detail: 'TLS handshake failed' }
-        : s,
-    );
-    const api = mockApi([
-      ...base(['ar', 'en'], down),
+  it('asks a source marked unavailable again, and never shows the raw reason', async () => {
+    const down = (detail: string) =>
+      sources.map((s) =>
+        s.id === 'noorbook' || s.id === 'mangadex'
+          ? { ...s, status: 'unavailable' as const, status_detail: detail }
+          : s,
+      );
+    // the mark is only the last request's outcome: without a new request it would never clear
+    mockApi([
+      ...base(['ar', 'en'], down('connect')),
       search('3asq', page('3asq', [])),
-      search('mangadex', page('mangadex', [])),
+      search('mangadex', page('mangadex', [listing()])),
+      search('noorbook', problem('SOURCE_UNAVAILABLE', 503), 503),
       search('gutenberg', page('gutenberg', [])),
     ]);
-    mount('/search?q=x');
-    expect(
-      await screen.findByText("Couldn't reach ⁨نور بوك⁩ right now. The other sources still work."),
-    ).toBeInTheDocument();
-    expect(searchCalls(api)).not.toContain('noorbook');
-    expect(searchCalls(api)).toContain('3asq');
+    mount('/search?q=vagabond');
+    expect(await screen.findByRole('button', { name: /Open Vagabond/ })).toBeInTheDocument();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("Couldn't reach ⁨نور بوك⁩ right now");
+    expect(within(alert).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.queryByText('connect')).not.toBeInTheDocument();
   });
 
   it('skips disabled sources', async () => {

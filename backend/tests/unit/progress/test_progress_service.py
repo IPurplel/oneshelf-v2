@@ -4,6 +4,7 @@ import threading
 from typing import Any
 
 import pytest
+from pydantic import ValidationError
 
 from oneshelf.api.schemas import EpubLocator, PagesLocator, ProgressWrite
 from oneshelf.core import clock
@@ -196,3 +197,15 @@ def test_continue_applies_the_content_filter(conn: Any) -> None:
     }
     assert got == {unrated.id, safe.id}
     assert len(service.continue_items(conn, profile.id, 20, allowed=None)) == 3
+
+
+def test_the_place_inside_a_tall_page_is_kept_and_bounded(conn: Any, seeded: Any) -> None:
+    """A page of a long strip can be many screens tall: the locator also says how far down it the reader is."""
+    profile, _, _, units = seeded
+    locator = {"type": "pages", "page_index": 1, "page_count": 3, "offset": 0.42}
+    body = {"base_revision": 0, "locator": locator, "fraction": 0.47, "client_id": "c1"}
+    service.write(conn, profile.id, units[0].id, ProgressWrite.model_validate(body))
+    got = service.get(conn, profile.id, units[0].id).locator
+    assert isinstance(got, PagesLocator) and got.offset == 0.42
+    with pytest.raises(ValidationError):
+        PagesLocator(type="pages", page_index=1, page_count=3, offset=1.5)
