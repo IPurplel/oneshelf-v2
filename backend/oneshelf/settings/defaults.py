@@ -440,6 +440,7 @@ WIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
     "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1},
 }
 WIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/arwikisource/"
+WIKISOURCE_MIN_FREE_BYTES = 2 * GiB  # free disk needed before downloading and before staging
 WIKISOURCE_EXPORT_MAX_BYTES = 1 * GiB  # one compressed part; the whole export was 275 MB (2026-12)
 WIKISOURCE_XML_MAX_BYTES = 8 * GiB  # decompressed, per part (bomb limit)
 WIKISOURCE_CATALOG_MAX_AGE_S = 30 * 24 * 3600
@@ -552,6 +553,152 @@ DADD_CLASSES: dict[str, dict[str, object]] = {
     },
 }
 # <<< P2e-2 dadd
+# >>> P2f-1 enwikisource
+# Wikisource (English): CC BY-SA 4.0, the shared wiki adapter (sources/wikisource/). The 2026-12-01 export is two
+# files of 3,339,225,450 and 197,000,756 bytes. A limit not set here is Arabic Wikisource's (WIKISOURCE_*).
+ENWIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
+ENWIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+ENWIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/enwikisource/"
+ENWIKISOURCE_MIN_FREE_BYTES = 40 * GiB  # export, staging and the new index
+ENWIKISOURCE_EXPORT_MAX_BYTES = 5 * GiB  # one compressed part
+ENWIKISOURCE_XML_MAX_BYTES = 64 * GiB  # decompressed, per part (bomb limit)
+ENWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 24 * GiB  # transcluded copies over one build
+ENWIKISOURCE_INDEX_MAX_BYTES = 12 * GiB  # compressed text kept in the index; later works are left out
+# <<< P2f-1 enwikisource
+# >>> P2f-2 arwikibooks
+# ويكي الكتب · Arabic Wikibooks: CC BY-SA 4.0, the shared wiki adapter. The 2026-12-01 export is 8,759,904 bytes.
+ARWIKIBOOKS_HOSTS = ("dumps.wikimedia.org",)
+ARWIKIBOOKS_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+ARWIKIBOOKS_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/arwikibooks/"
+ARWIKIBOOKS_MIN_FREE_BYTES = 1 * GiB
+ARWIKIBOOKS_EXPORT_MAX_BYTES = 256 * MiB
+ARWIKIBOOKS_XML_MAX_BYTES = 2 * GiB
+# <<< P2f-2 arwikibooks
+# >>> P2f-3 enwikibooks
+# Wikibooks (English): CC BY-SA 4.0, the shared wiki adapter. The 2026-12-01 export is 261,448,999 bytes.
+ENWIKIBOOKS_HOSTS = ("dumps.wikimedia.org",)
+ENWIKIBOOKS_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+ENWIKIBOOKS_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/enwikibooks/"
+ENWIKIBOOKS_MIN_FREE_BYTES = 4 * GiB
+ENWIKIBOOKS_EXPORT_MAX_BYTES = 1 * GiB
+ENWIKIBOOKS_XML_MAX_BYTES = 8 * GiB
+# <<< P2f-3 enwikibooks
+# >>> P2f-4 islamhouse
+# دار الإسلام · IslamHouse: reuse allowed with the source cited and the text unaltered. No published rate limit:
+# the budgets are conservative. The API key is the public one its documentation prints for every developer
+# (IslamHouse-API hub, openapi/islamhouse.json), not a secret. See docs/source-ledger/islamhouse.md.
+ISLAMHOUSE_HOSTS = ("api3.islamhouse.com", "d1.islamhouse.com")
+ISLAMHOUSE_CLASSES: dict[str, dict[str, object]] = {
+    "api": {"hosts": ("api3.islamhouse.com",), "rate_per_s": 1.0, "burst": 2, "concurrency": 1},
+    "files": {"hosts": ("d1.islamhouse.com",), "rate_per_s": 0.5, "burst": 1, "concurrency": 1},
+}
+ISLAMHOUSE_API_KEY = "paV29H2gm56kvLPy"
+ISLAMHOUSE_API_PAGE_SIZE = 50  # the API's maximum
+ISLAMHOUSE_INDEX_MAX_PAGES = 500  # per language; the Arabic list had 103 on 2026-12-23
+ISLAMHOUSE_INDEX_MIN_COVERAGE = 0.95  # of the list's own total (it can shift while it is walked)
+ISLAMHOUSE_INDEX_MAX_AGE_S = 7 * 24 * 3600  # the terms ask to keep the copy up to date
+ISLAMHOUSE_INDEX_RETRY_S = 600
+ISLAMHOUSE_ITEM_TTL_S = 3600
+ISLAMHOUSE_ITEM_CACHE_SIZE = 200
+ISLAMHOUSE_SEARCH_PAGE_SIZE = 20
+# <<< P2f-4 islamhouse
+# >>> P2f-5 storybooks
+# قصص Global Storybooks: CC BY / BY-NC per story, read from the project's public repositories. No rate limit is
+# published for raw.githubusercontent.com; a book is one page plus about a dozen 30 KB pictures, so the burst
+# covers one book. See docs/source-ledger/storybooks.md.
+STORYBOOKS_HOSTS = ("raw.githubusercontent.com",)
+STORYBOOKS_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 2.0, "burst": 8, "concurrency": 2}}
+STORYBOOKS_CATALOG_TTL_S = 24 * 3600
+STORYBOOKS_SEARCH_PAGE_SIZE = 20
+STORYBOOKS_IMAGE_MAX_BYTES = 5 * MiB
+STORYBOOKS_MAX_PAGES = 60  # pages of one story
+# <<< P2f-5 storybooks
+# >>> P2f-6 letsread
+# Let's Read: CC per book. No published rate limit, so the budgets are our own, modest ones; the bare
+# letsreadasia.org is left out (it redirects robots.txt, which the robots gate treats as disallow-all). One
+# search is one request per language (3 at most). See docs/source-ledger/letsread.md.
+LETSREAD_HOSTS = ("www.letsreadasia.org", "storage.googleapis.com")
+LETSREAD_CLASSES: dict[str, dict[str, object]] = {
+    "api": {"hosts": ("www.letsreadasia.org",), "rate_per_s": 1.0, "burst": 3, "concurrency": 1},
+    "files": {"hosts": ("storage.googleapis.com",), "rate_per_s": 2.0, "burst": 8, "concurrency": 2},
+}
+LETSREAD_SEARCH_PAGE_SIZE = 20  # the site's own value; the API answered 500 to limit=3
+# <<< P2f-6 letsread
+# >>> P2f-7 aozora
+# 青空文庫 · Aozora Bunko: only works whose copyright has expired (docs/source-ledger/aozora.md). No rate limit is
+# published and robots has no group for us, so the budget is our own polite one.
+AOZORA_HOSTS = ("www.aozora.gr.jp",)
+AOZORA_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 0.5, "burst": 1, "concurrency": 1}}
+AOZORA_CATALOG_MAX_AGE_S = 7 * 24 * 3600  # the catalogue CSV is re-read weekly
+AOZORA_CATALOG_RETRY_S = 600  # after a failed build
+AOZORA_CATALOG_MAX_BYTES = 16 * MiB  # the zipped CSV (2 MiB on 2026-12-23)
+AOZORA_CSV_MAX_BYTES = 128 * MiB  # the CSV unpacked (17 MiB on 2026-12-23)
+AOZORA_TEXT_MAX_BYTES = 8 * MiB  # one work's XHTML
+AOZORA_SEARCH_PAGE_SIZE = 20
+# <<< P2f-7 aozora
+# >>> P2f-8 ebookslibres
+# Ebooks libres et gratuits: free non-commercial use (docs/source-ledger/ebookslibres.md). robots Crawl-delay 10.
+# The site's usage notice (as reported) allows 50 books per person per day and warns that more than 5 a minute can
+# get an address banned; the whole household shares one address, so both are limits for the server.
+EBOOKSLIBRES_HOSTS = ("www.ebooksgratuits.com",)
+EBOOKSLIBRES_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.1, "burst": 1, "concurrency": 1},
+    "download": {"path_prefix": "/newsendbook.php", "rate_per_s": 1 / 15, "burst": 1, "concurrency": 1},
+}
+EBOOKSLIBRES_DOWNLOADS_PER_DAY = 50  # different books in any 24 hours
+EBOOKSLIBRES_CATALOG_MAX_AGE_S = 7 * 24 * 3600  # walk the OPDS catalogue again at most weekly
+EBOOKSLIBRES_CATALOG_RETRY_S = 300  # after a failed walk, wait this long before resuming it
+EBOOKSLIBRES_CATALOG_MAX_PAGES = 5000  # catalogue pages in one walk (at 10 s each, about 14 hours)
+EBOOKSLIBRES_SEARCH_PAGE_SIZE = 20
+# <<< P2f-8 ebookslibres
+# >>> P2f-9 wolnelektury
+# Wolne Lektury: public domain / CC BY-SA 4.0 (docs/source-ledger/wolnelektury.md). The site publishes no rate limit
+# and its robots has no Crawl-delay, so the budget is our own polite one.
+WOLNELEKTURY_HOSTS = ("wolnelektury.pl",)
+WOLNELEKTURY_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1}
+}
+WOLNELEKTURY_LIST_TTL_S = 24 * 3600  # the book list (~5 MB) is downloaded at most once a day
+WOLNELEKTURY_SEARCH_PAGE_SIZE = 20
+# <<< P2f-9 wolnelektury
+# >>> P2f-10 ganjoor
+# گنجور · Ganjoor: CC BY-NC-SA 4.0, household non-commercial use (docs/source-ledger/ganjoor.md). No rate limit is
+# published and robots has no Crawl-delay, so the budget is our own polite one.
+GANJOOR_HOSTS = ("api.ganjoor.net",)
+GANJOOR_CLASSES: dict[str, dict[str, object]] = {"api": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1}}
+GANJOOR_LIST_TTL_S = 24 * 3600  # the poet and book lists are read at most once a day
+GANJOOR_SEARCH_PAGE_SIZE = 20
+GANJOOR_OPEN_MAX_REQUESTS = 40  # one reader open; a background download has the GANJOOR_BOOK_* caps
+GANJOOR_BOOK_MAX_CATEGORIES = 200  # one request each
+GANJOOR_BOOK_MAX_POEM_FETCHES = 800  # poems holding prose are read one by one (about 27 minutes at this rate)
+GANJOOR_BOOK_MAX_TEXT_CHARS = 20_000_000  # text held in memory for one EPUB
+# <<< P2f-10 ganjoor
+# >>> P2f-11 grisebouille
+# Grise Bouille: CC BY-SA 4.0 (docs/source-ledger/grisebouille.md). The site publishes no rate limit and its robots
+# has no Crawl-delay; the budget is our own and also covers the page images, which sit on the same paths as the posts.
+GRISEBOUILLE_HOSTS = ("grisebouille.net",)
+GRISEBOUILLE_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 1.0, "burst": 4, "concurrency": 2}
+}
+# The comic series (the site also has news, novels, podcast and essay series): French slug -> English slug or None.
+GRISEBOUILLE_SERIES: dict[str, str | None] = {
+    "depeches-melba": "floss-news",
+    "cases-noisette": "frying-panels",
+    "tu-sais-quoi": "did-you-know",
+    "chez-les-grecs": None,
+    "la-fourche": None,
+    "comic-trip": "comic-trip-en",
+    "la-chaine-meteore": "the-meteor-system",
+    "superflu": "superfluous",
+    "grease-boy-bullshitgraphic-universe": None,
+}
+# <<< P2f-11 grisebouille
 
 # Source access levels (WEBTOON, Tapas): link = paste a URL and open on the source; catalog = also list the
 # episodes (each opens on the source); read = also show free episodes' images in OneShelf.
@@ -575,6 +722,17 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "oapen": {},
     "fadedpage": {},
     "xkcd": {},
+    "enwikisource": {},
+    "arwikibooks": {},
+    "enwikibooks": {},
+    "islamhouse": {},
+    "storybooks": {},
+    "letsread": {},
+    "aozora": {},
+    "ebookslibres": {},
+    "wolnelektury": {},
+    "ganjoor": {},
+    "grisebouille": {},
     "webtoon": {"access": "link"},
     "tapas": {"access": "link"},
     "fake": {},
@@ -587,15 +745,26 @@ SOURCE_ORDER = (
     "aco",
     "openiti",
     "wikisource",
+    "arwikibooks",
+    "islamhouse",
     "archive",
     "peppercarrot",
     "dadd",
+    "storybooks",
     "gutenberg",
     "standardebooks",
     "fadedpage",
+    "enwikisource",
+    "enwikibooks",
     "oapen",
     "openstax",
+    "letsread",
     "xkcd",
+    "grisebouille",
+    "aozora",
+    "ebookslibres",
+    "wolnelektury",
+    "ganjoor",
     "arxiv",
     "webtoon",
     "tapas",
@@ -665,6 +834,17 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "oapen": True,  # open-access licences
     "fadedpage": True,  # public domain in Canada
     "xkcd": True,  # CC BY-NC 2.5, household non-commercial use
+    "enwikisource": True,  # CC BY-SA 4.0
+    "arwikibooks": True,  # CC BY-SA 4.0
+    "enwikibooks": True,  # CC BY-SA 4.0
+    "islamhouse": True,  # free reuse with attribution, unaltered
+    "storybooks": True,  # CC BY / BY-NC per story
+    "letsread": True,  # CC per book
+    "aozora": True,  # public domain
+    "ebookslibres": True,  # free non-commercial use; robots Crawl-delay 10
+    "wolnelektury": True,  # public domain / CC BY-SA 4.0
+    "ganjoor": True,  # CC BY-NC-SA 4.0, household non-commercial use
+    "grisebouille": True,  # CC BY-SA 4.0
     "local": False,
     "fake": True,
 }

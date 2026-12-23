@@ -1,0 +1,49 @@
+{
+ "id": 2847294,
+ "sourceid": 2847294,
+ "source_id": 2847294,
+ "title": "صلاة الفجر والوسائل المعينة على أدائها",
+ "description": "جمع المؤلف - أثابه الله - في هذه الرسالة أحكام تفقد صلاة الفجر والوسائل المعينة على المحافظة عليها، وذكر بعض أدلتها وأقوال أهل العلم فيها ونوازلها المعاصرة مختصرة؛ لتسهل قراءتها، ولا يملّها الملول.",
+ "full_description": null,
+ "type": "books",
+ "add_date": 1797759422,
+ "update_date": false,
+ "orginal_item": "yes",
+ "translation_language": "ar",
+ "source_language": "ar",
+ "display_box_mp4_default": 1,
+ "image": null,
+ "locales": [
+  "ar"
+ ],
+ "locales-types": {
+  "ar": {
+   "locale": "ar",
+   "type": "books"
+  }
+ },
+ "case": "published",
+ "importance_level": "normal",
+ "hits": 16,
+ "prepared_by": [
+  {
+   "id": 2827777,
+   "source_id": 2827777,
+   "title": "فهد بن يحيى العماري",
+   "type": "author",
+   "kind": "author",
+   "description": null,
+   "api_url": "https://api3.islamhouse.com/v3/paV29H2gm56kvLPy/main/get-author/2827777/ar/json"
+  }
+ ],
+ "attachments": [
+  {
+   "order": 0,
+   "size": "9.94 MB",
+   "updated_at": 1797759414,
+   "extension_type": "PDF",
+   "description": "صلاة الفجر والوسائل المعينة على أدائها",
+   "url": "https://d1.islamhouse.com/data/ar/ih_books/single_010/ar-salat-alfajr.pdf"
+  }
+ ]
+}

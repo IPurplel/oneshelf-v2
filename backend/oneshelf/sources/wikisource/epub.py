@@ -1,4 +1,4 @@
-"""Sections of text blocks (``wikitext.parse``), each starting its own file -> a small RTL EPUB 3.
+"""Sections of text blocks (``wikitext.parse``), each starting its own file -> a small EPUB 3 in the wiki's language.
 Every string is XML-escaped."""
 
 from __future__ import annotations
@@ -7,6 +7,8 @@ import zipfile
 from datetime import UTC, datetime
 from html import escape
 from pathlib import Path
+
+from oneshelf.sources.wikisource.project import WikiProject
 
 LICENCE = "CC BY-SA 4.0"
 _SPLIT_AT_HEADING = 20_000
@@ -20,11 +22,11 @@ _CONTAINER = (
 )
 
 
-def _xhtml(title: str, body: str) -> str:
+def _xhtml(title: str, body: str, lang: str, direction: str) -> str:
     return (
         '<?xml version="1.0" encoding="utf-8"?>\n'
-        f'<html {_NS} lang="ar" xml:lang="ar" dir="rtl"><head><meta charset="utf-8"/>'
-        f'<title>{escape(title)}</title></head><body dir="rtl">{body}</body></html>'
+        f'<html {_NS} lang="{lang}" xml:lang="{lang}" dir="{direction}"><head><meta charset="utf-8"/>'
+        f'<title>{escape(title)}</title></head><body dir="{direction}">{body}</body></html>'
     )
 
 
@@ -74,8 +76,11 @@ def write_epub(
     author: str | None,
     identifier: str,
     source_url: str,
+    project: WikiProject,
 ) -> int:
-    credit = f"المصدر: ويكي مصدر، {LICENCE}. {source_url}"
+    lang, direction = project.language, project.direction
+    comma = "، " if lang == "ar" else ", "
+    credit = f"{project.credit}{comma}{LICENCE}. {source_url}"
     files, nav = _sections(title, [*sections[:-1], [*sections[-1], ("p", credit)]])
     names = [f"s{i:04d}.xhtml" for i in range(1, len(files) + 1)]
     items = "".join(f'<li><a href="{escape(h)}">{escape(t)}</a></li>' for h, t in nav)
@@ -88,15 +93,16 @@ def write_epub(
     opf = (
         '<?xml version="1.0" encoding="utf-8"?>\n'
         '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid" '
-        'dir="rtl" xml:lang="ar"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
-        f'<dc:identifier id="uid">urn:arwikisource:{escape(identifier)}</dc:identifier>'
-        f"<dc:title>{escape(title)}</dc:title>{creator}<dc:language>ar</dc:language>"
-        f"<dc:source>{escape(source_url)}</dc:source><dc:rights>{LICENCE} (Arabic Wikisource)</dc:rights>"
+        f'dir="{direction}" xml:lang="{lang}"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
+        f'<dc:identifier id="uid">urn:{project.db}:{escape(identifier)}</dc:identifier>'
+        f"<dc:title>{escape(title)}</dc:title>{creator}<dc:language>{lang}</dc:language>"
+        f"<dc:source>{escape(source_url)}</dc:source><dc:rights>{LICENCE} ({project.wiki_name})</dc:rights>"
         f'<meta property="dcterms:modified">{modified}</meta></metadata>'
         '<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
-        f'{manifest}</manifest><spine page-progression-direction="rtl">{spine}</spine></package>'
+        f'{manifest}</manifest><spine page-progression-direction="{direction}">{spine}</spine></package>'
     )
-    toc = _xhtml(title, f'<nav epub:type="toc" id="toc"><h1>{escape(title)}</h1><ol>{items}</ol></nav>')
+    nav_body = f'<nav epub:type="toc" id="toc"><h1>{escape(title)}</h1><ol>{items}</ol></nav>'
+    toc = _xhtml(title, nav_body, lang, direction)
     with zipfile.ZipFile(dest, "w") as z:
         z.writestr(zipfile.ZipInfo("mimetype"), "application/epub+zip", compress_type=zipfile.ZIP_STORED)
         entries = [
@@ -104,7 +110,9 @@ def write_epub(
             ("OEBPS/content.opf", opf),
             ("OEBPS/nav.xhtml", toc),
         ]
-        entries += [(f"OEBPS/{n}", _xhtml(title, body)) for n, body in zip(names, files, strict=True)]
+        entries += [
+            (f"OEBPS/{n}", _xhtml(title, body, lang, direction)) for n, body in zip(names, files, strict=True)
+        ]
         for name, data in entries:
             z.writestr(name, data, compress_type=zipfile.ZIP_DEFLATED)
     return dest.stat().st_size
