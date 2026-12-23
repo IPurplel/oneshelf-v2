@@ -173,7 +173,7 @@ class WikisourceAdapter:
             return ("unavailable", "no HTTP client bound")
         if self._index is not None and self._index.failed and not self._index.ready:
             return ("unavailable", "the export could not be read")
-        return ("ok", None)
+        return ("ok", None if self._index is None else self._index.progress)
 
     def _idx(self) -> CatalogIndex:
         with self._index_lock:  # two first requests must not make two builders

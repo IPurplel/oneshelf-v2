@@ -468,6 +468,9 @@ WIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 4 * GiB
 # A work with less text than this (headings and link lists aside) is not listed in search, unless at least half of
 # its text is verse lines (a short poem). It still opens by its key; only a work with no text at all does not.
 WIKISOURCE_MIN_TEXT_CHARS = 100
+# a build commits its checkpoint every this many pages, and logs its step and time left every this often
+WIKISOURCE_BUILD_COMMIT_PAGES = 2000
+WIKISOURCE_BUILD_LOG_S = 600
 # <<< P2d-1 wikisource
 # >>> P2d-2 oapen
 # OAPEN: open-access academic books (PDF, licence per book). Metadata via OAI-PMH /oai/request, files via
