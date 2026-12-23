@@ -70,7 +70,10 @@ def test_ebookslibres_temporary_index_file_is_made_once(monkeypatch: pytest.Monk
     made: list[int] = []
 
     def slow(*a: Any, **kw: Any) -> Any:
-        made.append(1)
+        # tempfile is one module for the whole process: count only this index's directories, not those of a
+        # background thread left over from another test
+        if str(kw.get("prefix", "")).startswith("ebookslibres-"):
+            made.append(1)
         time.sleep(0.05)
         return real(*a, **kw)
 
