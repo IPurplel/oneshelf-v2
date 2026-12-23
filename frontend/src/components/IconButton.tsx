@@ -49,6 +49,7 @@ export function IconButton({
           'pointer-events-none absolute inset-x-0 top-full z-(--layer-toast) mx-auto mt-1 w-max max-w-48 rounded-control',
           // display:none while idle: an invisible (opacity/visibility) absolute box still widens the scroll area
           'hidden bg-text px-2 py-1 text-caption text-bg group-hover:block group-focus-visible:block',
+          'group-aria-expanded:hidden!', // its menu is open: the label would lie over the first item
         )}
       >
         {label}
