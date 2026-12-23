@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import os
 import threading
 import time
 from collections.abc import Callable, Iterator
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
 import pytest
+from PIL import Image
 
 from oneshelf.config import Config
 from oneshelf.core.caches import build_caches
@@ -41,8 +44,8 @@ class Rig:
         self.site = Site()
         self.now = 0.0
         self.commits: list[list[str]] = []
-        cache = build_caches(Config(data_dir=tmp_path, ram_cache_bytes=2**24)).covers
-        self.loader = CoverLoader(cache, tmp_path / "x.db", self.site, clock=lambda: self.now)
+        self.cache = build_caches(Config(data_dir=tmp_path, ram_cache_bytes=2**24)).covers
+        self.loader = CoverLoader(self.cache, tmp_path / "x.db", self.site, clock=lambda: self.now)
         monkeypatch.setattr(self.loader, "_record", lambda rows: self.commits.append([r[0] for r in rows]))
 
     def wait(
@@ -141,3 +144,48 @@ def test_close_fails_what_is_queued_and_accepts_nothing_new(rig: Rig) -> None:
     rig.loader.close(time.monotonic() + 2)
     with pytest.raises(SourceError):
         rig.wait("later")
+
+
+def _big_png() -> bytes:
+    out = BytesIO()
+    noise = Image.frombytes("RGB", (64, 96), os.urandom(64 * 96 * 3))
+    noise.resize((1600, 2400), Image.Resampling.BILINEAR).save(out, "PNG")
+    return out.getvalue()
+
+
+def test_a_large_cover_is_stored_at_display_size(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
+    big = _big_png()
+    monkeypatch.setattr(rig.loader, "_fetch", lambda *_: FetchedImage(data=big, media_type="image/png"))
+    got = rig.wait("a")
+    assert got.media_type == "image/jpeg" and got.size < len(big) / 3
+    assert rig.cache.get("a").data == got.data
+
+
+def test_a_large_cover_cached_before_is_shrunk_in_the_background_once(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    big = _big_png()
+    hit = rig.cache.put_bytes("a", big, "image/png")
+    runs: list[int] = []
+    real = cover_loader.shrink_cover
+    monkeypatch.setattr(cover_loader, "shrink_cover", lambda d: runs.append(1) or real(d))
+    for _ in range(3):
+        rig.loader.shrink_later("a", hit)
+    eventually(lambda: rig.cache.get("a").media_type == "image/jpeg")
+    eventually(lambda: rig.commits == [["a"]])  # its row says JPEG now
+    assert runs == [1] and rig.site.calls == []
+
+
+def test_a_small_cached_cover_is_left_alone(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cover_loader, "shrink_cover", lambda d: pytest.fail("not needed"))
+    small = _cover_png("a")
+    rig.loader.shrink_later("a", rig.cache.put_bytes("a", small, "image/png"))
+    rig.loader.close(time.monotonic() + 2)
+    assert rig.cache.get("a").data == small
+
+
+def test_nothing_is_shrunk_after_close(rig: Rig) -> None:
+    hit = rig.cache.put_bytes("a", _big_png(), "image/png")
+    rig.loader.close(time.monotonic() + 2)
+    rig.loader.shrink_later("a", hit)
+    assert rig.cache.get("a").media_type == "image/png"

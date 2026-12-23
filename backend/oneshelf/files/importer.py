@@ -27,6 +27,7 @@ from PIL import Image
 from oneshelf.config import Config
 from oneshelf.core import clock
 from oneshelf.core.caches import Caches
+from oneshelf.core.coverthumb import shrink_cover
 from oneshelf.core.diskcache import sniff_media_type
 from oneshelf.core.imagecheck import check_image
 from oneshelf.db.connection import connect, transaction
@@ -108,26 +109,10 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _cover_jpeg(data: bytes) -> bytes | None:
-    """The image itself when it is small enough for the covers cache, else a re-encoded thumbnail."""
-    if len(data) <= defaults.COVER_MAX_BYTES:
-        return data
-    try:
-        with Image.open(BytesIO(data)) as img:
-            img.load()
-            rgb = img.convert("RGB")
-            side = defaults.IMPORT_COVER_SIDE_PX
-            rgb.thumbnail((side, side))
-            out = BytesIO()
-            rgb.save(out, "JPEG", quality=defaults.PDF_JPEG_QUALITY)
-    except Exception:  # noqa: BLE001  (a cover is optional; Pillow raises many types)
-        return None
-    jpeg = out.getvalue()
-    try:
-        check_image(jpeg, max_bytes=defaults.COVER_MAX_BYTES)
-    except SourceError:
-        return None
-    return jpeg
+def _cover_image(data: bytes) -> bytes | None:
+    """The image at display size, or as it is when it is light already; None when it stays over the covers' cap."""
+    small = shrink_cover(data)
+    return small if len(small) <= defaults.COVER_MAX_BYTES else None
 
 
 def _prepare_cbz(path: Path, name: str, form: dict[str, Any], *, want_cover: bool) -> Prepared:
@@ -147,7 +132,7 @@ def _prepare_cbz(path: Path, name: str, form: dict[str, Any], *, want_cover: boo
                             img.load()
                     except Exception as e:  # noqa: BLE001
                         raise ImportRefused("bad_page") from e
-                    cover = _cover_jpeg(data) if want_cover else None
+                    cover = _cover_image(data) if want_cover else None
     except CbzInvalid as e:
         raise ImportRefused(e.reason) from e
     except (zipfile.BadZipFile, OSError) as e:
@@ -200,7 +185,7 @@ def _epub_cover(z: zipfile.ZipFile, opf: Any, opf_path: str) -> bytes | None:
         check_image(data, max_bytes=defaults.PAGE_MAX_BYTES)
     except (KeyError, SourceError, OSError, zipfile.BadZipFile):
         return None
-    return _cover_jpeg(data)
+    return _cover_image(data)
 
 
 def _prepare_epub(path: Path, name: str, form: dict[str, Any], *, want_cover: bool) -> Prepared:
@@ -261,7 +246,7 @@ def _prepare_pdf(
             raise ImportRefused("invalid_pdf")
         first = renderer.render(path, 0, width_px=defaults.PDF_RENDER_WIDTH, priority=Priority.BACKGROUND)
         check_image(first, max_bytes=defaults.PAGE_MAX_BYTES)
-        cover = _cover_jpeg(first) if want_cover else None
+        cover = _cover_image(first) if want_cover else None
     except PdfError as e:
         raise ImportRefused(e.code if e.code in ("encrypted", "too_many_pages") else "invalid_pdf") from e
     except SourceError as e:

@@ -144,7 +144,7 @@ def test_the_app_turns_the_disk_caches_off_while_the_cache_root_is_unavailable(c
 # ---- contracts --------------------------------------------------------------------------------------------
 def test_new_constants_live_in_defaults() -> None:
     assert defaults.BACKUP_MAX_STEPPED_RESTARTS == 2
-    assert defaults.IMPORT_COVER_SIDE_PX >= 200
+    assert min(defaults.COVER_DISPLAY_PX) >= 200
     assert not hasattr(backup_mod, "_MAX_STEPPED_RESTARTS")
 
 

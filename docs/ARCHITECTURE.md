@@ -1231,6 +1231,10 @@ the server itself needs 1–5 ms per answer. Three rules keep connections free `
   arrives. E28 joins the fetch for at most `COVER_WAIT_S`, then answers `202` and the `Cover` component asks again
   (the title stands in meanwhile). A failure is remembered for `COVER_FAILURE_TTL_S`. The `covers` rows are written by
   the lane, `COVER_TOUCH_BATCH` per commit, never on the request (P-7).
+- **A cover is stored at the size it is shown** `[PERF-MEDIA-006]`. A source may serve a print-size file (3asq: 6400 ×
+  9188, 5.9 MB, measured 2026-12-23). A cover over `COVER_SHRINK_OVER_BYTES` is stored as a JPEG that fills
+  `COVER_DISPLAY_PX` (`core/coverthumb.py`), one decode at a time, on the lane and never on a request. A large cover
+  cached earlier is served as it is once and replaced in the background. Imported files use the same function.
 - **Many sources, one connection.** E100/E101 stream one line per source from their own thread pool. The client
   (`api/multiSource.ts`) joins the calls that one render makes; each section still has its own query, error and retry.
 - **Waiting is not working.** Sync handlers mostly sleep on a site, so `REQUEST_THREADS` is 100 instead of 40.
