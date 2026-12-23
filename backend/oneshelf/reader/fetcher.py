@@ -176,6 +176,9 @@ class ReaderFetcher:
         self.local_index: LocalIndex | None = None
         self.local_pages: LocalPages | None = None
         self.unit_memo: TtlMemo[Any] = TtlMemo(defaults.PAGE_UNIT_MEMO_TTL_S, clock)
+        # pages the source answered "not found" for (its detail), and units whose descriptor was refreshed over it
+        self._gone: TtlMemo[str] = TtlMemo(defaults.PAGE_GONE_TTL_S, clock)
+        self._refreshed: TtlMemo[bool] = TtlMemo(defaults.PAGE_GONE_TTL_S, clock)
         self._book_refs: TtlMemo[FileRef] = TtlMemo(defaults.BOOK_REF_TTL_S, clock)
         self._book_ref_locks: dict[str, threading.Lock] = {}
         self._clock = clock
@@ -321,6 +324,7 @@ class ReaderFetcher:
             with self._cv:
                 self._hits += 1
             return hit, PageTiming(hit.tier, disk_ms=hit.disk_ms)
+        self._raise_if_gone(key)
         with self._cv:
             self._misses += 1
         task = self._submit(
@@ -338,6 +342,12 @@ class ReaderFetcher:
             check_ms=task.check_ms,
             disk_ms=task.disk_ms,
         )
+
+    def _raise_if_gone(self, key: str) -> None:
+        """A removed page costs the source's small budget once, not on every preload, view and retry."""
+        detail = self._gone.get(key)
+        if detail is not None:
+            raise SourceError("not_found", detail)
 
     def _page_runner(self, unit: UnitRef, desc: PageDescriptor, index: int) -> Callable[[_Task], CachedFile]:
         def run(t: _Task) -> CachedFile:
@@ -365,13 +375,17 @@ class ReaderFetcher:
             if e.code != "not_found" or not 0 <= index < desc.count:
                 raise
             # the source says this version of the unit is gone: drop the descriptor, refetch it once
-            self.caches.descriptors.evict(desc_key(unit))
-            desc = adapter.page_descriptor(unit.unit_key, ticket=t.ticket)
-            self.caches.descriptors.put_json(desc_key(unit), desc.to_json())
-            if not 0 <= index < desc.count:
+            fresh = self._refreshed_desc(t, unit, desc)
+            if fresh is None or not 0 <= index < fresh.count:
+                self._gone.put(key, e.detail)
                 raise
-            key = page_key(unit, desc, index)
-            img = adapter.fetch_page(unit.unit_key, desc, index, ticket=t.ticket)
+            desc, key = fresh, page_key(unit, fresh, index)
+            try:
+                img = adapter.fetch_page(unit.unit_key, desc, index, ticket=t.ticket)
+            except SourceError as again_e:
+                if again_e.code == "not_found":
+                    self._gone.put(key, again_e.detail)
+                raise
         t1 = time.perf_counter()
         info = check_image(img.data, max_bytes=defaults.PAGE_MAX_BYTES)
         t2 = time.perf_counter()
@@ -380,6 +394,23 @@ class ReaderFetcher:
         t.fetch_ms, t.check_ms, t.disk_ms = (t1 - t0) * 1000, (t2 - t1) * 1000, (t3 - t2) * 1000
         self.verifier.enqueue(key)
         return cf
+
+    def _refreshed_desc(self, t: _Task, unit: UnitRef, old: PageDescriptor) -> PageDescriptor | None:
+        """The unit's page list asked for again, once per ``PAGE_GONE_TTL_S``; None when it was asked for a moment ago
+        and still lists the page that failed (the page is gone, not the unit's version)."""
+        dkey = desc_key(unit)
+        if self._refreshed.get(dkey):
+            known = self._cached_desc(unit)
+            return known if known is not None and known.version != old.version else None
+        self._refreshed.put(dkey, True)
+        try:
+            desc = self.registry.get(unit.source_id).page_descriptor(unit.unit_key, ticket=t.ticket)
+        except BaseException:
+            self._refreshed.pop(dkey)
+            self.caches.descriptors.evict(dkey)
+            raise
+        self.caches.descriptors.put_json(dkey, desc.to_json())
+        return desc
 
     def _render_pdf_page(self, t: _Task, unit: UnitRef, desc: PageDescriptor, index: int) -> CachedFile:
         if self.pdf_renderer is None:
@@ -521,7 +552,10 @@ class ReaderFetcher:
             if local and u.local is not None:
                 if self._local_pages().cached(u.local, job.index):
                     return
-            elif self.caches.pages.contains_known(page_key(u, desc, job.index)) is True:
+            elif (
+                self.caches.pages.contains_known(page_key(u, desc, job.index)) is True
+                or self._gone.get(page_key(u, desc, job.index)) is not None
+            ):
                 return
             self._submit(
                 _local_task_key(u, job.index) if local else page_key(u, desc, job.index), "page", u, job.index, job.priority,

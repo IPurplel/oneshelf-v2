@@ -923,7 +923,10 @@ must be re-verified, open item **O-4**):
 The at-home response gives `baseUrl` (short-lived; reused for `ATHOME_BASEURL_TTL_S` = 600 s, kept in memory
 only) plus the chapter `hash` and file lists (stable until the chapter is re-uploaded; persisted as the
 **page descriptor**, §8.2). A node 403/404/timeout drops the `baseUrl`, asks at-home once more (the reply
-also refreshes the descriptor) and retries the page once. If the current docs ask clients to report image
+also refreshes the descriptor) and retries the page once. For any
+source, a page image answered "not found" refreshes the unit's descriptor at most once per `PAGE_GONE_TTL_S`; if
+the page is still gone the reader remembers that for the same time and answers `404 NOT_FOUND` from memory, so a
+removed page never spends the host's budget on every preload and view. If the current docs ask clients to report image
 fetch results (`url`, `success`, `bytes`, `duration`, `cached` from `X-Cache`) for non-`mangadex.org`
 nodes, the adapter queues reports at BACKGROUND; a full report queue drops reports, never delays a page.
 P2a reads the official docs (`api.mangadex.org/docs`, "limitations" and "retrieving a chapter") on the home
