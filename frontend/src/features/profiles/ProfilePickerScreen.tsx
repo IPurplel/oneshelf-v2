@@ -110,7 +110,10 @@ export default function ProfilePickerScreen() {
       )}
       {select.isError && !dialogOpen ? <ErrorState error={select.error} /> : null}
       {isOwnerSession ? (
-        <Link to="/settings/profiles" className="text-small text-text-muted lg:text-center">
+        <Link
+          to="/settings/profiles"
+          className="inline-flex min-h-11 items-center text-small text-text-muted lg:justify-center"
+        >
           {t('profiles.manage')}
         </Link>
       ) : null}

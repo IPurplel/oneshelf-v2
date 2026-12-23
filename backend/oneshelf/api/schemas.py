@@ -559,6 +559,8 @@ class PagesLocator(_Strict):
     type: Literal["pages"]
     page_index: int = Field(ge=0)
     page_count: int = Field(ge=1)
+    # how far down the page the screen starts; only sent for pages taller than the screen (long strips)
+    offset: float | None = Field(default=None, ge=0, le=1)
 
     @model_validator(mode="after")
     def _bounds(self) -> PagesLocator:

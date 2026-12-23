@@ -57,6 +57,8 @@ export const en = {
   'settings.sources.status.disabled': 'Off',
   'settings.sources.status.catalog_building': 'Preparing the catalogue',
   'settings.sources.status.unavailable': 'Not reachable from this server',
+  'settings.sources.status.tls':
+    'The secure connection is cut before it opens, often by a block on the network.',
   'settings.sources.dataSaver': 'Data saver: smaller page images',
   'settings.sources.rebuild': 'Rebuild the catalogue',
   'settings.sources.rebuilding': 'The catalogue is rebuilding. This takes about a minute.',
@@ -150,6 +152,7 @@ export const ar: { [K in keyof typeof en]: string } = {
   'settings.sources.status.disabled': 'متوقف',
   'settings.sources.status.catalog_building': 'يجهّز الفهرس',
   'settings.sources.status.unavailable': 'لا يمكن الوصول إليه من هذا الخادم',
+  'settings.sources.status.tls': 'ينقطع الاتصال الآمن قبل أن يكتمل، وغالبًا بسبب حجب على الشبكة.',
   'settings.sources.dataSaver': 'توفير البيانات: صور صفحات أصغر',
   'settings.sources.rebuild': 'أعد بناء الفهرس',
   'settings.sources.rebuilding': 'بدأت إعادة بناء الفهرس. تستغرق قرابة دقيقة.',

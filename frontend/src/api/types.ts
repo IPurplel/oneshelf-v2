@@ -328,7 +328,8 @@ export interface ShelfList {
 }
 
 export type Locator =
-  | { type: 'pages'; page_index: number; page_count: number }
+  /** offset: how far down the page the screen starts (0..1); only for pages taller than the screen (long strips) */
+  | { type: 'pages'; page_index: number; page_count: number; offset?: number | null }
   | { type: 'epub'; spine_index: number; progression: number; spine_count: number };
 export interface Progress {
   unit_id: Id;
