@@ -393,6 +393,45 @@ anyone else seeing those accounts. The owner rejected "households"; there are on
   backups, and passwords cross the LAN over plain HTTP unless Tailscale or HTTPS carries them. A neighbour joins over
   Tailscale or the home network; the port is still never opened to the internet.
 
+### 4.7 Limits per account and the owner's monitor (owner, 2026-12-23; `0009_account_limits.sql`)
+
+The people who sign up are not all known to the owner, so nobody but the owner can fill the disk, and the owner can see
+who uses what and step in. An **account** here is a profile with `created_by IS NULL`; the people it added share its
+usage and its limits, and the owner sees them **only as a number**, never by name (§4.6 "Who sees whom").
+
+- **Limits** (`files/limits.py`, SQL in `files/limits_repo.py`): space for saved files, downloads in a rolling 24 hours
+  (saved in that window plus still active), and one total for everyone but the owner, which stops many new accounts from
+  doing together what one may not. General values: `household_settings` key `account_limits`, first values in
+  `defaults.py`. An account's own values: `account_limits` (NULL = the general one, no row = all general), so a new
+  account is covered at once. The owner has none. Checked when a download is asked for (the part that fits is queued,
+  the rest is skipped as `limit`; none fits → 409 `DAILY_LIMIT` / `STORAGE_LIMIT` / `DOWNLOADS_BLOCKED`), on retry, by
+  automatic downloads, and again before a file is saved.
+- **Whose file it is**: `download_accounts`, written in the transaction that lists the file. NULL = the account was
+  deleted; the file still counts towards the total and can be deleted from the monitor. Files saved before 0009 whose
+  job is no longer listed count for nobody. The reading cache is shared and already bounded (§8), and imports are the
+  owner's only.
+- **Stepping in**: stop an account's downloads (its waiting jobs are cancelled, reading goes on), suspend it (it and the
+  people it added are signed out on every device, sign-in answers `ACCOUNT_SUSPENDED` only after the right password;
+  undoing it brings the sessions back), cancel what it has waiting, or delete the files it saved. **Nothing here deletes
+  a shelf or reading progress** (INV-10).
+- **Protection**: `/monitor` in the app and `/api/monitor` (E120–E127) answer 404 to everyone but the owner. The owner
+  types the PIN again even in an unlocked session (`POST /api/monitor/unlock`, counted by the PIN guard, §4.4); that
+  opens it for `MONITOR_UNLOCK_S` (15 min) from that moment, for that browser session only, in memory only
+  (`profiles/monitor_gate.py`). Otherwise 401 `MONITOR_LOCKED`.
+- **What it shows**: free disk space, saved files, and per account its devices, last activity (a time only), space,
+  downloads and waiting jobs. **Never titles, searches or anything about what someone reads.**
+
+| ID | Call | |
+|---|---|---|
+| E120 | `POST /api/monitor/unlock {pin}` | 204, or the PIN errors of §4.4 |
+| E121 | `POST /api/monitor/lock` | 204 |
+| E122 | `GET /api/monitor` | everything the page shows |
+| E123 | `PUT /api/monitor/defaults` | the general limits |
+| E124 | `PUT /api/monitor/accounts/{id}` | an account's own limits, `downloads_blocked`, `suspended` |
+| E125 | `POST /api/monitor/accounts/{id}/cancel-downloads` | `{cancelled}` |
+| E126 | `POST /api/monitor/accounts/{id}/delete-files` | `{deleted, remaining}`, a few files per call |
+| E127 | `POST /api/monitor/deleted-accounts/delete-files` | the same, for accounts deleted since |
+
 ## 5. Data model
 
 ### 5.1 Concepts

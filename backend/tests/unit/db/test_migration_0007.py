@@ -101,7 +101,9 @@ def test_0008_marks_nobody_and_lets_strangers_share_a_name(tmp_path: Path) -> No
     c.execute("DROP INDEX profiles_name_uq")
     c.execute("ALTER TABLE profiles DROP COLUMN self_created")
     c.execute("CREATE UNIQUE INDEX profiles_name_uq ON profiles(COALESCE(created_by, ''), lower(name))")
-    c.execute("DELETE FROM schema_migrations WHERE version = 8")
+    c.execute("DROP TABLE download_accounts")  # 0009 first
+    c.execute("DROP TABLE account_limits")
+    c.execute("DELETE FROM schema_migrations WHERE version >= 8")
     factories.make_owner(c)
     a, b = factories.make_profile(c, name="Omar"), factories.make_profile(c, name="Lina")
     before = [tuple(r) for r in c.execute("SELECT id, name, created_by FROM profiles ORDER BY id")]

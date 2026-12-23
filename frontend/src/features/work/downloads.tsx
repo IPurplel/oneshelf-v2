@@ -112,6 +112,7 @@ export function DownloadBar({
             created > 0 ? tn('work.download.created', created) : t('work.download.nothingAdded'),
           ];
           if (skipped > 0) parts.push(tn('work.download.skipped', skipped));
+          if (result.skipped.some((s) => s.reason === 'limit')) parts.push(t('work.download.limit'));
           toast.confirm(parts.join('. '));
         },
       },
