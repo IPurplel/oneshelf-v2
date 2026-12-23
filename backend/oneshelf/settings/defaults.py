@@ -826,7 +826,7 @@ GRISEBOUILLE_SERIES: dict[str, str | None] = {
     "grease-boy-bullshitgraphic-universe": None,
 }
 # <<< P2f-11 grisebouille
-# >>> P2h-1 openhadith
+# >>> P2h-10 openhadith
 # كتب الحديث التسعة · Open-Hadith-Data: ODbL 1.0 / DbCL 1.0 (docs/source-ledger/openhadith.md). One download of the
 # pinned commit's archive builds the local index; no published rate limit, so the budget is our own.
 OPENHADITH_HOSTS = ("codeload.github.com",)
@@ -838,7 +838,7 @@ OPENHADITH_ARCHIVE_MAX_BYTES = 128 * MiB  # 40 MB on 2026-12-23
 OPENHADITH_CSV_MAX_BYTES = 64 * MiB  # one book's file unpacked (the largest is 47 MB)
 OPENHADITH_CHAPTER_HADITHS = 100  # hadiths in one EPUB chapter (the files have no kitab field)
 OPENHADITH_SEARCH_CHAPTERS = 3  # chapters named in one search result
-# <<< P2h-1 openhadith
+# <<< P2h-10 openhadith
 
 # Source access levels (WEBTOON, Tapas): link = paste a URL and open on the source; catalog = also list the
 # episodes (each opens on the source); read = also show free episodes' images in OneShelf.
