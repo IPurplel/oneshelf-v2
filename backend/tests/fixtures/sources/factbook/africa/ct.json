@@ -1,0 +1,76 @@
+{
+  "Introduction": {
+    "Background": {
+      "text": "The Central African Republic (CAR) is a perennially weak state that sits at the crossroads of ethnic and linguistic groups in the center of the African continent. Among the last areas of Sub-Saharan Africa to be drawn into the world economy, its introduction into trade networks around the early 1700s fostered significant competition among its population. The local population sought to benefit ..."
+    }
+  },
+  "Geography": {
+    "Location": {
+      "text": "Central Africa, north of Democratic Republic of the Congo"
+    },
+    "Area": {
+      "total ": {
+        "text": "622,984 sq km"
+      },
+      "land": {
+        "text": "622,984 sq km"
+      },
+      "water": {
+        "text": "0 sq km"
+      }
+    }
+  },
+  "Government": {
+    "Country name": {
+      "conventional long form": {
+        "text": "Central African Republic"
+      },
+      "conventional short form": {
+        "text": "none"
+      },
+      "local long form": {
+        "text": "R&eacute;publique centrafricaine"
+      },
+      "local short form": {
+        "text": "none"
+      },
+      "former": {
+        "text": "Ubangi-Shari, Central African Empire"
+      },
+      "abbreviation": {
+        "text": "CAR"
+      },
+      "etymology": {
+        "text": "self-descriptive name specifying the country's location on the continent; \"Africa\" is derived from the Roman designation of the area corresponding to present-day Tunisia, \"Africa terra,\" which meant \"Land of the Afri\" (the tribe resident in that area), but which eventually came to mean the entire continent"
+      }
+    },
+    "Capital": {
+      "name": {
+        "text": "Bangui"
+      },
+      "geographic coordinates": {
+        "text": "4 22 N, 18 35 E"
+      },
+      "time difference": {
+        "text": "UTC+1 (6 hours ahead of Washington, DC, during Standard Time)"
+      },
+      "etymology": {
+        "text": "established as a French military post in 1889; the name means \"rapids\" in the local Bobangui language, because of the city's location above the first great rapid on the Ubangi River"
+      }
+    }
+  },
+  "Economy": {
+    "Real GDP growth rate": {
+      "Real GDP growth rate 2024": {
+        "text": "1.5% (2024 est.)"
+      },
+      "Real GDP growth rate 2023": {
+        "text": "0.7% (2023 est.)"
+      },
+      "Real GDP growth rate 2022": {
+        "text": "0.5% (2022 est.)"
+      },
+      "note": "<b>note:</b> annual GDP % growth based on constant local currency"
+    }
+  }
+}

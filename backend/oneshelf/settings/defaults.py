@@ -829,11 +829,38 @@ GRISEBOUILLE_SERIES: dict[str, str | None] = {
     "grease-boy-bullshitgraphic-universe": None,
 }
 # <<< P2f-11 grisebouille
+# >>> P2h-10 openhadith
+# كتب الحديث التسعة · Open-Hadith-Data: ODbL 1.0 / DbCL 1.0 (docs/source-ledger/openhadith.md). One download of the
+# pinned commit's archive builds the local index; no published rate limit, so the budget is our own.
+OPENHADITH_HOSTS = ("codeload.github.com",)
+OPENHADITH_CLASSES: dict[str, dict[str, object]] = {
+    "source": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+OPENHADITH_REF = "1515f6cba21efed20d8916bf55acef1dffa0d2d5"  # master on 2026-12-23 (last push 2022-07-30)
+OPENHADITH_ARCHIVE_MAX_BYTES = 128 * MiB  # 40 MB on 2026-12-23
+OPENHADITH_CSV_MAX_BYTES = 64 * MiB  # one book's file unpacked (the largest is 47 MB)
+OPENHADITH_CHAPTER_HADITHS = 100  # hadiths in one EPUB chapter (the files have no kitab field)
+OPENHADITH_SEARCH_CHAPTERS = 3  # chapters named in one search result
+# <<< P2h-10 openhadith
 
 # Source access levels (WEBTOON, Tapas): link = paste a URL and open on the source; catalog = also list the
 # episodes (each opens on the source); read = also show free episodes' images in OneShelf.
 SOURCE_ACCESS_LEVELS = ("link", "catalog", "read")
 
+# >>> P2h-11 factbook
+# The World Factbook (frozen archive): github.com/factbook/factbook.json, CC0-1.0, profiles in the public domain
+# (docs/source-ledger/factbook.md). One request: the tarball of the pinned commit (2.7 MB). No published limit.
+FACTBOOK_HOSTS = ("codeload.github.com",)
+FACTBOOK_CLASSES: dict[str, dict[str, object]] = {
+    "codeload": {"rate_per_s": 0.2, "burst": 2, "concurrency": 2}
+}
+FACTBOOK_REF = "144d6977b2b01ac1cbd220de754c0a005616760b"
+FACTBOOK_TARBALL_MAX_BYTES = 32 * MiB
+FACTBOOK_UNPACKED_MAX_BYTES = 128 * MiB  # all files of the archive together (11 MB at the pinned commit)
+FACTBOOK_PROFILE_MAX_BYTES = 1 * MiB  # one country's JSON (the largest is 84 KB)
+FACTBOOK_TITLE_MAX_CHARS = 60  # a longer "short form" loses its parenthesis
+FACTBOOK_SEARCH_PAGE_SIZE = 20
+# <<< P2h-11 factbook
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
     "gutenberg": {},
@@ -844,9 +871,11 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "standardebooks": {},
     "archive": {},
     "openiti": {},
+    "openhadith": {},
     "aco": {},
     "peppercarrot": {},
     "openstax": {},
+    "factbook": {},
     "dadd": {},
     "wikisource": {},
     "oapen": {},
@@ -882,6 +911,7 @@ SOURCE_ORDER = (
     "safahat",
     "aco",
     "openiti",
+    "openhadith",
     "wikisource",
     "arwikibooks",
     "arwikiquote",
@@ -898,6 +928,7 @@ SOURCE_ORDER = (
     "enwikiquote",
     "oapen",
     "openstax",
+    "factbook",
     "letsread",
     "xkcd",
     "grisebouille",
@@ -976,9 +1007,11 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "standardebooks": True,
     "archive": True,  # open licence or public-domain mark only (ARCHIVE_LICENSE_PATTERNS)
     "openiti": True,  # CC BY-NC-SA 4.0, household non-commercial use
+    "openhadith": True,  # ODbL 1.0 / DbCL 1.0
     "aco": True,  # public domain
     "peppercarrot": True,  # CC BY 4.0
     "openstax": True,  # CC licences
+    "factbook": True,  # public domain; repository CC0-1.0
     "dadd": True,  # CC BY-SA / BY-NC-SA, household non-commercial use
     "wikisource": True,  # CC BY-SA 4.0
     "oapen": True,  # open-access licences
