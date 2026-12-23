@@ -1,7 +1,7 @@
 """SQL for ``file_jobs`` (CONTRACT FILE; plan 4.3): the download queue and the import queue.
 
 The table is household-wide with requester attribution, not per-profile: a member's queries filter
-``requested_by = ?`` (P-1); ``profile_id=None`` (the owner) lists everything. Every state change is one statement,
+``requested_by = ?`` (P-1) and a manager's ``household_id = ?``. Every state change is one statement,
 one commit; progress is never written here (it lives in memory, plan 0.1).
 """
 
@@ -19,7 +19,7 @@ from oneshelf.files.types import JobKind, JobState, WaitReason
 Scope = Literal["active", "finished"]
 _ACTIVE = ("queued", "running", "waiting")
 _COLUMNS = (
-    "id, kind, unit_id, requested_by, state, wait_reason, attempts, next_attempt_at, error_code, import_json,"
+    "id, kind, unit_id, requested_by, household_id, state, wait_reason, attempts, next_attempt_at, error_code, import_json,"
     " created_at, updated_at"
 )
 
@@ -38,6 +38,7 @@ class JobRow:
     created_at: str
     updated_at: str
     import_meta: dict[str, Any] = field(default_factory=dict)
+    household_id: str | None = None  # of the requester, kept when the requesting profile is deleted
 
     @property
     def error_reason(self) -> str | None:
@@ -60,6 +61,7 @@ def _row(r: Any) -> JobRow:
         created_at=r["created_at"],
         updated_at=r["updated_at"],
         import_meta=json.loads(r["import_json"]),
+        household_id=r["household_id"],
     )
 
 
@@ -73,9 +75,9 @@ def insert_download(conn: Any, unit_id: str, requested_by: str | None) -> JobRow
     job_id, now = new_id(), clock.now_iso()
     try:
         conn.execute(
-            "INSERT INTO file_jobs(id, kind, unit_id, requested_by, state, created_at, updated_at)"
-            " VALUES (?, 'download', ?, ?, 'queued', ?, ?)",
-            (job_id, unit_id, requested_by, now, now),
+            "INSERT INTO file_jobs(id, kind, unit_id, requested_by, household_id, state, created_at, updated_at)"
+            " VALUES (?, 'download', ?, ?, (SELECT household_id FROM profiles WHERE id = ?), 'queued', ?, ?)",
+            (job_id, unit_id, requested_by, requested_by, now, now),
         )
     except sqlite3.IntegrityError as e:
         if "UNIQUE" in str(e):
@@ -87,9 +89,9 @@ def insert_download(conn: Any, unit_id: str, requested_by: str | None) -> JobRow
 def insert_import(conn: Any, requested_by: str | None, import_meta: dict[str, Any]) -> JobRow:
     job_id, now = new_id(), clock.now_iso()
     conn.execute(
-        "INSERT INTO file_jobs(id, kind, requested_by, state, import_json, created_at, updated_at)"
-        " VALUES (?, 'import', ?, 'queued', ?, ?, ?)",
-        (job_id, requested_by, json.dumps(import_meta), now, now),
+        "INSERT INTO file_jobs(id, kind, requested_by, household_id, state, import_json, created_at, updated_at)"
+        " VALUES (?, 'import', ?, (SELECT household_id FROM profiles WHERE id = ?), 'queued', ?, ?, ?)",
+        (job_id, requested_by, requested_by, json.dumps(import_meta), now, now),
     )
     job = get(conn, job_id)
     if job is None:  # cannot happen: the row was just inserted on this connection
@@ -148,8 +150,20 @@ def next_runnable(conn: Any, kind: JobKind, now: str) -> list[JobRow]:
     return [_row(r) for r in rows]
 
 
+def list_household(conn: Any, household_id: str, scope: Scope) -> list[JobRow]:
+    """Every job of one household: its manager's view. No view spans households (ARCHITECTURE 4.6)."""
+    states = _ACTIVE if scope == "active" else ("done", "failed", "cancelled")
+    marks = ",".join("?" * len(states))
+    order = "created_at, rowid" if scope == "active" else "updated_at DESC, rowid DESC"
+    rows = conn.execute(
+        f"SELECT {_COLUMNS} FROM file_jobs WHERE household_id = ? AND state IN ({marks}) ORDER BY {order}",  # noqa: S608
+        (household_id, *states),
+    ).fetchall()
+    return [_row(r) for r in rows]
+
+
 def list_for(conn: Any, profile_id: str | None, scope: Scope) -> list[JobRow]:
-    """``profile_id=None``: every job (the owner). Otherwise only that profile's own jobs (P-1)."""
+    """``profile_id=None``: every job (upkeep and tests, never a request). Otherwise only that profile's own jobs (P-1)."""
     states = _ACTIVE if scope == "active" else ("done", "failed", "cancelled")
     marks = ",".join("?" * len(states))
     order = "created_at, rowid" if scope == "active" else "updated_at DESC, rowid DESC"

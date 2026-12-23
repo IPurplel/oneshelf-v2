@@ -31,9 +31,9 @@ from oneshelf.api.schemas import (
 from oneshelf.core import clock
 from oneshelf.core.errors import ApiError
 from oneshelf.db.connection import transaction
+from oneshelf.profiles import households_repo, repo, settings_repo
 from oneshelf.profiles import pin as pin_mod
-from oneshelf.profiles import repo, settings_repo
-from oneshelf.profiles.models import ProfileRow
+from oneshelf.profiles.models import HouseholdRow, ProfileRow
 from oneshelf.profiles.pin_guard import Attempt, PinGuard
 from oneshelf.profiles.session_repo import SessionStore, count_profiles, hash_token
 from oneshelf.settings import defaults
@@ -65,25 +65,33 @@ def _new_token() -> str:
 
 
 # ---- setup ----------------------------------------------------------------------------------
-def setup_owner(conn: Any, data: SetupRequest) -> tuple[ProfileRow, str]:
+def setup_owner(conn: Any, data: SetupRequest) -> tuple[HouseholdRow, ProfileRow, str]:
     name = _clean_name(data.name)
     pin_hash = pin_mod.hash_pin(data.pin.get_secret_value())  # outside the write lock: scrypt is slow
     token = _new_token()
     with transaction(conn):
         if count_profiles(conn) > 0:
             raise ApiError(409, "SETUP_ALREADY_DONE", "setup was already completed")
+        household = households_repo.insert(
+            conn,
+            name=defaults.HOUSEHOLD_FIRST_NAME[data.ui_language or "ar"],
+            is_admin=True,
+            password_hash=None,
+        )
         owner = repo.insert_profile(
             conn,
             name=name,
             avatar=data.avatar,
             color=data.color,
             ui_language=data.ui_language or "ar",
+            household_id=household.id,
             is_owner=True,
+            is_manager=True,
             pin_hash=pin_hash,
         )
-        repo.create_session(conn, hash_token(token), owner.id, None, clock.now_iso())
+        repo.create_session(conn, hash_token(token), household.id, owner.id, None, clock.now_iso())
     log.info("setup completed profile=%s", owner.id)
-    return owner, token
+    return household, owner, token
 
 
 # ---- sessions and the owner PIN -------------------------------------------------------------
@@ -116,16 +124,15 @@ def select_profile(
     conn: Any,
     guard: PinGuard,
     sessions: SessionStore,
+    household: HouseholdRow,
     token: str | None,
     profile_id: str,
     client_label: str | None,
     pin: SecretStr | None,
     client: str,
 ) -> tuple[ProfileRow, str]:
-    target = repo.get_profile(conn, profile_id)
+    target = repo.get_in_household(conn, household.id, profile_id)
     if target is None:
-        if count_profiles(conn) == 0:
-            raise ApiError(409, "SETUP_REQUIRED", "no profile exists yet")
         raise ApiError(404, "NOT_FOUND", "profile not found")
     label = client_label.strip()[:40] or None if client_label else None
 
@@ -146,7 +153,7 @@ def select_profile(
             verified_at = view.pin_verified_at
         else:
             if pin is None:
-                raise ApiError(401, "PIN_REQUIRED", "the owner PIN is required", profile_id=target.id)
+                raise ApiError(401, "PIN_REQUIRED", "the PIN is required", profile_id=target.id)
             stored = repo.get_pin_hash(conn, target.id) or ""
             _verify_attempt(guard, target.id, client, stored, pin.get_secret_value())
             if pin_mod.needs_rehash(stored):
@@ -159,7 +166,7 @@ def select_profile(
         if existing:
             repo.set_session_profile(conn, th, target.id, label, verified_at)
         else:
-            repo.create_session(conn, th, target.id, label, verified_at)
+            repo.create_session(conn, th, household.id, target.id, label, verified_at)
     sessions.invalidate(th)
     return target, token_out
 
@@ -173,7 +180,14 @@ def end_session(conn: Any, sessions: SessionStore, token: str | None) -> None:
     sessions.invalidate(th)
 
 
-def change_owner_pin(
+def leave_profile(conn: Any, sessions: SessionStore, token_hash: str) -> None:
+    """The device stays signed in to its household; the profile and its PIN unlock are dropped."""
+    with transaction(conn):
+        repo.set_session_profile(conn, token_hash, None, None, None)
+    sessions.invalidate(token_hash)
+
+
+def change_manager_pin(
     conn: Any,
     guard: PinGuard,
     sessions: SessionStore,
@@ -195,11 +209,20 @@ def change_owner_pin(
 
 
 # ---- profile management ---------------------------------------------------------------------
-def create_profile(conn: Any, data: ProfileCreate) -> ProfileRow:
+def _in_household(conn: Any, me: ProfileRow, profile_id: str) -> ProfileRow:
+    """404 for a profile of another household, exactly as for one that does not exist (P-1)."""
+    row = repo.get_in_household(conn, me.household_id, profile_id) if me.household_id else None
+    if row is None:
+        raise ApiError(404, "NOT_FOUND", "profile not found")
+    return row
+
+
+def create_profile(conn: Any, me: ProfileRow, data: ProfileCreate) -> ProfileRow:
+    assert me.household_id is not None  # noqa: S101  (a session's profile always has one)
     name = _clean_name(data.name)
     try:
         with transaction(conn):
-            if count_profiles(conn) >= defaults.MAX_PROFILES:
+            if repo.count_household(conn, me.household_id) >= defaults.MAX_PROFILES:
                 raise ApiError(409, "PROFILE_LIMIT", f"at most {defaults.MAX_PROFILES} profiles")
             return repo.insert_profile(
                 conn,
@@ -207,20 +230,21 @@ def create_profile(conn: Any, data: ProfileCreate) -> ProfileRow:
                 avatar=data.avatar,
                 color=data.color,
                 ui_language=data.ui_language or "ar",
-                is_owner=False,
+                household_id=me.household_id,
             )
     except sqlite3.IntegrityError:
         raise ApiError(409, "PROFILE_NAME_TAKEN", "a profile with this name already exists") from None
 
 
-def update_profile(conn: Any, sessions: SessionStore, profile_id: str, data: ProfileUpdate) -> ProfileRow:
+def update_profile(
+    conn: Any, sessions: SessionStore, me: ProfileRow, profile_id: str, data: ProfileUpdate
+) -> ProfileRow:
     fields = data.model_dump(exclude_none=True)
     if "name" in fields:
         fields["name"] = _clean_name(fields["name"])
     try:
         with transaction(conn):
-            if repo.get_profile(conn, profile_id) is None:
-                raise ApiError(404, "NOT_FOUND", "profile not found")
+            _in_household(conn, me, profile_id)
             row = repo.update_profile(conn, profile_id, **fields)
     except sqlite3.IntegrityError:
         raise ApiError(409, "PROFILE_NAME_TAKEN", "a profile with this name already exists") from None
@@ -228,13 +252,10 @@ def update_profile(conn: Any, sessions: SessionStore, profile_id: str, data: Pro
     return row
 
 
-def delete_profile(conn: Any, sessions: SessionStore, profile_id: str) -> None:
+def delete_profile(conn: Any, sessions: SessionStore, me: ProfileRow, profile_id: str) -> None:
     with transaction(conn):
-        target = repo.get_profile(conn, profile_id)
-        if target is None:
-            raise ApiError(404, "NOT_FOUND", "profile not found")
-        if target.is_owner:
-            raise ApiError(409, "CANNOT_DELETE_OWNER", "the owner profile cannot be deleted")
+        if _in_household(conn, me, profile_id).is_manager:
+            raise ApiError(409, "CANNOT_DELETE_OWNER", "the manager profile cannot be deleted")
         repo.delete_profile(conn, profile_id)
     sessions.invalidate_profile(profile_id)
 
@@ -351,39 +372,36 @@ def _loc(part: Any) -> str | int:
     return part if isinstance(part, int) else str(part)
 
 
-def get_content_filter(conn: Any, profile_id: str) -> ContentFilter:
-    if repo.get_profile(conn, profile_id) is None:
-        raise ApiError(404, "NOT_FOUND", "profile not found")
+def get_content_filter(conn: Any, me: ProfileRow, profile_id: str) -> ContentFilter:
+    _in_household(conn, me, profile_id)
     return settings_repo.get_content_filter(conn, profile_id)
 
 
-def set_content_filter(conn: Any, profile_id: str, value: ContentFilter) -> ContentFilter:
+def set_content_filter(conn: Any, me: ProfileRow, profile_id: str, value: ContentFilter) -> ContentFilter:
     with transaction(conn):
-        if repo.get_profile(conn, profile_id) is None:
-            raise ApiError(404, "NOT_FOUND", "profile not found")
+        _in_household(conn, me, profile_id)
         repo.put_settings(conn, profile_id, {"content_filter": value.model_dump()})
     return value
 
 
 # ---- hidden sources (O-8, E45) ----------------------------------------------------------------
-def get_hidden_sources(conn: Any, profile_id: str) -> HiddenSources:
-    if repo.get_profile(conn, profile_id) is None:
-        raise ApiError(404, "NOT_FOUND", "profile not found")
-    return HiddenSources(source_ids=sorted(settings_repo.get_hidden_sources(conn, profile_id)))
+def get_hidden_sources(conn: Any, me: ProfileRow, profile_id: str) -> HiddenSources:
+    _in_household(conn, me, profile_id)
+    return HiddenSources(source_ids=sorted(settings_repo.get_manager_hidden_sources(conn, profile_id)))
 
 
 def set_hidden_sources(
-    conn: Any, known_source_ids: Collection[str], profile_id: str, value: HiddenSources
+    conn: Any, known_source_ids: Collection[str], me: ProfileRow, profile_id: str, value: HiddenSources
 ) -> HiddenSources:
-    """Owner-set; an id that is not a registered source is a 422 (nothing is stored). Order is kept."""
-    unknown = [(i, s) for i, s in enumerate(value.source_ids) if s not in known_source_ids]
+    """Set by the manager; an id that is not a registered source is a 422 (nothing is stored). Order is kept."""
+    known = set(known_source_ids) - settings_repo.private_sources(conn, me.id)
+    unknown = [(i, s) for i, s in enumerate(value.source_ids) if s not in known]
     if unknown:
         errors: list[tuple[list[str | int], str]] = [
             (["body", "source_ids", i], "unknown source") for i, _ in unknown
         ]
         raise _validation(*errors)
     with transaction(conn):
-        if repo.get_profile(conn, profile_id) is None:
-            raise ApiError(404, "NOT_FOUND", "profile not found")
+        _in_household(conn, me, profile_id)
         repo.put_settings(conn, profile_id, {"hidden_sources": value.model_dump()})
     return value

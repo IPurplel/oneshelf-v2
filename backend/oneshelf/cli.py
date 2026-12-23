@@ -15,13 +15,15 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from pydantic import SecretStr
+
 from oneshelf.config import Config
 from oneshelf.core.ids import new_id
 from oneshelf.db.connection import connect, transaction
 from oneshelf.files import backup as backup_mod
 from oneshelf.files import content_repo
+from oneshelf.profiles import households, households_repo, repo
 from oneshelf.profiles import pin as pin_mod
-from oneshelf.profiles import repo
 from oneshelf.settings import defaults
 
 
@@ -72,6 +74,43 @@ def reset_owner_pin(
         "A running server clears the owner lockout on the next PIN attempt and applies the change within "
         f"{defaults.SESSION_MEMO_TTL_S} s. A lockout of one device clears by itself or when the server restarts."
     )
+
+
+def reset_household_password(
+    config: Config,
+    *,
+    read_password: Callable[[str], str] = getpass.getpass,
+    is_tty: Callable[[], bool] = sys.stdin.isatty,
+) -> None:
+    """The server admin's own household. Every other household is reset with a link from the app, so its password is
+    never typed on the server."""
+    if not is_tty():
+        raise CliError("refusing to read a password from a non-interactive input; run this in a terminal")
+    if not config.db_path.exists():
+        raise CliError("no database found: nothing to reset (is ONESHELF_DATA_DIR right?)")
+    conn = connect(config.db_path)
+    try:
+        try:
+            household = households_repo.get_admin(conn)
+        except sqlite3.OperationalError:
+            household = None
+        if household is None:
+            raise CliError("this database has no household yet: finish the first-run setup in the browser")
+        low, high = defaults.HOUSEHOLD_PASSWORD_MIN, defaults.HOUSEHOLD_PASSWORD_MAX
+        first = read_password(f"New household password (at least {low} characters): ")
+        second = read_password("Repeat the new password: ")
+        if not low <= len(first) <= high:
+            raise CliError(f"the password must be {low}-{high} characters")
+        if first != second:
+            raise CliError("the two passwords do not match; nothing was changed")
+        password_hash = households.hash_password(SecretStr(first))
+        with transaction(conn):
+            households_repo.set_password_hash(conn, household.id, password_hash)
+            households_repo.delete_sessions(conn, household.id)
+    finally:
+        conn.close()
+    print(f"The password was changed. The household's sign-in name is: {household.name}")
+    print(f"Every device of the household must sign in again (within {defaults.SESSION_MEMO_TTL_S} s).")
 
 
 def adopt_root(
@@ -191,6 +230,11 @@ def _parser() -> argparse.ArgumentParser:
         help="set a new owner PIN (prompts twice, no echo); locks every owner session",
         description="Set a new owner PIN. The PIN is read from the terminal only, never from an argument.",
     )
+    sub.add_parser(
+        "reset-household-password",
+        help="set a new password for the server admin's household (prompts twice, no echo)",
+        description="Set a new household password. It is read from the terminal only, never from an argument.",
+    )
     adopt = sub.add_parser(
         "adopt-root",
         help="take a replacement folder as a storage root (data, cache, content, backup)",
@@ -221,6 +265,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             reset_owner_pin(
                 Config.from_env(),
                 read_pin=lambda prompt: getpass.getpass(prompt),
+                is_tty=lambda: sys.stdin.isatty(),
+            )
+        except CliError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 1
+        return 0
+    if args.command == "reset-household-password":
+        try:
+            reset_household_password(
+                Config.from_env(),
+                read_password=lambda prompt: getpass.getpass(prompt),
                 is_tty=lambda: sys.stdin.isatty(),
             )
         except CliError as e:

@@ -17,7 +17,7 @@ from typing import Any
 
 from oneshelf.core import clock
 from oneshelf.db.connection import connect, transaction
-from oneshelf.profiles.models import ProfileRow, SessionView
+from oneshelf.profiles.models import HouseholdRow, ProfileRow, SessionView
 from oneshelf.settings import defaults
 
 log = logging.getLogger("oneshelf.sessions")
@@ -26,8 +26,12 @@ _SESSION_SQL = (
     "SELECT s.token_hash, s.pin_verified_at, s.last_seen_at,"
     " p.id AS p_id, p.name AS p_name, p.avatar AS p_avatar, p.color AS p_color, p.is_owner AS p_is_owner,"
     " (p.pin_hash IS NOT NULL) AS p_has_pin, p.ui_language AS p_ui_language,"
-    " p.created_at AS p_created_at, p.updated_at AS p_updated_at"
-    " FROM sessions s LEFT JOIN profiles p ON p.id = s.profile_id WHERE s.token_hash = ?"
+    " p.created_at AS p_created_at, p.updated_at AS p_updated_at, p.is_manager AS p_is_manager,"
+    " h.id AS h_id, h.name AS h_name, h.is_admin AS h_is_admin, h.created_at AS h_created_at,"
+    " (h.password_hash IS NOT NULL) AS h_has_password"
+    " FROM sessions s LEFT JOIN households h ON h.id = s.household_id"
+    # a profile of any household but the one the device signed in to is never loaded
+    " LEFT JOIN profiles p ON p.id = s.profile_id AND p.household_id = s.household_id WHERE s.token_hash = ?"
 )
 
 
@@ -51,8 +55,19 @@ def load_session(conn: Any, token_hash: str) -> SessionView | None:
             ui_language=row["p_ui_language"],
             created_at=row["p_created_at"],
             updated_at=row["p_updated_at"],
+            is_manager=bool(row["p_is_manager"]),
+            household_id=row["h_id"],
         )
-    return SessionView(row["token_hash"], profile, row["pin_verified_at"], row["last_seen_at"])
+    household = None
+    if row["h_id"] is not None:
+        household = HouseholdRow(
+            row["h_id"],
+            row["h_name"],
+            bool(row["h_is_admin"]),
+            bool(row["h_has_password"]),
+            row["h_created_at"],
+        )
+    return SessionView(row["token_hash"], profile, row["pin_verified_at"], row["last_seen_at"], household)
 
 
 def count_profiles(conn: Any) -> int:
@@ -144,7 +159,7 @@ class SessionStore:
         return idle <= defaults.OWNER_PIN_IDLE_S
 
     def is_unlocked(self, view: SessionView) -> bool:
-        """Member -> True; owner -> PIN verified AND within OWNER_PIN_IDLE_S of its last activity. Pure."""
+        """Member -> True; manager -> PIN verified AND within OWNER_PIN_IDLE_S of its last activity. Pure."""
         return self._unlocked(view, self._now())
 
     # ---- invalidation ----------------------------------------------------------------------
@@ -156,6 +171,13 @@ class SessionStore:
         with self._lock:
             for th in [
                 k for k, m in self._memo.items() if m.view.profile and m.view.profile.id == profile_id
+            ]:
+                del self._memo[th]
+
+    def invalidate_household(self, household_id: str) -> None:
+        with self._lock:
+            for th in [
+                k for k, m in self._memo.items() if m.view.household and m.view.household.id == household_id
             ]:
                 del self._memo[th]
 

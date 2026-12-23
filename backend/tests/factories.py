@@ -15,8 +15,9 @@ from oneshelf.core.ids import new_id
 from oneshelf.core.text import normalize_key
 from oneshelf.library import catalog_read
 from oneshelf.library.catalog_read import TrackRow, UnitRow, WorkRow
+from oneshelf.profiles import households_repo
 from oneshelf.profiles import pin as pin_mod
-from oneshelf.profiles.models import ProfileRow
+from oneshelf.profiles.models import HouseholdRow, ProfileRow
 from oneshelf.profiles.session_repo import hash_token
 from oneshelf.sources import fake as fake_source
 from oneshelf.sources.fake import FakeAdapter
@@ -29,9 +30,31 @@ def random_pin(digits: int | None = None) -> str:
     return "".join(str(secrets.randbelow(10)) for _ in range(n))
 
 
+def random_password() -> str:
+    return secrets.token_urlsafe(12)
+
+
+def admin_household(conn: Any) -> str:
+    """The first household's id, created without a password on first use (as a fresh or migrated server has it)."""
+    row = households_repo.get_admin(conn)
+    return (row or households_repo.insert(conn, name="Home", is_admin=True, password_hash=None)).id
+
+
+def make_household(conn: Any, *, name: str | None = None, password: str | None = None) -> HouseholdRow:
+    """Another family's household; it always has a password (random unless given)."""
+    return households_repo.insert(
+        conn,
+        name=name or f"Household {next(_NAMES)}",
+        is_admin=False,
+        password_hash=pin_mod.hash_pin(password or random_password()),
+    )
+
+
 def make_profile(
     conn: Any,
     *,
+    household_id: str | None = None,
+    is_manager: bool = False,
     name: str | None = None,
     is_owner: bool = False,
     pin: str | None = None,
@@ -39,17 +62,44 @@ def make_profile(
     color: str = "forest",
     avatar: str = "A",
 ) -> ProfileRow:
-    """Owner rows always get a PIN hash (a random one unless ``pin`` is given); members have none."""
+    """The owner manages the first household. Manager rows always get a PIN hash (a random one unless ``pin`` is
+    given); members have none. Without ``household_id`` the profile joins the first household."""
+    is_manager = is_manager or is_owner
+    household_id = household_id or admin_household(conn)
     pid = new_id()
     name = name or f"Profile {next(_NAMES)}"
-    pin_hash = pin_mod.hash_pin(pin or random_pin()) if is_owner else None
+    pin_hash = pin_mod.hash_pin(pin or random_pin()) if is_manager else None
     now = clock.now_iso()
     conn.execute(
-        "INSERT INTO profiles(id,name,avatar,color,is_owner,ui_language,pin_hash,created_at,updated_at)"
-        " VALUES (?,?,?,?,?,?,?,?,?)",
-        (pid, name, avatar, color, 1 if is_owner else 0, ui_language, pin_hash, now, now),
+        "INSERT INTO profiles(id,name,avatar,color,is_owner,is_manager,household_id,ui_language,pin_hash,created_at,"
+        "updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        (
+            pid,
+            name,
+            avatar,
+            color,
+            int(is_owner),
+            int(is_manager),
+            household_id,
+            ui_language,
+            pin_hash,
+            now,
+            now,
+        ),
     )
-    return ProfileRow(pid, name, avatar, color, is_owner, pin_hash is not None, ui_language, now, now)
+    return ProfileRow(
+        pid,
+        name,
+        avatar,
+        color,
+        is_owner,
+        pin_hash is not None,
+        ui_language,
+        now,
+        now,
+        is_manager,
+        household_id,
+    )
 
 
 def make_owner(conn: Any, *, name: str | None = None, ui_language: str = "en") -> tuple[ProfileRow, str]:
@@ -59,14 +109,23 @@ def make_owner(conn: Any, *, name: str | None = None, ui_language: str = "en") -
 
 
 def make_session(
-    conn: Any, profile_id: str | None, *, pin_verified_at: str | None = None, token: str | None = None
+    conn: Any,
+    profile_id: str | None,
+    *,
+    pin_verified_at: str | None = None,
+    token: str | None = None,
+    household_id: str | None = None,
 ) -> str:
-    """Insert a session row and return the raw cookie token."""
+    """Insert a session row (in the profile's household unless given) and return the raw cookie token."""
+    if household_id is None and profile_id is not None:
+        row = conn.execute("SELECT household_id FROM profiles WHERE id = ?", (profile_id,)).fetchone()
+        household_id = row[0] if row else None
     token = token or secrets.token_urlsafe(32)
     now = clock.now_iso()
     conn.execute(
-        "INSERT INTO sessions(token_hash,profile_id,pin_verified_at,created_at,last_seen_at) VALUES (?,?,?,?,?)",
-        (hash_token(token), profile_id, pin_verified_at, now, now),
+        "INSERT INTO sessions(token_hash,household_id,profile_id,pin_verified_at,created_at,last_seen_at)"
+        " VALUES (?,?,?,?,?,?)",
+        (hash_token(token), household_id or admin_household(conn), profile_id, pin_verified_at, now, now),
     )
     return token
 

@@ -24,6 +24,7 @@ from oneshelf.api import (
     backups,
     covers,
     downloads,
+    households,
     imports,
     middleware,
     multi_source,
@@ -235,6 +236,7 @@ def create_app(
         app.state.sessions = sessions
         app.state.fetcher = fetcher
         app.state.pin_guard = PinGuard()
+        app.state.sign_in_guard = PinGuard()
         app.state.history = _start_history(config)  # phase 5: in-memory sessions, background flush
         app.state.corrections = CorrectionStore()
         app.state.local_index = local_index
@@ -297,6 +299,7 @@ def create_app(
     for module in (
         system,
         profiles,
+        households,
         shelf,
         sources,
         multi_source,

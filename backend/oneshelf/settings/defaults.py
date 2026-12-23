@@ -13,7 +13,16 @@ KiB = 1024
 MiB = 1024 * KiB
 GiB = 1024 * MiB
 
-MAX_PROFILES = 8
+MAX_PROFILES = 8  # per household
+
+# households (ARCHITECTURE 4.6)
+MAX_HOUSEHOLDS = 12  # invites still open count as households
+HOUSEHOLD_FIRST_NAME = {"ar": "البيت", "en": "Home"}  # until its manager renames it
+HOUSEHOLD_PASSWORD_MIN = 8
+HOUSEHOLD_PASSWORD_MAX = 128
+INVITE_TTL_S = 7 * 86400
+RESET_TTL_S = 86400
+ADMIN_HOUSEHOLD_SOURCES = frozenset({"local"})  # imported files: private to the server admin's household
 SESSION_COOKIE_MAX_AGE_S = 400 * 86400
 SESSION_TOUCH_INTERVAL_S = 600  # activity flush period (one background transaction)
 SESSION_MEMO_TTL_S = 30  # SessionStore memo; bounds how long another process's change takes to apply
@@ -702,7 +711,7 @@ EVENTS_RETRY_MS = 5000  # 'retry:' sent to the browser's EventSource
 EVENTS_QUEUE_MAX = 64  # per connection; on overflow the connection gets one 'resync' and the rest is dropped
 EVENTS_REPLAY_MAX = 64  # per profile ring buffer for Last-Event-ID
 EVENTS_MAX_PER_PROFILE = 8  # open streams per profile (tabs/devices); the oldest is closed beyond this
-EVENTS_MAX_TOTAL = 64
+EVENTS_MAX_TOTAL = 256  # several households; an open stream costs one small queue
 # ---- phase 5: Organise (docs/plan/phase-5.md 4.1). Every figure is a cap per profile unless stated. -------------
 COLLECTIONS_MAX = 200
 COLLECTION_ITEMS_MAX = 2000  # per collection
