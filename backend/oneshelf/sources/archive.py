@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import quote, unquote, urlsplit
 
+from oneshelf.core.imagecheck import check_image
 from oneshelf.settings import defaults
 from oneshelf.sources import html as h
 from oneshelf.sources.base import (
@@ -244,7 +245,7 @@ class ArchiveAdapter:
         languages, newest public first."""
         if not 1 <= page <= defaults.LATEST_MAX_PAGE:
             return SearchResult((), None)
-        langs = " OR ".join(dict.fromkeys(defaults.ARCHIVE_LANGUAGES.values()))
+        langs = " OR ".join(defaults.ARCHIVE_LATEST_LANGUAGES)  # Arabic first (owner, 2026-12-23)
         q = _licence_clause().removeprefix(" AND ") + f" AND language:({langs})"
         sort = f"&sort[]={quote(defaults.ARCHIVE_LATEST_SORT, safe='')}"
         return self._advanced(
@@ -412,6 +413,13 @@ class ArchiveAdapter:
         if clean is None or not urlsplit(clean).path.startswith("/services/img/"):
             raise SourceError("forbidden_host", "cover is not an archive.org item image")
         res = self._call(lambda c: c.get_bytes(clean, priority=ticket, max_bytes=defaults.COVER_MAX_BYTES))
+        if len(res.data) <= defaults.ARCHIVE_PLACEHOLDER_MAX_BYTES:
+            try:
+                info = check_image(res.data, max_bytes=defaults.COVER_MAX_BYTES)
+            except SourceError:
+                info = None
+            if info is not None and (info.width, info.height) == defaults.ARCHIVE_PLACEHOLDER_SIZE:
+                raise SourceError("not_found", "archive.org answered its logo: the item has no thumbnail")
         return FetchedImage(res.data, res.media_type)
 
     # ---- not supported ---------------------------------------------------------------------
