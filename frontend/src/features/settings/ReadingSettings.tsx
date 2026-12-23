@@ -7,10 +7,9 @@ import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { useMeSettings } from '../search/hooks';
 import { useProfilesList, useUpdateSettings } from './hooks';
+import { LANGUAGES } from './languages';
 import { SettingGroup, SettingRow } from './SettingRow';
 
-const LANGUAGES = ['ar', 'en', 'fr', 'es', 'pt-br', 'de', 'ru', 'tr', 'id', 'ja', 'it', 'fa'];
-const MAX_LANGUAGES = 10;
 const RATINGS = ['safe', 'suggestive', 'erotica', 'pornographic'] as const;
 const AUTO_VALUES = ['0', '1', '2', '3'] as const;
 type AutoValue = (typeof AUTO_VALUES)[number];
@@ -47,7 +46,6 @@ export function ReadingSettings({ isOwner }: { isOwner: boolean }) {
       setHint(true);
       return;
     }
-    if (next.length > MAX_LANGUAGES) return;
     setHint(false);
     languages.mutate({ content_languages: next });
   };

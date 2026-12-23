@@ -5,6 +5,7 @@ their scratch work under ``cache_dir/build/<source id>`` and only the finished i
 
 from __future__ import annotations
 
+import contextlib
 import errno
 import os
 import shutil
@@ -28,9 +29,26 @@ def cache_reserve(work_dir: Path) -> int:
     if work_dir.parent.name != "build":
         return 0
     root, builds = work_dir.parent.parent, work_dir.parent
-    used = sum(f.stat().st_size for f in root.rglob("*") if f.is_file() and not f.is_relative_to(builds))
+    used = 0
+    for folder, subfolders, names in os.walk(root):
+        if Path(folder) == root:
+            subfolders[:] = [d for d in subfolders if d != builds.name]
+        for name in names:
+            with contextlib.suppress(OSError):  # the caches add and evict files meanwhile
+                used += os.stat(os.path.join(folder, name)).st_size
     caps = defaults.CACHE_PAGES_MAX_BYTES + defaults.CACHE_BOOKS_MAX_BYTES + defaults.BOOK_OFFLINE_MAX_BYTES
     return max(0, caps - used)
+
+
+def empty_dir(work_dir: Path | None, default: Path) -> Path:
+    """``work_dir``, made and emptied: what is in it was left by a build of this source that a stopped server
+    cut off. Only for a build that starts over each time. Without a work dir, ``default`` as it is."""
+    if work_dir is None:
+        default.mkdir(parents=True, exist_ok=True)
+        return default
+    shutil.rmtree(work_dir, ignore_errors=True)
+    work_dir.mkdir(parents=True, exist_ok=True)
+    return work_dir
 
 
 def _sync(path: Path) -> None:

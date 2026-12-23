@@ -197,6 +197,10 @@ class WikisourceAdapter:
     def catalog_building(self) -> bool:
         return self._index is not None and self._index.building and not self._index.ready
 
+    def resume_interrupted_build(self) -> bool:
+        """Called once at startup: continue a build a restart cut off, without waiting for a search."""
+        return self._index is not None and self._index.resume_interrupted()
+
     def start_build(self) -> bool:
         return self._idx().start()
 

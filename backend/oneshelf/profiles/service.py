@@ -298,7 +298,7 @@ class _Stored(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    content_languages: list[str] = Field(min_length=1, max_length=10)
+    content_languages: list[str] = Field(min_length=1, max_length=defaults.PROFILE_CONTENT_LANGUAGES_MAX)
     reader_pages: ReaderPagesSettings
     reader_book: ReaderBookSettings
     auto_download: AutoDownloadSettings

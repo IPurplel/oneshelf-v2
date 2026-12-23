@@ -311,7 +311,9 @@ class ProfileSettingsPatch(_Strict):
     """PATCH /me/settings body: every key optional; nested objects are merged key by key (documented shape; the
     route validates the merged result)."""
 
-    content_languages: list[str] | None = Field(default=None, min_length=1, max_length=10)
+    content_languages: list[str] | None = Field(
+        default=None, min_length=1, max_length=defaults.PROFILE_CONTENT_LANGUAGES_MAX
+    )
     reader_pages: dict[str, Any] | None = None
     reader_book: dict[str, Any] | None = None
     auto_download: AutoDownloadSettings | None = None
@@ -321,7 +323,7 @@ class ProfileSettingsPatch(_Strict):
 
 
 class ProfileSettings(_Model):
-    content_languages: list[str] = Field(min_length=1, max_length=10)
+    content_languages: list[str] = Field(min_length=1, max_length=defaults.PROFILE_CONTENT_LANGUAGES_MAX)
     reader_pages: ReaderPagesSettings
     reader_book: ReaderBookSettings
     auto_download: AutoDownloadSettings
