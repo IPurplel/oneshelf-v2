@@ -147,10 +147,15 @@ class SafahatAdapter:
             raise SourceError("unavailable", f"Safahat unreachable ({self._down[0]})")
         try:
             result = fn(http)
-        except SourceError:
+        except SourceError as e:
             err = http.last_transport_error()
             if err in ("tls", "connect"):
                 self._down = (err, self._clock())
+            elif e.code == "unavailable" and e.detail in ("HTTP 401", "HTTP 403"):
+                self._down = (
+                    "refused",
+                    self._clock(),
+                )  # the site refuses us (live 2026-12-23: 403 on search)
             raise
         self._down = None
         return result

@@ -64,7 +64,7 @@ def test_host_classes_come_from_defaults(tmp_path: Path) -> None:
     assert names["tapas"] == {"site", "images"}
     assert names["safahat"] == {"site", "covers", "files", "files-other"}
     assert names["arxiv"] == {"api", "site"}
-    assert names["standardebooks"] == {"site", "images"}
+    assert names["standardebooks"] == {"site", "images", "source"}
     reg.close()
 
 

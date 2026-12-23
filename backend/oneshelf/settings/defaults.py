@@ -311,10 +311,25 @@ ARXIV_MAX_PAGE = 10
 ARXIV_REDUCED = False  # the lead sets True only if V-4 finds export.arxiv.org /api disallowed (O-15)
 
 # Standard Ebooks (public website, no credentials: O-14; V-5)
-STANDARDEBOOKS_HOSTS = ("standardebooks.org",)
+# Books come from the CC0 source repositories on GitHub (codeload.github.com: no robots.txt, checked 2026-12-23);
+# the site's .epub link answers anonymous clients with a donation page.
+STANDARDEBOOKS_HOSTS = ("standardebooks.org", "codeload.github.com")
 STANDARDEBOOKS_CLASSES: dict[str, dict[str, object]] = {
-    "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 2, "exclude_prefixes": ("/images/",)},
-    "images": {"path_prefix": "/images/", "rate_per_s": 2.0, "burst": 4, "concurrency": 2},
+    "site": {
+        "hosts": ("standardebooks.org",),
+        "rate_per_s": 0.5,
+        "burst": 2,
+        "concurrency": 2,
+        "exclude_prefixes": ("/images/",),
+    },
+    "images": {
+        "hosts": ("standardebooks.org",),
+        "path_prefix": "/images/",
+        "rate_per_s": 2.0,
+        "burst": 4,
+        "concurrency": 2,
+    },
+    "source": {"hosts": ("codeload.github.com",), "rate_per_s": 0.2, "burst": 2, "concurrency": 1},
 }
 STANDARDEBOOKS_SEARCH_PER_PAGE = 24
 

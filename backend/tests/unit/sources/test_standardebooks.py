@@ -50,7 +50,7 @@ def test_info_and_host_classes():
     assert a.info.id == "standardebooks"
     assert a.info.capabilities == {"search", "work", "catalog", "book_file"}
     assert a.info.book_format == "epub"
-    assert {c.name for c in a.host_classes} == {"site", "images"}
+    assert {c.name for c in a.host_classes} == {"site", "images", "source"}
     check_caps("standardebooks", a.host_classes)
 
 
@@ -172,12 +172,50 @@ def test_list_units_external_without_epub_link():
     assert u.external_url == f"{BASE}/ebooks/{KEY}"
 
 
-def test_book_file_picks_compatible_epub_not_advanced_not_foreign():
+REPO = "arthur-conan-doyle_the-adventures-of-sherlock-holmes"
+ZIP_URL = f"https://codeload.github.com/standardebooks/{REPO}/zip/refs/heads/master"
+ZIP_REF = FileRef(url=ZIP_URL, format="epub")
+
+
+def source_zip(*, mimetype: bool = True, extra: dict[str, bytes] | None = None) -> bytes:
+    """A GitHub archive of a Standard Ebooks repository: the unpacked EPUB sits under ``src/``."""
+    root = f"{REPO}-master/"
+    files: dict[str, bytes] = {
+        "LICENSE.md": b"CC0",
+        "images/cover.jpg": b"\xff\xd8\xff",
+        "src/META-INF/container.xml": b"<container/>",
+        "src/epub/content.opf": b"<package/>",
+        "src/epub/text/chapter-1.xhtml": b"<html/>",
+    }
+    if mimetype:
+        files["src/mimetype"] = b"application/epub+zip"
+    files.update(extra or {})
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(root, b"")
+        for name, data in files.items():
+            z.writestr(root + name, data)
+    return buf.getvalue()
+
+
+def fetch(a: StandardEbooksAdapter, dest: Path, ref: FileRef = ZIP_REF) -> int:
+    return a.fetch_book(ref, dest, max_bytes=defaults.BOOK_MAX_BYTES, ticket=Ticket(Priority.VIEW))
+
+
+def test_book_file_is_the_github_source_of_a_released_book():
+    # live 2026-12-23: the site's .epub link answers a donation page for anonymous clients (feeds are a paid
+    # benefit), so the book comes from the CC0 source repository Standard Ebooks publishes on GitHub
     a, http = make({("GET", f"{BASE}/ebooks/{KEY}"): fx("ebook.html")})
-    ref = a.book_file(KEY)
-    assert ref == FileRef(url=EPUB_URL, format="epub")
-    assert "_advanced" not in ref.url and "kepub" not in ref.url
+    assert a.book_file(KEY) == ZIP_REF
     assert http.calls[0].host_classes == ("site",)
+
+
+def test_book_file_names_the_repository_of_a_translated_book():
+    key = "leo-tolstoy/war-and-peace/louise-maude_aylmer-maude"
+    page = (FIX / "ebook.html").read_bytes().replace(KEY.encode(), key.encode())
+    a, _ = make({("GET", f"{BASE}/ebooks/{key}"): FakeResponse(body=page, media_type=HTML)})
+    repo = "leo-tolstoy_war-and-peace_louise-maude_aylmer-maude"
+    assert a.book_file(key).url == f"https://codeload.github.com/standardebooks/{repo}/zip/refs/heads/master"
 
 
 def test_book_file_without_link_is_capability_error():
@@ -187,27 +225,69 @@ def test_book_file_without_link_is_capability_error():
     assert e.value.code == "capability"
 
 
-def test_fetch_book_downloads_epub_on_site_class(tmp_path):
-    data = epub_bytes()
-    a, http = make({("GET", EPUB_URL): FakeResponse(body=data, media_type="application/epub+zip")})
+def test_fetch_book_repacks_the_source_as_an_epub(tmp_path):
+    a, http = make({("GET", ZIP_URL): FakeResponse(body=source_zip(), media_type="application/zip")})
     dest = tmp_path / "b.epub"
-    n = a.fetch_book(
-        FileRef(EPUB_URL, "epub"), dest, max_bytes=defaults.BOOK_MAX_BYTES, ticket=Ticket(Priority.VIEW)
-    )
-    assert n == len(data) and dest.read_bytes() == data
-    assert http.calls[0].host_classes == ("site",)
+    n = fetch(a, dest)
+    assert n == dest.stat().st_size
+    assert http.calls[0].host_classes == ("source",)
     assert http.calls[0].priority == Priority.VIEW
+    with zipfile.ZipFile(dest) as z:
+        infos = z.infolist()
+        assert infos[0].filename == "mimetype" and infos[0].compress_type == zipfile.ZIP_STORED
+        assert z.read("mimetype") == b"application/epub+zip"
+        assert sorted(i.filename for i in infos[1:]) == [
+            "META-INF/container.xml",
+            "epub/content.opf",
+            "epub/text/chapter-1.xhtml",
+        ]
+    assert dest.read_bytes()[:4] == b"PK\x03\x04"
 
 
-def test_download_answering_html_is_unavailable(tmp_path):
-    a, _ = make({("GET", EPUB_URL): FakeResponse(body=b"<html>thank you</html>", media_type=HTML)})
+@pytest.mark.parametrize(
+    "body",
+    [
+        b"<html>not a zip</html>",
+        source_zip(mimetype=False),
+        source_zip(extra={"src/../../evil.xhtml": b"x"}),
+    ],
+)
+def test_fetch_book_refuses_bad_archives(tmp_path, body):
+    a, _ = make({("GET", ZIP_URL): FakeResponse(body=body, media_type="application/zip")})
     dest = tmp_path / "b.epub"
     with pytest.raises(SourceError) as e:
-        a.fetch_book(
-            FileRef(EPUB_URL, "epub"), dest, max_bytes=defaults.BOOK_MAX_BYTES, ticket=Ticket(Priority.VIEW)
-        )
+        fetch(a, dest)
     assert e.value.code == "unavailable"
     assert not dest.exists()
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_fetch_book_refuses_an_archive_that_unpacks_too_large(tmp_path, monkeypatch):
+    monkeypatch.setattr(defaults, "BOOK_MAX_BYTES", 2_000)
+    big = source_zip(extra={"src/epub/text/big.xhtml": b"a" * 5_000})
+    a, _ = make({("GET", ZIP_URL): FakeResponse(body=big, media_type="application/zip")})
+    with pytest.raises(SourceError) as e:
+        fetch(a, tmp_path / "b.epub")
+    assert e.value.code == "too_large"
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        EPUB_URL,
+        "https://codeload.github.com/someone-else/x/zip/refs/heads/master",
+        "https://codeload.github.com/standardebooks/web/zip/refs/heads/master",
+        "https://codeload.github.com/standardebooks/a_b/tar.gz/refs/heads/master",
+        "https://github.com/standardebooks/a_b/archive/refs/heads/master.zip",
+    ],
+)
+def test_fetch_book_only_takes_standardebooks_book_sources(tmp_path, url):
+    a, http = make({("GET", url): FakeResponse(body=source_zip(), media_type="application/zip")})
+    with pytest.raises(SourceError) as e:
+        fetch(a, tmp_path / "b", FileRef(url, "epub"))
+    assert e.value.code == "forbidden_host"
+    assert http.calls == []
 
 
 def test_fetch_book_refuses_foreign_host_and_pdf_ref(tmp_path):

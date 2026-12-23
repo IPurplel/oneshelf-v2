@@ -38,18 +38,13 @@ def test_gutenberg(tmp_path: Path) -> None:
 
 
 def test_standardebooks(tmp_path: Path) -> None:
-    from oneshelf.sources.base import FileRef
-
-    data = standardebooks_tests.epub_bytes()
+    data = standardebooks_tests.source_zip()
     a, http = standardebooks_tests.make(
-        {("GET", standardebooks_tests.EPUB_URL): FakeResponse(body=data, media_type="application/epub+zip")}
+        {("GET", standardebooks_tests.ZIP_URL): FakeResponse(body=data, media_type="application/zip")}
     )
     t = _ticket()
     a.fetch_book(
-        FileRef(standardebooks_tests.EPUB_URL, "epub"),
-        tmp_path / "b.epub",
-        max_bytes=defaults.BOOK_MAX_BYTES,
-        ticket=t,
+        standardebooks_tests.ZIP_REF, tmp_path / "b.epub", max_bytes=defaults.BOOK_MAX_BYTES, ticket=t
     )
     _only_download(http, t)
 

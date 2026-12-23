@@ -1,15 +1,19 @@
 """Standard Ebooks: public-domain English editions via the public website (owner decision O-14).
 
 Plain HTTP through the injected ``HttpClientLike`` (egress policy, robots gate and governor sit below it); the
-way a visitor's browser uses the site: search page, ebook page, the compatible-EPUB link. No OPDS feed (members
-only), no credential, no cookie, no token (P-10). Markup assumptions are listed in
+way a visitor's browser uses the site: search page and ebook page. The site's EPUB link answers anonymous
+clients with a donation page (feeds are a paid benefit), so the book comes from the CC0 source repository that
+Standard Ebooks publishes on GitHub, repacked as an EPUB. No OPDS feed, no credential, no cookie, no token (P-10). Markup assumptions are listed in
 ``docs/source-ledger/standardebooks.md`` (fixtures are synthetic until V-5 is captured on the home server).
 """
 
 from __future__ import annotations
 
+import os
 import re
+import tempfile
 import time
+import zipfile
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal
@@ -40,11 +44,54 @@ _HOST = "standardebooks.org"
 _HTML = "text/html"
 _MAX_SEARCH_PAGE = 100
 _RECHECK_S = 600.0
-_SEG = r"[a-z0-9][a-z0-9-]{0,120}"
+_SEG = r"[a-z0-9][a-z0-9_-]{0,120}"  # "_" joins several authors or translators
 _EPUB_PATH = re.compile(rf"^/ebooks/{_SEG}(?:/{_SEG}){{1,2}}/downloads/[a-z0-9][a-z0-9._-]{{0,200}}\.epub$")
 _KEY = re.compile(rf"^{_SEG}(?:/(?!(?:downloads|text|feeds)$){_SEG}){{1,2}}$")
 _RESERVED_FIRST = frozenset({"downloads", "text", "feeds", "collections", "tags", "subjects", "contribute"})
 _EPUB_MAGIC = b"PK\x03\x04"
+_SOURCE_HOST = "codeload.github.com"
+_SOURCE_PATH = re.compile(r"^/standardebooks/([a-z0-9][a-z0-9-]*_[a-z0-9_-]{1,400})/zip/refs/heads/master$")
+_SOURCE_MAX_ENTRIES = 5_000
+
+
+def _source_url(key: str) -> str:
+    """GitHub archive of the book's source repository, named after its URL path with ``/`` as ``_``."""
+    return f"https://{_SOURCE_HOST}/standardebooks/{key.replace('/', '_')}/zip/refs/heads/master"
+
+
+def _repack_source(archive: Path, dest: Path, max_bytes: int) -> None:
+    """Write ``src/`` of a repository archive to ``dest`` as an EPUB (``mimetype`` first, stored). Bounded:
+    entry count and unpacked size; a path leaving ``src/`` or a missing ``mimetype`` is refused."""
+    try:
+        with zipfile.ZipFile(archive) as z:
+            infos = z.infolist()
+            if len(infos) > _SOURCE_MAX_ENTRIES:
+                raise SourceError("unavailable", "source archive has too many entries")
+            files: list[tuple[zipfile.ZipInfo, str]] = []
+            total = 0
+            for info in infos:
+                parts = info.filename.split("/", 1)
+                if len(parts) < 2 or not parts[1].startswith("src/") or info.is_dir():
+                    continue
+                name = parts[1][len("src/") :]
+                if not name or name.startswith("/") or ".." in name.split("/") or "\\" in name:
+                    raise SourceError("unavailable", "source archive has an unsafe path")
+                total += info.file_size
+                if total > max_bytes:
+                    raise SourceError("too_large", "source archive unpacks past the size cap")
+                files.append((info, name))
+            names = {n for _, n in files}
+            if "mimetype" not in names or "META-INF/container.xml" not in names:
+                raise SourceError("unavailable", "source archive holds no EPUB")
+            with zipfile.ZipFile(dest, "w") as out:
+                out.writestr(
+                    zipfile.ZipInfo("mimetype"), z.read(next(i for i, n in files if n == "mimetype"))
+                )
+                for info, name in files:
+                    if name != "mimetype":
+                        out.writestr(name, z.read(info), compress_type=zipfile.ZIP_DEFLATED)
+    except zipfile.BadZipFile as e:
+        raise SourceError("unavailable", "the download was not a source archive") from e
 
 
 def _check_key(key: str) -> str:
@@ -289,38 +336,31 @@ class StandardEbooksAdapter:
         key = _check_key(unit_key)
         url = _page_url(key)
         link = self._epub_link(self._page(url, ticket or Priority.INTERACTIVE), url, key)
-        if link is None:
+        if link is None:  # no released EPUB: the book is not published yet
             raise SourceError("capability", "no compatible EPUB link on this book page")
-        return FileRef(url=link, format="epub")
+        return FileRef(url=_source_url(key), format="epub")
 
     def fetch_book(self, ref: FileRef, dest: Path, *, max_bytes: int, ticket: Ticket) -> int:
         if ref.format != "epub":
             raise SourceError("capability", "Standard Ebooks only serves EPUB")
-        url = h.clean_url(ref.url, ORIGIN + "/", (_HOST,))
-        if url is None:
-            raise SourceError("forbidden_host", "file is not on standardebooks.org")
-        if not _EPUB_PATH.match(
-            urlsplit(url).path
-        ):  # only /ebooks/{key}/downloads/*.epub (permanent-file path)
-            raise SourceError("forbidden_host", "file is not a Standard Ebooks EPUB download")
+        url = h.clean_url(ref.url, f"https://{_SOURCE_HOST}/", (_SOURCE_HOST,))
+        if url is None or not _SOURCE_PATH.match(urlsplit(url).path) or urlsplit(url).query:
+            raise SourceError("forbidden_host", "file is not a Standard Ebooks source archive")
         cap = min(max_bytes, defaults.BOOK_MAX_BYTES)
+        fd, tmp_name = tempfile.mkstemp(prefix=".se-src-", dir=dest.parent)
+        os.close(fd)
+        tmp = Path(tmp_name)
         try:
-            size = int(
-                self._call(
-                    lambda c: c.download(
-                        url, dest, priority=ticket, max_bytes=cap, on_progress=self.book_progress
-                    )
-                )
+            self._call(
+                lambda c: c.download(url, tmp, priority=ticket, max_bytes=cap, on_progress=self.book_progress)
             )
-            with dest.open("rb") as f:
-                head = f.read(4)
-        except SourceError:
+            _repack_source(tmp, dest, cap)
+        except BaseException:
             dest.unlink(missing_ok=True)
             raise
-        if head != _EPUB_MAGIC:
-            dest.unlink(missing_ok=True)
-            raise SourceError("unavailable", "the download was not an EPUB")
-        return size
+        finally:
+            tmp.unlink(missing_ok=True)
+        return dest.stat().st_size
 
     def fetch_cover(self, url: str, *, ticket: Ticket) -> FetchedImage:
         clean = h.clean_url(url, ORIGIN + "/", (_HOST,))
