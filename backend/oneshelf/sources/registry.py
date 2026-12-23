@@ -121,11 +121,18 @@ def build_registry(
         "enwikibooks": _bound(
             EnWikibooksAdapter(data_dir=config.sources_dir), "enwikibooks", config, defaults.ENWIKIBOOKS_HOSTS
         ),
-        "islamhouse": _bound(IslamHouseAdapter(), "islamhouse", config, defaults.ISLAMHOUSE_HOSTS),
+        "islamhouse": _bound(
+            IslamHouseAdapter(data_dir=config.sources_dir), "islamhouse", config, defaults.ISLAMHOUSE_HOSTS
+        ),
         "storybooks": _bound(StorybooksAdapter(), "storybooks", config, defaults.STORYBOOKS_HOSTS),
         "letsread": _bound(LetsReadAdapter(), "letsread", config, defaults.LETSREAD_HOSTS),
-        "aozora": _bound(AozoraAdapter(), "aozora", config, defaults.AOZORA_HOSTS),
-        "ebookslibres": _bound(EbooksLibresAdapter(), "ebookslibres", config, defaults.EBOOKSLIBRES_HOSTS),
+        "aozora": _bound(AozoraAdapter(data_dir=config.sources_dir), "aozora", config, defaults.AOZORA_HOSTS),
+        "ebookslibres": _bound(
+            EbooksLibresAdapter(data_dir=config.sources_dir),
+            "ebookslibres",
+            config,
+            defaults.EBOOKSLIBRES_HOSTS,
+        ),
         "wolnelektury": _bound(WolneLekturyAdapter(), "wolnelektury", config, defaults.WOLNELEKTURY_HOSTS),
         "ganjoor": _bound(GanjoorAdapter(), "ganjoor", config, defaults.GANJOOR_HOSTS),
         "grisebouille": _bound(GriseBouilleAdapter(), "grisebouille", config, defaults.GRISEBOUILLE_HOSTS),
