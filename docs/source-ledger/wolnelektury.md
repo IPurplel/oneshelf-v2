@@ -61,3 +61,7 @@ page on the source and as a pasted URL the adapter reads locally.
 
 ## 9. Downloads (phase 3)
 - Allowed: public domain or CC BY-SA 4.0, and the terms describe reuse of the files through the API.
+
+## Home-server finding (2026-12-23)
+The list's `simple_thumb` links (`/media/book/cover_api_thumb/…`) answer 404 on the site. List covers now use the
+list's relative `cover` (`/media/book/cover/<slug>.jpg`), the same file the detail API names, which works.

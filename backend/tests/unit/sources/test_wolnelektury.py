@@ -68,7 +68,8 @@ def test_search_matches_title_and_author_without_diacritics():
     assert one[0].title == "Antygona"
     assert one[0].languages == ("pl",)
     assert one[0].source_url == f"{BASE}/katalog/lektura/antygona/"
-    assert one[0].cover_url and one[0].cover_url.startswith(f"{BASE}/media/")
+    # the list's cover_api_thumb links answer 404 on the site (server check 2026-12-23); its relative cover works
+    assert one[0].cover_url == f"{BASE}/media/book/cover/antygona.jpg"
     assert [c.url for c in http.calls] == [LIST]  # one list call, then local
     assert http.calls[0].priority == Priority.INTERACTIVE
 

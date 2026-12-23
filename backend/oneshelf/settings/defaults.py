@@ -607,9 +607,11 @@ ISLAMHOUSE_CLASSES: dict[str, dict[str, object]] = {
 }
 ISLAMHOUSE_API_KEY = "paV29H2gm56kvLPy"
 ISLAMHOUSE_API_PAGE_SIZE = 50  # the API's maximum
+# one list page, streamed to a file: pages carry whole book texts (Arabic page 40 was 81.5 MB on 2026-12-23)
+ISLAMHOUSE_LIST_MAX_BYTES = 256 * MiB
 ISLAMHOUSE_INDEX_MAX_PAGES = 500  # per language; the Arabic list had 103 on 2026-12-23
 ISLAMHOUSE_INDEX_MIN_COVERAGE = 0.95  # of the list's own total (it can shift while it is walked)
-ISLAMHOUSE_INDEX_MAX_AGE_S = 7 * 24 * 3600  # the terms ask to keep the copy up to date
+ISLAMHOUSE_INDEX_MAX_AGE_S = 30 * 24 * 3600  # the terms ask to keep the copy up to date; a walk is heavy
 ISLAMHOUSE_INDEX_RETRY_S = 600
 ISLAMHOUSE_ITEM_TTL_S = 3600
 ISLAMHOUSE_ITEM_CACHE_SIZE = 200

@@ -334,3 +334,25 @@ def test_robots_allow_the_requested_paths() -> None:
     assert api.can_fetch(AR1, ua) and api.can_fetch(ITEM, ua)
     assert files.can_fetch(PDF, ua)
     assert not files.can_fetch("https://d1.islamhouse.com/tasks/x", ua)
+
+
+def test_list_pages_are_streamed_to_a_file_with_their_own_cap(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Home server 2026-12-23: a list page carries whole book texts in full_description (Arabic page 40: 81.5 MB),
+    # far above the JSON cap of get_json; the walk downloads each page into a file under its own cap instead.
+    d = data("books-ar-1.json")
+    d["data"][0]["full_description"] = "نص " * 50_000
+    a, _ = built({("GET", AR1): FakeResponse.json(d)}, data_dir=tmp_path)
+    assert a.search("الفجر", 1, languages=ALL).items
+    a.close()
+    assert "full_description" not in (tmp_path / "islamhouse_index.json").read_text(encoding="utf-8")
+    assert not [
+        p for p in tmp_path.iterdir() if p.name != "islamhouse_index.json"
+    ]  # no list file left behind
+    monkeypatch.setattr(defaults, "ISLAMHOUSE_LIST_MAX_BYTES", 1000)
+    b, _ = make({("GET", AR1): FakeResponse.json(d)})
+    assert code(lambda: b.search("x", 1, languages=ALL)) == "catalog_building"
+    assert not b.wait_for_index(5)  # too_large fails the build, which then waits before retrying
+    assert b._failed_at is not None
+    b.close()
