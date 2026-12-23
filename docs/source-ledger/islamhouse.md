@@ -82,3 +82,9 @@ refreshed weekly and a work is read again after an hour.
 
 ## 9. Downloads (phase 3)
 Allowed (`islamhouse: True`): the terms permit storing for offline use.
+
+## Home-server finding (2026-12-23)
+List pages carry whole book texts in `full_description` (Arabic page 40: 81.5 MB), so `get_json`'s cap failed
+every build with `too_large`. The walk now streams each page into a temporary file under
+`ISLAMHOUSE_LIST_MAX_BYTES` (256 MiB), parses it and drops `full_description`; the index is refreshed every 30 days
+instead of weekly, since a walk downloads several hundred MB. No lighter list endpoint is documented.

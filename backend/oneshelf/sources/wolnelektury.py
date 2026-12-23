@@ -96,6 +96,14 @@ def _detail_url(slug: str) -> str:
     return f"{ORIGIN}/api/books/{slug}/?format=json"
 
 
+def _list_cover(value: Any) -> str | None:
+    """The list's ``cover`` (relative to /media/, e.g. ``book/cover/antygona.jpg``) as a URL. The list's
+    ``simple_thumb`` links (cover_api_thumb) answer 404 on the site itself (home-server check, 2026-12-23)."""
+    if not isinstance(value, str) or not value or "://" in value or value.startswith("/"):
+        return None
+    return _site_url(f"{ORIGIN}/media/{value}", _COVER_PATH)
+
+
 def _site_url(value: Any, path: re.Pattern[str]) -> str | None:
     """``value`` as an https URL on wolnelektury.pl whose path matches ``path``, without a query."""
     if not isinstance(value, str):
@@ -131,7 +139,7 @@ def _row(item: Any) -> _Row | None:
         slug,
         title,
         author or None,
-        _site_url(item.get("simple_thumb"), _COVER_PATH),
+        _list_cover(item.get("cover")),
         title_key,
         f"{title_key} {_fold(author)}",
     )

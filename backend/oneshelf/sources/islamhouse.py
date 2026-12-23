@@ -17,6 +17,7 @@ import json
 import logging
 import os
 import re
+import tempfile
 import threading
 import time
 from collections import OrderedDict
@@ -353,8 +354,26 @@ class IslamHouseAdapter:
         http = self._http
         if http is None:
             raise SourceError("unavailable", "IslamHouse has no HTTP client bound")
-        # not through _call: a failed background walk must not mark the source down for people reading
-        body = http.get_json(url, priority=Ticket(Priority.BACKGROUND))
+        # not through _call: a failed background walk must not mark the source down for people reading.
+        # A list page can carry whole book texts (full_description; Arabic page 40 was 81.5 MB on 2026-12-23),
+        # far above get_json's cap: stream it into a file under its own cap, parse, then drop the texts.
+        fd, name = tempfile.mkstemp(
+            prefix="islamhouse-list-", suffix=".json", dir=None if self._path is None else self._path.parent
+        )
+        os.close(fd)
+        tmp = Path(name)
+        try:
+            http.download(
+                url, tmp, priority=Ticket(Priority.BACKGROUND), max_bytes=defaults.ISLAMHOUSE_LIST_MAX_BYTES
+            )
+            try:
+                with tmp.open("rb") as f:
+                    body = json.load(f)
+            except ValueError as e:
+                raise SourceError("parse_error", "invalid JSON") from e
+        finally:
+            tmp.unlink(missing_ok=True)
+            Path(f"{tmp}.validator").unlink(missing_ok=True)
         items = body.get("data") if isinstance(body, dict) else None
         links = body.get("links") if isinstance(body, dict) else None
         pages = links.get("pages_number") if isinstance(links, dict) else None
@@ -366,6 +385,9 @@ class IslamHouseAdapter:
             or not 0 < pages <= defaults.ISLAMHOUSE_INDEX_MAX_PAGES
         ):
             raise SourceError("parse_error", "not an IslamHouse book list")
+        for item in items:
+            if isinstance(item, dict):
+                item.pop("full_description", None)
         return items, pages, total
 
     def _build(self) -> None:
