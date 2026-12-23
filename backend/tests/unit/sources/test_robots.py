@@ -274,3 +274,20 @@ def test_owner_exception_allows_only_the_arxiv_query_api(tmp_path: Path) -> None
     assert not allowed(r, "https://export.arxiv.org/api/queryx?a=1")
     assert not allowed(r, "https://export.arxiv.org/abs/2401.00001")
     assert not allowed(r, "https://export.arxiv.org/")
+
+
+@pytest.mark.parametrize("media", ["text/plain", "text/plain; charset=iso-8859-1", "text/html"])
+def test_a_byte_order_mark_does_not_hide_the_first_group(tmp_path: Path, media: str) -> None:
+    body = b"\xef\xbb\xbfUser-agent: *\r\nCrawl-delay: 30\r\nDisallow: /private/\r\n"
+    r = rig(tmp_path, httpx.Response(200, content=body, headers={"content-type": media}))
+    clamped: list[float] = []
+    r.governor.clamp_rate = lambda host, s: clamped.append(s)  # type: ignore[method-assign]
+    assert not allowed(r, "https://api.mangadex.org/private/x")
+    assert allowed(r, "https://api.mangadex.org/manga")
+    assert clamped == [30.0]
+
+
+def test_a_disallow_line_with_only_a_comment_allows_all(tmp_path: Path) -> None:
+    body = b"\xef\xbb\xbfUser-agent: *\r\nCrawl-delay: 30\r\nDisallow: # allow all\r\n"  # iiif.wellcomecollection.org
+    r = rig(tmp_path, httpx.Response(200, content=body, headers={"content-type": "text/plain"}))
+    assert allowed(r, "https://api.mangadex.org/image/x")
