@@ -7,7 +7,9 @@ The adapter runs through the real governed stack (egress policy -> robots -> gov
 
 from __future__ import annotations
 
+import io
 import time
+import zipfile
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -29,8 +31,20 @@ FX = Path(__file__).parent.parent / "fixtures" / "sources" / "standardebooks"
 BASE = "https://standardebooks.org"
 KEY = "arthur-conan-doyle/the-adventures-of-sherlock-holmes"
 HTML = {"content-type": "text/html; charset=utf-8"}
-EPUB_PATH = f"/ebooks/{KEY}/downloads/arthur-conan-doyle_the-adventures-of-sherlock-holmes.epub"
-DISALLOW_DOWNLOADS = "User-agent: *\nDisallow: /ebooks/*/downloads/*\n"
+REPO = "arthur-conan-doyle_the-adventures-of-sherlock-holmes"
+SOURCE_HOST = "codeload.github.com"
+SOURCE_PATH = f"/standardebooks/{REPO}/zip/refs/heads/master"
+DISALLOW_SOURCES = "User-agent: *\nDisallow: /standardebooks/\n"
+
+
+def source_archive(epub: bytes) -> bytes:
+    """The GitHub archive of a book's repository: the unpacked EPUB under ``<repo>-master/src/``."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(epub)) as z, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as w:
+        w.writestr(f"{REPO}-master/LICENSE.md", "CC0")
+        for info in z.infolist():
+            w.writestr(f"{REPO}-master/src/{info.filename}", z.read(info))
+    return out.getvalue()
 
 
 class World:
@@ -56,10 +70,10 @@ class World:
             return httpx.Response(200, content=(FX / name).read_bytes(), headers=HTML)
         if path == f"/ebooks/{KEY}":
             return httpx.Response(200, content=(FX / "ebook.html").read_bytes(), headers=HTML)
-        if path == EPUB_PATH:
+        if req.url.host == SOURCE_HOST and path == SOURCE_PATH:
             return httpx.Response(
-                200, content=_epub("The Adventures of Sherlock Holmes", "en", False, 3),
-                headers={"content-type": "application/epub+zip"},
+                200, content=source_archive(_epub("The Adventures of Sherlock Holmes", "en", False, 3)),
+                headers={"content-type": "application/zip"},
             )  # fmt: skip
         return httpx.Response(404)
 
@@ -138,7 +152,8 @@ def test_e22_resolve_url_e26_units_e29_context_e32_epub(api: tuple[TestClient, W
     status, man = until(c, f"/api/reader/units/{unit['id']}/book")
     assert status == 200 and len(man["spine"]) == 3
     assert c.get(man["spine"][0]["url"]).status_code == 200
-    assert [m for m, u in world.log if u.endswith(".epub?source=download")] == ["GET"]
+    assert [m for m, u in world.log if SOURCE_HOST in u] == ["GET"]  # one archive download per open
+    assert not [u for _, u in world.log if "/downloads/" in u]  # never the site's donation-page link
 
 
 def test_e22_paste_url_resolves_the_key(api: tuple[TestClient, World]) -> None:
@@ -148,10 +163,10 @@ def test_e22_paste_url_resolves_the_key(api: tuple[TestClient, World]) -> None:
     assert [i["source_key"] for i in r.json()["items"]] == [KEY]
 
 
-def test_robots_disallowing_downloads_makes_the_book_unreadable(
+def test_robots_disallowing_the_source_archive_makes_the_book_unreadable(
     make_world: Callable[..., Iterator[tuple[TestClient, World]]],
 ) -> None:
-    for c, world in make_world(DISALLOW_DOWNLOADS):
+    for c, world in make_world(DISALLOW_SOURCES):
         r = c.post(
             "/api/works/resolve", json={"source_id": "standardebooks", "source_key": KEY, "language": "en"}
         )
@@ -159,4 +174,4 @@ def test_robots_disallowing_downloads_makes_the_book_unreadable(
         (unit,) = c.get(f"/api/tracks/{track}/units").json()["units"]
         status, _ = until(c, f"/api/reader/units/{unit['id']}/book")
         assert status >= 400  # the book never becomes readable
-        assert not [u for _, u in world.log if "/downloads/" in u]  # robots gate: nothing fetched
+        assert not [u for _, u in world.log if SOURCE_HOST in u]  # robots gate: nothing fetched
