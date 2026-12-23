@@ -126,6 +126,50 @@ def test_gap_starts_a_new_session(env: Env) -> None:
     assert sessions[0].active_s == 10
 
 
+def test_next_chapter_counts_the_time_since_the_last_one(env: Env) -> None:
+    """The first write of a chapter comes with its first page turn: the time on its first page is reading too."""
+    r = env.rec()
+    r.note(note(env, 0))
+    r.note(note(env, 60, state="read", fraction=1.0))
+    r.note(note(env, 100, unit=env.unit2))
+    by_unit = {s.unit_id: s for s in r.snapshot(env.profile)}
+    assert by_unit[env.unit].active_s == 60
+    assert (by_unit[env.unit2].started_at, by_unit[env.unit2].active_s) == (at(60), 40)
+
+
+def test_next_chapter_time_is_capped(env: Env) -> None:
+    r = env.rec()
+    cap = defaults.HISTORY_ACTIVE_GAP_CAP_S
+    r.note(note(env, 0))
+    r.note(note(env, cap + 60, unit=env.unit2))
+    (s,) = r.snapshot(env.profile)
+    assert (s.started_at, s.ended_at, s.active_s) == (at(60), at(cap + 60), cap)
+
+
+def test_time_is_not_carried_to_marks_other_works_profiles_or_after_a_gap(env: Env) -> None:
+    r = env.rec()
+    r.note(note(env, 0))
+    r.note(note(env, 30, unit=env.unit2, state="read", fraction=1.0))  # marked read by hand
+    r.note(note(env, 40, unit=env.unit3, work=env.work2))
+    r.note(note(env, 40, unit=env.unit2, profile=env.other))
+    assert [s.active_s for s in r.snapshot(env.profile)] == [0]
+    assert r.snapshot(env.other) == []
+    late = env.rec()
+    late.note(note(env, 0))
+    late.note(note(env, defaults.HISTORY_SESSION_GAP_S + 1, unit=env.unit2))
+    assert late.snapshot(env.profile) == []
+
+
+def test_forgotten_reading_is_not_carried_over(env: Env) -> None:
+    r = env.rec()
+    r.note(note(env, 0))
+    r.forget(env.profile, env.work)
+    r.note(note(env, 30, unit=env.unit2))
+    r.forget(env.profile)
+    r.note(note(env, 60))
+    assert r.snapshot(env.profile) == []
+
+
 def test_active_time_caps_long_pauses(env: Env) -> None:
     r = env.rec()
     r.note(note(env, 0))

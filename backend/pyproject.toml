@@ -3,6 +3,7 @@ name = "oneshelf"
 version = "2.0.0"
 description = "OneShelf v2 - self-hosted household reading library"
 requires-python = ">=3.13"
+license = "AGPL-3.0-only"
 dependencies = [
     "fastapi>=0.168",
     "uvicorn[standard]>=0.58",

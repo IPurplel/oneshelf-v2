@@ -481,10 +481,12 @@ inline-start, control at inline-end).
   Sheet of this chapter's bookmarks and highlights. EPUB selection shows a small action bar above the selection
   (Highlight · Highlight with note), in the chrome colours; page images offer "Highlight this page" and, with a
   pointer, a drawn rectangle.
-- *History*: single column; on desktop the stats are a sticky 22rem side column. Stats first as plain figures in text (time read, days, current and
-  longest streak, chapters finished, top works) with a range `Segmented`; no charts, rings or gauges. Then the
-  list grouped by day headings; each row a 56 px cover, title, chapter, time and minutes. "مسح السجل" / "Clear
-  history" is a danger button whose dialog says what is kept.
+- *History* (redesigned 2026-12-23; owner: the old one was cluttered): one figure, **time read**, in words at
+  `--text-title-1` — 24 hours of actual reading make one day, so "يومان و5 ساعات و12 دقيقة" — with the same total in
+  minutes on one muted line. No streaks, days read, chapters finished, top works, periods or charts. Then the days
+  ("اليوم" · "أمس" · date) as headings, beside their rows on desktop; **one row per work per day**: cover, title, the
+  chapter (or "3 فصول، آخرها الفصل 14") and the time. Pausing and clearing sit in the "⋯" beside the screen title; while
+  paused, one line says so with "استئناف السجل" / "Resume history". The clear dialog says what is kept.
 
 ---
 
