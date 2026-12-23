@@ -252,6 +252,8 @@ class ArchiveAdapter:
             return SearchResult((), None)
         langs = " OR ".join(defaults.ARCHIVE_LATEST_LANGUAGES)  # Arabic first (owner, 2026-12-23)
         q = _licence_clause().removeprefix(" AND ") + f" AND language:({langs})"
+        if defaults.ARCHIVE_LATEST_EXCLUDE_TITLES:
+            q += f" AND -title:({' OR '.join(defaults.ARCHIVE_LATEST_EXCLUDE_TITLES)})"
         sort = f"&sort[]={quote(defaults.ARCHIVE_LATEST_SORT, safe='')}"
         return self._advanced(
             q, sort, defaults.LATEST_ROW_LIMIT, page, defaults.LATEST_MAX_PAGE, ticket or Priority.INTERACTIVE
