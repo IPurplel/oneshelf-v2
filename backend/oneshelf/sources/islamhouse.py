@@ -29,6 +29,7 @@ from urllib.parse import unquote, urlsplit
 
 from oneshelf.core.text import normalize_key
 from oneshelf.settings import defaults
+from oneshelf.sources import build_io
 from oneshelf.sources import html as h
 from oneshelf.sources.base import (
     CatalogResult,
@@ -229,6 +230,7 @@ class IslamHouseAdapter:
         self._path = None if data_dir is None else data_dir / "islamhouse_index.json"
         # the book lists (some over 80 MB) are written here while the index is built
         self._work_dir = data_dir if work_dir is None else work_dir
+        self._own_work_dir = work_dir is not None
         self._http = http
         self._stack: HttpStack | None = None
         self._clock = clock
@@ -397,6 +399,8 @@ class IslamHouseAdapter:
         return items, pages, total
 
     def _build(self) -> None:
+        if self._own_work_dir and self._work_dir is not None:  # never the data directory itself
+            build_io.empty_dir(self._work_dir, self._work_dir)
         books: dict[str, _Book] = {}
         for lang in _LANGUAGES:
             items, pages, total = self._list_page(lang, 1)

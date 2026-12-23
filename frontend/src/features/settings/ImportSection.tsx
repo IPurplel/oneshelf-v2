@@ -10,11 +10,11 @@ import { useT } from '../../i18n';
 import { errorText } from '../../i18n/errors';
 import type { StringKey } from '../../i18n/strings';
 import { importReasonKey, jobReasonKey, useImportJobs, useLocalWorks } from './importJobs';
+import { LANGUAGES } from './languages';
 import { SettingGroup, SettingRow } from './SettingRow';
 
 type FileType = 'cbz' | 'epub' | 'pdf';
 const TYPES: FileType[] = ['cbz', 'epub', 'pdf'];
-const LANGUAGES = ['ar', 'en', 'fr', 'es', 'de', 'tr', 'fa', 'ru', 'id', 'it', 'ja', 'pt-br'];
 const DIRECTIONS: Direction[] = ['rtl', 'ltr', 'vertical'];
 const ARABIC = /[\u0600-\u06FF]/;
 

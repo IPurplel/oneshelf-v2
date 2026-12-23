@@ -171,7 +171,7 @@ interface ContentFilter { mangadex: ContentRating[] }          // 1..4 distinct 
                                                                // default for every profile: { mangadex: ['safe','suggestive'] }
 
 interface ProfileSettings {
-  content_languages: string[];     // tags like 'ar','en','pt-br'; 1..10 items; default by ui_language: ar → ['ar','en'], en → ['en']
+  content_languages: string[];     // tags like 'ar','en','pt-br'; 1..20 items; default by ui_language: ar → ['ar','en'], en → ['en']
   reader_pages: { mode: 'vertical' | 'paged'; direction: 'auto' | 'ltr' | 'rtl'; fit: 'width' | 'height' | 'original' };
   reader_book:  { theme: 'light' | 'sepia' | 'dark'; font: 'serif' | 'sans'; font_scale: number /*0.8–2.0*/; line_height: number /*1.2–2.2*/ };
   content_filter: ContentFilter;   // READ-ONLY here (set by the owner via E42); present in GET, rejected in PATCH

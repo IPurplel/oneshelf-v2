@@ -182,7 +182,7 @@ class CatalogIndex:
 
     def _build(self) -> None:
         tmp_tsv, tmp_db = self._scratch(".tsv.tmp"), self._scratch(".tmp")
-        tmp_db.parent.mkdir(parents=True, exist_ok=True)
+        build_io.empty_dir(self._work_dir, tmp_db.parent)
         try:
             self._http.download(
                 self._url, tmp_tsv, priority=Ticket(Priority.BACKGROUND), max_bytes=defaults.BOOK_MAX_BYTES

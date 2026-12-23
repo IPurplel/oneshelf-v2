@@ -85,6 +85,20 @@ describe('ReadingSettings: languages', () => {
     expect(screen.getByText('Primary language: Arabic')).toBeInTheDocument();
   });
 
+  it('every language offered can be chosen, also with ten chosen already', async () => {
+    const ten = ['ar', 'en', 'fr', 'es', 'pt-br', 'de', 'ru', 'tr', 'id', 'ja'];
+    const api = mockApi([
+      { method: 'GET', path: '/api/me/settings', body: settingsBody({ content_languages: ten }) },
+      ...routes(),
+      patchRoute,
+    ]);
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: 'Urdu' }));
+    await vi.waitFor(() => expect(api.calls.some((c) => c.method === 'PATCH')).toBe(true));
+    expect(api.calls.find((c) => c.method === 'PATCH')?.body).toEqual({ content_languages: [...ten, 'ur'] });
+    expect(screen.getByRole('button', { name: 'Polish' })).toBeInTheDocument();
+  });
+
   it('appends a newly chosen language after the existing ones', async () => {
     const api = mockApi([...routes(), patchRoute]);
     mount();
