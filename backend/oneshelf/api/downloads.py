@@ -1,7 +1,7 @@
 """E46-E49: the download queue. Routes are thin; the engine and ``files.eligibility`` hold the logic.
 
-Members see and cancel only their own jobs (P-1; another member's job is a 404, never a 403); a manager sees and
-cancels their household's. Nobody, the server admin included, sees another household's (ARCHITECTURE 4.6). Every job shown honours the viewer's hidden sources and content filter (P-9)."""
+Members see and cancel only their own jobs (P-1; another member's job is a 404, never a 403); the owner sees and
+cancels all. Every job shown honours the viewer's hidden sources and content filter (P-9)."""
 
 from __future__ import annotations
 
@@ -134,9 +134,9 @@ def _jobs(
     engine = _engine(request)
     progress = engine.progress() if engine is not None else {}
     viewer = _Viewer(conn, registry, me) if check_visibility else None
-    names = (  # only the manager sees who asked; a member's list holds their own jobs, no names
+    names = (  # only the owner sees who asked; a member's list holds their own jobs, no names
         downloads_repo.profile_names(conn, [r.requested_by for r in rows if r.requested_by])
-        if me.is_manager
+        if me.is_owner
         else {}
     )
     corrections = get_corrections(request).for_profile(
@@ -163,10 +163,7 @@ def list_jobs(
     conn: LazyConnection = Depends(get_conn),
     registry: SourceRegistry = Depends(get_registry),
 ) -> FileJobList:
-    if me.is_manager and me.household_id is not None:
-        rows = jobs_repo.list_household(conn, me.household_id, scope)
-    else:
-        rows = jobs_repo.list_for(conn, me.id, scope)
+    rows = jobs_repo.list_for(conn, None if me.is_owner else me.id, scope)
     engine = _engine(request)
     paused = get_files_settings(conn).downloads_paused or (engine is not None and engine.paused)
     return FileJobList(jobs=_jobs(conn, request, registry, me, rows, check_visibility=True), paused=paused)
@@ -240,9 +237,8 @@ def _track_units(
 
 def _own_job(conn: LazyConnection, me: ProfileRow, job_id: str, *, imports: bool = False) -> JobRow:
     row = jobs_repo.get(conn, job_id)
-    managed = row is not None and me.is_manager and row.household_id == me.household_id is not None
-    if row is None or not (managed or row.requested_by == me.id):
-        raise _not_found()  # another member's or household's job does not exist for this profile
+    if row is None or not (me.is_owner or row.requested_by == me.id):
+        raise _not_found()  # another member's job does not exist for this profile
     if row.kind == "import" and not (imports and me.is_owner):
         raise _not_found()  # imports are the owner's (O-18); only cancel reaches them
     return row

@@ -6,7 +6,6 @@ from collections.abc import Iterator
 
 from fastapi import Depends, Request, Response
 
-from oneshelf.api.schemas import SessionState, household_schema, profile_schema
 from oneshelf.config import Config
 from oneshelf.core.caches import Caches
 from oneshelf.core.errors import ApiError
@@ -19,8 +18,7 @@ from oneshelf.files.storage import StorageRoots
 from oneshelf.files.types import ContentStore
 from oneshelf.history.types import HistorySink
 from oneshelf.organise.corrections import CorrectionStore
-from oneshelf.profiles import households_repo
-from oneshelf.profiles.models import HouseholdRow, ProfileRow, SessionView
+from oneshelf.profiles.models import ProfileRow, SessionView
 from oneshelf.profiles.pin_guard import PinGuard
 from oneshelf.profiles.session_repo import SessionStore, count_profiles
 from oneshelf.reader.fetcher import ReaderFetcher
@@ -114,12 +112,6 @@ def get_pin_guard(request: Request) -> PinGuard:
     return guard
 
 
-def get_sign_in_guard(request: Request) -> PinGuard:
-    """Household sign-ins count apart from PINs: a locked sign-in must not lock a manager out, or the reverse."""
-    guard: PinGuard = request.app.state.sign_in_guard
-    return guard
-
-
 def client_address(request: Request) -> str:
     """ASGI peer host: the PIN guard's per-client key. X-Forwarded-For is ignored in phase 1."""
     return request.client.host if request.client else "unknown"
@@ -131,27 +123,6 @@ def current_session(request: Request, conn: LazyConnection = Depends(get_conn)) 
     if not token:
         return None
     return get_sessions(request).resolve(token, lambda: conn)
-
-
-def current_household(
-    session: SessionView | None = Depends(current_session), conn: LazyConnection = Depends(get_conn)
-) -> HouseholdRow | None:
-    """What this device is signed in to; without a session, the only household while it has no password (4.6)."""
-    if session is not None and session.household is not None:
-        return session.household
-    return households_repo.open_household(conn)
-
-
-def session_state(
-    household: HouseholdRow | None, profile: ProfileRow | None = None, *, locked: str | None = None
-) -> SessionState:
-    return SessionState(
-        household=household_schema(household) if household else None,
-        sign_in_required=household is None,
-        profile=profile_schema(profile) if profile else None,
-        setup_required=False,
-        locked_profile_id=locked,
-    )
 
 
 def current_profile(
@@ -169,41 +140,13 @@ def current_profile(
 
 def require_profile(
     profile: ProfileRow | None = Depends(current_profile),
-    session: SessionView | None = Depends(current_session),
     conn: LazyConnection = Depends(get_conn),
 ) -> ProfileRow:
     if profile is not None:
         return profile
-    household = current_household(session, conn)  # only now: a request with a profile needs no query for it
     if count_profiles(conn) == 0:
         raise ApiError(409, "SETUP_REQUIRED", "no profile exists yet")
-    if household is None:
-        raise ApiError(401, "SIGN_IN_REQUIRED", "sign in to a household first")
     raise ApiError(401, "PROFILE_REQUIRED", "choose a profile first")
-
-
-def require_household(
-    household: HouseholdRow | None = Depends(current_household), conn: LazyConnection = Depends(get_conn)
-) -> HouseholdRow:
-    if household is not None:
-        return household
-    if count_profiles(conn) == 0:
-        raise ApiError(409, "SETUP_REQUIRED", "no profile exists yet")
-    raise ApiError(401, "SIGN_IN_REQUIRED", "sign in to a household first")
-
-
-def require_manager(
-    request: Request,
-    session: SessionView | None = Depends(current_session),
-    profile: ProfileRow = Depends(require_profile),
-) -> ProfileRow:
-    """The manager of the device's household AND a PIN-unlocked session. Their powers end at that household: every
-    route that takes a profile id looks it up inside ``profile.household_id``."""
-    if not profile.is_manager:
-        raise ApiError(403, "MANAGER_REQUIRED", "only the household's manager can do this")
-    if session is None or not get_sessions(request).is_unlocked(session):
-        raise ApiError(401, "PIN_REQUIRED", "the manager PIN is required", profile_id=profile.id)
-    return profile
 
 
 def require_owner(
@@ -211,7 +154,7 @@ def require_owner(
     session: SessionView | None = Depends(current_session),
     profile: ProfileRow = Depends(require_profile),
 ) -> ProfileRow:
-    """The server admin (sources, storage, backups, households) AND a PIN-unlocked session, re-checked here (defence in depth)."""
+    """Owner profile AND a PIN-unlocked session, re-checked here (defence in depth)."""
     if not profile.is_owner:
         raise ApiError(403, "OWNER_REQUIRED", "only the owner can do this")
     if session is None or not get_sessions(request).is_unlocked(session):

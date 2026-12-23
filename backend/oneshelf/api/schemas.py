@@ -20,7 +20,7 @@ from oneshelf.library.catalog_read import (
     effective_direction,
 )
 from oneshelf.profiles import pin as pin_mod
-from oneshelf.profiles.models import HouseholdRow, ProfileRow
+from oneshelf.profiles.models import ProfileRow
 from oneshelf.settings import defaults
 
 Id = str
@@ -51,15 +51,6 @@ ErrorCode = Literal[
     "PROFILE_NAME_TAKEN",
     "PROFILE_LIMIT",
     "CANNOT_DELETE_OWNER",
-    # households (ARCHITECTURE 4.6)
-    "SIGN_IN_REQUIRED",
-    "SIGN_IN_FAILED",
-    "SIGN_IN_LOCKED",
-    "MANAGER_REQUIRED",
-    "HOUSEHOLD_NAME_TAKEN",
-    "HOUSEHOLD_PASSWORD_REQUIRED",
-    "HOUSEHOLD_LIMIT",
-    "INVITE_INVALID",
     # phase 5 (Organise): a stale revision or order (409), a name already used by this profile (409), a cap (409)
     "EDIT_CONFLICT",
     "NAME_TAKEN",
@@ -146,8 +137,7 @@ class Profile(_Model):
     name: str
     avatar: str
     color: ProfileColor
-    is_owner: bool  # the server admin
-    is_manager: bool  # runs this household's profiles
+    is_owner: bool
     has_pin: bool
     ui_language: UiLanguage
     created_at: Iso
@@ -175,16 +165,7 @@ class ProfileList(_Model):
     items: list[Profile]
 
 
-class Household(_Model):
-    """The household this device is signed in to. ``has_password`` is false only for the first one, until it is set."""
-
-    name: str
-    has_password: bool
-
-
 class SessionState(_Model):
-    household: Household | None
-    sign_in_required: bool
     profile: Profile | None
     setup_required: bool
     locked_profile_id: Id | None = None
@@ -194,75 +175,6 @@ class SessionSelect(_Strict):
     profile_id: Id
     client_label: str | None = Field(default=None, max_length=40)
     pin: Pin | None = None
-
-
-Password = Annotated[
-    SecretStr, Field(min_length=defaults.HOUSEHOLD_PASSWORD_MIN, max_length=defaults.HOUSEHOLD_PASSWORD_MAX)
-]
-"""A household password; never logged, echoed or returned."""
-InviteSecret = Annotated[str, Field(min_length=16, max_length=64)]
-
-
-class HouseholdSignIn(_Strict):
-    name: str = Field(min_length=1, max_length=40)
-    # no minimum: a short one is simply wrong, and saying more would describe the rule to a guesser
-    password: SecretStr = Field(min_length=1, max_length=defaults.HOUSEHOLD_PASSWORD_MAX)
-    client_label: str | None = Field(default=None, max_length=40)
-
-
-class HouseholdUpdate(_Strict):
-    name: str | None = Field(default=None, min_length=1, max_length=40)
-    password: Password | None = None
-
-
-class InviteCode(_Strict):
-    code: InviteSecret
-
-
-class InviteCheck(_Model):
-    kind: Literal["join", "reset"]
-    household_name: str | None = None  # a reset link names the household it belongs to
-
-
-class InviteAccept(ProfileCreate):
-    """The new household and its manager (the inherited profile fields)."""
-
-    code: InviteSecret
-    household_name: str = Field(min_length=1, max_length=40)
-    password: Password
-    pin: Pin
-
-
-class PasswordReset(_Strict):
-    code: InviteSecret
-    password: Password
-    pin: Pin
-
-
-class HouseholdListItem(_Model):
-    """All the server admin is told about a household (ARCHITECTURE 4.6)."""
-
-    id: Id
-    name: str
-    mine: bool
-    created_at: Iso
-
-
-class HouseholdInvite(_Model):
-    id: Id
-    kind: Literal["join", "reset"]
-    household_name: str | None = None
-    created_at: Iso
-    expires_at: Iso
-
-
-class HouseholdInviteCreated(HouseholdInvite):
-    code: str  # shown once; only its hash is stored
-
-
-class HouseholdList(_Model):
-    items: list[HouseholdListItem]
-    invites: list[HouseholdInvite]
 
 
 class PinChange(_Strict):
@@ -705,15 +617,10 @@ def profile_schema(row: ProfileRow) -> Profile:
         avatar=row.avatar,
         color=row.color,
         is_owner=row.is_owner,
-        is_manager=row.is_manager,
         has_pin=row.has_pin,
         ui_language=row.ui_language,
         created_at=row.created_at,
     )
-
-
-def household_schema(row: HouseholdRow) -> Household:
-    return Household(name=row.name, has_password=row.has_password)
 
 
 def work_summary(row: WorkRow, cover_id: str | None) -> WorkSummary:
@@ -796,9 +703,7 @@ class FileJob(_Model):
     created_at: Iso
     updated_at: Iso
     mine: bool
-    requested_by_name: str | None = (
-        None  # the manager's view only; a member sees only their own jobs, no names
-    )
+    requested_by_name: str | None = None  # the owner's view only; a member sees only their own jobs, no names
 
 
 class FileJobList(_Model):

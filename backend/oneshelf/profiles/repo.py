@@ -15,10 +15,7 @@ from oneshelf.core import clock
 from oneshelf.core.ids import new_id
 from oneshelf.profiles.models import ProfileRow
 
-_COLS = (
-    "id, name, avatar, color, is_owner, is_manager, household_id, (pin_hash IS NOT NULL) AS has_pin, ui_language,"
-    " created_at, updated_at"
-)
+_COLS = "id, name, avatar, color, is_owner, (pin_hash IS NOT NULL) AS has_pin, ui_language, created_at, updated_at"
 _UPDATABLE = frozenset({"name", "avatar", "color", "ui_language"})
 
 
@@ -33,45 +30,12 @@ def _row(r: sqlite3.Row) -> ProfileRow:
         ui_language=r["ui_language"],
         created_at=r["created_at"],
         updated_at=r["updated_at"],
-        is_manager=bool(r["is_manager"]),
-        household_id=r["household_id"],
     )
 
 
 def list_profiles(conn: Any) -> list[ProfileRow]:
-    """Every profile of every household: background upkeep only, never a request (use ``list_household``)."""
     rows = conn.execute(f"SELECT {_COLS} FROM profiles ORDER BY is_owner DESC, created_at, id").fetchall()  # noqa: S608
     return [_row(r) for r in rows]
-
-
-def list_household(conn: Any, household_id: str) -> list[ProfileRow]:
-    rows = conn.execute(
-        f"SELECT {_COLS} FROM profiles WHERE household_id = ? ORDER BY is_manager DESC, created_at, id",  # noqa: S608
-        (household_id,),
-    ).fetchall()
-    return [_row(r) for r in rows]
-
-
-def count_household(conn: Any, household_id: str) -> int:
-    r = conn.execute("SELECT count(*) FROM profiles WHERE household_id = ?", (household_id,)).fetchone()
-    return int(r[0])
-
-
-def get_in_household(conn: Any, household_id: str, profile_id: str) -> ProfileRow | None:
-    """None for a profile of another household too: to a request it does not exist (P-1)."""
-    r = conn.execute(
-        f"SELECT {_COLS} FROM profiles WHERE id = ? AND household_id = ?",  # noqa: S608
-        (profile_id, household_id),
-    ).fetchone()
-    return None if r is None else _row(r)
-
-
-def get_manager(conn: Any, household_id: str) -> ProfileRow | None:
-    r = conn.execute(
-        f"SELECT {_COLS} FROM profiles WHERE household_id = ? AND is_manager = 1",  # noqa: S608
-        (household_id,),
-    ).fetchone()
-    return None if r is None else _row(r)
 
 
 def get_profile(conn: Any, profile_id: str) -> ProfileRow | None:
@@ -91,30 +55,16 @@ def insert_profile(
     avatar: str,
     color: str,
     ui_language: str,
-    household_id: str,
-    is_owner: bool = False,
-    is_manager: bool = False,
+    is_owner: bool,
     pin_hash: str | None = None,
 ) -> ProfileRow:
     """IntegrityError on a duplicate name (case-insensitive) is mapped to PROFILE_NAME_TAKEN by the service."""
     pid = new_id()
     now = clock.now_iso()
     conn.execute(
-        "INSERT INTO profiles(id, name, avatar, color, is_owner, is_manager, household_id, ui_language, pin_hash,"
-        " created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-        (
-            pid,
-            name,
-            avatar,
-            color,
-            1 if is_owner else 0,
-            1 if is_manager else 0,
-            household_id,
-            ui_language,
-            pin_hash,
-            now,
-            now,
-        ),
+        "INSERT INTO profiles(id, name, avatar, color, is_owner, ui_language, pin_hash, created_at, updated_at)"
+        " VALUES (?,?,?,?,?,?,?,?,?)",
+        (pid, name, avatar, color, 1 if is_owner else 0, ui_language, pin_hash, now, now),
     )
     row = get_profile(conn, pid)
     if row is None:
@@ -123,7 +73,7 @@ def insert_profile(
 
 
 def update_profile(conn: Any, profile_id: str, **fields: Any) -> ProfileRow:
-    """Only name/avatar/color/ui_language; never pin_hash, is_owner, is_manager or household_id."""
+    """Only name/avatar/color/ui_language; never pin_hash, never is_owner."""
     unknown = set(fields) - _UPDATABLE
     if unknown:
         raise ValueError(f"cannot update {sorted(unknown)}")
@@ -158,18 +108,13 @@ def set_pin_hash(conn: Any, profile_id: str, pin_hash: str) -> None:
 
 # ---- sessions ---------------------------------------------------------------------------------
 def create_session(
-    conn: Any,
-    token_hash: str,
-    household_id: str,
-    profile_id: str | None,
-    client_label: str | None,
-    pin_verified_at: str | None,
+    conn: Any, token_hash: str, profile_id: str | None, client_label: str | None, pin_verified_at: str | None
 ) -> None:
     now = clock.now_iso()
     conn.execute(
-        "INSERT INTO sessions(token_hash, household_id, profile_id, client_label, pin_verified_at, created_at,"
-        " last_seen_at) VALUES (?,?,?,?,?,?,?)",
-        (token_hash, household_id, profile_id, client_label, pin_verified_at, now, now),
+        "INSERT INTO sessions(token_hash, profile_id, client_label, pin_verified_at, created_at, last_seen_at)"
+        " VALUES (?,?,?,?,?,?)",
+        (token_hash, profile_id, client_label, pin_verified_at, now, now),
     )
 
 

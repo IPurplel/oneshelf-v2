@@ -73,12 +73,11 @@ def list_sources(
     registry: SourceRegistry = Depends(get_registry),
     conn: LazyConnection = Depends(get_conn),
 ) -> schemas.SourceList:
-    """O-8: sources the manager hid from this profile are omitted. ``include_hidden=true`` is honoured only for a
-    manager's own (PIN-unlocked) session, so they can still list and un-hide them in settings."""
-    if include_hidden and profile.is_manager:
-        hidden = settings_repo.private_sources(conn, profile.id)
-    else:
-        hidden = settings_repo.get_hidden_sources(conn, profile.id)
+    """O-8: sources the owner hid from this profile are omitted. ``include_hidden=true`` is honoured only for the
+    owner's own (PIN-unlocked) session, so the owner can still list and un-hide them in settings."""
+    hidden = settings_repo.get_hidden_sources(conn, profile.id)
+    if include_hidden and profile.is_owner:
+        hidden = frozenset()
     files_settings = household_repo.get_files_settings(conn)
     return schemas.SourceList(
         items=[source_info(registry, i, files_settings) for i in registry.ids() if i not in hidden]
