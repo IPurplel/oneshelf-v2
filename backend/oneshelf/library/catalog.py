@@ -725,6 +725,7 @@ class CatalogService:
         """The cover, or None when it is still being fetched after ``wait_s`` (default ``COVER_WAIT_S``; E28 answers 202: ask again)."""
         hit = self.caches.covers.get(cover_id)
         if hit is not None:
+            self.covers.shrink_later(cover_id, hit)
             return hit  # no database access, no write (P-7)
         row = catalog_write.get_cover(conn, cover_id)
         if row is None:

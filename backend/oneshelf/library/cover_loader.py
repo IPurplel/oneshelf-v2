@@ -8,6 +8,8 @@ is a task on its source's own lane: ``warm`` queues the covers of a listing as s
 - single-flight per cover; a request raises its task's ticket in place, never duplicates it (PERF-CACHE-004);
 - one lane per source, so a slow site only delays its own covers; budgets stay the governor's;
 - a failure is remembered for ``COVER_FAILURE_TTL_S``: asking again costs the source nothing;
+- a cover over ``COVER_SHRINK_OVER_BYTES`` is stored at display size (``core/coverthumb.py``); one cached before
+  that rule is replaced in the background the first time it is asked for;
 - the ``covers`` bookkeeping is written here, off the request path, several rows per commit (P-7).
 """
 
@@ -17,10 +19,12 @@ import logging
 import threading
 import time
 from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from oneshelf.core.diskcache import CachedFile, DiskCache
+from oneshelf.core.coverthumb import shrink_cover
+from oneshelf.core.diskcache import CachedFile, DiskCache, sniff_media_type
 from oneshelf.core.imagecheck import check_image
 from oneshelf.db.connection import connect, transaction
 from oneshelf.library import catalog_write
@@ -70,6 +74,8 @@ class CoverLoader:
         self._batch = 0
         self._closed = False
         self._threads: list[threading.Thread] = []
+        self._shrinker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="covers-shrink")
+        self._shrink_seen: set[str] = set()  # once per cover and process
 
     # ---- entry points ----------------------------------------------------------------------
     def warm(self, source_id: str, covers: Sequence[tuple[str, str, Priority]]) -> None:
@@ -96,10 +102,21 @@ class CoverLoader:
             raise task.error
         return task.result
 
+    def shrink_later(self, cover_id: str, hit: CachedFile) -> None:
+        """A cache hit stored at full size: serve it now, replace it in the background. Cheap enough for E28."""
+        if hit.size <= defaults.COVER_SHRINK_OVER_BYTES:
+            return
+        with self._lock:
+            if self._closed or cover_id in self._shrink_seen:
+                return
+            self._shrink_seen.add(cover_id)
+            self._shrinker.submit(self._shrink_cached, cover_id)
+
     def close(self, deadline: float) -> None:
         """Queued covers are dropped (they are disposable); a running fetch gets until ``deadline`` (monotonic)."""
         with self._lock:
             self._closed = True
+            self._shrinker.shutdown(wait=False, cancel_futures=True)
             for lane in self._lanes.values():
                 for task in lane.queue:
                     self._finish(task, None, SourceError("unavailable", "shutting down"))
@@ -183,8 +200,8 @@ class CoverLoader:
             result = self._cache.get(task.cover_id)  # on disk but not indexed yet, or filled meanwhile
             if result is None:
                 img = self._fetch(source_id, task.url, task.ticket)
-                info = check_image(img.data, max_bytes=defaults.COVER_MAX_BYTES)
-                result = self._cache.put_bytes(task.cover_id, img.data, info.media_type)
+                check_image(img.data, max_bytes=defaults.COVER_MAX_BYTES)
+                result = self._store(task.cover_id, shrink_cover(img.data))
                 fetched = True
         except Exception as e:  # noqa: BLE001  (handed to whoever waits; a worker never dies of one cover)
             error = e
@@ -198,6 +215,20 @@ class CoverLoader:
             elif fetched and result is not None:
                 lane.fetched.append((task.cover_id, result))
             self._finish(task, result, error)
+
+    def _store(self, cover_id: str, data: bytes) -> CachedFile:
+        return self._cache.put_bytes(cover_id, data, sniff_media_type(data[:16]))
+
+    def _shrink_cached(self, cover_id: str) -> None:
+        try:
+            hit = self._cache.get(cover_id, promote=False)
+            if hit is None or hit.data is None:
+                return
+            small = shrink_cover(hit.data)
+            if small is not hit.data:
+                self._record([(cover_id, self._store(cover_id, small))])
+        except Exception:  # noqa: BLE001  (the full-size picture stays)
+            log.warning("could not shrink cover %s", cover_id, exc_info=True)
 
     def _record(self, rows: Sequence[tuple[str, CachedFile]]) -> None:
         try:

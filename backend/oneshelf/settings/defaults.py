@@ -92,7 +92,11 @@ CACHE_MIN_AGE_BEFORE_EVICT_S = 600
 CACHE_SWEEP_INTERVAL_S = 900
 PAGE_MAX_BYTES = 25 * MiB
 COVER_MAX_BYTES = 10 * MiB  # 3asq serves 6400x9188 covers of ~5.9 MB (measured 2026-12-23)
-IMPORT_COVER_SIDE_PX = 1600  # longest side of a re-encoded cover thumbnail made from an imported file
+# A cover over this size is stored as a JPEG that fills COVER_DISPLAY_PX. The widest cover on screen is 280 CSS px
+# (the desktop work column), so 640 covers a 2x screen, and phones at 3x (112-180 px).
+COVER_SHRINK_OVER_BYTES = 200 * KiB
+COVER_DISPLAY_PX = (640, 960)
+COVER_JPEG_QUALITY = 82
 # Long webtoon strips are one tall image per page: 3asq serves 1080 x 34_000-63_500 (37-69 MP)
 # (measured 2026-12-22). 65_535 is the JPEG format's own side limit; 80 MP keeps the bomb cap.
 IMAGE_MAX_PIXELS = 80_000_000
