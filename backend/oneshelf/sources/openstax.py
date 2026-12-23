@@ -3,8 +3,8 @@
 Plain HTTP through the injected ``HttpClientLike`` (egress policy, robots gate and governor sit below it): one
 CMS listing on ``openstax.org`` (``site`` class) holds the whole small catalogue with licences and PDF links; it is
 kept in memory for ``OPENSTAX_CATALOG_TTL_S`` and searched there. The PDF comes from ``assets.openstax.org``
-(``files`` class) and goes through the server-side PDF renderer. Covers are SVG and "All Rights Reserved", so none
-are shown. ``latest`` is the same listing by publish date. Ledger: ``docs/source-ledger/openstax.md``.
+(``files`` class) and goes through the server-side PDF renderer. Covers are the CMS's SVG ``cover_url``; it never
+reaches the browser: ``fetch_cover`` rasterises it to PNG in a limited worker (``core/svg_raster.py``). ``latest`` is the same listing by publish date. Ledger: ``docs/source-ledger/openstax.md``.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import unquote, urlsplit
 
+from oneshelf.core.svg_raster import SvgError, rasterize_svg
 from oneshelf.settings import defaults
 from oneshelf.sources import html as h
 from oneshelf.sources.base import (
@@ -44,7 +45,7 @@ _FILES_HOST = "assets.openstax.org"
 ORIGIN = f"https://{_HOST}"
 CATALOG_URL = (
     f"{ORIGIN}/apps/cms/api/v2/pages/?type=books.Book&fields=title,book_state,license_url,pdf_url,"
-    "high_resolution_pdf_url,authors,description,book_subjects,publish_date&limit=250&format=json"
+    "high_resolution_pdf_url,authors,description,book_subjects,publish_date,cover_url&limit=250&format=json"
 )
 _MAX_LISTING_REQUESTS = 10
 _PAGE_SIZE = 20
@@ -53,6 +54,7 @@ _RECHECK_S = 600.0
 _SLUG = re.compile(r"[\w-]{1,120}")
 _BOOK_PATH = re.compile(r"^/(?:details/books|books)/([\w-]{1,120})(?:/.*)?$")
 _PDF_PATH = re.compile(r"/oscms-prodcms/media/documents/[A-Za-z0-9._()%-]+\.pdf")
+_SVG_PATH = re.compile(r"/oscms-prodcms/media/documents/[A-Za-z0-9._()%-]+\.svg")
 _LICENSE = re.compile(r"https://creativecommons\.org/licenses/(by(?:-nc)?(?:-sa|-nd)?)/(\d\.\d)/?")
 _PDF_MAGIC = b"%PDF-"
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -68,6 +70,7 @@ class _Book:
     title_norm: str
     subject_norm: str
     published: str  # ISO date, "" when the CMS gives none
+    cover: str | None = None  # the CMS's SVG cover, rasterised by fetch_cover
 
 
 def _norm(s: str) -> str:
@@ -77,6 +80,15 @@ def _norm(s: str) -> str:
 
 def _pdf_url(value: Any) -> str | None:
     """``value`` if it is an https PDF in OpenStax's document folder, else None."""
+    return _doc_url(value, _PDF_PATH)
+
+
+def _svg_url(value: Any) -> str | None:
+    """``value`` if it is an https SVG in OpenStax's document folder (the book's cover), else None."""
+    return _doc_url(value, _SVG_PATH)
+
+
+def _doc_url(value: Any, path: re.Pattern[str]) -> str | None:
     if not isinstance(value, str):
         return None
     try:
@@ -90,7 +102,7 @@ def _pdf_url(value: Any) -> str | None:
         or port is not None
         or parts.query
         or parts.fragment
-        or not _PDF_PATH.fullmatch(parts.path)
+        or not path.fullmatch(parts.path)
         or any(c in unquote(parts.path.rsplit("/", 1)[1]) for c in "/\\")
     ):
         return None
@@ -145,6 +157,7 @@ def _parse_book(raw: Any) -> _Book | None:
         pdf_url=pdf,
         title_norm=_norm(title),
         subject_norm=_norm(" ".join(subjects)),
+        cover=_svg_url(raw.get("cover_url")),
         published=next(
             (
                 m.group()
@@ -165,7 +178,7 @@ def _listing(b: _Book) -> Listing:
         content_type="book",
         original_language="en",
         languages=("en",),
-        cover_url=None,
+        cover_url=b.cover,
         source_url=f"{ORIGIN}/details/books/{b.key}",
     )
 
@@ -379,9 +392,19 @@ class OpenStaxAdapter:
             raise SourceError("unavailable", "the download was not a PDF")
         return size
 
-    # ---- not supported ---------------------------------------------------------------------
     def fetch_cover(self, url: str, *, ticket: Ticket) -> FetchedImage:
-        raise SourceError("capability", "OpenStax listings have no cover")
+        """The SVG cover, rendered to PNG on the server; the SVG itself is never served."""
+        clean = _svg_url(url)
+        if clean is None or ".." in clean:
+            raise SourceError("forbidden_host", "cover is not an OpenStax CMS cover")
+        res = self._call(lambda c: c.get_bytes(clean, priority=ticket, max_bytes=defaults.SVG_MAX_BYTES))
+        try:
+            png = rasterize_svg(res.data, width=defaults.SVG_RASTER_WIDTH)
+        except SvgError as e:
+            raise SourceError("unavailable", f"cover not rendered: {e}") from e
+        return FetchedImage(png, "image/png")
+
+    # ---- not supported ---------------------------------------------------------------------
 
     def page_descriptor(self, unit_key: str, *, ticket: Ticket) -> PageDescriptor:
         raise SourceError("capability", "OpenStax is read as a PDF, not as page images")
