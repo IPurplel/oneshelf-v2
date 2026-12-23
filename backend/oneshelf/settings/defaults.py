@@ -192,6 +192,9 @@ USER_AGENT = "OneShelf/2.0 (self-hosted personal reader; +https://github.com/IPu
 ROBOTS_OWNER_EXCEPTIONS: tuple[str, ...] = (
     "https://api.mangadex.org/at-home/server/",
     "https://api.mangadex.network/report",
+    # Owner, 2026-12-23 (decision card "Allow arXiv's official search API as a robots exception?"): arXiv's
+    # documented API for apps; export.arxiv.org/robots.txt says "Disallow: /" for all. Used at 1 request per 3 s.
+    "https://export.arxiv.org/api/query?",
 )
 ROBOTS_UA_TOKEN = "OneShelf"  # noqa: S105  (a robots.txt user-agent token, not a secret)
 

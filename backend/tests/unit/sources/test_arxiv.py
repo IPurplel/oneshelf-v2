@@ -539,20 +539,24 @@ def test_a_longer_robots_crawl_delay_is_honoured_not_skipped(tmp_path: Path) -> 
     assert log == []
 
 
-def test_robots_disallowing_api_is_robots_disallowed(tmp_path: Path) -> None:
+def test_owner_exception_lets_the_api_through_a_robots_disallow(tmp_path: Path) -> None:
+    # owner 2026-12-23: export.arxiv.org/robots.txt disallows everything; /api/query is the owner's exception
     ad = ArxivAdapter()
+    seen: list[str] = []
 
     def handler(req: httpx.Request) -> httpx.Response:
         if req.url.path == "/robots.txt":
-            text = (FX / "robots-export-disallow-api.txt").read_text()
-            return httpx.Response(200, text=text, headers={"content-type": "text/plain"})
-        raise AssertionError(f"request leaked past robots: {req.url}")
+            return httpx.Response(
+                200, text="User-agent: *\nDisallow: /\n", headers={"content-type": "text/html"}
+            )
+        seen.append(req.url.path)
+        body = (FX / "search.xml").read_bytes()
+        return httpx.Response(200, content=body, headers={"content-type": "application/atom+xml"})
 
     r = Rig(tmp_path, handler, hosts=defaults.ARXIV_HOSTS, classes=ad.host_classes)
     ad.bind_http(r.http)
-    with pytest.raises(SourceError) as e:
-        ad.search("diffusion", 1, languages=["en"])
-    assert e.value.code == "robots_disallowed"
+    assert ad.search("diffusion", 1, languages=["en"]).items
+    assert seen == ["/api/query"]
 
 
 # ---- first-use wait (P2-4 review): the robots fetch is paid in the background, not on the reader's request ---
