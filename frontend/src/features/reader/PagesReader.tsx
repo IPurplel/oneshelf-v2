@@ -467,6 +467,7 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
       >
         {mode === 'paged' ? (
           <PagedView
+            source={sourceName(ctx)}
             pages={list.pages}
             index={index}
             pairWith={lastPage > firstPage && index < count ? [firstPage, lastPage] : null}
@@ -484,6 +485,7 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
           />
         ) : (
           <StripView
+            source={sourceName(ctx)}
             key={stripKey}
             pages={list.pages}
             startIndex={stripStart.index}

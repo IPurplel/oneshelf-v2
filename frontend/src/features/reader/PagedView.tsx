@@ -25,6 +25,8 @@ interface PagedViewProps {
   dir: PagedDirection;
   fit: FitMode;
   urlFor: (index: number) => string;
+  /** the source's name, for a page it has removed */
+  source: string;
   onSettled: (index: number, ok: boolean) => void;
   onRetry: (index: number) => void;
   onAction: (action: 'next' | 'prev' | 'chrome') => void;
@@ -62,6 +64,7 @@ export function PagedView({
   dir,
   fit,
   urlFor,
+  source,
   onSettled,
   onRetry,
   onAction,
@@ -258,6 +261,7 @@ export function PagedView({
     <PageImage
       src={urlFor(i)}
       alt={t('reader.page.alt', { n: formatNumber(i + 1), total: formatNumber(pages.length) })}
+      source={source}
       priority
       {...options}
       onSettled={(ok, size) => {
