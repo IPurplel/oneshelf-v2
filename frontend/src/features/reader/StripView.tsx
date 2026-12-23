@@ -20,12 +20,16 @@ const DEFAULT_ASPECT = 2 / 3;
 interface StripViewProps {
   pages: PageList['pages'];
   startIndex: number;
+  /** how far down the start page to open (0..1) */
+  startOffset?: number;
   scrollRef: RefObject<HTMLDivElement | null>;
   urlFor: (index: number) => string;
   isLoaded: (index: number) => boolean;
   onSettled: (index: number, ok: boolean) => void;
   onRetry: (index: number) => void;
   onIndex: (index: number) => void;
+  /** the reader scrolled: how far down page `index` the screen starts; null when the page fits on the screen */
+  onOffset: (index: number, offset: number | null) => void;
   onChromeTap: () => void;
   onReachEnd: () => void;
   endCard: ReactNode;
@@ -44,12 +48,14 @@ interface StripViewProps {
 export function StripView({
   pages,
   startIndex,
+  startOffset = 0,
   scrollRef,
   urlFor,
   isLoaded,
   onSettled,
   onRetry,
   onIndex,
+  onOffset,
   onChromeTap,
   onReachEnd,
   endCard,
@@ -79,13 +85,34 @@ export function StripView({
   const below = ratio(to + 1, pages.length);
 
   // Open at the saved page: it is inside the mounted window, so it can be scrolled into view at once.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once on mount
+  // Heights are guesses until the pictures load, so the place is set again after each one until the reader scrolls.
+  const touched = useRef(false);
+  const toStart = () => {
+    const box = scrollRef.current;
+    const el = box?.querySelector(`[data-strip-index="${startIndex}"]`);
+    if (!box || !el) return;
+    el.scrollIntoView({ block: 'start' });
+    if (startOffset > 0) box.scrollTop += el.getBoundingClientRect().height * startOffset;
+  };
   useLayoutEffect(() => {
-    if (startIndex > 0)
-      scrollRef.current
-        ?.querySelector(`[data-strip-index="${startIndex}"]`)
-        ?.scrollIntoView({ block: 'start' });
-  }, []);
+    if (!touched.current && (startIndex > 0 || startOffset > 0)) toStart();
+  });
+
+  // Only a scroll the reader made is a new position; the ones above (and layout shifts) are not.
+  useEffect(() => {
+    const box = scrollRef.current;
+    if (!box) return;
+    const touch = () => {
+      touched.current = true;
+    };
+    const kinds = ['wheel', 'touchstart', 'pointerdown', 'mousedown'] as const;
+    for (const kind of kinds) box.addEventListener(kind, touch, { passive: true });
+    window.addEventListener('keydown', touch);
+    return () => {
+      for (const kind of kinds) box.removeEventListener(kind, touch);
+      window.removeEventListener('keydown', touch);
+    };
+  }, [scrollRef]);
 
   useEffect(() => {
     const container = scrollRef.current;
@@ -95,18 +122,24 @@ export function StripView({
       const box = container.getBoundingClientRect();
       const line = box.top + box.height * 0.33;
       let current = -1;
+      let offset: number | null = null;
       const seen: number[] = [];
       for (const el of container.querySelectorAll<HTMLElement>('[data-strip-index]')) {
         const r = el.getBoundingClientRect();
         const i = Number(el.dataset.stripIndex);
         if (r.bottom > box.top && r.top < box.bottom) seen.push(i);
-        if (current < 0 && r.top <= line && r.bottom > line) current = i;
+        if (current < 0 && r.top <= line && r.bottom > line) {
+          current = i;
+          if (r.height > box.height)
+            offset = Math.round(Math.max(0, (box.top - r.top) / r.height) * 10_000) / 10_000;
+        }
       }
       setVisible((prev) => (prev.join() === seen.join() ? prev : seen));
       if (current >= 0 && current !== centerRef.current) {
         setCenter(current);
         onIndex(current);
       }
+      if (current >= 0 && touched.current) onOffset(current, offset);
     };
     const onScroll = () => {
       if (!raf.current) raf.current = requestAnimationFrame(measure);
@@ -116,17 +149,20 @@ export function StripView({
       container.removeEventListener('scroll', onScroll);
       if (raf.current) cancelAnimationFrame(raf.current);
     };
-  }, [scrollRef, onIndex]);
+  }, [scrollRef, onIndex, onOffset]);
 
+  // Until the last page has its real height the end may sit on the screen by mistake: that is not a finished chapter.
+  const lastIndex = pages.length - 1;
+  const [lastReady, setLastReady] = useState(() => measured.current?.has(lastIndex) ?? false);
   useEffect(() => {
     const el = endRef.current;
-    if (!el) return;
+    if (!el || !lastReady) return;
     const observer = new IntersectionObserver((entries) => {
       if (entries.some((e) => e.isIntersecting)) onReachEnd();
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [onReachEnd]);
+  }, [onReachEnd, lastReady]);
 
   const shown = new Set(visible);
   shown.add(center);
@@ -136,7 +172,8 @@ export function StripView({
     if (!page) continue;
     const loaded = shown.has(i) || isLoaded(i);
     items.push(
-      <div key={page.index} data-strip-index={i}>
+      // a page's height is rarely a whole number of screen pixels: 1 px of overlap hides the dark hairline between two
+      <div key={page.index} data-strip-index={i} className="-mb-px">
         <PageImage
           src={loaded ? urlFor(i) : undefined}
           alt={t('reader.page.alt', { n: formatNumber(i + 1), total: formatNumber(pages.length) })}
@@ -150,6 +187,7 @@ export function StripView({
                 bump();
               }
             }
+            if (i === lastIndex) setLastReady(true);
             onSettled(i, ok);
           }}
           onRetry={() => onRetry(i)}

@@ -554,7 +554,6 @@ standard Arabic with a light, friendly register, proofread by the owner (native 
 | `search.hint` | ابحث في العاشق وMangaDex ونور بوك وغوتنبرغ، أو الصق رابط عمل. | Search 3asq, MangaDex, Noor Book and Project Gutenberg, or paste a link to a work. |
 | `search.none` | لا نتائج لـ «{q}» في {source}. جرّب كلمة أقصر أو العنوان بالإنجليزية. | No results for “{q}” on {source}. Try a shorter word or the English title. |
 | `search.filtered` | بعض النتائج مخفية بإعدادات المحتوى لهذا الملف. | Some results are hidden by this profile's content settings. |
-| `search.source.unavailable` | تعذّر الوصول إلى {source} الآن. المصادر الأخرى تعمل. | Couldn't reach {source} right now. The other sources still work. |
 | `search.source.rateLimited` | طلب {source} منّا التمهّل. نعيد المحاولة بعد {seconds} ث. | {source} asked us to slow down. Retrying in {seconds}s. |
 | `search.source.robots` | {source} لا يسمح بالبحث الآلي، فأوقفناه. الصق رابط العمل بدلًا من ذلك. | {source} doesn't allow automated search, so it's off. Paste a link to the work instead. |
 | `search.catalogBuilding` | نجهّز فهرس غوتنبرغ لأول مرة، قرابة دقيقة. ستظهر النتائج وحدها. | Preparing the Gutenberg catalogue for the first time — about a minute. Results will appear on their own. |

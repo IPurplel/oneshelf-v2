@@ -121,8 +121,8 @@ function SourceRow({
               <StatusIcon aria-hidden="true" size={16} strokeWidth={1.75} className="shrink-0" />
               <span>{t(`settings.sources.status.${source.status}`)}</span>
             </p>
-            {source.status_detail ? (
-              <p className="text-small text-text-muted">{source.status_detail}</p>
+            {source.status_detail === 'tls' ? (
+              <p className="text-small text-text-muted">{t('settings.sources.status.tls')}</p>
             ) : null}
             <p className="text-caption text-text-muted">
               <bdi>{labels.attribution}</bdi>

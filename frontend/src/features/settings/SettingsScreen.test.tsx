@@ -366,9 +366,7 @@ describe('Settings sections', () => {
 
   it('shows an unavailable source with its reason, MangaDex data saver, and rebuild for Gutenberg', async () => {
     const down = sources.map((s) =>
-      s.id === 'noorbook'
-        ? { ...s, status: 'unavailable' as const, status_detail: 'The site blocks automated access' }
-        : s,
+      s.id === 'noorbook' ? { ...s, status: 'unavailable' as const, status_detail: 'tls' } : s,
     );
     const a = mockApi([
       { method: 'GET', path: '/api/sources', body: { items: down } },
@@ -389,7 +387,7 @@ describe('Settings sections', () => {
     ]);
     mount(owner, 'en', '/settings/sources');
     expect(await screen.findByText('Not reachable from this server')).toBeInTheDocument();
-    expect(screen.getByText('The site blocks automated access')).toBeInTheDocument();
+    expect(screen.getByText(/The secure connection is cut before it opens/)).toBeInTheDocument();
     await openSource('MangaDex');
     await userEvent.click(await screen.findByRole('switch', { name: 'Data saver: smaller page images' }));
     await vi.waitFor(() =>

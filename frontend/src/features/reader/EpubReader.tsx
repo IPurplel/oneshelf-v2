@@ -26,6 +26,7 @@ import { BottomBar, TopBar } from './ReaderChrome';
 import { InlineError, PreparingView, ReaderFrame, ReaderLoading } from './ReaderFrame';
 import { fetchBook, isPreparing } from './readerApi';
 import { BookSettingsSheet } from './SettingsSheet';
+import { sourceName } from './unitLabel';
 import { useBookResource } from './useBookResource';
 import { useChrome } from './useChrome';
 import { useProgressSync } from './useProgressSync';
@@ -77,7 +78,7 @@ export function EpubReader({ ctx, at = null }: { ctx: ReaderContext; at?: Locato
   if (book.isError)
     return (
       <ReaderFrame backTo={backTo}>
-        <InlineError error={book.error} onRetry={() => void book.refetch()} />
+        <InlineError error={book.error} source={sourceName(ctx)} onRetry={() => void book.refetch()} />
       </ReaderFrame>
     );
   if (book.isPending || !settings.settled) return <ReaderLoading />;

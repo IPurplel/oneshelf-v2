@@ -306,8 +306,12 @@ function JobRow({
         </Link>
       ) : null}
       {requester ? <p className="text-caption text-text-muted">{requester}</p> : null}
-      {cancel.isError ? <p className="text-small text-danger">{errorText(cancel.error, t)}</p> : null}
-      {retry.isError ? <p className="text-small text-danger">{errorText(retry.error, t)}</p> : null}
+      {cancel.isError ? (
+        <p className="text-small text-danger">{errorText(cancel.error, t, { source: sourceName })}</p>
+      ) : null}
+      {retry.isError ? (
+        <p className="text-small text-danger">{errorText(retry.error, t, { source: sourceName })}</p>
+      ) : null}
       {job.state === 'running' ? (
         <ProgressLine
           value={fraction}

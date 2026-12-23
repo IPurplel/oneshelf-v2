@@ -72,7 +72,10 @@ function StatsBlock({ range, tz }: { range: StatsRange; tz: string }) {
             <ol className="m-0 flex list-none flex-col gap-1 p-0">
               {s.top_works.map((w) => (
                 <li key={w.work.id} className="font-read text-body tabular-nums">
-                  <Link to={`/works/${w.work.id}`} className="text-text">
+                  <Link
+                    to={`/works/${w.work.id}`}
+                    className="inline-flex min-h-11 items-center text-text lg:min-h-0"
+                  >
                     {t('history.topWork', { title: w.work.title, time: duration(w.active_seconds, i18n) })}
                   </Link>
                 </li>
