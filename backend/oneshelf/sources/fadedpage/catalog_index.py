@@ -180,8 +180,7 @@ class CatalogIndex:
         if len({r.pid for r in rows}) < total * defaults.FADEDPAGE_CATALOG_MIN_COVERAGE:
             raise SourceError("parse_error", "the Faded Page walk missed too many books")
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        work = self.path.parent if self._work_dir is None else self._work_dir
-        work.mkdir(parents=True, exist_ok=True)
+        work = build_io.empty_dir(self._work_dir, self.path.parent)
         tmp = work / f"{self.path.name}.tmp.{os.getpid()}"
         tmp.unlink(missing_ok=True)
         try:

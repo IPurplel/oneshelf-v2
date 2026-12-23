@@ -99,9 +99,9 @@ class _Spy:
             self._hit(self.stored, page.title)
             return real_store(this, src, page)
 
-        def expand(db: sqlite3.Connection, text: str) -> str:
+        def expand(db: sqlite3.Connection, text: str, *names: Any) -> str:
             self._hit(self.linked, text)
-            return real_expand(db, text)
+            return real_expand(db, text, *names)
 
         def normalise(text: str) -> str:
             if text:
@@ -223,12 +223,12 @@ def test_the_estimate_comes_from_measured_throughput(tmp_path: Path, monkeypatch
     seen: list[str] = []
     real = transclude.expand
 
-    def slow(db: sqlite3.Connection, text: str) -> str:
+    def slow(db: sqlite3.Connection, text: str, *names: Any) -> str:
         now[0] += 3600  # one page an hour
         with pytest.raises(SourceError) as e:
             idx.ensure()
         seen.append(e.value.detail)
-        return real(db, text)
+        return real(db, text, *names)
 
     monkeypatch.setattr(transclude, "expand", slow)
     assert _build(idx)

@@ -283,6 +283,11 @@ class CatalogIndex:
             self._thread.start()
             return True
 
+    def resume_interrupted(self) -> bool:
+        """Start the build again when an earlier one left its files; without any, no request is made."""
+        dirs = [d for d in (self._cache_work, self._data_work) if d is not None and d.is_dir()]
+        return any(any(d.iterdir()) for d in dirs) and self.start()
+
     def wait(self, timeout: float) -> bool:
         t = self._thread
         if t is not None:
@@ -407,6 +412,8 @@ class CatalogIndex:
             self._discard_staging()
         self._check_space()
         files = [self._fetch(run, name, digest) for name, digest in found]
+        if self._reserve and self._cache_work is not None:  # hours may have passed: the caches hold more now
+            self._reserve = build_io.cache_reserve(self._cache_work)
         self._check_space()
         try:
             self._assemble(run, signature, files)
@@ -513,7 +520,10 @@ class CatalogIndex:
             self._resolve(src)
             db = build_io.scratch_db(self._tmp)
             try:
-                if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'checkpoint'").fetchone():
+                made = {r[0] for r in db.execute("SELECT name FROM sqlite_master")}
+                if "meta" in made and "checkpoint" not in made:
+                    return  # filled by an earlier try that ended while the index was put in place
+                if "checkpoint" not in made:
                     db.close()
                     self._tmp.unlink(missing_ok=True)
                     db = build_io.scratch_db(self._tmp)
@@ -625,7 +635,7 @@ class CatalogIndex:
                 self._check_stop()
                 text = raw = zlib.decompress(blob).decode()
                 if left > 0:
-                    expanded = transclude.expand(src, raw)
+                    expanded = transclude.expand(src, raw, self.project.scan_names)
                     if expanded != raw:
                         size = len(expanded.encode())
                         if size <= left:

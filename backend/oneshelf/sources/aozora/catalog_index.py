@@ -233,8 +233,7 @@ class CatalogIndex:
         if self._stop.is_set():
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        work = self.path.parent if self._work_dir is None else self._work_dir
-        work.mkdir(parents=True, exist_ok=True)
+        work = build_io.empty_dir(self._work_dir, self.path.parent)
         tmp = work / f"{self.path.name}.tmp.{os.getpid()}.{threading.get_ident()}"
         tmp.unlink(missing_ok=True)
         try:

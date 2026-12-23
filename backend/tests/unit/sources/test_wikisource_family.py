@@ -5,9 +5,13 @@ from __future__ import annotations
 
 import bz2
 import hashlib
+import sqlite3
 import threading
 import time
 import zipfile
+import zlib
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 import pytest
@@ -28,7 +32,7 @@ from oneshelf.sources.itwikisource import ItWikisourceAdapter
 from oneshelf.sources.registry_core import StubAdapter
 from oneshelf.sources.trwikisource import TrWikisourceAdapter
 from oneshelf.sources.urwikisource import UrWikisourceAdapter
-from oneshelf.sources.wikisource import WikisourceAdapter
+from oneshelf.sources.wikisource import WikisourceAdapter, transclude
 from tests.fakes.source_http import FakeResponse, FakeSourceHttp
 
 FX = Path(__file__).resolve().parents[2] / "fixtures" / "sources" / "wikisource"
@@ -315,3 +319,46 @@ def test_latest_does_not_start_a_download_for_other_languages(tmp_path: Path) ->
     assert a.latest(1).items == ()
     assert http.calls == []
     a.close()
+
+
+@pytest.mark.parametrize(
+    ("names", "text"),
+    [
+        (("Seite", "Page"), "{{Seite:x.djvu/1}}"),
+        (("Página", "Page"), "{{ :página:x.djvu/1}}"),
+        (("برگه", "Page"), "{{برگه:X.djvu/1}}"),
+        (("Seite", "Page"), "{{Page:X.djvu/1}}"),
+    ],
+)
+def test_a_page_named_in_the_wikis_own_language_is_put_in_place(names: tuple[str, ...], text: str) -> None:
+    with _leaves({"X.djvu/1": "the leaf"}) as db:
+        assert transclude.expand(db, f"before {text} after", names) == "before \nthe leaf\n after"
+        assert transclude.expand(db, "{{Other:X.djvu/1}}", names) == "{{Other:X.djvu/1}}"
+        assert transclude.expand(db, text, ()) == text  # a wiki without scans
+
+
+def test_leaves_numbered_in_local_digits_are_found_in_order() -> None:
+    # ProofreadPage writes page numbers in the digits of the wiki's language (fa: X.djvu/۱۰)
+    with _leaves({"X.djvu/۲": "two", "X.djvu/۱۰": "ten", "X.djvu/9": "nine"}) as db:
+        tag = '<pages index="X.djvu" from="۲" to="10" />'
+        assert transclude.expand(db, tag, ("برگه",)).split() == ["two", "nine", "ten"]
+
+
+def test_the_build_reads_plain_page_transclusions_of_its_own_wiki(tmp_path: Path) -> None:
+    source = (FX / "export_dewikisource.xml").read_text(encoding="utf-8")
+    tag = '&lt;pages index="Libro.djvu" from="1" to="1" /&gt;'
+    assert tag in source
+    (tmp_path / "plain.xml").write_text(source.replace(tag, "{{Seite:Libro.djvu/1}}"), encoding="utf-8")
+    ad = built(DeWikisourceAdapter, "dewikisource", str(tmp_path / "plain.xml"), tmp_path / "data")
+    text = text_of(book(ad, "leuchtturm", "de", tmp_path / "b.epub"))
+    assert "Der Abend sinkt langsam" in text
+
+
+@contextmanager
+def _leaves(bodies: dict[str, str]) -> Iterator[sqlite3.Connection]:
+    with closing(sqlite3.connect(":memory:")) as db:
+        db.execute("CREATE TABLE scans (title TEXT PRIMARY KEY, body BLOB NOT NULL) WITHOUT ROWID")
+        db.executemany(
+            "INSERT INTO scans VALUES (?,?)", [(k, zlib.compress(v.encode())) for k, v in bodies.items()]
+        )
+        yield db

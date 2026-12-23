@@ -20,6 +20,7 @@ from oneshelf.sources.gutenberg import GutenbergAdapter
 from oneshelf.sources.islamhouse import IslamHouseAdapter
 from oneshelf.sources.openiti import OpenItiAdapter
 from oneshelf.sources.registry import build_registry
+from oneshelf.sources.wikisource import WikisourceAdapter
 from oneshelf.sources.wikisource import catalog_index as ci
 from tests.fakes.source_http import FakeResponse, FakeSourceHttp
 from tests.unit.sources import test_aozora, test_fadedpage, test_gutenberg, test_islamhouse, test_openiti
@@ -164,6 +165,17 @@ def _fadedpage(data: Path, work: Path) -> Any:
 def _aozora(data: Path, work: Path) -> Any:
     _, http = test_aozora.make(data)
     return AozoraAdapter(data_dir=data, work_dir=work, http=http)
+
+
+def _islamhouse(data: Path, work: Path) -> Any:
+    ad = IslamHouseAdapter(data_dir=data, work_dir=work)
+    ad.bind_http(FakeSourceHttp(test_islamhouse.routes(), classes=ad.host_classes))
+    return ad
+
+
+def _start(ad: Any) -> None:
+    with pytest.raises(Exception, match="catalogue"):
+        ad.search("x", 1, languages=["ar"])
 
 
 def _gutenberg(data: Path, work: Path) -> Any:
@@ -337,3 +349,77 @@ def test_a_resumed_build_says_how_far_it_had_got(
     assert any(
         "resuming" in r.getMessage() and "3 pages already saved" in r.getMessage() for r in caplog.records
     )
+
+
+@pytest.mark.parametrize("looks_first", [False, True])
+def test_a_cache_file_that_vanishes_while_room_is_measured_is_skipped(
+    looks_first: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cache = tmp_path / "cache"
+    (cache / "pages").mkdir(parents=True)
+    for name in ("kept", "evicted"):
+        (cache / "pages" / name).write_bytes(b"x" * 1000)
+    real, seen = os.stat, [0]
+
+    def stat(path: Any, *args: Any, **kw: Any) -> Any:
+        if isinstance(path, (str, Path)) and Path(path).name == "evicted":
+            seen[0] += 1
+            if seen[0] == 1 and looks_first:
+                return real(path, *args, **kw)
+            raise FileNotFoundError(errno.ENOENT, "gone", str(path))
+        return real(path, *args, **kw)
+
+    monkeypatch.setattr(os, "stat", stat)
+    caps = defaults.CACHE_PAGES_MAX_BYTES + defaults.CACHE_BOOKS_MAX_BYTES + defaults.BOOK_OFFLINE_MAX_BYTES
+    assert caps - build_io.cache_reserve(cache / "build" / "wikisource") in (1000, 2000)
+
+
+def test_a_finished_index_cut_off_while_it_was_put_in_place_is_not_sorted_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data, work = tmp_path / "data", tmp_path / "cache" / "build" / "wikisource"
+
+    def cut(src: Path, dest: Path) -> None:
+        raise OSError(errno.ENOSPC, "stopped while copying")
+
+    real_install, real_fill = build_io.install, ci.CatalogIndex._fill
+    monkeypatch.setattr(build_io, "install", cut)
+    assert not _build(_index(data, work_dir=work))
+    monkeypatch.setattr(build_io, "install", real_install)
+    fills: list[int] = []
+
+    def fill(self: ci.CatalogIndex, *args: Any) -> None:
+        fills.append(1)
+        real_fill(self, *args)
+
+    monkeypatch.setattr(ci.CatalogIndex, "_fill", fill)
+    second = _index(data, work_dir=work)
+    assert _build(second)
+    assert fills == [] and _files(data) == ["wikisource_catalog.sqlite"]
+    clean = _index(tmp_path / "clean")
+    assert _build(clean)
+    assert _dump(second) == _dump(clean)
+
+
+def test_a_half_done_wiki_build_continues_at_startup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    data, work = tmp_path / "data", tmp_path / "cache" / "build" / "wikisource"
+    first = _index(data, work_dir=work)
+    http = first._http
+    fresh = WikisourceAdapter(data_dir=data, work_dir=work, http=http)
+    assert not fresh.resume_interrupted_build()  # nothing was started: no request
+    assert http.calls == []  # type: ignore[attr-defined]
+    _stop_while_sorting(monkeypatch, first)
+    again = WikisourceAdapter(data_dir=data, work_dir=work, http=http)
+    assert again.resume_interrupted_build() and again.wait_built(20)
+    assert not WikisourceAdapter(data_dir=data, work_dir=work, http=http).resume_interrupted_build()
+
+
+@pytest.mark.parametrize("make", [_openiti, _fadedpage, _aozora, _islamhouse])
+def test_scratch_left_by_a_killed_build_is_removed_by_the_next(make: Any, tmp_path: Path) -> None:
+    data, work = tmp_path / "data", tmp_path / "cache" / "build" / "x"
+    ad = make(data, work)
+    work.mkdir(parents=True)
+    (work / "left.tmp.123.456").write_bytes(b"x")
+    ad.start_build() if hasattr(ad, "start_build") else _start(ad)
+    assert (ad.wait_built if hasattr(ad, "wait_built") else ad.wait_for_index)(10)
+    assert _files(work) == []

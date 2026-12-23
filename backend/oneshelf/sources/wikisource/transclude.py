@@ -3,7 +3,7 @@
 A main page may hold no text of its own, only ``<pages index="X.pdf" from="3" to="9" />``: the text is in the
 Page namespace, one wiki page per scanned leaf (``صفحة:X.pdf/3``). Only the ``<pages>`` tag (``from``, ``to``,
 ``include``, ``exclude``, ``onlysection``, ``fromsection``, ``tosection``) and the plain ``{{صفحة:...}}`` form
-are resolved. A leaf's text is never expanded again, so there is no recursion. Lookups and output are bounded,
+(with the names the wiki gives that namespace) are resolved. A leaf's text is never expanded again, so there is no recursion. Lookups and output are bounded,
 and every regex pass is linear.
 """
 
@@ -13,17 +13,15 @@ import re
 import sqlite3
 import zlib
 from collections.abc import Iterator
+from functools import lru_cache
+from itertools import islice
 
 from oneshelf.settings import defaults
 
 _COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
 _NOINCLUDE = re.compile(r"<noinclude\s*>.*?(?:</noinclude\s*>|\Z)", re.DOTALL | re.IGNORECASE)
 _INCLUDEONLY = re.compile(r"</?includeonly\s*>", re.IGNORECASE)
-_TRANSCLUSION = re.compile(
-    r"<pages\b(?P<attrs>[^<>]*)>(?:\s*</pages\s*>)?"
-    r"|\{\{[ \t]*(?::[ \t]*)?(?:صفحة|Page)[ \t]*:(?P<page>[^{}|\n]+)\}\}",
-    re.IGNORECASE,
-)
+_PAGES_TAG = r"<pages\b(?P<attrs>[^<>]*)>(?:\s*</pages\s*>)?"
 _ATTR = re.compile(r"""(?<![A-Za-z])([A-Za-z]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'/>]+))""")
 # every run is bounded: two unbounded runs of spaces side by side would backtrack quadratically
 _SECTION = re.compile(
@@ -31,6 +29,14 @@ _SECTION = re.compile(
 )
 _NOT_IN_A_NAME = re.compile(r"""["'/<>]""")
 _RANGE = re.compile(r"\s*(\d{1,6})\s*(?:-\s*(\d{1,6})\s*)?")
+
+
+@lru_cache
+def _transclusion(names: tuple[str, ...]) -> re.Pattern[str]:
+    """The two forms; ``names`` are those of the Page namespace (none: the wiki has no scans)."""
+    space = "|".join(re.escape(n) for n in names) or r"(?!)"
+    plain = rf"\{{\{{[ \t]*(?::[ \t]*)?(?:{space})[ \t]*:(?P<page>[^{{}}|\n]+)\}}\}}"
+    return re.compile(f"{_PAGES_TAG}|{plain}", re.IGNORECASE)
 
 
 def body(text: str) -> str:
@@ -81,8 +87,9 @@ def _ranges(spec: str) -> list[tuple[int, int]]:
     return [(int(m[1]), int(m[2] or m[1])) for m in found if m]
 
 
-def _numbers(db: sqlite3.Connection, index: str, attrs: dict[str, str]) -> Iterator[int]:
-    """The leaf numbers a tag names, each once, in page order (as ProofreadPage does); missing leaves are not looked up past the last one there is."""
+def _leaves(db: sqlite3.Connection, index: str, attrs: dict[str, str]) -> Iterator[str]:
+    """The keys of the leaves a tag names, each once, in page order (as ProofreadPage does); missing leaves are
+    not looked up past the last one there is. A key's number may be in the wiki's own digits (``X.pdf/۱۲``)."""
     spans = _ranges(attrs.get("include", ""))[: defaults.WIKISOURCE_TAG_MAX_PAGES]
     first, last = _ranges(attrs.get("from", "")), _ranges(attrs.get("to", ""))
     if first or last:
@@ -93,11 +100,11 @@ def _numbers(db: sqlite3.Connection, index: str, attrs: dict[str, str]) -> Itera
     # "0" is the character after "/", so this is every title that starts with "index/"
     rows = db.execute("SELECT title FROM scans WHERE title >= ? AND title < ?", (f"{index}/", f"{index}0"))
     tails = (str(r[0])[len(index) + 1 :] for r in rows)
-    present = sorted(int(t) for t in tails if t.isdecimal() and len(t) <= 6)
+    present = {int(t): t for t in tails if t.isdecimal() and len(t) <= 6}
     excluded = _ranges(attrs.get("exclude", ""))[: defaults.WIKISOURCE_TAG_MAX_PAGES]
-    for n in present:  # each leaf is tested once
+    for n in sorted(present):  # each leaf is tested once
         if any(a <= n <= b for a, b in spans) and not any(x <= n <= y for x, y in excluded):
-            yield n
+            yield f"{index}/{present[n]}"
 
 
 def _marks(text: str, kind: str, name: str) -> list[re.Match[str]]:
@@ -135,8 +142,9 @@ def _leaf(db: sqlite3.Connection, key: str) -> str | None:
     return None if row is None else zlib.decompress(row[0]).decode()
 
 
-def expand(db: sqlite3.Connection, text: str) -> str:
-    """``text`` with its transclusions replaced by the text of the leaves in the ``scans`` table of ``db``."""
+def expand(db: sqlite3.Connection, text: str, names: tuple[str, ...] = ("صفحة", "Page")) -> str:
+    """``text`` with its transclusions replaced by the text of the leaves in the ``scans`` table of ``db``.
+    ``names``: what the wiki calls the Page namespace."""
     if "<pages" not in text and "{{" not in text:
         return text
     pages_left = defaults.WIKISOURCE_TRANSCLUDE_MAX_PAGES
@@ -161,14 +169,10 @@ def expand(db: sqlite3.Connection, text: str) -> str:
         index = _name(attrs.get("index", ""))
         if not index:
             return ""
-        numbers: list[int] = []
-        for n in _numbers(db, index, attrs):
-            if len(numbers) >= min(defaults.WIKISOURCE_TAG_MAX_PAGES, pages_left):
-                break
-            numbers.append(n)
+        keys = list(islice(_leaves(db, index, attrs), min(defaults.WIKISOURCE_TAG_MAX_PAGES, pages_left)))
         out: list[str] = []
-        for i, n in enumerate(numbers):
-            leaf = take(f"{index}/{n}")
+        for i, key in enumerate(keys):
+            leaf = take(key)
             if leaf is None:
                 break
             if only := _section_name(attrs.get("onlysection", "")):
@@ -177,9 +181,9 @@ def expand(db: sqlite3.Connection, text: str) -> str:
                 leaf = _cut(
                     leaf,
                     _section_name(attrs.get("fromsection", "")) if i == 0 else "",
-                    _section_name(attrs.get("tosection", "")) if i == len(numbers) - 1 else "",
+                    _section_name(attrs.get("tosection", "")) if i == len(keys) - 1 else "",
                 )
             out.append(leaf)
         return "\n" + "\n".join(out) + "\n"
 
-    return _TRANSCLUSION.sub(replace, _COMMENT.sub("", text))
+    return _transclusion(names).sub(replace, _COMMENT.sub("", text))

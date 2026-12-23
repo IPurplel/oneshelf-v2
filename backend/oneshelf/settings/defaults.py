@@ -931,6 +931,7 @@ TARGET_SEARCH_FIRST_ANSWER_S = 3.0  # S-9 medians, live
 TARGET_SEARCH_FIRST_ANSWER_ARXIV_S = 4.0
 
 PROFILE_CONTENT_LANGUAGES_BY_UI: dict[str, list[str]] = {"ar": ["ar", "en"], "en": ["en"]}
+PROFILE_CONTENT_LANGUAGES_MAX = 20  # more than Settings, Reading offers, so all of them can be chosen
 PROFILE_SETTINGS_DEFAULTS: dict[str, object] = {
     "reader_pages": {"mode": "auto", "direction": "auto", "fit": "auto", "spread": "auto"},
     "reader_book": {
