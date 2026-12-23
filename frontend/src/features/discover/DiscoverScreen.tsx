@@ -1,5 +1,5 @@
 import { useQueries } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { keys } from '../../api/keys';
 import { fetchLatest } from '../../api/multiSource';
@@ -100,6 +100,16 @@ export default function DiscoverScreen() {
   const wanted = params.get('source');
   const active = chosen.find((s) => s.id === wanted) ?? chosen[0];
 
+  // the row runs sideways on a phone: the open site is in view, also when a "See all" link opened it
+  const chips = useRef<HTMLDivElement>(null);
+  const activeId = active?.id;
+  useEffect(() => {
+    if (activeId)
+      chips.current
+        ?.querySelector('[aria-pressed="true"]')
+        ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [activeId]);
+
   const body = () => {
     if (sources.isError) return <ErrorState error={sources.error} onRetry={() => sources.refetch()} />;
     if (settings.isError && !sources.isPending && !settled) {
@@ -117,16 +127,22 @@ export default function DiscoverScreen() {
     }
     return (
       <>
-        <fieldset className="m-0 flex flex-wrap gap-2 border-0 p-0">
-          <legend className="sr-only">{t('discover.sites.label')}</legend>
-          {chosen.map((source) => (
-            <Chip
-              key={source.id}
-              label={source.name}
-              selected={source.id === active.id}
-              onToggle={() => setParams({ source: source.id }, { replace: true })}
-            />
-          ))}
+        <fieldset className="m-0 min-w-0 border-0 p-0">
+          <div
+            ref={chips}
+            className="-mx-4 flex scroll-px-4 gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+          >
+            <legend className="sr-only">{t('discover.sites.label')}</legend>
+            {chosen.map((source) => (
+              <Chip
+                key={source.id}
+                label={source.name}
+                selected={source.id === active.id}
+                className="shrink-0 whitespace-nowrap"
+                onToggle={() => setParams({ source: source.id }, { replace: true })}
+              />
+            ))}
+          </div>
         </fieldset>
         <Feed key={active.id} source={active} />
       </>

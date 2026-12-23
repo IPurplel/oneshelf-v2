@@ -52,6 +52,7 @@ describe('DiscoverScreen', () => {
     mockApi(routesFor(null, [latest('3asq', 1, page('3asq', 1, ['ون بيس'], null))]));
     mount();
     const group = await screen.findByRole('group', { name: 'Site' });
+    expect(group.firstElementChild).toHaveClass('overflow-x-auto', 'sm:flex-wrap'); // one row on a phone, however many sites
     const chips = within(group).getAllByRole('button');
     expect(chips.map((c) => c.textContent)).toEqual(['العاشق', 'MangaDex']);
     expect(chips[0]).toHaveAttribute('aria-pressed', 'true');

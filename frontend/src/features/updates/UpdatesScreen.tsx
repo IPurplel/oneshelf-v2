@@ -181,8 +181,8 @@ function UpdateRow({ item, index }: { item: Notification; index: number }) {
       >
         <Cover coverId={item.cover_id} title={item.work_title} size="sm" className="os-lift os-press" />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="line-clamp-2 font-read text-lead">
-            <bdi>{item.work_title}</bdi>
+          <span dir="auto" className="os-title line-clamp-2 font-read text-lead">
+            {item.work_title}
           </span>
           <span className="text-small">{tn('updates.row.count', item.unit_count)}</span>
           {numbers.length > 0 ? (

@@ -16,7 +16,7 @@ export function SectionHeader({
   const { formatNumber } = useT();
   return (
     <div className="flex items-baseline gap-2 border-b border-border pb-2">
-      <h2 id={id} className="text-title-3 font-semibold">
+      <h2 id={id} className="min-w-0 text-title-3 font-semibold">
         {title}
       </h2>
       {count !== undefined ? (
@@ -24,7 +24,7 @@ export function SectionHeader({
           <bdi>{formatNumber(count)}</bdi>
         </span>
       ) : null}
-      {action ? <span className="ms-auto text-small">{action}</span> : null}
+      {action ? <span className="ms-auto shrink-0 whitespace-nowrap text-small">{action}</span> : null}
     </div>
   );
 }
