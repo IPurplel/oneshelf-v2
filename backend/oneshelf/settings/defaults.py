@@ -1080,6 +1080,9 @@ EVENTS_QUEUE_MAX = 64  # per connection; on overflow the connection gets one 're
 EVENTS_REPLAY_MAX = 64  # per profile ring buffer for Last-Event-ID
 EVENTS_MAX_PER_PROFILE = 8  # open streams per profile (tabs/devices); the oldest is closed beyond this
 EVENTS_MAX_TOTAL = 256  # several families; an open stream costs one small queue
+SHUTDOWN_GRACE_S = (
+    10  # open requests get this long to finish when the server stops; event streams end at once
+)
 # ---- phase 5: Organise (docs/plan/phase-5.md 4.1). Every figure is a cap per profile unless stated. -------------
 COLLECTIONS_MAX = 200
 COLLECTION_ITEMS_MAX = 2000  # per collection

@@ -244,7 +244,7 @@ interval. None of them raises a source budget.
 | E65 | `GET /api/notifications?before=&limit=` | profile | → `NotificationPage {items, unread, next_before}`. Keyset on `(created_at, id)`, newest first; `limit` ≤ `NOTIFICATIONS_PAGE_MAX`. |
 | E66 | `POST /api/notifications/read` | profile | `NotificationsRead` (exactly one of `ids` / `work_id` / `all`) → `NotificationsReadResult {unread}` (corrected in P4-12: the contract never had `updated`). |
 | E67 | `GET /api/follows/summary` | profile | → `FollowSummary {unread, works: [{work_id, new_units}]}`. Read only. Sized for the nav badge and the tiles. |
-| E68 | `GET /api/events` | profile | `text/event-stream`. Event types (`LiveEventType`): `hello`, `notification`, `notifications_read`, `follow`, `units`, `resync` (corrected in P4-12: the type is `follow`, not `follows`); `id:` per event; `Last-Event-ID` replay. A heartbeat comment every `EVENTS_HEARTBEAT_S`; `retry: EVENTS_RETRY_MS`. |
+| E68 | `GET /api/events` | profile | `text/event-stream`. Event types (`LiveEventType`): `hello`, `notification`, `notifications_read`, `follow`, `units`, `resync` (corrected in P4-12: the type is `follow`, not `follows`); `id:` per event and once on connecting; `Last-Event-ID` replay. The server ends every stream first when it stops. A heartbeat comment every `EVENTS_HEARTBEAT_S`; `retry: EVENTS_RETRY_MS`. |
 | E69 | `POST /api/follows/{track_id}/check` | profile (a follower) | → `FollowCheckRequested {track_id, queued, next_check_at}`. At most once per `FOLLOW_MANUAL_CHECK_MIN_S`; otherwise `queued: false`. |
 
 Events are thin (`LiveEvent {type, unread?, work_id?, track_id?, notification_id?, check_state?}`: ids and counts
