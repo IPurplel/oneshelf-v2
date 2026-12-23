@@ -130,3 +130,13 @@ def test_accepts_long_webtoon_strips(width: int, height: int) -> None:
 
     info = check_image(crafted_png(width, height), max_bytes=MAX)
     assert (info.width, info.height) == (width, height)
+
+
+def test_cover_cap_admits_large_source_covers() -> None:
+    # live 2026-12-23: a 3asq cover (6400x9188 JPEG, 5,874,369 bytes) was refused with 502 at the 5 MiB cap
+    from oneshelf.settings import defaults
+
+    assert defaults.COVER_MAX_BYTES >= 5_874_369
+    data = rd("valid.jpg")
+    padded = data[:-2] + b"\x00" * (5_874_369 - len(data)) + data[-2:]  # same header and trailer, real size
+    assert check_image(padded, max_bytes=defaults.COVER_MAX_BYTES).media_type == "image/jpeg"
