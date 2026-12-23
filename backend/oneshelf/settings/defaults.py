@@ -659,10 +659,23 @@ GANJOOR_BOOK_MAX_POEM_FETCHES = 800  # poems holding prose are read one by one (
 GANJOOR_BOOK_MAX_TEXT_CHARS = 20_000_000  # text held in memory for one EPUB
 # <<< P2f-10 ganjoor
 # >>> P2f-11 grisebouille
-# Grise Bouille: CC BY-SA 4.0. Values are the lead's guesses from research/round5; the package owns them.
+# Grise Bouille: CC BY-SA 4.0 (docs/source-ledger/grisebouille.md). The site publishes no rate limit and its robots
+# has no Crawl-delay; the budget is our own and also covers the page images, which sit on the same paths as the posts.
 GRISEBOUILLE_HOSTS = ("grisebouille.net",)
 GRISEBOUILLE_CLASSES: dict[str, dict[str, object]] = {
-    "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1}
+    "site": {"rate_per_s": 1.0, "burst": 4, "concurrency": 2}
+}
+# The comic series (the site also has news, novels, podcast and essay series): French slug -> English slug or None.
+GRISEBOUILLE_SERIES: dict[str, str | None] = {
+    "depeches-melba": "floss-news",
+    "cases-noisette": "frying-panels",
+    "tu-sais-quoi": "did-you-know",
+    "chez-les-grecs": None,
+    "la-fourche": None,
+    "comic-trip": "comic-trip-en",
+    "la-chaine-meteore": "the-meteor-system",
+    "superflu": "superfluous",
+    "grease-boy-bullshitgraphic-universe": None,
 }
 # <<< P2f-11 grisebouille
 
