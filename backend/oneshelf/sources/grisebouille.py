@@ -42,12 +42,12 @@ _HTML = "text/html"
 _CREATOR = "Gee"
 _LANGS = ("fr", "en")
 _NAME = "Grise Bouille"
-_POST_SLUG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+_POST_SLUG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*\Z")
 _RESERVED = frozenset({"en", "fr", "serie", "series", "content"})
-_SERIE_PATH = re.compile(r"^/(?P<en>en/)?serie/(?P<slug>[A-Za-z0-9_-]+)/?$")
-_LOGO_PATH = re.compile(r"^/content/img/logo-[A-Za-z0-9._-]+\.(?:png|jpg)$")
-_IMAGE_NAME = re.compile(r"^[^/]+\.(?:png|jpe?g|gif|webp)$", re.IGNORECASE)
-_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_SERIE_PATH = re.compile(r"^/(?P<en>en/)?serie/(?P<slug>[A-Za-z0-9_-]+)/?\Z")
+_LOGO_PATH = re.compile(r"^/content/img/logo-[A-Za-z0-9._-]+\.(?:png|jpg)\Z")
+_IMAGE_NAME = re.compile(r"^[^/]+\.(?:png|jpe?g|gif|webp)\Z", re.IGNORECASE)
+_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}\Z")
 _NUMBER = re.compile(r"\((\d+)\)")
 
 

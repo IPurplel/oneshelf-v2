@@ -310,7 +310,9 @@ class CatalogIndex:
         for old in self._work_dir.iterdir():
             if not old.name.startswith(f"{self.project.db}-{run}-"):
                 old.unlink()
+        self._check_space()
         files = [self._fetch(run, name, digest) for name, digest in found]
+        self._check_space()
         staging = self._work_dir / "staging.sqlite"
         tmp = self.path.with_name(self.path.name + ".tmp")
         try:
@@ -338,6 +340,11 @@ class CatalogIndex:
             staging.unlink(missing_ok=True)
         shutil.rmtree(self._work_dir, ignore_errors=True)
         self._bad_run.unlink(missing_ok=True)
+
+    def _check_space(self) -> None:
+        """A build that would fill the disk is not started; retried like any other failed build."""
+        if shutil.disk_usage(self._work_dir).free < self.project.limit("MIN_FREE_BYTES"):
+            raise SourceError("unavailable", "not enough free disk space to build the catalogue")
 
     def _stage(self, src: sqlite3.Connection, path: Path) -> None:
         """Keep the raw text of the main pages and the bodies of all scanned pages (which may sit in another

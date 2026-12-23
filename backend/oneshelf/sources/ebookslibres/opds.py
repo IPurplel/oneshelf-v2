@@ -18,7 +18,7 @@ from oneshelf.sources.base import SourceError
 
 ORIGIN = "https://www.ebooksgratuits.com"
 HOST = "www.ebooksgratuits.com"
-BOOK_ID = re.compile(r"^[1-9][0-9]{0,8}$")
+BOOK_ID = re.compile(r"^[1-9][0-9]{0,8}\Z")
 _ATOM = "{http://www.w3.org/2005/Atom}"
 _LANGUAGE = "{http://purl.org/dc/terms/}language"
 _ACQUISITION = "http://opds-spec.org/acquisition"

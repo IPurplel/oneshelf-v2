@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import codecs
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from html import escape
 from typing import Any
 
@@ -18,6 +18,7 @@ from oneshelf.sources.base import SourceError
 
 _DECLARED = re.compile(rb"""(?:encoding=|charset=)["']?([A-Za-z0-9_-]+)""")
 _GAIJI = re.compile(r"/gaiji/[12]-\d\d/([12])-(\d\d)-(\d\d)\.png$")
+_CONTROLS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")  # not allowed in XML
 _NEWLINES = re.compile(r"[\r\n\t]+")
 _HEADINGS = frozenset({"h1", "h2", "h3", "h4", "h5", "h6"})
 _BLOCKS = frozenset({"div", "p", "table", "tbody", "tr", "ul", "ol", "li", "blockquote", "center"})
@@ -174,4 +175,4 @@ def parse_work(page: str) -> list[Block]:
         lines.blocks.append(Block("hr"))
         lines.walk(credits)
         lines.flush()
-    return lines.blocks
+    return [replace(b, html=_CONTROLS.sub("", b.html), text=_CONTROLS.sub("", b.text)) for b in lines.blocks]

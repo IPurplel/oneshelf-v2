@@ -29,6 +29,10 @@ No Crawl-delay. The login, `/api/users/…`, export (`/api/ganjoor/sqlite/export
 endpoints are never requested.
 
 ## 3. Limits, licence and terms
+- One book open by a reader (anything more urgent than a background job) makes at most
+  `GANJOOR_OPEN_MAX_REQUESTS` (40) requests, categories and poems together, and answers `too_large` beyond that.
+  Single books still open; a poet's whole collection, or a long prose book, may be too large to open this way.
+  A background download keeps the larger `GANJOOR_BOOK_*` caps.
 - No published rate limit found. Budget: `api` 0.5 req/s, burst 2, concurrency 1. The two lists are read at most
   once per 24 h (`GANJOOR_LIST_TTL_S`); after a failed refresh the old lists are kept for 10 minutes.
 - Licence, `github.com/ganjoor/ganjoor-data` README, read 2026-12-23: "Except where otherwise noted, the Ganjoor

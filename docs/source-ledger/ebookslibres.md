@@ -44,6 +44,8 @@ downloaded.
 ## 4. Limits
 `site`: 0.1 req/s (Crawl-delay 10), burst 1, one at a time. `download` (`/newsendbook.php`): also 4 a minute.
 50 different books in any 24 hours for the whole server (`EBOOKSLIBRES_DOWNLOADS_PER_DAY`).
+Only a successful download counts. The count is kept in memory and saved to `ebookslibres_downloads.json` beside
+the index, in the background and on close; a book open writes nothing to the database.
 
 The catalogue walk starts at `/opds/index.php`, follows navigation entries and `rel="next"` inside `/opds/*.php`
 at BACKGROUND priority (never `mode=search`, never a book's "same author" link), commits page by page, resumes

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 import tempfile
+import threading
 import time
 import zlib
 from collections.abc import Callable, Mapping, Sequence
@@ -126,6 +127,7 @@ class WikisourceAdapter:
         self._stack: HttpStack | None = None
         self._clock = clock
         self._index: CatalogIndex | None = None
+        self._index_lock = threading.RLock()
         self.book_progress: Callable[[int, int | None], None] | None = None
         if http is not None:
             self.bind_http(http)
@@ -133,11 +135,12 @@ class WikisourceAdapter:
     # ---- plumbing --------------------------------------------------------------------------
     def bind_http(self, http: HttpClientLike) -> None:
         self._http = http
-        if self._index is not None:
-            self._index.close()
-            self._index = None
-        if self._data_dir is not None or self._tmp is not None:
-            self._open_index(http)
+        with self._index_lock:
+            if self._index is not None:
+                self._index.close()
+                self._index = None
+            if self._data_dir is not None or self._tmp is not None:
+                self._open_index(http)
 
     def _open_index(self, http: HttpClientLike) -> CatalogIndex:
         """Without a ``data_dir`` the temporary directory is made only when the index is first used."""
@@ -173,11 +176,12 @@ class WikisourceAdapter:
         return ("ok", None)
 
     def _idx(self) -> CatalogIndex:
-        if self._index is not None:
-            return self._index
-        if self._http is None:
-            raise SourceError("unavailable", f"{self.project.label} has no HTTP client bound")
-        return self._open_index(self._http)
+        with self._index_lock:  # two first requests must not make two builders
+            if self._index is not None:
+                return self._index
+            if self._http is None:
+                raise SourceError("unavailable", f"{self.project.label} has no HTTP client bound")
+            return self._open_index(self._http)
 
     # ---- index lifecycle -------------------------------------------------------------------
     @property

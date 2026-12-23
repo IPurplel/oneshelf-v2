@@ -130,6 +130,11 @@ Status: **implemented offline; the three new exports were never downloaded or pa
   per part, 24 GiB of transcluded copies, 12 GiB of compressed text in the index (later works are left out, with a
   warning). These are estimates from the compressed sizes; build time, index size and peak disk use are not
   measured.
+- **Index size cap**: `ENWIKISOURCE_INDEX_MAX_BYTES` cuts works in root-title (alphabetical, by code point) order:
+  once the limit is reached, every work later in that order is left out, whatever its interest.
+- **Free disk**: a build needs `<ID>_MIN_FREE_BYTES` free before downloading and again before staging (enwikisource
+  40 GiB, enwikibooks 4 GiB, Arabic Wikisource 2 GiB, Arabic Wikibooks 1 GiB); otherwise it fails as `unavailable`
+  and is retried like any failed build.
 - **Books**: a top page plus its sub-pages (section 5). Sub-pages named `Print version`, `Printable version`,
   `طباعة`, `نسخة للطباعة` are left out. The English Cookbook (namespace 102, single recipes) is not read.
   English sibling sub-pages that the top page does not link sort by Roman numeral value.

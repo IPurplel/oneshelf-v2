@@ -114,6 +114,8 @@ class EbooksLibresAdapter:
     def bind_http(self, http: HttpClientLike) -> None:
         self._http = http
         path = None if self._data_dir is None else self._data_dir / "ebookslibres_catalog.sqlite"
+        if self._index is not None:
+            self._index.close()
         self._index = CatalogIndex(path, http, clock=self._clock)
 
     def bind_stack(self, stack: HttpStack) -> None:
@@ -247,13 +249,22 @@ class EbooksLibresAdapter:
         book_id = ref.url.removeprefix(f"{ORIGIN}/newsendbook.php?id=").removesuffix("&format=epub")
         if not BOOK_ID.match(book_id) or ref.url != _epub_url(book_id) or self._idx().get(book_id) is None:
             raise SourceError("forbidden_host", "file is not a free Ebooks libres et gratuits EPUB")
-        self._idx().claim_download(book_id)
-        cap = min(max_bytes, defaults.BOOK_MAX_BYTES)
+        idx = self._idx()
+        idx.claim_download(book_id)
+        ok = False
+        try:
+            size = self._download(ref.url, dest, min(max_bytes, defaults.BOOK_MAX_BYTES), ticket)
+            ok = True
+        finally:
+            idx.finish_download(book_id, ok=ok)
+        return size
+
+    def _download(self, url: str, dest: Path, cap: int, ticket: Ticket) -> int:
         try:
             size = int(
                 self._call(
                     lambda c: c.download(
-                        ref.url, dest, priority=ticket, max_bytes=cap, on_progress=self.book_progress
+                        url, dest, priority=ticket, max_bytes=cap, on_progress=self.book_progress
                     )
                 )
             )

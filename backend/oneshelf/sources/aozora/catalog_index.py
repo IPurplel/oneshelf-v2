@@ -224,7 +224,7 @@ class CatalogIndex:
         if self._stop.is_set():
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_name(f"{self.path.name}.tmp.{os.getpid()}")
+        tmp = self.path.with_name(f"{self.path.name}.tmp.{os.getpid()}.{threading.get_ident()}")
         tmp.unlink(missing_ok=True)
         try:
             with closing(sqlite3.connect(tmp)) as db:

@@ -350,7 +350,11 @@ class IslamHouseAdapter:
         if self._stop.is_set():
             raise SourceError("unavailable", "closing")
         url = _list_url(lang, page)
-        body = self._call(lambda c: c.get_json(url, priority=Ticket(Priority.BACKGROUND)))
+        http = self._http
+        if http is None:
+            raise SourceError("unavailable", "IslamHouse has no HTTP client bound")
+        # not through _call: a failed background walk must not mark the source down for people reading
+        body = http.get_json(url, priority=Ticket(Priority.BACKGROUND))
         items = body.get("data") if isinstance(body, dict) else None
         links = body.get("links") if isinstance(body, dict) else None
         pages = links.get("pages_number") if isinstance(links, dict) else None

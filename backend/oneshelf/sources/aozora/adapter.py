@@ -8,6 +8,7 @@ request for the work's XHTML, which is read as data and rewritten into an EPUB (
 from __future__ import annotations
 
 import re
+import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
@@ -39,8 +40,8 @@ from oneshelf.sources.http import HttpStack
 ORIGIN = "https://www.aozora.gr.jp"
 _HOST = "www.aozora.gr.jp"
 _RECHECK_S = 600.0
-_KEY = re.compile(r"^[0-9]{6}$")
-_WORK_PATH = re.compile(r"^/cards/[0-9]{6}/(?:card([0-9]{1,6})|files/([0-9]{1,6})(?:_[0-9]{1,6})?)\.html$")
+_KEY = re.compile(r"^[0-9]{6}\Z")
+_WORK_PATH = re.compile(r"^/cards/[0-9]{6}/(?:card([0-9]{1,6})|files/([0-9]{1,6})(?:_[0-9]{1,6})?)\.html\Z")
 
 
 def _listing(r: WorkRow) -> Listing:
@@ -87,6 +88,7 @@ class AozoraAdapter:
         self._mono = monotonic
         self._down: tuple[str, float] | None = None
         self._index: CatalogIndex | None = None
+        self._index_lock = threading.Lock()
         self.book_progress: Callable[[int, int | None], None] | None = None
         if http is not None:
             self.bind_http(http)
@@ -94,9 +96,10 @@ class AozoraAdapter:
     # ---- plumbing --------------------------------------------------------------------------
     def bind_http(self, http: HttpClientLike) -> None:
         self._http = http
-        if self._index is not None:
-            self._index.close()
-            self._index = None  # made on first use: without a data_dir it takes a temporary directory
+        with self._index_lock:
+            if self._index is not None:
+                self._index.close()
+                self._index = None  # made on first use: without a data_dir it takes a temporary directory
 
     def bind_stack(self, stack: HttpStack) -> None:
         self._stack = stack
@@ -121,12 +124,13 @@ class AozoraAdapter:
         return ("ok", None)
 
     def _idx(self) -> CatalogIndex:
-        if self._index is None:
-            if self._http is None:
-                raise SourceError("unavailable", "Aozora Bunko has no HTTP client bound")
-            path = None if self._data_dir is None else self._data_dir / "aozora_catalog.sqlite"
-            self._index = CatalogIndex(path, self._http, clock=self._clock)
-        return self._index
+        with self._index_lock:  # two first requests must not make two builders
+            if self._index is None:
+                if self._http is None:
+                    raise SourceError("unavailable", "Aozora Bunko has no HTTP client bound")
+                path = None if self._data_dir is None else self._data_dir / "aozora_catalog.sqlite"
+                self._index = CatalogIndex(path, self._http, clock=self._clock)
+            return self._index
 
     def _call(self, fn: Callable[[HttpClientLike], Any]) -> Any:
         """Transport failures mark the source down; while down nothing is sent until ``_RECHECK_S`` passed."""

@@ -35,6 +35,7 @@ CASES = [
 
 @pytest.fixture(autouse=True)
 def _tiny_texts(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(defaults, "ENWIKISOURCE_MIN_FREE_BYTES", 0)
     monkeypatch.setattr(defaults, "WIKISOURCE_MIN_TEXT_CHARS", 10)
 
 

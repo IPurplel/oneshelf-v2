@@ -3,13 +3,16 @@
 One builder thread reads one catalogue page at a time at BACKGROUND priority and commits it, together with the
 pages still to read, so a walk that fails or is cut by a restart resumes where it stopped and searches answer
 from what is already there. A stale index keeps answering while it is walked again; books a complete walk no
-longer lists are dropped. The same file remembers the books downloaded in the last day (the site's own limit).
+longer lists are dropped. The books downloaded in the last day (the site's own limit) are kept in memory and
+saved to a small JSON file beside the index, in the background and on close.
 ``path=None`` keeps everything in a temporary directory.
 """
 
 from __future__ import annotations
 
+import json
 import logging
+import os
 import sqlite3
 import tempfile
 import threading
@@ -37,7 +40,6 @@ CREATE TABLE IF NOT EXISTS books (id TEXT PRIMARY KEY, title TEXT NOT NULL, auth
     hidden INTEGER NOT NULL, walk INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS pages (url TEXT PRIMARY KEY, hidden INTEGER NOT NULL, state INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value REAL NOT NULL);
-CREATE TABLE IF NOT EXISTS downloads (id TEXT PRIMARY KEY, at REAL NOT NULL);
 """
 _PENDING, _READ, _FAILED = 0, 1, 2
 _UPSERT = """
@@ -73,6 +75,11 @@ class CatalogIndex:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._failed_at: float | None = None
+        self._path_lock = threading.Lock()
+        self._claims_path = None if path is None else path.with_name("ebookslibres_downloads.json")
+        self._claims = self._load_claims()  # book id -> when it was downloaded
+        self._claiming: set[str] = set()  # downloads in flight, counted against the limit
+        self._save_lock = threading.Lock()
 
     def close(self) -> None:
         """Stop a running walk after the request in flight."""
@@ -80,6 +87,7 @@ class CatalogIndex:
         t = self._thread
         if t is not None:
             t.join(5.0)
+        self._save_claims()
         if self._tmp is not None:
             self._tmp.cleanup()
 
@@ -87,9 +95,10 @@ class CatalogIndex:
     @contextmanager
     def _writer(self) -> Iterator[sqlite3.Connection]:
         """One transaction, committed on success."""
-        if self.path is None:
-            self._tmp = tempfile.TemporaryDirectory(prefix="ebookslibres-")
-            self.path = Path(self._tmp.name) / "ebookslibres_catalog.sqlite"
+        with self._path_lock:
+            if self.path is None:
+                self._tmp = tempfile.TemporaryDirectory(prefix="ebookslibres-")
+                self.path = Path(self._tmp.name) / "ebookslibres_catalog.sqlite"
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(self.path)) as db:
             db.execute("PRAGMA journal_mode=WAL")
@@ -274,15 +283,53 @@ class CatalogIndex:
 
     # ---- downloads -------------------------------------------------------------------------
     def claim_download(self, book_id: str) -> None:
-        """Count a book against the daily limit (once a day each); ``rate_limited`` when the day is full."""
+        """Hold a place under the daily limit (a book counts once a day); ``rate_limited`` when the day is full.
+        Every claim is followed by ``finish_download``."""
         now = self._clock()
-        with self._lock, self._writer() as db:
-            db.execute("DELETE FROM downloads WHERE at<=?", (now - _DAY_S,))
-            if db.execute("SELECT 1 FROM downloads WHERE id=?", (book_id,)).fetchone():
+        with self._lock:
+            self._claims = {k: at for k, at in self._claims.items() if at > now - _DAY_S}
+            if book_id in self._claims:
                 return
-            count, oldest = db.execute("SELECT count(*), min(at) FROM downloads").fetchone()
-            if count >= defaults.EBOOKSLIBRES_DOWNLOADS_PER_DAY:
+            if len(self._claims.keys() | self._claiming) >= defaults.EBOOKSLIBRES_DOWNLOADS_PER_DAY:
+                oldest = min(self._claims.values(), default=now)
                 raise SourceError(
                     "rate_limited", "the site's daily download limit", retry_after=oldest + _DAY_S - now
                 )
-            db.execute("INSERT INTO downloads VALUES (?,?)", (book_id, now))
+            self._claiming.add(book_id)
+
+    def finish_download(self, book_id: str, *, ok: bool) -> None:
+        """Count the claim only when the book arrived; the file is written off the reading thread."""
+        with self._lock:
+            self._claiming.discard(book_id)
+            if not ok or book_id in self._claims:
+                return
+            self._claims[book_id] = self._clock()
+        threading.Thread(target=self._save_claims, name="ebookslibres-claims", daemon=True).start()
+
+    def _load_claims(self) -> dict[str, float]:
+        if self._claims_path is None:
+            return {}
+        try:
+            raw = json.loads(self._claims_path.read_text(encoding="utf-8"))
+            return {str(k): float(v) for k, v in raw.items()}
+        except FileNotFoundError:
+            return {}
+        except (OSError, ValueError, TypeError, AttributeError):
+            log.warning("ebooks libres et gratuits: the download count is unreadable; starting again")
+            return {}
+
+    def _save_claims(self) -> None:
+        if self._claims_path is None:
+            return
+        with self._save_lock:
+            with self._lock:
+                claims = dict(self._claims)
+            if not claims:
+                return
+            tmp = self._claims_path.with_name(f"{self._claims_path.name}.tmp.{os.getpid()}")
+            try:
+                self._claims_path.parent.mkdir(parents=True, exist_ok=True)
+                tmp.write_text(json.dumps(claims), encoding="utf-8")
+                os.replace(tmp, self._claims_path)
+            except OSError as e:  # bookkeeping only: never a reason to refuse a book
+                log.warning("ebooks libres et gratuits: could not save the download count: %s", e)

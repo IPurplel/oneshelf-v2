@@ -433,6 +433,7 @@ WIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
     "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1},
 }
 WIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/arwikisource/"
+WIKISOURCE_MIN_FREE_BYTES = 2 * GiB  # free disk needed before downloading and before staging
 WIKISOURCE_EXPORT_MAX_BYTES = 1 * GiB  # one compressed part; the whole export was 275 MB (2026-12)
 WIKISOURCE_XML_MAX_BYTES = 8 * GiB  # decompressed, per part (bomb limit)
 WIKISOURCE_CATALOG_MAX_AGE_S = 30 * 24 * 3600
@@ -544,6 +545,7 @@ ENWIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
     "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
 }
 ENWIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/enwikisource/"
+ENWIKISOURCE_MIN_FREE_BYTES = 40 * GiB  # export, staging and the new index
 ENWIKISOURCE_EXPORT_MAX_BYTES = 5 * GiB  # one compressed part
 ENWIKISOURCE_XML_MAX_BYTES = 64 * GiB  # decompressed, per part (bomb limit)
 ENWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 24 * GiB  # transcluded copies over one build
@@ -556,6 +558,7 @@ ARWIKIBOOKS_CLASSES: dict[str, dict[str, object]] = {
     "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
 }
 ARWIKIBOOKS_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/arwikibooks/"
+ARWIKIBOOKS_MIN_FREE_BYTES = 1 * GiB
 ARWIKIBOOKS_EXPORT_MAX_BYTES = 256 * MiB
 ARWIKIBOOKS_XML_MAX_BYTES = 2 * GiB
 # <<< P2f-2 arwikibooks
@@ -566,6 +569,7 @@ ENWIKIBOOKS_CLASSES: dict[str, dict[str, object]] = {
     "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
 }
 ENWIKIBOOKS_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/enwikibooks/"
+ENWIKIBOOKS_MIN_FREE_BYTES = 4 * GiB
 ENWIKIBOOKS_EXPORT_MAX_BYTES = 1 * GiB
 ENWIKIBOOKS_XML_MAX_BYTES = 8 * GiB
 # <<< P2f-3 enwikibooks
@@ -654,6 +658,7 @@ GANJOOR_HOSTS = ("api.ganjoor.net",)
 GANJOOR_CLASSES: dict[str, dict[str, object]] = {"api": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1}}
 GANJOOR_LIST_TTL_S = 24 * 3600  # the poet and book lists are read at most once a day
 GANJOOR_SEARCH_PAGE_SIZE = 20
+GANJOOR_OPEN_MAX_REQUESTS = 40  # one reader open; a background download has the GANJOOR_BOOK_* caps
 GANJOOR_BOOK_MAX_CATEGORIES = 200  # one request each
 GANJOOR_BOOK_MAX_POEM_FETCHES = 800  # poems holding prose are read one by one (about 27 minutes at this rate)
 GANJOOR_BOOK_MAX_TEXT_CHARS = 20_000_000  # text held in memory for one EPUB

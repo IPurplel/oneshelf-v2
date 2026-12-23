@@ -56,10 +56,10 @@ _POEM_QUERY = (
     "&comments=false&verseDetails=false&navigation=false&relatedpoems=false"
 )
 _RECHECK_S = 600.0
-_KEY = re.compile(r"^c(\d{1,9})$")
-_PATH = re.compile(r"^(?:/[a-z0-9_-]{1,100}){1,8}$")
-_FILE_URL = re.compile(rf"^{re.escape(_API)}/cat/(\d{{1,9}})\?poems=true&mainSections=true$")
-_COVER_PATH = re.compile(r"^/api/ganjoor/poet/image/[a-z0-9_-]{1,100}\.(?:gif|png)$")
+_KEY = re.compile(r"^c(\d{1,9})\Z")
+_PATH = re.compile(r"^(?:/[a-z0-9_-]{1,100}){1,8}\Z")
+_FILE_URL = re.compile(rf"^{re.escape(_API)}/cat/(\d{{1,9}})\?poems=true&mainSections=true\Z")
+_COVER_PATH = re.compile(r"^/api/ganjoor/poet/image/[a-z0-9_-]{1,100}\.(?:gif|png)\Z")
 _SPLIT_CHARS = 60_000
 _HEMISTICH = "\u2003\u2003"  # as the Wikisource verse lines are set
 _CREDIT = "گنجور (Ganjoor)"
@@ -535,6 +535,12 @@ class GanjoorAdapter:
         def check() -> None:
             if ticket.aborted:
                 raise SourceError("preempted", "the download was stopped")
+            # someone is waiting on the screen (the priority can be raised while the book is being read)
+            if (
+                ticket.priority < Priority.BACKGROUND
+                and len(seen) + fetched > defaults.GANJOOR_OPEN_MAX_REQUESTS
+            ):
+                raise SourceError("too_large", "the book is too large to open at once")
 
         while stack:
             cat_id, depth = stack.pop()
