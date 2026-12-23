@@ -28,16 +28,70 @@ _MAX_DEPTH = 40
 _HEMISTICH = "\u2003\u2003"
 _HIDDEN_NS = frozenset({"ملف", "صورة", "تصنيف", "file", "image", "category"})
 _AUTHOR_PARAMS = frozenset({"مؤلف", "المؤلف", "author"})
-# Verse templates, by name without spaces or underscores (ledger section 8). ``بيت``: one verse, its arguments the
-# hemistichs. ``أبيات``: one verse per line, the hemistichs split by ``\\``. ``قصيدة1``: one hemistich per argument.
-_ONE_VERSE = frozenset({"بيت", "بيتشعر"})
-_VERSE_ROWS = "أبيات"
-_VERSE_PAIRS = "قصيدة1"
-_VERSE_TEMPLATES = _ONE_VERSE | {_VERSE_ROWS, _VERSE_PAIRS}
 _NAME_GAP = re.compile(r"[\s_]+")
 _NAME_MAX_CHARS = 64  # how much of an enclosing template is looked at for its name
-_KEEP_TEMPLATES = frozenset({"مركز", "وسط", "توسيط", "center"})
-_DISAMBIG = frozenset({"توضيح", "صفحة توضيح", "disambig"})
+
+
+@dataclass(frozen=True)
+class Dialect:
+    """The templates of one wiki that carry text. Names are lower case, without spaces or underscores."""
+
+    one_verse: frozenset[str] = frozenset()  # one verse, its arguments the hemistichs
+    rows: str = ""  # one verse per line, the hemistichs split by ``\\``
+    pairs: str = ""  # one hemistich per argument
+    lines: frozenset[str] = frozenset()  # one verse per line of its arguments
+    keep_last: frozenset[str] = frozenset()  # reduced to their last positional argument
+    keep_first: frozenset[str] = frozenset()  # reduced to their first
+    author_params: frozenset[str] = frozenset()
+    disambig: frozenset[str] = frozenset()
+
+    @property
+    def verse(self) -> frozenset[str]:
+        return self.one_verse | self.lines | {n for n in (self.rows, self.pairs) if n}
+
+
+# Verse templates (ledger section 8). ``بيت``: one verse. ``أبيات``: rows. ``قصيدة1``: pairs.
+ARABIC = Dialect(
+    one_verse=frozenset({"بيت", "بيتشعر"}),
+    rows="أبيات",
+    pairs="قصيدة1",
+    keep_last=frozenset({"مركز", "وسط", "توسيط", "center"}),
+    author_params=frozenset({"مؤلف", "المؤلف", "author"}),
+    disambig=frozenset({"توضيح", "صفحة توضيح", "disambig"}),
+)
+# English Wikisource and Wikibooks. ``hws`` (start of a word split over two scans) shows the whole word and
+# ``hwe`` (its end) nothing, as ProofreadPage does when it transcludes.
+ENGLISH = Dialect(
+    lines=frozenset({"ppoem"}),
+    keep_last=frozenset(
+        {
+            "center",
+            "c",
+            "blockcenter",
+            "sc",
+            "smallcaps",
+            "larger",
+            "x-larger",
+            "xx-larger",
+            "xxx-larger",
+            "smaller",
+            "x-smaller",
+            "fine",
+            "uc",
+            "b",
+            "bold",
+            "i",
+            "italic",
+            "nowrap",
+            "right",
+            "floatright",
+            "hws",
+        }
+    ),
+    keep_first=frozenset({"di", "dropinitial", "dropcap", "sic"}),
+    author_params=frozenset({"author", "override_author"}),
+    disambig=frozenset({"disambig", "disambiguation", "versions", "translations"}),
+)
 
 
 @dataclass(frozen=True)
@@ -71,17 +125,19 @@ def _strip_tags(text: str) -> str:
     return "".join(out)
 
 
-def _template_name(body: str) -> str:
+def _template_name(body: str, dialect: Dialect) -> str:
     name = _NAME_GAP.sub("", body.split("|", 1)[0]).lower()
     # Sub-templates such as ``أبيات/ملعب`` (Imru' al-Qais's mu'allaqa) take the same rows as ``أبيات``.
-    return _VERSE_ROWS if name.startswith(_VERSE_ROWS + "/") else name
+    return dialect.rows if dialect.rows and name.startswith(dialect.rows + "/") else name
 
 
-def _verses(name: str, args: list[str]) -> list[list[str]]:
+def _verses(name: str, args: list[str], dialect: Dialect) -> list[list[str]]:
     """The hemistichs of each verse of a verse template, from its positional arguments."""
-    if name == _VERSE_ROWS:
+    if name == dialect.rows:
         return [row.split("\\\\") for arg in args for row in arg.split("\n")]
-    if name == _VERSE_PAIRS:
+    if name in dialect.lines:
+        return [[row] for arg in args for row in arg.split("\n")]
+    if name == dialect.pairs:
         halves = [a for a in args if a]
         return [halves[i : i + 2] for i in range(0, len(halves), 2)]
     return [args]
@@ -105,7 +161,7 @@ def _nested(text: str, opener: str, closer: str, render: Callable[[str, list[str
     return "".join("".join(part) for part in stack)
 
 
-def parse(wikitext: str) -> Parsed:
+def parse(wikitext: str, dialect: Dialect = ARABIC) -> Parsed:
     author: list[str] = []
     links: list[str] = []
     disambiguation: list[bool] = []
@@ -121,26 +177,28 @@ def parse(wikitext: str) -> Parsed:
 
     def template(body: str, outer: list[str]) -> str:
         parts = body.split("|")
-        name = _template_name(body)
+        name = _template_name(body, dialect)
         positional: list[str] = []
         for part in parts[1:]:
             key, eq, value = part.partition("=")
             # a poem's text may hold "=": what spans lines or hemistichs is not a parameter name
-            if not eq or (name in _VERSE_TEMPLATES and ("\n" in key.strip() or "\\\\" in key)):
+            if not eq or (name in dialect.verse and ("\n" in key.strip() or "\\\\" in key)):
                 positional.append(part.strip())
-            elif key.strip().lower() in _AUTHOR_PARAMS and value.strip():
+            elif key.strip().lower() in dialect.author_params and value.strip():
                 author.append(value.strip())
-        if name in _DISAMBIG:
+        if name in dialect.disambig:
             disambiguation.append(True)
-        if name in _VERSE_TEMPLATES:
+        if name in dialect.verse:
             out: list[str] = []
-            for verse in _verses(name, positional):
+            for verse in _verses(name, positional, dialect):
                 line = _HEMISTICH.join(h for h in (p.strip() for p in verse) if h)
                 if line:
                     out.append(f"\n{_VERSE}{line}")
             return "".join(out) + "\n"
-        in_verse = any(_template_name(o[:_NAME_MAX_CHARS]) in _VERSE_TEMPLATES for o in outer)
-        if positional and (name in _KEEP_TEMPLATES or in_verse):
+        in_verse = any(_template_name(o[:_NAME_MAX_CHARS], dialect) in dialect.verse for o in outer)
+        if positional and name in dialect.keep_first:
+            return positional[0]
+        if positional and (name in dialect.keep_last or in_verse):
             return positional[-1]
         return ""
 
@@ -154,8 +212,8 @@ def parse(wikitext: str) -> Parsed:
     return Parsed(_blocks(text), name or None, links, bool(disambiguation))
 
 
-def to_blocks(wikitext: str) -> list[tuple[str, str]]:
-    return parse(wikitext).blocks
+def to_blocks(wikitext: str, dialect: Dialect = ARABIC) -> list[tuple[str, str]]:
+    return parse(wikitext, dialect).blocks
 
 
 def _clean(s: str) -> str:

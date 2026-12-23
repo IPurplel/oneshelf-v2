@@ -537,25 +537,37 @@ DADD_CLASSES: dict[str, dict[str, object]] = {
 }
 # <<< P2e-2 dadd
 # >>> P2f-1 enwikisource
-# Wikisource (English): CC BY-SA 4.0. Values are the lead's guesses from research/round5; the package owns them.
+# Wikisource (English): CC BY-SA 4.0, the shared wiki adapter (sources/wikisource/). The 2026-12-01 export is two
+# files of 3,339,225,450 and 197,000,756 bytes. A limit not set here is Arabic Wikisource's (WIKISOURCE_*).
 ENWIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
 ENWIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
     "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
 }
+ENWIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/enwikisource/"
+ENWIKISOURCE_EXPORT_MAX_BYTES = 5 * GiB  # one compressed part
+ENWIKISOURCE_XML_MAX_BYTES = 64 * GiB  # decompressed, per part (bomb limit)
+ENWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 24 * GiB  # transcluded copies over one build
+ENWIKISOURCE_INDEX_MAX_BYTES = 12 * GiB  # compressed text kept in the index; later works are left out
 # <<< P2f-1 enwikisource
 # >>> P2f-2 arwikibooks
-# ويكي الكتب · Arabic Wikibooks: CC BY-SA 4.0. Values are the lead's guesses from research/round5; the package owns them.
+# ويكي الكتب · Arabic Wikibooks: CC BY-SA 4.0, the shared wiki adapter. The 2026-12-01 export is 8,759,904 bytes.
 ARWIKIBOOKS_HOSTS = ("dumps.wikimedia.org",)
 ARWIKIBOOKS_CLASSES: dict[str, dict[str, object]] = {
     "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
 }
+ARWIKIBOOKS_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/arwikibooks/"
+ARWIKIBOOKS_EXPORT_MAX_BYTES = 256 * MiB
+ARWIKIBOOKS_XML_MAX_BYTES = 2 * GiB
 # <<< P2f-2 arwikibooks
 # >>> P2f-3 enwikibooks
-# Wikibooks (English): CC BY-SA 4.0. Values are the lead's guesses from research/round5; the package owns them.
+# Wikibooks (English): CC BY-SA 4.0, the shared wiki adapter. The 2026-12-01 export is 261,448,999 bytes.
 ENWIKIBOOKS_HOSTS = ("dumps.wikimedia.org",)
 ENWIKIBOOKS_CLASSES: dict[str, dict[str, object]] = {
     "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
 }
+ENWIKIBOOKS_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/enwikibooks/"
+ENWIKIBOOKS_EXPORT_MAX_BYTES = 1 * GiB
+ENWIKIBOOKS_XML_MAX_BYTES = 8 * GiB
 # <<< P2f-3 enwikibooks
 # >>> P2f-4 islamhouse
 # دار الإسلام · IslamHouse: free reuse with attribution, unaltered. Values are the lead's guesses from research/round5; the package owns them.
@@ -566,9 +578,15 @@ ISLAMHOUSE_CLASSES: dict[str, dict[str, object]] = {
 }
 # <<< P2f-4 islamhouse
 # >>> P2f-5 storybooks
-# قصص Global Storybooks: CC BY / BY-NC per story. Values are the lead's guesses from research/round5; the package owns them.
-STORYBOOKS_HOSTS = ("global-asp.github.io", "raw.githubusercontent.com")
-STORYBOOKS_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1}}
+# قصص Global Storybooks: CC BY / BY-NC per story, read from the project's public repositories. No rate limit is
+# published for raw.githubusercontent.com; a book is one page plus about a dozen 30 KB pictures, so the burst
+# covers one book. See docs/source-ledger/storybooks.md.
+STORYBOOKS_HOSTS = ("raw.githubusercontent.com",)
+STORYBOOKS_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 2.0, "burst": 8, "concurrency": 2}}
+STORYBOOKS_CATALOG_TTL_S = 24 * 3600
+STORYBOOKS_SEARCH_PAGE_SIZE = 20
+STORYBOOKS_IMAGE_MAX_BYTES = 5 * MiB
+STORYBOOKS_MAX_PAGES = 60  # pages of one story
 # <<< P2f-5 storybooks
 # >>> P2f-6 letsread
 # Let's Read: CC per book. Values are the lead's guesses from research/round5; the package owns them.
@@ -588,11 +606,14 @@ EBOOKSLIBRES_CLASSES: dict[str, dict[str, object]] = {
 }
 # <<< P2f-8 ebookslibres
 # >>> P2f-9 wolnelektury
-# Wolne Lektury: public domain / CC BY-SA 4.0. Values are the lead's guesses from research/round5; the package owns them.
+# Wolne Lektury: public domain / CC BY-SA 4.0 (docs/source-ledger/wolnelektury.md). The site publishes no rate limit
+# and its robots has no Crawl-delay, so the budget is our own polite one.
 WOLNELEKTURY_HOSTS = ("wolnelektury.pl",)
 WOLNELEKTURY_CLASSES: dict[str, dict[str, object]] = {
     "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1}
 }
+WOLNELEKTURY_LIST_TTL_S = 24 * 3600  # the book list (~5 MB) is downloaded at most once a day
+WOLNELEKTURY_SEARCH_PAGE_SIZE = 20
 # <<< P2f-9 wolnelektury
 # >>> P2f-10 ganjoor
 # گنجور · Ganjoor: CC BY-NC-SA 4.0, household non-commercial use. Values are the lead's guesses from research/round5; the package owns them.

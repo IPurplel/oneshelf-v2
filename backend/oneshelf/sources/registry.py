@@ -109,9 +109,18 @@ def build_registry(
         "xkcd": _bound(XkcdAdapter(), "xkcd", config, defaults.XKCD_HOSTS),
         "openstax": _bound(OpenStaxAdapter(), "openstax", config, defaults.OPENSTAX_HOSTS),
         "dadd": _bound(DaddAdapter(), "dadd", config, defaults.DADD_HOSTS),
-        "enwikisource": _bound(EnWikisourceAdapter(), "enwikisource", config, defaults.ENWIKISOURCE_HOSTS),
-        "arwikibooks": _bound(ArWikibooksAdapter(), "arwikibooks", config, defaults.ARWIKIBOOKS_HOSTS),
-        "enwikibooks": _bound(EnWikibooksAdapter(), "enwikibooks", config, defaults.ENWIKIBOOKS_HOSTS),
+        "enwikisource": _bound(
+            EnWikisourceAdapter(data_dir=config.sources_dir),
+            "enwikisource",
+            config,
+            defaults.ENWIKISOURCE_HOSTS,
+        ),
+        "arwikibooks": _bound(
+            ArWikibooksAdapter(data_dir=config.sources_dir), "arwikibooks", config, defaults.ARWIKIBOOKS_HOSTS
+        ),
+        "enwikibooks": _bound(
+            EnWikibooksAdapter(data_dir=config.sources_dir), "enwikibooks", config, defaults.ENWIKIBOOKS_HOSTS
+        ),
         "islamhouse": _bound(IslamHouseAdapter(), "islamhouse", config, defaults.ISLAMHOUSE_HOSTS),
         "storybooks": _bound(StorybooksAdapter(), "storybooks", config, defaults.STORYBOOKS_HOSTS),
         "letsread": _bound(LetsReadAdapter(), "letsread", config, defaults.LETSREAD_HOSTS),

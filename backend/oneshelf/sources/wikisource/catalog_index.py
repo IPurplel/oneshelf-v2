@@ -1,4 +1,4 @@
-"""Local index of Arabic Wikisource: the content export -> SQLite (titles FTS5 + compressed wikitext).
+"""Local index of one wiki (``project``): the content export -> SQLite (titles FTS5 + compressed wikitext).
 
 The export is downloaded at preemptible BACKGROUND priority (resumable ``.part``), checked against SHA256SUMS,
 stream-parsed and deleted; the index is swapped in atomically. One builder thread at a time; an existing index
@@ -29,18 +29,21 @@ from dataclasses import dataclass
 from itertools import groupby
 from pathlib import Path
 
-from oneshelf.settings import defaults
 from oneshelf.sources.base import HttpClientLike, Priority, SourceError, Ticket
 from oneshelf.sources.openiti.normalize import norm, terms
 from oneshelf.sources.wikisource import export, transclude
-from oneshelf.sources.wikisource.wikitext import parse
+from oneshelf.sources.wikisource.project import ARWIKISOURCE, WikiProject
+from oneshelf.sources.wikisource.wikitext import Dialect, parse
 
 log = logging.getLogger("oneshelf.wikisource")
 
 PAGE_SIZE = 20
 BUILDING_RETRY_AFTER_S = 120
-_SKIP_PREFIXES = ("مؤلف:", "بوابة:", "فهرس:")
 _DIGITS = re.compile(r"(\d+)")
+_ROMAN = re.compile(r"\b[IVXL]+\b")
+_ROMAN_VALUES = {"I": 1, "V": 5, "X": 10, "L": 50}
+# Wikimedia allows 3 connections per address: all wiki sources together make one request to it at a time
+DOWNLOAD_LOCK = threading.Lock()
 # PRAGMA user_version of the index; an older index is rebuilt once (it keeps answering meanwhile)
 # 4: the أبيات and قصيدة1 verse templates are read. A version 3 index left out the pages that held nothing else,
 # so it cannot be corrected from its own text: it is built again from the export.
@@ -82,15 +85,22 @@ class UnitRow:
     page: str  # full page title
 
 
-def _natural(s: str) -> list[object]:
+def _roman_value(m: re.Match[str]) -> str:
+    values = [_ROMAN_VALUES[c] for c in m[0]]
+    return str(sum(-v if v < max(values[i + 1 :], default=0) else v for i, v in enumerate(values)))
+
+
+def natural_key(s: str, *, roman: bool = False) -> list[object]:
+    if roman:
+        s = _ROMAN.sub(_roman_value, s)
     return [int(t) if t.isdigit() else t for t in _DIGITS.split(s)]
 
 
-def _text_chars(text: str, blocks: list[tuple[str, str]]) -> tuple[int, int]:
+def _text_chars(text: str, blocks: list[tuple[str, str]], dialect: Dialect) -> tuple[int, int]:
     """``(characters of text, of which verse)``; lines that are only a link do not count."""
     stripped, n = _TOC_LINE.subn("", text)
     if n:
-        blocks = parse(stripped).blocks
+        blocks = parse(stripped, dialect).blocks
     verse = sum(len(t) for k, t in blocks if k == "v")
     return verse + sum(len(t) for k, t in blocks if k in ("p", "li")), verse
 
@@ -105,11 +115,17 @@ def _sha256(path: Path) -> str:
 
 class CatalogIndex:
     def __init__(
-        self, directory: Path, http: HttpClientLike, *, clock: Callable[[], float] = time.time
+        self,
+        directory: Path,
+        http: HttpClientLike,
+        *,
+        project: WikiProject = ARWIKISOURCE,
+        clock: Callable[[], float] = time.time,
     ) -> None:
-        self.path = directory / "wikisource_catalog.sqlite"
-        self._work_dir = directory / "wikisource-export"
-        self._bad_run = directory / "wikisource_failed.json"  # outside _work_dir, which builds clean up
+        self.project = project
+        self.path = directory / f"{project.source_id}_catalog.sqlite"
+        self._work_dir = directory / f"{project.source_id}-export"
+        self._bad_run = directory / f"{project.source_id}_failed.json"  # outside _work_dir, which is cleaned
         self._http = http
         self._clock = clock
         self._lock = threading.Lock()
@@ -141,8 +157,8 @@ class CatalogIndex:
 
     def _retry_after(self) -> int:
         if self.ready or self._bad_export:
-            return defaults.WIKISOURCE_STALE_RETRY_S
-        return defaults.WIKISOURCE_FAILURE_RETRY_S
+            return self.project.limit("STALE_RETRY_S")
+        return self.project.limit("FAILURE_RETRY_S")
 
     def _recent_failure(self) -> bool:
         return self._failed_at is not None and self._clock() - self._failed_at < self._retry_after()
@@ -153,7 +169,7 @@ class CatalogIndex:
         ready = self.ready
         if (
             not ready
-            or self._clock() - self.path.stat().st_mtime > defaults.WIKISOURCE_CATALOG_MAX_AGE_S
+            or self._clock() - self.path.stat().st_mtime > self.project.limit("CATALOG_MAX_AGE_S")
             or not self._has_current_schema()
         ):
             self.start()
@@ -161,7 +177,9 @@ class CatalogIndex:
             return
         if self._recent_failure():
             raise SourceError(
-                "unavailable", "the Wikisource export could not be read", retry_after=self._retry_after()
+                "unavailable",
+                f"the {self.project.label} export could not be read",
+                retry_after=self._retry_after(),
             )
         raise SourceError(
             "catalog_building", "building the catalogue index", retry_after=BUILDING_RETRY_AFTER_S
@@ -171,7 +189,9 @@ class CatalogIndex:
         with self._lock:
             if self.building or self._stop.is_set() or (not force and self._recent_failure()):
                 return False
-            self._thread = threading.Thread(target=self._build_safely, name="wikisource-index", daemon=True)
+            self._thread = threading.Thread(
+                target=self._build_safely, name=f"{self.project.source_id}-index", daemon=True
+            )
             self._thread.start()
             return True
 
@@ -189,13 +209,26 @@ class CatalogIndex:
             self._failed_at = None
         except Exception as e:  # noqa: BLE001  (a failed build must not kill the server; reported via search)
             self._failed_at = self._clock()
-            log.warning("wikisource catalogue build failed: %s", e)
+            log.warning("%s catalogue build failed: %s", self.project.source_id, e)
+
+    @contextmanager
+    def _one_at_a_time(self) -> Iterator[None]:
+        while not DOWNLOAD_LOCK.acquire(timeout=0.02):
+            if self._stop.is_set():
+                raise SourceError("preempted", "shutting down")
+        try:
+            if self._stop.is_set():
+                raise SourceError("preempted", "shutting down")
+            yield
+        finally:
+            DOWNLOAD_LOCK.release()
 
     def _text(self, url: str, accept: str) -> str:
-        return self._http.get_text(url, priority=Ticket(Priority.BACKGROUND), accept=accept)
+        with self._one_at_a_time():
+            return self._http.get_text(url, priority=Ticket(Priority.BACKGROUND), accept=accept)
 
     def _newest_run(self) -> tuple[str, list[tuple[str, str]]]:
-        base = defaults.WIKISOURCE_EXPORT_URL
+        base = self.project.export_url
         for run in export.runs(self._text(base, "text/html"))[:3]:
             try:
                 sums = self._text(f"{base}{run}/xml/bzip2/SHA256SUMS", "text/plain")
@@ -203,7 +236,7 @@ class CatalogIndex:
                 if e.code != "not_found":
                     raise
                 continue  # no checksums yet: the run is not complete
-            found = export.parts(sums, run)
+            found = export.parts(sums, run, self.project.db)
             if found:
                 return run, found
         raise SourceError("unavailable", "no complete export run found")
@@ -216,12 +249,13 @@ class CatalogIndex:
         ticket = Ticket(Priority.BACKGROUND, preemptible=True, should_abort=self._stop.is_set)
         while True:
             try:
-                self._http.download(
-                    f"{defaults.WIKISOURCE_EXPORT_URL}{run}/xml/bzip2/{name}",
-                    part,
-                    priority=ticket,
-                    max_bytes=defaults.WIKISOURCE_EXPORT_MAX_BYTES,
-                )
+                with self._one_at_a_time():
+                    self._http.download(
+                        f"{self.project.export_url}{run}/xml/bzip2/{name}",
+                        part,
+                        priority=ticket,
+                        max_bytes=self.project.limit("EXPORT_MAX_BYTES"),
+                    )
                 break
             except SourceError as e:
                 if e.code == "too_large":
@@ -246,7 +280,7 @@ class CatalogIndex:
         try:
             record = json.loads(self._bad_run.read_text(encoding="utf-8"))
             age = self._clock() - float(record["at"])
-            return bool(record["run"] == run and age < defaults.WIKISOURCE_CATALOG_MAX_AGE_S)
+            return bool(record["run"] == run and age < self.project.limit("CATALOG_MAX_AGE_S"))
         except (OSError, ValueError, KeyError, TypeError):
             return False
 
@@ -274,7 +308,7 @@ class CatalogIndex:
             raise SourceError("unavailable", f"export run {run} failed before; not downloading it again yet")
         self._work_dir.mkdir(parents=True, exist_ok=True)
         for old in self._work_dir.iterdir():
-            if not old.name.startswith(f"arwikisource-{run}-"):
+            if not old.name.startswith(f"{self.project.db}-{run}-"):
                 old.unlink()
         files = [self._fetch(run, name, digest) for name, digest in found]
         staging = self._work_dir / "staging.sqlite"
@@ -308,7 +342,14 @@ class CatalogIndex:
     def _stage(self, src: sqlite3.Connection, path: Path) -> None:
         """Keep the raw text of the main pages and the bodies of all scanned pages (which may sit in another
         part of the export than the pages that transclude them); both live on disk only until the swap."""
-        for page in export.pages(path, max_bytes=defaults.WIKISOURCE_XML_MAX_BYTES):
+        project = self.project
+        for page in export.pages(
+            path,
+            max_bytes=project.limit("XML_MAX_BYTES"),
+            work_namespaces=project.work_namespaces,
+            scan_names=project.scan_names,
+            default_scan_ns=project.scan_ns,
+        ):
             if self._stop.is_set():
                 raise SourceError("preempted", "shutting down")
             if page.scan:
@@ -318,7 +359,9 @@ class CatalogIndex:
                         "INSERT OR REPLACE INTO scans VALUES (?,?)",
                         (transclude.scan_key(page.title), zlib.compress(body.encode(), 1)),
                     )
-            elif not page.title.startswith(_SKIP_PREFIXES):
+            elif not (
+                page.title.startswith(project.skip_prefixes) or page.title.endswith(project.skip_suffixes)
+            ):
                 src.execute(
                     "INSERT OR REPLACE INTO raw VALUES (?,?,?)",
                     (page.id, page.title, zlib.compress(page.text.encode(), 1)),
@@ -326,7 +369,7 @@ class CatalogIndex:
 
     def _resolve(self, src: sqlite3.Connection) -> None:
         """Put the scanned text in place and keep the pages that have something to read."""
-        left = defaults.WIKISOURCE_EXPANDED_TOTAL_MAX_BYTES
+        left = self.project.limit("EXPANDED_TOTAL_MAX_BYTES")
         for pid, title, blob in src.execute("SELECT id, title, body FROM raw"):
             if self._stop.is_set():
                 raise SourceError("preempted", "shutting down")
@@ -340,10 +383,11 @@ class CatalogIndex:
                         left -= size
                     else:
                         log.warning(
-                            "wikisource: expanded text limit reached; later pages are not transcluded"
+                            "%s: expanded text limit reached; later pages are not transcluded",
+                            self.project.source_id,
                         )
                         left = 0
-            parsed = parse(text)
+            parsed = parse(text, self.project.dialect)
             kinds = {k for k, _ in parsed.blocks}
             if parsed.disambiguation or not kinds & {"p", "v", "li"}:
                 continue
@@ -356,7 +400,7 @@ class CatalogIndex:
                     parsed.author,
                     json.dumps(parsed.links, ensure_ascii=False),
                     1 if kinds & {"p", "v"} else 0,
-                    *_text_chars(text, parsed.blocks),
+                    *_text_chars(text, parsed.blocks, self.project.dialect),
                     zlib.compress(text.encode()),
                 ),
             )
@@ -364,17 +408,28 @@ class CatalogIndex:
     def _fill(self, db: sqlite3.Connection, src: sqlite3.Connection) -> None:
         src.execute("CREATE INDEX pages_root ON pages(root)")
         src.row_factory = sqlite3.Row
-        cursor = src.execute("SELECT * FROM pages ORDER BY root, id")
+        cursor = src.execute(
+            "SELECT id, root, title, author, links, prose, chars, verse FROM pages ORDER BY root, id"
+        )
+
+        def body(pid: int) -> bytes:
+            return bytes(src.execute("SELECT body FROM pages WHERE id = ?", (pid,)).fetchone()[0])
+
+        max_bytes, stored = self.project.index_max_bytes(), 0
+        roman = self.project.roman_order
         hidden = 0
         for root, group in groupby(cursor, key=lambda r: str(r["root"])):
             if self._stop.is_set():
                 raise SourceError("preempted", "shutting down")
+            if max_bytes is not None and stored >= max_bytes:
+                log.warning("%s: index size limit reached; later works are left out", self.project.source_id)
+                break
             rows = list(group)
             chars = sum(r["chars"] for r in rows)
             if not chars:
                 continue  # never keep a book that would open empty
             poem = 2 * sum(r["verse"] for r in rows) >= chars
-            listed = poem or chars >= defaults.WIKISOURCE_MIN_TEXT_CHARS
+            listed = poem or chars >= self.project.limit("MIN_TEXT_CHARS")
             hidden += not listed
             head = next((r for r in rows if r["title"] == root), None)
             subs = [r for r in rows if r is not head]
@@ -390,15 +445,19 @@ class CatalogIndex:
                 order = {
                     (root + t if t.startswith("/") else t): i for i, t in reversed(list(enumerate(wanted)))
                 }
-                subs.sort(key=lambda r: (order.get(r["title"], len(order)), _natural(r["title"])))
+                subs.sort(
+                    key=lambda r: (order.get(r["title"], len(order)), natural_key(r["title"], roman=roman))
+                )
                 if head["prose"]:  # a root that is only a table of contents is not a unit
                     subs.insert(0, head)
             elif head is not None:
                 subs = [head]
             else:
-                subs.sort(key=lambda r: _natural(r["title"]))
+                subs.sort(key=lambda r: natural_key(r["title"], roman=roman))
             if head is not None and head not in subs:
-                db.execute("INSERT INTO tops VALUES (?,?)", (key, head["body"]))
+                top = body(head["id"])
+                stored += len(top)
+                db.execute("INSERT INTO tops VALUES (?,?)", (key, top))
             cur = db.execute(
                 "INSERT INTO works(key, title, author, listed) VALUES (?,?,?,?)",
                 (key, title, author, int(listed)),
@@ -410,11 +469,13 @@ class CatalogIndex:
             for seq, r in enumerate(subs, 1):
                 name = str(r["title"])
                 short = title if name == title else name.split("/", 1)[-1]
+                part = body(r["id"])
+                stored += len(part)
                 db.execute(
                     "INSERT INTO units VALUES (?,?,?,?,?,?)",
-                    (f"p{r['id']}", key, seq, short, name, r["body"]),
+                    (f"p{r['id']}", key, seq, short, name, part),
                 )
-        log.info("wikisource: %d short works are kept but not listed", hidden)
+        log.info("%s: %d short works are kept but not listed", self.project.source_id, hidden)
 
     # ---- reading ---------------------------------------------------------------------------
     @contextmanager
