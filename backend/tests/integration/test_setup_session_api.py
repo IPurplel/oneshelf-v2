@@ -18,7 +18,13 @@ def body(pin: str, name: str = "Dad") -> dict[str, Any]:
 def test_state_before_setup(client: TestClient) -> None:
     r = client.get("/api/session")
     assert r.status_code == 200
-    assert r.json() == {"profile": None, "setup_required": True, "locked_profile_id": None}
+    assert r.json() == {
+        "profile": None,
+        "setup_required": True,
+        "locked_profile_id": None,
+        "accounts_on": False,
+        "password_change_required": False,
+    }
     assert client.get("/api/profiles").json() == {"items": []}
     assert client.get("/api/me").json()["code"] == "SETUP_REQUIRED"
 

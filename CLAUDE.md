@@ -1,8 +1,9 @@
 # OneShelf v2 — working rules for agents
 
 OneShelf v2 is a self-hosted reading library for one household on a home LAN: manga/comics read as image
-pages, books read as EPUB or as PDF pages rendered on the server, with Netflix-style profiles (no passwords;
-only the owner profile has a PIN, and the owner sets each profile's content filter). Phase-1 sources: MangaDex,
+pages, books read as EPUB or as PDF pages rendered on the server, with Netflix-style profiles (no passwords
+until the owner turns on an account per person, ARCHITECTURE §4.6; the owner profile has a PIN, and the owner sets
+each profile's content filter). Phase-1 sources: MangaDex,
 Project Gutenberg, 3asq (العاشق) and Noor Book (نور بوك); the other five v1 sources follow in phase 2.
 Arabic comes first in the UI. Opening a book or chapter must be fast (ARCHITECTURE §1 goal 6, §8.6) on a
 server with **no SSD** (three HDDs, 64 GB RAM): speed comes from the RAM cache tier and from never writing on a
@@ -58,6 +59,7 @@ uv run pytest                     # offline, includes the speed tests; live test
 ONESHELF_DATA_DIR=.dev-data ONESHELF_FAKE_SOURCES=1 uv run python -m oneshelf   # http://127.0.0.1:8420
                                   # first run: the setup screen asks you to choose the owner PIN (there is no default)
 uv run python -m oneshelf.cli reset-owner-pin   # forgotten owner PIN (prompts; never pass the PIN as an argument)
+uv run python -m oneshelf.cli reset-owner-password   # same, for the owner's password once accounts are on
 uv run python scripts/bench_open.py --base http://<server>:8420   # live open-time check (home server only;
                                   # --cached = RAM tier, --cached --cold-ram = HDD tier,
                                   # --source 3asq / noorbook for S-1a / S-7)

@@ -6,7 +6,7 @@ import type { StorageStatus } from '../../api/types';
 import { useT } from '../../i18n';
 import { useTheme } from '../../lib/theme';
 import { useMeSettings, useSources } from '../search/hooks';
-import { useProfilesList } from './hooks';
+import { usePeople } from './hooks';
 import type { SectionId } from './sections';
 
 export type Summaries = Partial<Record<SectionId, string>>;
@@ -20,7 +20,7 @@ export function useSettingsSummaries(isOwner: boolean): Summaries {
   const profile = useSession().data?.profile;
   const { theme } = useTheme();
   const settings = useMeSettings().data;
-  const profiles = useProfilesList(isOwner).data;
+  const profiles = usePeople(isOwner).data;
   const sources = useSources().data;
   // Same key and request as useStorage (E49); that hook has no `enabled`, and a member must not call the owner API.
   const storage = useQuery({

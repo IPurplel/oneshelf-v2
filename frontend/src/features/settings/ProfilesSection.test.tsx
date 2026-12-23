@@ -1,13 +1,13 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { keys } from '../../api/keys';
 import { member, mockApi, owner, renderWithProviders, sessionFor } from '../../test';
 import { axeViolations } from '../../test/axe';
 import { sources } from '../shelf/testdata';
 import { ProfilesSection } from './ProfilesSection';
 
 const routes = [
-  { method: 'GET' as const, path: '/api/profiles', body: { items: [owner, member] } },
+  { method: 'GET' as const, path: '/api/people', body: { items: [owner, member] } },
+  { method: 'GET' as const, path: '/api/session', body: sessionFor(owner) },
   { method: 'GET' as const, path: '/api/sources', body: { items: sources } },
   { method: 'GET' as const, path: `/api/profiles/${member.id}/content-filter`, body: { mangadex: ['safe'] } },
   { method: 'GET' as const, path: `/api/profiles/${member.id}/hidden-sources`, body: { source_ids: [] } },
@@ -96,17 +96,17 @@ describe('ProfilesSection', () => {
 });
 
 describe('ProfilesSection and the session', () => {
-  it('editing your own profile marks the session stale', async () => {
-    mockApi([
+  it('editing your own profile reads the session again', async () => {
+    const api = mockApi([
       ...routes,
       { method: 'PATCH', path: `/api/profiles/${owner.id}`, handler: () => ({ body: owner }) },
     ]);
-    const { queryClient } = mount();
+    mount();
     const rows = await screen.findAllByRole('listitem');
     await userEvent.click(within(rows[0] as HTMLElement).getByRole('button', { name: /Actions for/ }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Edit profile' }));
     const sheet = await screen.findByRole('dialog');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Save changes' }));
-    await vi.waitFor(() => expect(queryClient.getQueryState(keys.session)?.isInvalidated).toBe(true));
+    await vi.waitFor(() => expect(api.calls.some((c) => c.path === '/api/session')).toBe(true));
   });
 });

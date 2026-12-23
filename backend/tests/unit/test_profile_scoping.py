@@ -111,9 +111,9 @@ def test_every_table_with_a_profile_id_is_covered_by_the_scoping_scan() -> None:
     from tests.unit.test_profile_scoping_phase5 import PHASE5_PER_PROFILE  # phase 5's own scan (plan 0.1)
 
     named |= {t for t in per_profile if PHASE5_PER_PROFILE.fullmatch(t)}
-    assert per_profile - named <= {"sessions"}, (
+    assert per_profile - named <= {"sessions", "device_accounts"}, (
         f"add {per_profile - named} to PER_PROFILE"
-    )  # sessions: own repo
+    )  # keyed by the browser's token: sessions and device_accounts, each in its own repo
 
 
 def test_the_phase3_tables_are_classified_and_none_is_per_profile() -> None:

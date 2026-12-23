@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSession } from '../../api/session';
 import { Chip } from '../../components/Chip';
 import { ErrorState } from '../../components/ErrorState';
 import { Segmented } from '../../components/Segmented';
@@ -17,7 +18,8 @@ type AutoValue = (typeof AUTO_VALUES)[number];
 export function ReadingSettings({ isOwner }: { isOwner: boolean }) {
   const { t, lang } = useT();
   const settings = useMeSettings();
-  const profiles = useProfilesList();
+  const profiles = useProfilesList(!isOwner);
+  const accountsOn = useSession().data?.accounts_on === true;
   const update = useUpdateSettings();
   const [hint, setHint] = useState(false);
   const owner = profiles.data?.items.find((p) => p.is_owner);
@@ -106,7 +108,11 @@ export function ReadingSettings({ isOwner }: { isOwner: boolean }) {
       <SettingGroup
         title={t('settings.filter.title')}
         description={
-          isOwner ? t('settings.filter.self') : t('settings.filter.readonly', { owner: owner?.name ?? '' })
+          isOwner
+            ? t('settings.filter.self')
+            : accountsOn
+              ? t('accounts.filter.readonly')
+              : t('settings.filter.readonly', { owner: owner?.name ?? '' })
         }
       >
         <SettingRow

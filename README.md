@@ -3,11 +3,12 @@
 **العربية أولاً · English follows each section's commands.**
 
 مكتبة قراءة منزلية تعمل على جهازك أنت: مانغا وكوميكس تُقرأ كصفحات صور، وكتب تُقرأ بصيغة EPUB أو PDF (تُحوَّل صفحاتها
-على الخادم). لكل فرد من العائلة ملفّه الشخصي (مثل نتفليكس) بلا كلمة مرور؛ المالك وحده له رمز PIN، وهو الذي يحدد
+على الخادم). لكل فرد من العائلة ملفّه الشخصي (مثل نتفليكس) بلا كلمة مرور، إلا إذا شغّل المالك «حساب لكل شخص»؛ المالك وحده له رمز PIN، وهو الذي يحدد
 مرشّح المحتوى لكل ملف. المصادر تسعة: MangaDex، مشروع غوتنبرغ، 3asq (العاشق)، نور بوك، ثم (المرحلة الثانية) WEBTOON وTapas وصفحات (هنداوي) وarXiv وStandard Ebooks.
 
 A self-hosted reading library for one household on a home LAN. Netflix-style profiles without passwords; only the
-owner profile has a PIN, and the owner sets each profile's content filter. Arabic first in the UI. Nine sources: MangaDex,
+owner profile has a PIN, and the owner sets each profile's content filter. Optionally, an account per person: a
+username and password each, and a friend can add their own family without anyone else seeing them. Arabic first in the UI. Nine sources: MangaDex,
 Project Gutenberg, 3asq, Noor Book (phase 1) and WEBTOON, Tapas, Safahat (Hindawi), arXiv, Standard Ebooks (phase 2).
 
 > **للشبكة المنزلية أو Tailscale فقط. لا تفتحه على الإنترنت أبداً** · **LAN / Tailscale only. Never expose it to the internet.**
@@ -182,6 +183,7 @@ previous/next follow it; a chapter without that group falls back to another uplo
 
 ```sh
 podman exec -it oneshelf python -m oneshelf.cli reset-owner-pin      # Docker: docker exec -it oneshelf ...
+podman exec -it oneshelf python -m oneshelf.cli reset-owner-password # once accounts are on
 ```
 
 ## 6. الفحوص والقياس · Checks, smoke, bench

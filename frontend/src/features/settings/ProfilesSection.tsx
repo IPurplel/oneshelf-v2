@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import type { Profile } from '../../api/types';
+import { ApiError } from '../../api/client';
+import { useSession } from '../../api/session';
+import type { Person } from '../../api/types';
 import { Avatar } from '../../components/Avatar';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
@@ -8,31 +10,45 @@ import { Sheet } from '../../components/Sheet';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { ItemMenu } from '../shelf/ItemMenu';
+import { TurnOnAccounts } from './AccountRows';
 import { ContentFilterEditor } from './ContentFilterEditor';
 import { HiddenSourcesEditor } from './HiddenSourcesEditor';
-import { useCreateProfile, useDeleteProfile, useEditProfile, useProfilesList } from './hooks';
+import { useCreateProfile, useDeleteProfile, useEditProfile, usePeople } from './hooks';
+import { PersonAccountForm } from './PersonAccountForm';
 import { ProfileForm } from './ProfileForm';
 import { SettingGroup } from './SettingRow';
+import { VerifyPassword } from './VerifyPassword';
 
-/** Owner-only: list, add, edit, delete, and the per-profile content filter (the owner's own row included). */
+/** The people the current profile added: list, add, edit, delete, how they sign in, and what they may see. For the
+ * owner that includes their own row; for someone the owner lets add their family, only that family (§4.6). */
 export function ProfilesSection() {
   const { t, lang } = useT();
-  const list = useProfilesList();
+  const session = useSession().data;
+  const accountsOn = session?.accounts_on === true;
+  const asOwner = session?.profile?.is_owner === true;
+  const list = usePeople();
   const create = useCreateProfile();
   const edit = useEditProfile();
   const del = useDeleteProfile();
   const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<Profile | null>(null);
-  const [deleting, setDeleting] = useState<Profile | null>(null);
-  const [filtering, setFiltering] = useState<Profile | null>(null);
-  const [hiding, setHiding] = useState<Profile | null>(null);
+  const [editing, setEditing] = useState<Person | null>(null);
+  const [deleting, setDeleting] = useState<Person | null>(null);
+  const [filtering, setFiltering] = useState<Person | null>(null);
+  const [account, setAccount] = useState<Person | null>(null);
+  const [hiding, setHiding] = useState<Person | null>(null);
+
+  if (list.error instanceof ApiError && list.error.code === 'PASSWORD_REQUIRED') return <VerifyPassword />;
 
   return (
     <div className="flex flex-col gap-4">
+      {asOwner && !accountsOn ? <TurnOnAccounts /> : null}
+      {accountsOn ? <p className="text-small text-text-muted">{t('accounts.people.private')}</p> : null}
       {list.isPending ? (
         <Skeleton className="h-28 w-full" />
       ) : list.isError ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
+      ) : list.data.items.length === 0 ? (
+        <p className="text-body">{t('accounts.people.empty')}</p>
       ) : (
         <SettingGroup>
           <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
@@ -45,12 +61,26 @@ export function ProfilesSection() {
                   </span>
                   {p.is_owner ? (
                     <span className="text-small text-text-muted">{t('settingsHousehold.owner.line')}</span>
+                  ) : accountsOn ? (
+                    <span className="flex flex-col text-small text-text-muted">
+                      <span>{p.username ? <bdi>{p.username}</bdi> : t('accounts.people.noPassword')}</span>
+                      {p.can_add_people ? <span>{t('accounts.people.canAdd')}</span> : null}
+                    </span>
                   ) : null}
                 </span>
                 <ItemMenu
                   label={t('settingsHousehold.menu.label', { name: p.name })}
                   actions={[
                     { key: 'edit', label: t('settingsHousehold.menu.edit'), onSelect: () => setEditing(p) },
+                    ...(accountsOn && !p.is_owner
+                      ? [
+                          {
+                            key: 'account',
+                            label: t('accounts.people.menu.account'),
+                            onSelect: () => setAccount(p),
+                          },
+                        ]
+                      : []),
                     {
                       key: 'filter',
                       label: t('settingsHousehold.menu.filter'),
@@ -79,13 +109,18 @@ export function ProfilesSection() {
         </SettingGroup>
       )}
       <Button variant="secondary" className="w-fit" onClick={() => setAdding(true)}>
-        {t('settingsHousehold.new')}
+        {t(accountsOn ? 'accounts.people.add' : 'settingsHousehold.new')}
       </Button>
 
-      <Sheet open={adding} onClose={() => setAdding(false)} title={t('settings.profiles.add.title')}>
+      <Sheet
+        open={adding}
+        onClose={() => setAdding(false)}
+        title={t(accountsOn ? 'accounts.people.addTitle' : 'settings.profiles.add.title')}
+      >
         {adding ? (
           <ProfileForm
-            submitLabel={t('settings.profiles.create')}
+            submitLabel={t(accountsOn ? 'accounts.people.create' : 'settings.profiles.create')}
+            account={accountsOn ? { canGrant: asOwner } : undefined}
             loading={create.isPending}
             defaultLanguage={lang}
             extra={create.isError ? <ErrorState error={create.error} /> : null}
@@ -115,12 +150,24 @@ export function ProfilesSection() {
         ) : null}
       </Sheet>
 
+      <Sheet
+        open={account !== null}
+        onClose={() => setAccount(null)}
+        title={t('accounts.people.accountTitle', { name: account?.name ?? '' })}
+      >
+        {account ? (
+          <PersonAccountForm person={account} asOwner={asOwner} onDone={() => setAccount(null)} />
+        ) : null}
+      </Sheet>
+
       <Dialog
         open={deleting !== null}
         onClose={() => setDeleting(null)}
         title={t('settings.profiles.delete.title', { name: deleting?.name ?? '' })}
       >
-        <p className="text-body">{t('settings.profiles.delete.body')}</p>
+        <p className="text-body">
+          {t(deleting?.can_add_people ? 'accounts.people.deleteFamily' : 'settings.profiles.delete.body')}
+        </p>
         {del.isError ? <ErrorState error={del.error} /> : null}
         <div className="flex justify-end gap-2">
           <Button variant="quiet" onClick={() => setDeleting(null)}>

@@ -28,6 +28,14 @@ export const ERROR_CODES = [
   'PIN_INVALID',
   'PIN_LOCKED',
   'OWNER_REQUIRED',
+  // an account per person (ARCHITECTURE §4.6)
+  'ACCOUNTS_OFF',
+  'SIGN_IN_FAILED',
+  'SIGN_IN_LOCKED',
+  'PASSWORD_REQUIRED',
+  'PASSWORD_INVALID',
+  'PASSWORD_CHANGE_REQUIRED',
+  'USERNAME_TAKEN',
   'PROFILE_NAME_TAKEN',
   'PROFILE_LIMIT',
   'CANNOT_DELETE_OWNER',
@@ -85,12 +93,43 @@ export interface Profile {
   has_pin: boolean;
   ui_language: UiLanguage;
   created_at: Iso;
+  /** the owner lets this person add accounts for their own family */
+  can_add_people?: boolean;
+}
+/** An account as its own person and whoever added it see it. */
+export interface Person extends Profile {
+  username: string | null;
+  has_password: boolean;
+}
+export interface PersonList {
+  items: Person[];
+}
+/** Passwords are never logged, echoed or returned; the UI keeps them in component state only. */
+export interface SignIn {
+  username: string;
+  password: string;
+  client_label?: string;
+}
+export interface OwnAccountUpdate {
+  username?: string;
+  current_password?: string;
+  new_password?: string;
+}
+export interface PersonAccountUpdate {
+  username?: string;
+  password?: string;
+  can_add_people?: boolean;
 }
 export interface ProfileCreate {
   name: string;
   avatar: string;
   color: ProfileColor;
   ui_language?: UiLanguage;
+}
+export interface PersonCreate extends ProfileCreate {
+  username?: string;
+  password?: string;
+  can_add_people?: boolean;
 }
 export interface SetupRequest extends ProfileCreate {
   pin: Pin;
@@ -108,6 +147,10 @@ export interface SessionState {
   profile: Profile | null;
   setup_required: boolean;
   locked_profile_id: Id | null;
+  /** people sign in with a username; the picker lists only this browser's accounts */
+  accounts_on?: boolean;
+  /** someone else chose the password of a person who adds people */
+  password_change_required?: boolean;
 }
 export interface SessionSelect {
   profile_id: Id;

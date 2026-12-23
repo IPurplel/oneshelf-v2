@@ -48,6 +48,14 @@ ErrorCode = Literal[
     "PIN_INVALID",
     "PIN_LOCKED",
     "OWNER_REQUIRED",
+    # an account per person (ARCHITECTURE 4.6)
+    "ACCOUNTS_OFF",
+    "SIGN_IN_FAILED",
+    "SIGN_IN_LOCKED",
+    "PASSWORD_REQUIRED",
+    "PASSWORD_INVALID",
+    "PASSWORD_CHANGE_REQUIRED",
+    "USERNAME_TAKEN",
     "PROFILE_NAME_TAKEN",
     "PROFILE_LIMIT",
     "CANNOT_DELETE_OWNER",
@@ -89,6 +97,23 @@ def _normalise_pin(value: SecretStr) -> SecretStr:
 
 Pin = Annotated[SecretStr, AfterValidator(_normalise_pin)]
 """4-8 digits; Arabic-Indic / Persian digits are normalised to ASCII; never logged, echoed or returned."""
+
+
+def _check_username(value: str) -> str:
+    """Letters of any script, digits, dot, dash and underscore; no spaces."""
+    name = unicodedata.normalize("NFKC", value.strip())
+    if not defaults.USERNAME_MIN <= len(name) <= defaults.USERNAME_MAX:
+        raise ValueError(f"a username has {defaults.USERNAME_MIN}-{defaults.USERNAME_MAX} characters")
+    if not all(c.isalnum() or c in "._-" for c in name):
+        raise ValueError("letters, digits, dot, dash and underscore only")
+    return name
+
+
+Username = Annotated[str, AfterValidator(_check_username)]
+Password = Annotated[SecretStr, Field(min_length=defaults.PASSWORD_MIN, max_length=defaults.PASSWORD_MAX)]
+"""A new password. Never logged, echoed or returned."""
+TypedPassword = Annotated[SecretStr, Field(min_length=1, max_length=defaults.PASSWORD_MAX)]
+"""One being checked: its length must not say anything a wrong one would not."""
 
 
 class _Model(BaseModel):
@@ -141,6 +166,40 @@ class Profile(_Model):
     has_pin: bool
     ui_language: UiLanguage
     created_at: Iso
+    can_add_people: bool = False
+
+
+class Person(Profile):
+    """An account as its own person and whoever added it see it."""
+
+    username: str | None = None
+    has_password: bool = False
+
+
+class PersonList(_Model):
+    items: list[Person]
+
+
+class SignIn(_Strict):
+    username: str = Field(min_length=1, max_length=80)
+    password: TypedPassword
+    client_label: str | None = Field(default=None, max_length=40)
+
+
+class PasswordCheck(_Strict):
+    password: TypedPassword
+
+
+class OwnAccountUpdate(_Strict):
+    username: Username | None = None
+    current_password: TypedPassword | None = None
+    new_password: Password | None = None
+
+
+class PersonAccountUpdate(_Strict):
+    username: Username | None = None
+    password: Password | None = None
+    can_add_people: bool | None = None
 
 
 class ProfileCreate(_Strict):
@@ -148,6 +207,14 @@ class ProfileCreate(_Strict):
     avatar: str = Field(min_length=1, max_length=16)
     color: ProfileColor
     ui_language: UiLanguage | None = None
+
+
+class PersonCreate(ProfileCreate):
+    """While accounts are on, a new person needs a username and a first password; while they are off, neither."""
+
+    username: Username | None = None
+    password: Password | None = None
+    can_add_people: bool = False
 
 
 class SetupRequest(ProfileCreate):
@@ -169,6 +236,8 @@ class SessionState(_Model):
     profile: Profile | None
     setup_required: bool
     locked_profile_id: Id | None = None
+    accounts_on: bool = False  # sign in with a username; the picker lists only this browser's accounts
+    password_change_required: bool = False  # someone else chose the password of a person who adds people
 
 
 class SessionSelect(_Strict):
@@ -620,7 +689,12 @@ def profile_schema(row: ProfileRow) -> Profile:
         has_pin=row.has_pin,
         ui_language=row.ui_language,
         created_at=row.created_at,
+        can_add_people=row.can_add_people,
     )
+
+
+def person_schema(row: ProfileRow) -> Person:
+    return Person(**profile_schema(row).model_dump(), username=row.username, has_password=row.has_password)
 
 
 def work_summary(row: WorkRow, cover_id: str | None) -> WorkSummary:

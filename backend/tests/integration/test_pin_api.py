@@ -262,6 +262,8 @@ def test_locked_owner_session_cannot_use_profile_routes_and_reports_lock(
         "profile": None,
         "setup_required": False,
         "locked_profile_id": owner.id,
+        "accounts_on": False,
+        "password_change_required": False,
     }
 
 

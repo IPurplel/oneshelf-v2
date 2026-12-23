@@ -6,6 +6,7 @@ import { keys } from '../api/keys';
 import { useSession } from '../api/session';
 import { ErrorState } from '../components/ErrorState';
 import { Spinner } from '../components/Spinner';
+import { ChangePasswordScreen } from '../features/profiles/ChangePasswordScreen';
 
 const enc = encodeURIComponent;
 
@@ -14,6 +15,7 @@ const enc = encodeURIComponent;
  *   setup_required            -> /setup
  *   locked_profile_id         -> /profiles?unlock=<id>&next=<path>
  *   no profile                -> /profiles?next=<path>
+ * a person who adds their own family and still has a password someone else chose gets that one screen instead;
  * and, while mounted, any query or mutation failing with PROFILE_REQUIRED / SETUP_REQUIRED / PIN_REQUIRED
  * redirects the same way. Not for the session query itself, and not for mutations with a ['session', ...]
  * mutationKey (the profile-select call E5, whose PIN errors the PIN dialog handles).
@@ -73,5 +75,6 @@ export function RequireProfile({ children }: { children: ReactNode }) {
     return <Navigate to={`/profiles?unlock=${enc(state.locked_profile_id)}&next=${enc(next)}`} replace />;
   }
   if (!state.profile) return <Navigate to={`/profiles?next=${enc(next)}`} replace />;
+  if (state.password_change_required) return <ChangePasswordScreen />;
   return <>{children}</>;
 }

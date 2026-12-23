@@ -11,10 +11,12 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
 from oneshelf import cli
 from oneshelf.config import Config
 from oneshelf.core import clock
+from oneshelf.profiles import accounts, accounts_repo
 from oneshelf.profiles import pin as pin_mod
 from oneshelf.profiles.models import ProfileRow
 from oneshelf.settings import defaults
@@ -149,3 +151,56 @@ def test_end_to_end_old_pin_fails_new_works_and_guard_lockout_clears(
     fresh = peer("192.168.1.12")
     assert fresh.put("/api/session", json={"profile_id": owner.id, "pin": owner_pin}).status_code == 401
     assert fresh.put("/api/session", json={"profile_id": owner.id, "pin": new}).status_code == 200
+
+
+# ---- reset-owner-password -----------------------------------------------------------------------
+def _turn_on(conn: Any, owner: ProfileRow) -> str:
+    password = factories.random_password()
+    accounts_repo.set_username(conn, owner.id, "sara", accounts.username_key("sara"))
+    accounts_repo.set_password_hash(conn, owner.id, accounts.hash_password(SecretStr(password)), temp=False)
+    return password
+
+
+def _password_hash(conn: Any, owner: ProfileRow) -> str | None:
+    return accounts_repo.own_credentials(conn, owner.id)[1]
+
+
+def test_reset_owner_password_replaces_it_and_signs_the_owner_out(
+    config: Config, conn: Any, client: TestClient, owner: ProfileRow, capsys: pytest.CaptureFixture[str]
+) -> None:
+    old = _turn_on(conn, owner)
+    headers = {"Sec-Fetch-Site": "same-origin"}
+    signed_in = client.post(
+        "/api/accounts/sign-in", json={"username": "sara", "password": old}, headers=headers
+    )
+    assert signed_in.status_code == 200
+    new = factories.random_password()
+    cli.reset_owner_password(config, read_password=reader(new, new), is_tty=lambda: True)
+    out = capsys.readouterr()
+    assert new not in out.out + out.err and "sara" in out.out
+    assert conn.execute("SELECT count(*) FROM device_accounts").fetchone()[0] == 0
+    fresh = TestClient(client.app, base_url="http://127.0.0.1", client=("127.0.0.1", 40000), headers=headers)
+    body = {"username": "sara", "password": old}
+    assert fresh.post("/api/accounts/sign-in", json=body).status_code == 401
+    assert fresh.post("/api/accounts/sign-in", json={**body, "password": new}).status_code == 200
+
+
+@pytest.mark.parametrize("case", ["mismatch", "short", "no tty"])
+def test_reset_owner_password_refusals_change_nothing(
+    config: Config, conn: Any, owner: ProfileRow, case: str
+) -> None:
+    _turn_on(conn, owner)
+    before = _password_hash(conn, owner)
+    a, b = factories.random_password(), factories.random_password()
+    answers = {"mismatch": (a, b), "short": (a[:4], a[:4]), "no tty": (a, a)}[case]
+    with pytest.raises(cli.CliError) as e:
+        cli.reset_owner_password(config, read_password=reader(*answers), is_tty=lambda: case != "no tty")
+    assert a[:4] not in str(e.value)
+    assert _password_hash(conn, owner) == before
+
+
+def test_reset_owner_password_does_not_turn_accounts_on(config: Config, conn: Any, owner: ProfileRow) -> None:
+    new = factories.random_password()
+    with pytest.raises(cli.CliError):
+        cli.reset_owner_password(config, read_password=reader(new, new), is_tty=lambda: True)
+    assert not accounts_repo.accounts_on(conn)

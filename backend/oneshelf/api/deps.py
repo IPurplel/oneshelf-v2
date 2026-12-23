@@ -6,6 +6,7 @@ from collections.abc import Iterator
 
 from fastapi import Depends, Request, Response
 
+from oneshelf.api.schemas import SessionState, profile_schema
 from oneshelf.config import Config
 from oneshelf.core.caches import Caches
 from oneshelf.core.errors import ApiError
@@ -18,6 +19,7 @@ from oneshelf.files.storage import StorageRoots
 from oneshelf.files.types import ContentStore
 from oneshelf.history.types import HistorySink
 from oneshelf.organise.corrections import CorrectionStore
+from oneshelf.profiles import accounts_repo
 from oneshelf.profiles.models import ProfileRow, SessionView
 from oneshelf.profiles.pin_guard import PinGuard
 from oneshelf.profiles.session_repo import SessionStore, count_profiles
@@ -112,6 +114,12 @@ def get_pin_guard(request: Request) -> PinGuard:
     return guard
 
 
+def get_sign_in_guard(request: Request) -> PinGuard:
+    """Passwords count apart from PINs: a locked sign-in must not lock the owner's PIN, or the reverse."""
+    guard: PinGuard = request.app.state.sign_in_guard
+    return guard
+
+
 def client_address(request: Request) -> str:
     """ASGI peer host: the PIN guard's per-client key. X-Forwarded-For is ignored in phase 1."""
     return request.client.host if request.client else "unknown"
@@ -123,6 +131,27 @@ def current_session(request: Request, conn: LazyConnection = Depends(get_conn)) 
     if not token:
         return None
     return get_sessions(request).resolve(token, lambda: conn)
+
+
+def must_change_password(profile: ProfileRow) -> bool:
+    """Someone who adds their own family chooses a password that whoever added them does not know."""
+    return profile.can_add_people and profile.password_temp
+
+
+def session_state(
+    conn: LazyConnection,
+    profile: ProfileRow | None,
+    *,
+    setup_required: bool = False,
+    locked: str | None = None,
+) -> SessionState:
+    return SessionState(
+        profile=profile_schema(profile) if profile else None,
+        setup_required=setup_required,
+        locked_profile_id=locked,
+        accounts_on=accounts_repo.accounts_on(conn),
+        password_change_required=profile is not None and must_change_password(profile),
+    )
 
 
 def current_profile(
@@ -159,6 +188,24 @@ def require_owner(
         raise ApiError(403, "OWNER_REQUIRED", "only the owner can do this")
     if session is None or not get_sessions(request).is_unlocked(session):
         raise ApiError(401, "PIN_REQUIRED", "the owner PIN is required", profile_id=profile.id)
+    return profile
+
+
+def require_people_manager(
+    request: Request,
+    session: SessionView | None = Depends(current_session),
+    profile: ProfileRow = Depends(require_profile),
+) -> ProfileRow:
+    """The owner (PIN-unlocked), or someone the owner lets add people who typed their password a moment ago. Their
+    powers end at the people they added: every route looks the id up with ``accounts_repo.get_person``."""
+    if profile.is_owner:
+        return require_owner(request, session, profile)
+    if not profile.can_add_people:
+        raise ApiError(403, "OWNER_REQUIRED", "only the owner can do this")
+    if must_change_password(profile):
+        raise ApiError(403, "PASSWORD_CHANGE_REQUIRED", "choose your own password first")
+    if session is None or not get_sessions(request).is_password_fresh(session):
+        raise ApiError(401, "PASSWORD_REQUIRED", "type your password again", profile_id=profile.id)
     return profile
 
 

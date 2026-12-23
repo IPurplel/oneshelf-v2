@@ -20,8 +20,8 @@ from oneshelf.api.schemas import (
     AutoDownloadSettings,
     ContentFilter,
     HiddenSources,
+    PersonCreate,
     PinChange,
-    ProfileCreate,
     ProfileSettings,
     ProfileUpdate,
     ReaderBookSettings,
@@ -31,8 +31,8 @@ from oneshelf.api.schemas import (
 from oneshelf.core import clock
 from oneshelf.core.errors import ApiError
 from oneshelf.db.connection import transaction
+from oneshelf.profiles import accounts, accounts_repo, repo, settings_repo
 from oneshelf.profiles import pin as pin_mod
-from oneshelf.profiles import repo, settings_repo
 from oneshelf.profiles.models import ProfileRow
 from oneshelf.profiles.pin_guard import Attempt, PinGuard
 from oneshelf.profiles.session_repo import SessionStore, count_profiles, hash_token
@@ -82,6 +82,7 @@ def setup_owner(conn: Any, data: SetupRequest) -> tuple[ProfileRow, str]:
             pin_hash=pin_hash,
         )
         repo.create_session(conn, hash_token(token), owner.id, None, clock.now_iso())
+        accounts_repo.add_to_device(conn, hash_token(token), owner.id)
     log.info("setup completed profile=%s", owner.id)
     return owner, token
 
@@ -123,6 +124,9 @@ def select_profile(
     client: str,
 ) -> tuple[ProfileRow, str]:
     target = repo.get_profile(conn, profile_id)
+    accounts_on = accounts_repo.accounts_on(conn)
+    if accounts_on and not (token and accounts_repo.on_device(conn, hash_token(token), profile_id)):
+        target = None  # never signed in on this browser: it does not exist here
     if target is None:
         if count_profiles(conn) == 0:
             raise ApiError(409, "SETUP_REQUIRED", "no profile exists yet")
@@ -160,6 +164,7 @@ def select_profile(
             repo.set_session_profile(conn, th, target.id, label, verified_at)
         else:
             repo.create_session(conn, th, target.id, label, verified_at)
+        accounts_repo.add_to_device(conn, th, target.id)
     sessions.invalidate(th)
     return target, token_out
 
@@ -170,6 +175,14 @@ def end_session(conn: Any, sessions: SessionStore, token: str | None) -> None:
     th = hash_token(token)
     with transaction(conn):
         repo.delete_session(conn, th)
+    sessions.invalidate(th)
+
+
+def leave_profile(conn: Any, sessions: SessionStore, token: str) -> None:
+    """The browser keeps its accounts; the profile and any PIN or password check are dropped."""
+    th = hash_token(token)
+    with transaction(conn):
+        repo.set_session_profile(conn, th, None, None, None)
     sessions.invalidate(th)
 
 
@@ -195,32 +208,64 @@ def change_owner_pin(
 
 
 # ---- profile management ---------------------------------------------------------------------
-def create_profile(conn: Any, data: ProfileCreate) -> ProfileRow:
+def _person(conn: Any, me: ProfileRow, profile_id: str) -> ProfileRow:
+    """404 for someone another person added, exactly as for someone who does not exist (P-1)."""
+    row = accounts_repo.get_person(conn, me, profile_id)
+    if row is None:
+        raise ApiError(404, "NOT_FOUND", "profile not found")
+    return row
+
+
+def create_profile(conn: Any, me: ProfileRow, data: PersonCreate) -> ProfileRow:
+    """Someone new, added by ``me``. With accounts on they get a username and a first password; the person may
+    change both. Only the owner lets someone add people of their own."""
     name = _clean_name(data.name)
+    on = accounts_repo.accounts_on(conn)
+    if data.can_add_people and not me.is_owner:
+        raise ApiError(403, "OWNER_REQUIRED", "only the owner can do this")
+    if on:
+        missing: list[str] = [f for f in ("username", "password") if getattr(data, f) is None]
+        if missing:
+            errors: list[tuple[list[str | int], str]] = [(["body", f], "required") for f in missing]
+            raise _validation(*errors)
+    elif data.username is not None or data.password is not None or data.can_add_people:
+        raise ApiError(409, "ACCOUNTS_OFF", "the owner has not turned accounts on")
+    password_hash = accounts.hash_password(data.password) if data.password is not None else None
     try:
         with transaction(conn):
-            if count_profiles(conn) >= defaults.MAX_PROFILES:
+            if accounts_repo.count_people(conn, me) >= defaults.MAX_PROFILES:
                 raise ApiError(409, "PROFILE_LIMIT", f"at most {defaults.MAX_PROFILES} profiles")
-            return repo.insert_profile(
+            row = repo.insert_profile(
                 conn,
                 name=name,
                 avatar=data.avatar,
                 color=data.color,
                 ui_language=data.ui_language or "ar",
                 is_owner=False,
+                created_by=None if me.is_owner else me.id,
             )
-    except sqlite3.IntegrityError:
+            if data.username is not None and password_hash is not None:
+                accounts_repo.set_username(conn, row.id, data.username, accounts.username_key(data.username))
+                accounts_repo.set_password_hash(conn, row.id, password_hash, temp=True)
+            if data.can_add_people:
+                accounts_repo.set_can_add_people(conn, row.id, True)
+            return repo.get_profile(conn, row.id) or row
+    except sqlite3.IntegrityError as e:
+        if accounts.is_username_clash(e):
+            raise accounts.username_taken() from None
         raise ApiError(409, "PROFILE_NAME_TAKEN", "a profile with this name already exists") from None
 
 
-def update_profile(conn: Any, sessions: SessionStore, profile_id: str, data: ProfileUpdate) -> ProfileRow:
+def update_profile(
+    conn: Any, sessions: SessionStore, me: ProfileRow, profile_id: str, data: ProfileUpdate
+) -> ProfileRow:
     fields = data.model_dump(exclude_none=True)
     if "name" in fields:
         fields["name"] = _clean_name(fields["name"])
     try:
         with transaction(conn):
-            if repo.get_profile(conn, profile_id) is None:
-                raise ApiError(404, "NOT_FOUND", "profile not found")
+            if profile_id != me.id:
+                _person(conn, me, profile_id)
             row = repo.update_profile(conn, profile_id, **fields)
     except sqlite3.IntegrityError:
         raise ApiError(409, "PROFILE_NAME_TAKEN", "a profile with this name already exists") from None
@@ -228,15 +273,15 @@ def update_profile(conn: Any, sessions: SessionStore, profile_id: str, data: Pro
     return row
 
 
-def delete_profile(conn: Any, sessions: SessionStore, profile_id: str) -> None:
+def delete_profile(conn: Any, sessions: SessionStore, me: ProfileRow, profile_id: str) -> None:
     with transaction(conn):
-        target = repo.get_profile(conn, profile_id)
-        if target is None:
-            raise ApiError(404, "NOT_FOUND", "profile not found")
+        target = _person(conn, me, profile_id)
+        gone = [profile_id, *(p.id for p in accounts_repo.list_people(conn, target))]
         if target.is_owner:
             raise ApiError(409, "CANNOT_DELETE_OWNER", "the owner profile cannot be deleted")
-        repo.delete_profile(conn, profile_id)
-    sessions.invalidate_profile(profile_id)
+        repo.delete_profile(conn, profile_id)  # and the people they added (created_by cascades)
+    for pid in gone:
+        sessions.invalidate_profile(pid)
 
 
 # ---- settings -------------------------------------------------------------------------------
@@ -351,39 +396,43 @@ def _loc(part: Any) -> str | int:
     return part if isinstance(part, int) else str(part)
 
 
-def get_content_filter(conn: Any, profile_id: str) -> ContentFilter:
-    if repo.get_profile(conn, profile_id) is None:
-        raise ApiError(404, "NOT_FOUND", "profile not found")
+def get_content_filter(conn: Any, me: ProfileRow, profile_id: str) -> ContentFilter:
+    _person(conn, me, profile_id)
     return settings_repo.get_content_filter(conn, profile_id)
 
 
-def set_content_filter(conn: Any, profile_id: str, value: ContentFilter) -> ContentFilter:
+def set_content_filter(conn: Any, me: ProfileRow, profile_id: str, value: ContentFilter) -> ContentFilter:
     with transaction(conn):
-        if repo.get_profile(conn, profile_id) is None:
-            raise ApiError(404, "NOT_FOUND", "profile not found")
+        _person(conn, me, profile_id)
         repo.put_settings(conn, profile_id, {"content_filter": value.model_dump()})
     return value
 
 
 # ---- hidden sources (O-8, E45) ----------------------------------------------------------------
-def get_hidden_sources(conn: Any, profile_id: str) -> HiddenSources:
-    if repo.get_profile(conn, profile_id) is None:
-        raise ApiError(404, "NOT_FOUND", "profile not found")
-    return HiddenSources(source_ids=sorted(settings_repo.get_hidden_sources(conn, profile_id)))
+def get_hidden_sources(conn: Any, me: ProfileRow, profile_id: str) -> HiddenSources:
+    _person(conn, me, profile_id)
+    hidden = settings_repo.get_hidden_sources(conn, profile_id)
+    if not me.is_owner:
+        hidden -= settings_repo.get_hidden_sources(
+            conn, me.id
+        )  # what they cannot see themselves is not named
+    return HiddenSources(source_ids=sorted(hidden))
 
 
 def set_hidden_sources(
-    conn: Any, known_source_ids: Collection[str], profile_id: str, value: HiddenSources
+    conn: Any, known_source_ids: Collection[str], me: ProfileRow, profile_id: str, value: HiddenSources
 ) -> HiddenSources:
-    """Owner-set; an id that is not a registered source is a 422 (nothing is stored). Order is kept."""
-    unknown = [(i, s) for i, s in enumerate(value.source_ids) if s not in known_source_ids]
+    """Set by whoever added the profile; an id that is not a registered source is a 422 (nothing is stored). Order is kept."""
+    known = set(known_source_ids)
+    if not me.is_owner:
+        known -= settings_repo.get_hidden_sources(conn, me.id)
+    unknown = [(i, s) for i, s in enumerate(value.source_ids) if s not in known]
     if unknown:
         errors: list[tuple[list[str | int], str]] = [
             (["body", "source_ids", i], "unknown source") for i, _ in unknown
         ]
         raise _validation(*errors)
     with transaction(conn):
-        if repo.get_profile(conn, profile_id) is None:
-            raise ApiError(404, "NOT_FOUND", "profile not found")
+        _person(conn, me, profile_id)
         repo.put_settings(conn, profile_id, {"hidden_sources": value.model_dump()})
     return value

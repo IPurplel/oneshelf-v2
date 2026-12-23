@@ -19,6 +19,11 @@ interface FieldProps {
   required?: boolean;
   disabled?: boolean;
   autoFocus?: boolean;
+  /** a password field: never shown, never auto-directed */
+  password?: boolean;
+  autoComplete?: string;
+  /** names for signing in are not sentences */
+  plain?: boolean;
   inputMode?: HTMLAttributes<HTMLInputElement>['inputMode'];
   className?: string;
   ref?: Ref<HTMLInputElement & HTMLTextAreaElement>;
@@ -41,6 +46,9 @@ export function Field({
   required,
   disabled,
   autoFocus,
+  password = false,
+  autoComplete,
+  plain = false,
   inputMode,
   className,
   ref,
@@ -78,7 +86,9 @@ export function Field({
         <input
           {...common}
           ref={ref}
-          type="text"
+          type={password ? 'password' : 'text'}
+          autoComplete={autoComplete}
+          {...(plain ? { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } : {})}
           inputMode={inputMode}
           onChange={(e) => onChange(e.target.value)}
           className={cx(CONTROL, 'min-h-11')}

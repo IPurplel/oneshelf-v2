@@ -15,11 +15,15 @@ from oneshelf.core import clock
 from oneshelf.core.ids import new_id
 from oneshelf.profiles.models import ProfileRow
 
-_COLS = "id, name, avatar, color, is_owner, (pin_hash IS NOT NULL) AS has_pin, ui_language, created_at, updated_at"
+COLS = (
+    "id, name, avatar, color, is_owner, (pin_hash IS NOT NULL) AS has_pin, username,"
+    " (password_hash IS NOT NULL) AS has_password, password_temp, can_add_people, created_by, ui_language,"
+    " created_at, updated_at"
+)
 _UPDATABLE = frozenset({"name", "avatar", "color", "ui_language"})
 
 
-def _row(r: sqlite3.Row) -> ProfileRow:
+def row_to_profile(r: sqlite3.Row) -> ProfileRow:
     return ProfileRow(
         id=r["id"],
         name=r["name"],
@@ -30,17 +34,23 @@ def _row(r: sqlite3.Row) -> ProfileRow:
         ui_language=r["ui_language"],
         created_at=r["created_at"],
         updated_at=r["updated_at"],
+        username=r["username"],
+        has_password=bool(r["has_password"]),
+        password_temp=bool(r["password_temp"]),
+        can_add_people=bool(r["can_add_people"]),
+        created_by=r["created_by"],
     )
 
 
 def list_profiles(conn: Any) -> list[ProfileRow]:
-    rows = conn.execute(f"SELECT {_COLS} FROM profiles ORDER BY is_owner DESC, created_at, id").fetchall()  # noqa: S608
-    return [_row(r) for r in rows]
+    """Everyone. A request may answer with this only while accounts are off (ARCHITECTURE 4.6)."""
+    rows = conn.execute(f"SELECT {COLS} FROM profiles ORDER BY is_owner DESC, created_at, id").fetchall()  # noqa: S608
+    return [row_to_profile(r) for r in rows]
 
 
 def get_profile(conn: Any, profile_id: str) -> ProfileRow | None:
-    r = conn.execute(f"SELECT {_COLS} FROM profiles WHERE id = ?", (profile_id,)).fetchone()  # noqa: S608
-    return None if r is None else _row(r)
+    r = conn.execute(f"SELECT {COLS} FROM profiles WHERE id = ?", (profile_id,)).fetchone()  # noqa: S608
+    return None if r is None else row_to_profile(r)
 
 
 def get_owner_id(conn: Any) -> str | None:
@@ -57,14 +67,15 @@ def insert_profile(
     ui_language: str,
     is_owner: bool,
     pin_hash: str | None = None,
+    created_by: str | None = None,
 ) -> ProfileRow:
     """IntegrityError on a duplicate name (case-insensitive) is mapped to PROFILE_NAME_TAKEN by the service."""
     pid = new_id()
     now = clock.now_iso()
     conn.execute(
-        "INSERT INTO profiles(id, name, avatar, color, is_owner, ui_language, pin_hash, created_at, updated_at)"
-        " VALUES (?,?,?,?,?,?,?,?,?)",
-        (pid, name, avatar, color, 1 if is_owner else 0, ui_language, pin_hash, now, now),
+        "INSERT INTO profiles(id, name, avatar, color, is_owner, ui_language, pin_hash, created_by,"
+        " created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        (pid, name, avatar, color, 1 if is_owner else 0, ui_language, pin_hash, created_by, now, now),
     )
     row = get_profile(conn, pid)
     if row is None:

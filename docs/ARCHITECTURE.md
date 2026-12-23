@@ -20,7 +20,7 @@ invariants are carried over (§10), its code and file layout are not. Reference-
 
 1. A calm personal reading place for one household: search a source, open a work, read it, and pick up
    exactly where you left off on any device in the house `[LIB-FEATURE-002, FEAT-MEDIA-003]`.
-2. Several people, no passwords and no email: a "Who's reading?" picker `[FEAT-PERS-006]`. Only the owner
+2. Several people, no email, and no passwords unless the owner turns accounts on (§4.6): a "Who's reading?" picker `[FEAT-PERS-006]`. Only the owner
    profile is locked, by a numeric PIN the owner chooses at first run (§4.4). Content is shared and
    fetched once; everything personal (shelf, progress, content filter, later follows/collections/notes) is
    per profile `[LIB-FEATURE-010, DB-MODEL-003]`. The owner sets each profile's MangaDex content filter
@@ -201,7 +201,7 @@ named in the phase plan.
 - A **profile** has a name, an avatar (one emoji or two letters), a colour token and a UI language. Exactly
   one profile is the **owner** (enforced by a partial unique index `[DB-CONSTR-002]`). The first profile,
   created by `POST /api/setup` on an empty database, is the owner. The owner cannot be deleted or demoted
-  in phase 1. No passwords and no email, ever, for picking a profile.
+  in phase 1. No email, ever. No passwords until the owner turns accounts on (§4.6, 2026-12-23).
 - The **owner profile has a PIN** (4–8 digits) that the owner chooses in the first-run UI; the owner profile
   cannot exist without one (schema `CHECK`, §5.3). Other profiles have **no PIN** in phase 1 (optional
   per-profile PINs are a phase-8 option). Rules in §4.4.
@@ -242,7 +242,7 @@ clean upgrade path to passkey sessions for remote access without changing any ro
 ### 4.3 Why this is safe enough on a trusted LAN (and where it stops)
 
 Threat model: everyone who can reach the server is a household member; the network is the owner's room
-LAN. Non-owner profiles are **separation for convenience, not a security boundary**: anyone on the LAN can
+LAN (with accounts on, see §4.6). Non-owner profiles are **separation for convenience, not a security boundary**: anyone on the LAN can
 pick any of them. The **owner profile is PIN-locked** (§4.4, owner answer O-3), so a housemate cannot enter
 it or reach owner-only routes without the PIN. Honest limits: a 4–8-digit PIN plus a lockout stops casual
 and patient guessing on the LAN (§4.4 gives the numbers), not someone with access to the server's disk or
@@ -356,6 +356,36 @@ Tailscale (device-level identity) first; passkey sessions only if the owner late
 **Known gap (phase-2 LATER 2, restated for phase 3).** E28 cover reads carry no profile check, so a cover of a
 hidden work can be fetched by id; ids are unguessable and covers are display-only (INV-28). Phase 3 does not change
 this; the new file routes (E46, E52, E53) do apply the filter.
+
+### 4.6 An account per person (owner's choice, 2026-12-23; migration `0007_accounts.sql`)
+
+The owner wants to share the server with a neighbour or a friend who adds accounts for their own family, without
+anyone else seeing those accounts. The owner rejected "households"; there are only people, and who added whom.
+
+- **Off until the owner turns it on.** Accounts are on once the owner has a password (`accounts_on`), set in Settings ›
+  Profiles. Until then everything in §4.1–§4.2 holds unchanged, so an update locks nobody out. There is no way back in
+  the UI. When they go on, each browser keeps the profile it last had open; every other profile needs a username and
+  first password from the owner to be opened there. Shelves and progress are not touched.
+- **Signing in.** `POST /api/accounts/sign-in {username, password}` puts the account on that browser
+  (`device_accounts`) and rotates the session token. The picker lists only the accounts on the browser; selecting any
+  other id is 404. No password again on that browser; the owner still needs the PIN (§4.4) to be switched to. Signing
+  out of a device removes the name from its picker only.
+- **Who sees whom.** `profiles.created_by` is NULL for people the owner added. `GET /api/people` returns the people the
+  caller added (and the owner themselves); any other id is 404, the same as one that does not exist, for the owner too.
+  Only the owner grants `can_add_people`, and such a person cannot pass it on. Display names are unique per adder only;
+  usernames are unique on the server, so choosing a taken username does reveal that it is taken.
+- **What a person who adds people may do**: create, edit and delete their people, reset their passwords, and set their
+  content filter and hidden sources, never beyond what the owner allowed them. They must first replace a password the
+  owner chose, and must have typed their password within `PEOPLE_VERIFY_S` (30 min), because the device may be shared
+  with the children being managed. The owner's imported files (`OWNER_ONLY_SOURCES`) are hidden from them and theirs.
+- **Passwords**: 8–128 characters, NFKC, stored like the PIN (salted scrypt), counted by the same guard (§4.4).
+  A wrong username and a wrong password cost the same work and give the same answer. A new password signs the person
+  out of their other devices. Forgotten: whoever added the person sets a new one; for the owner,
+  `python -m oneshelf.cli reset-owner-password` on the server.
+- **Deleting** a person deletes the people they added, with their shelves; the UI says so before it happens.
+- **Honest limits.** This hides people from each other in the app. Whoever runs the server can read its database and
+  backups, and passwords cross the LAN over plain HTTP unless Tailscale or HTTPS carries them. A neighbour joins over
+  Tailscale or the home network; the port is still never opened to the internet.
 
 ## 5. Data model
 

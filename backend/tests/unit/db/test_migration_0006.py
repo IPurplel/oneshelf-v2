@@ -16,6 +16,7 @@ import pytest
 from oneshelf.db.connection import connect
 from oneshelf.db.migrate import MIGRATIONS_DIR, migrate
 from tests.unit.db.migration_versions import latest_version
+from tests.unit.db.test_migration_0007 import drop_accounts
 
 NOW = "2026-01-01T00:00:00.000Z"
 LATER = "2026-01-02T00:00:00.000Z"
@@ -262,6 +263,7 @@ def test_script_names_only_phase_1_tables_and_its_own() -> None:
 
 def drop_organise(conn: sqlite3.Connection) -> None:
     """Back to a pre-phase-5 database (used by the older migration tests that rewind the schema)."""
+    drop_accounts(conn)  # 0007 came after
     for table in PHASE5_TABLES:
         conn.execute(f"DROP TABLE IF EXISTS {table}")  # noqa: S608
     conn.execute("DELETE FROM schema_migrations WHERE version = 6")

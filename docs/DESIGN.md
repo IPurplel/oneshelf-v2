@@ -301,6 +301,13 @@ confirm PIN (PIN pad below), one sentence on what it protects and the reset comm
 - Desktop: a single row (wrapping) of 96 px avatars with names below, centred — the one screen where centring is
   the content. Arrow keys move focus in visual order (RTL-aware), Enter selects.
 - The owner sees "إدارة الملفات" / "Manage profiles" as a quiet text link below.
+- With accounts on (ARCHITECTURE §4.6) it lists only who signed in on this device, with a secondary button
+  "الدخول بحساب آخر" / "Sign in with another account" and one muted line saying so.
+
+**Sign-in** (accounts on; also what a new device shows first) — start-aligned column, max 420 px (360 px on desktop):
+title "تسجيل الدخول" / "Sign in", username, password, one full-width primary button, a "نسيت كلمة المرور؟" / "Forgot
+your password?" disclosure. It names nobody. Settings › Profiles then lists the people the current person added, with
+the username as the muted line and "هذه القائمة لك وحدك." / "Only you see this list." above it.
 
 **PIN pad** [UX-FORM-011/012] — phone: a bottom sheet; desktop: a 360 px dialog. Masked dots (4–8) in a row
 inside `<bdi dir="ltr">`; the 3×4 keypad (1–9, then empty · 0 · backspace) in LTR order in both languages

@@ -13,7 +13,19 @@ KiB = 1024
 MiB = 1024 * KiB
 GiB = 1024 * MiB
 
-MAX_PROFILES = 8
+MAX_PROFILES = 8  # per person who adds people
+
+# an account per person (ARCHITECTURE 4.6)
+USERNAME_MIN = 2
+USERNAME_MAX = 30
+PASSWORD_MIN = 8
+PASSWORD_MAX = 128
+PEOPLE_VERIFY_S = (
+    1800  # how long after a password a person who is not the owner may manage the people they added
+)
+OWNER_ONLY_SOURCES = frozenset(
+    {"local"}
+)  # imported files: never shown to someone the owner lets add people, or to them
 SESSION_COOKIE_MAX_AGE_S = 400 * 86400
 SESSION_TOUCH_INTERVAL_S = 600  # activity flush period (one background transaction)
 SESSION_MEMO_TTL_S = 30  # SessionStore memo; bounds how long another process's change takes to apply
@@ -717,7 +729,7 @@ EVENTS_RETRY_MS = 5000  # 'retry:' sent to the browser's EventSource
 EVENTS_QUEUE_MAX = 64  # per connection; on overflow the connection gets one 'resync' and the rest is dropped
 EVENTS_REPLAY_MAX = 64  # per profile ring buffer for Last-Event-ID
 EVENTS_MAX_PER_PROFILE = 8  # open streams per profile (tabs/devices); the oldest is closed beyond this
-EVENTS_MAX_TOTAL = 64
+EVENTS_MAX_TOTAL = 256  # several families; an open stream costs one small queue
 # ---- phase 5: Organise (docs/plan/phase-5.md 4.1). Every figure is a cap per profile unless stated. -------------
 COLLECTIONS_MAX = 200
 COLLECTION_ITEMS_MAX = 2000  # per collection
