@@ -6,7 +6,7 @@ import { ErrorState } from '../../components/ErrorState';
 import { Sheet } from '../../components/Sheet';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
-import { useSources } from '../search/hooks';
+import { useMeSettings, useSources } from '../search/hooks';
 import { useContentFilter, useSaveContentFilter } from './hooks';
 
 const RATINGS: ContentRating[] = ['safe', 'suggestive', 'erotica', 'pornographic'];
@@ -21,7 +21,11 @@ interface Props {
 /** Owner-only: which MangaDex ratings one profile sees (E41 / E42). At least one is required. */
 export function ContentFilterEditor({ profile, open, onClose }: Props) {
   const { t } = useT();
-  const own = useSession().data?.profile?.id;
+  const me = useSession().data?.profile;
+  const own = me?.id;
+  const limit = useMeSettings(me?.is_owner === false).data?.content_filter.mangadex;
+  // someone who adds their own family can allow no more than the owner allowed them; the server enforces it (§4.6)
+  const offered = me?.is_owner ? RATINGS : RATINGS.filter((r) => limit?.includes(r));
   const filter = useContentFilter(profile.id, open);
   const sources = useSources();
   const save = useSaveContentFilter(profile.id, own);
@@ -54,7 +58,7 @@ export function ContentFilterEditor({ profile, open, onClose }: Props) {
       ) : (
         <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
           <legend className="sr-only">{t('settings.filterEditor.title', { name: profile.name })}</legend>
-          {RATINGS.map((rating) => (
+          {offered.map((rating) => (
             <label key={rating} className="flex min-h-11 items-center gap-3">
               <input
                 type="checkbox"

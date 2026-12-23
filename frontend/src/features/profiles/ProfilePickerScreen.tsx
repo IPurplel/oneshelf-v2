@@ -7,10 +7,12 @@ import { keys } from '../../api/keys';
 import { useSession } from '../../api/session';
 import type { Profile, ProfileList } from '../../api/types';
 import { Avatar } from '../../components/Avatar';
+import { Button } from '../../components/Button';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { PinDialog } from './PinDialog';
+import { SignInForm } from './SignInForm';
 import { safeNext, useSelectProfile } from './useSelectProfile';
 
 /** "Who's reading?" (DESIGN §7). Phone: a list of 64 px rows. Desktop: one centred row of 96 px avatars,
@@ -27,11 +29,13 @@ export default function ProfilePickerScreen() {
   });
   const [picked, setPicked] = useState<string | null>(params.get('unlock'));
   const [dialogOpen, setDialogOpen] = useState(params.get('unlock') !== null);
+  const [signingIn, setSigningIn] = useState(false);
   const listRef = useRef<HTMLUListElement>(null);
   const select = useSelectProfile(() => navigate(next, { replace: true }));
 
   if (session.data?.setup_required) return <Navigate to="/setup" replace />;
 
+  const accountsOn = session.data?.accounts_on === true;
   const items = profiles.data?.items ?? [];
   const target = items.find((p) => p.id === picked) ?? null;
 
@@ -66,6 +70,21 @@ export default function ProfilePickerScreen() {
   };
 
   const isOwnerSession = session.data?.profile?.is_owner === true;
+
+  if (accountsOn && profiles.isSuccess && (signingIn || items.length === 0)) {
+    return (
+      <main
+        id="main"
+        className="mx-auto flex min-h-dvh w-full max-w-105 flex-col justify-center gap-6 px-4 py-7 lg:max-w-90"
+      >
+        <h1 className="text-title-2 font-semibold">{t('accounts.signIn.title')}</h1>
+        <SignInForm
+          onSignedIn={() => navigate(next, { replace: true })}
+          onBack={items.length > 0 ? () => setSigningIn(false) : undefined}
+        />
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-105 flex-col justify-center gap-6 px-4 py-7 lg:max-w-4xl lg:items-center">
@@ -109,6 +128,14 @@ export default function ProfilePickerScreen() {
         </ul>
       )}
       {select.isError && !dialogOpen ? <ErrorState error={select.error} /> : null}
+      {accountsOn && profiles.isSuccess ? (
+        <div className="flex flex-col gap-2 lg:items-center">
+          <Button variant="secondary" onClick={() => setSigningIn(true)}>
+            {t('accounts.picker.other')}
+          </Button>
+          <p className="text-small text-text-muted">{t('accounts.picker.note')}</p>
+        </div>
+      ) : null}
       {isOwnerSession ? (
         <Link
           to="/settings/profiles"

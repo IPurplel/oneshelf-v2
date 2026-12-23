@@ -15,13 +15,15 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from pydantic import SecretStr
+
 from oneshelf.config import Config
 from oneshelf.core.ids import new_id
 from oneshelf.db.connection import connect, transaction
 from oneshelf.files import backup as backup_mod
 from oneshelf.files import content_repo
+from oneshelf.profiles import accounts, accounts_repo, repo
 from oneshelf.profiles import pin as pin_mod
-from oneshelf.profiles import repo
 from oneshelf.settings import defaults
 
 
@@ -72,6 +74,48 @@ def reset_owner_pin(
         "A running server clears the owner lockout on the next PIN attempt and applies the change within "
         f"{defaults.SESSION_MEMO_TTL_S} s. A lockout of one device clears by itself or when the server restarts."
     )
+
+
+def reset_owner_password(
+    config: Config,
+    *,
+    read_password: Callable[[str], str] = getpass.getpass,
+    is_tty: Callable[[], bool] = sys.stdin.isatty,
+) -> None:
+    """The owner's own password (ARCHITECTURE 4.6). Everyone else gets a new one in the app, from whoever added them."""
+    if not is_tty():
+        raise CliError("refusing to read a password from a non-interactive input; run this in a terminal")
+    if not config.db_path.exists():
+        raise CliError("no database found: nothing to reset (is ONESHELF_DATA_DIR right?)")
+    conn = connect(config.db_path)
+    try:
+        try:
+            owner_id = repo.get_owner_id(conn)
+            on = accounts_repo.accounts_on(conn)
+        except sqlite3.OperationalError:
+            owner_id, on = None, False
+        if owner_id is None:
+            raise CliError(
+                "this database has no owner yet: finish the first-run setup in the browser instead"
+            )
+        if not on:
+            raise CliError("accounts are not turned on: the owner signs in with the PIN only")
+        low, high = defaults.PASSWORD_MIN, defaults.PASSWORD_MAX
+        first = read_password(f"New owner password (at least {low} characters): ")
+        second = read_password("Repeat the new password: ")
+        if not low <= len(first) <= high:
+            raise CliError(f"the password must be {low}-{high} characters")
+        if first != second:
+            raise CliError("the two passwords do not match; nothing was changed")
+        password_hash = accounts.hash_password(SecretStr(first))
+        with transaction(conn):
+            accounts_repo.set_password_hash(conn, owner_id, password_hash, temp=False)
+            accounts_repo.remove_from_devices(conn, owner_id)
+            username = accounts_repo.own_credentials(conn, owner_id)[0]
+    finally:
+        conn.close()
+    print(f"The owner password was changed. The username is: {username}")
+    print(f"The owner must sign in again on every device (within {defaults.SESSION_MEMO_TTL_S} s).")
 
 
 def adopt_root(
@@ -191,6 +235,11 @@ def _parser() -> argparse.ArgumentParser:
         help="set a new owner PIN (prompts twice, no echo); locks every owner session",
         description="Set a new owner PIN. The PIN is read from the terminal only, never from an argument.",
     )
+    sub.add_parser(
+        "reset-owner-password",
+        help="set a new owner password (prompts twice, no echo); signs the owner out everywhere",
+        description="Set a new owner password, once accounts are on. It is read from the terminal only.",
+    )
     adopt = sub.add_parser(
         "adopt-root",
         help="take a replacement folder as a storage root (data, cache, content, backup)",
@@ -221,6 +270,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             reset_owner_pin(
                 Config.from_env(),
                 read_pin=lambda prompt: getpass.getpass(prompt),
+                is_tty=lambda: sys.stdin.isatty(),
+            )
+        except CliError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 1
+        return 0
+    if args.command == "reset-owner-password":
+        try:
+            reset_owner_password(
+                Config.from_env(),
+                read_password=lambda prompt: getpass.getpass(prompt),
                 is_tty=lambda: sys.stdin.isatty(),
             )
         except CliError as e:

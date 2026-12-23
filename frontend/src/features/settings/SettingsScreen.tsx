@@ -10,12 +10,17 @@ import { LEGACY_HASH, SECTIONS, type SectionId, type SettingsSection } from './s
 const DESKTOP = '(min-width: 1024px)';
 
 /** What the profile may open. A member sees Sources (read-only) only when some source offers a choice (O-11). */
-function useVisibleSections(isOwner: boolean): { visible: readonly SettingsSection[]; ready: boolean } {
+function useVisibleSections(
+  isOwner: boolean,
+  addsPeople: boolean,
+): { visible: readonly SettingsSection[]; ready: boolean } {
   const sources = useSources();
   if (isOwner) return { visible: SECTIONS, ready: true };
   const hasChoice = sources.data?.items.some((s) => s.access_levels.length > 0) === true;
   return {
-    visible: SECTIONS.filter((s) => !s.ownerOnly || (s.id === 'sources' && hasChoice)),
+    visible: SECTIONS.filter(
+      (s) => !s.ownerOnly || (addsPeople && s.peopleManagers === true) || (s.id === 'sources' && hasChoice),
+    ),
     ready: !sources.isPending,
   };
 }
@@ -28,7 +33,7 @@ export default function SettingsScreen() {
   const profile = useSession().data?.profile;
   const isOwner = profile?.is_owner === true;
   const desktop = useMediaQuery(DESKTOP);
-  const { visible, ready } = useVisibleSections(isOwner);
+  const { visible, ready } = useVisibleSections(isOwner, profile?.can_add_people === true);
 
   const current = visible.find((s) => s.id === section);
   const title = current ? `${t(current.titleKey)} · ${t('settingsNav.title')}` : t('settingsNav.title');

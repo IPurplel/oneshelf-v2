@@ -14,7 +14,9 @@ const common = (filter = ['safe', 'suggestive']) => [
     path: '/api/me/settings',
     body: settingsBody({ content_filter: { mangadex: filter as never } }),
   },
+  { method: 'GET' as const, path: '/api/session', body: sessionFor(owner) },
   { method: 'GET' as const, path: '/api/profiles', body: { items: [owner, member] } },
+  { method: 'GET' as const, path: '/api/people', body: { items: [owner, member] } },
   { method: 'GET' as const, path: '/api/sources', body: { items: sources } },
   { method: 'GET' as const, path: '/api/storage', body: storageStatus() },
   { method: 'GET' as const, path: '/api/settings/files', body: filesSettings() },
@@ -199,8 +201,8 @@ describe('Settings hub', () => {
 
   it('shows no summary line for data that has not loaded', async () => {
     mockApi([
-      ...ownerRoutes.filter((r) => r.path !== '/api/profiles'),
-      { method: 'GET', path: '/api/profiles', status: 500, body: problem('INTERNAL', 500) },
+      ...ownerRoutes.filter((r) => r.path !== '/api/people'),
+      { method: 'GET', path: '/api/people', status: 500, body: problem('INTERNAL', 500) },
     ]);
     mount();
     const nav = await screen.findByRole('navigation', { name: 'Settings sections' });

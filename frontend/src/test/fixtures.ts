@@ -1,4 +1,4 @@
-import type { Profile, SessionState } from '../api/types';
+import type { Person, Profile, SessionState } from '../api/types';
 
 // Real names, real Arabic: DESIGN.md S-5 forbids placeholder content, tests included where it ends up on screen.
 export const owner: Profile = {
@@ -33,3 +33,24 @@ export const sessionLocked: SessionState = {
   setup_required: false,
   locked_profile_id: owner.id,
 };
+/** Someone the owner lets add their own family (ARCHITECTURE §4.6). */
+export const friend: Profile = {
+  id: 'p-friend',
+  name: 'فهد',
+  avatar: 'فه',
+  color: 'clay',
+  is_owner: false,
+  has_pin: false,
+  ui_language: 'ar',
+  created_at: '2026-12-03T08:00:00Z',
+  can_add_people: true,
+};
+export const personOf = (profile: Profile, username: string | null = null): Person => ({
+  ...profile,
+  username,
+  has_password: username !== null,
+});
+/** Accounts are on: an account per person. */
+export const withAccounts = (state: SessionState): SessionState => ({ ...state, accounts_on: true });
+/** Never a fixed value, like the PIN. */
+export const randomPassword = (): string => `pw-${crypto.randomUUID().slice(0, 12)}`;

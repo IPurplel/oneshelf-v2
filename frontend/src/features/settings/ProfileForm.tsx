@@ -7,15 +7,21 @@ import { Segmented } from '../../components/Segmented';
 import { Sheet } from '../../components/Sheet';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
+import { passwordProblem, usernameProblem } from '../profiles/accounts';
 import { AVATARS } from '../profiles/avatars';
 import { AvatarField, COLORS, ColorField } from '../profiles/pickers';
 import { SettingGroup, SettingRow } from './SettingRow';
+import { Switch } from './Switch';
 
 export interface ProfileValues {
   name: string;
   avatar: string;
   color: ProfileColor;
   ui_language: UiLanguage;
+  /** only with `account`: a new person's way in */
+  username?: string;
+  password?: string;
+  can_add_people?: boolean;
 }
 
 interface Props {
@@ -27,6 +33,8 @@ interface Props {
   extra?: React.ReactNode;
   onCancel?: () => void;
   defaultLanguage: UiLanguage;
+  /** a new person while accounts are on also gets a username and a first password; the owner may let them add family */
+  account?: { canGrant: boolean } | undefined;
   /** stacked: the setup / dialog look. settings: SettingGroup rows with the avatar in a sheet (My profile). */
   variant?: 'stacked' | 'settings';
   /** the submit button shows its inline success state (check + "Saved") while true */
@@ -111,6 +119,7 @@ export function ProfileForm({
   extra,
   onCancel,
   defaultLanguage,
+  account,
   variant = 'stacked',
   saved = false,
 }: Props) {
@@ -124,6 +133,12 @@ export function ProfileForm({
   const [color, setColor] = useState<ProfileColor>(initial?.color ?? 'forest');
   const [language, setLanguage] = useState<UiLanguage>(initial?.ui_language ?? defaultLanguage);
   const [missing, setMissing] = useState(false);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [canAdd, setCanAdd] = useState(false);
+  const [checked, setChecked] = useState(false);
+  const nameProblem = usernameProblem(username);
+  const secretProblem = passwordProblem(password);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -131,7 +146,15 @@ export function ProfileForm({
       setMissing(true);
       return;
     }
-    onSubmit({ name: name.trim(), avatar, color, ui_language: language });
+    const values: ProfileValues = { name: name.trim(), avatar, color, ui_language: language };
+    if (account) {
+      setChecked(true);
+      if (nameProblem || secretProblem) return;
+      values.username = username.trim();
+      values.password = password;
+      if (canAdd) values.can_add_people = true;
+    }
+    onSubmit(values);
   };
 
   const buttons = (
@@ -237,6 +260,38 @@ export function ProfileForm({
           </p>
         ) : null}
       </div>
+      {account ? (
+        <>
+          <Field
+            label={t('accounts.username')}
+            value={username}
+            onChange={setUsername}
+            error={checked && nameProblem ? t(nameProblem) : null}
+            hint={t('accounts.usernameHint')}
+            autoComplete="off"
+            plain
+            maxLength={30}
+          />
+          <Field
+            label={t('accounts.people.firstPassword')}
+            value={password}
+            onChange={setPassword}
+            error={checked && secretProblem ? t(secretProblem) : null}
+            hint={t('accounts.people.firstPasswordHint')}
+            password
+            autoComplete="new-password"
+            maxLength={128}
+          />
+          {account.canGrant ? (
+            <Switch
+              label={t('accounts.people.canAdd')}
+              description={t('accounts.people.canAddHint')}
+              checked={canAdd}
+              onChange={setCanAdd}
+            />
+          ) : null}
+        </>
+      ) : null}
       <AvatarField value={avatar} color={color} onChange={setAvatar} />
       <ColorField value={color} onChange={setColor} />
       <Segmented<UiLanguage>

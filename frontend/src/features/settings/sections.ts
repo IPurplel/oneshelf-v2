@@ -35,6 +35,8 @@ export interface SettingsSection {
   titleKey: StringKey;
   /** hidden from members (the `sources` section is shown read-only to a member when a source has a choice) */
   ownerOnly: boolean;
+  /** also for someone the owner lets add their own family (ARCHITECTURE §4.6) */
+  peopleManagers?: boolean;
   render(ctx: RenderContext): ReactNode;
 }
 
@@ -77,6 +79,7 @@ export const SECTIONS: readonly SettingsSection[] = [
     icon: Users,
     titleKey: 'settings.section.profiles',
     ownerOnly: true,
+    peopleManagers: true,
     render: () => createElement(ProfilesSection),
   },
   {

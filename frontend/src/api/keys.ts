@@ -2,6 +2,8 @@
 export const keys = {
   session: ['session'] as const,
   profiles: ['profiles'] as const,
+  people: ['profiles', 'people'] as const,
+  myAccount: ['me', 'account'] as const,
   contentFilter: (profileId: string) => ['profiles', profileId, 'content-filter'] as const,
   me: ['me'] as const,
   meSettings: ['me', 'settings'] as const,

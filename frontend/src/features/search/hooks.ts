@@ -12,10 +12,11 @@ export function useSources() {
 }
 
 /** E12: the profile's content languages drive both `lang` and the source order. */
-export function useMeSettings() {
+export function useMeSettings(enabled = true) {
   return useQuery({
     queryKey: keys.meSettings,
     queryFn: ({ signal }) => api.get<ProfileSettings>('/api/me/settings', { signal }),
+    enabled,
   });
 }
 
