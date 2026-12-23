@@ -73,3 +73,24 @@ def rasterize_svg(data: bytes, *, width: int) -> bytes:
     if done.returncode != 0 or not out.startswith(_PNG) or len(out) > defaults.COVER_MAX_BYTES:
         raise SvgError("SVG render failed")
     return out
+
+
+def pad_to_shelf_shape(png: bytes) -> bytes:
+    """A cover wider than the shelf's 2:3 frame, centred on a 2:3 canvas filled with its own top-left colour, so
+    the shelf's cropping cuts nothing. ``png`` is our own render (trusted, size-capped); taller ones pass as they
+    are."""
+    import io
+
+    from PIL import Image
+
+    with Image.open(io.BytesIO(png)) as img:
+        w, h = img.size
+        target = w * 3 // 2
+        if h >= target:
+            return png
+        rgb = img.convert("RGB")
+        canvas = Image.new("RGB", (w, target), rgb.getpixel((0, 0)))
+        canvas.paste(rgb, (0, (target - h) // 2))
+        out = io.BytesIO()
+        canvas.save(out, format="PNG")
+        return out.getvalue()

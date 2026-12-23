@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import unquote, urlsplit
 
-from oneshelf.core.svg_raster import SvgError, rasterize_svg
+from oneshelf.core.svg_raster import SvgError, pad_to_shelf_shape, rasterize_svg
 from oneshelf.settings import defaults
 from oneshelf.sources import html as h
 from oneshelf.sources.base import (
@@ -54,7 +54,7 @@ _RECHECK_S = 600.0
 _SLUG = re.compile(r"[\w-]{1,120}")
 _BOOK_PATH = re.compile(r"^/(?:details/books|books)/([\w-]{1,120})(?:/.*)?$")
 _PDF_PATH = re.compile(r"/oscms-prodcms/media/documents/[A-Za-z0-9._()%-]+\.pdf")
-_SVG_PATH = re.compile(r"/oscms-prodcms/media/documents/[A-Za-z0-9._()%-]+\.svg")
+_SVG_PATH = re.compile(r"/oscms-prodcms/media/(?:documents|original_images)/[A-Za-z0-9._()%-]+\.svg")
 _LICENSE = re.compile(r"https://creativecommons\.org/licenses/(by(?:-nc)?(?:-sa|-nd)?)/(\d\.\d)/?")
 _PDF_MAGIC = b"%PDF-"
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -399,7 +399,7 @@ class OpenStaxAdapter:
             raise SourceError("forbidden_host", "cover is not an OpenStax CMS cover")
         res = self._call(lambda c: c.get_bytes(clean, priority=ticket, max_bytes=defaults.SVG_MAX_BYTES))
         try:
-            png = rasterize_svg(res.data, width=defaults.SVG_RASTER_WIDTH)
+            png = pad_to_shelf_shape(rasterize_svg(res.data, width=defaults.SVG_RASTER_WIDTH))
         except SvgError as e:
             raise SourceError("unavailable", f"cover not rendered: {e}") from e
         return FetchedImage(png, "image/png")
