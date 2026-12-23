@@ -262,4 +262,15 @@ def test_exceptions_are_listed_in_defaults_with_a_reason() -> None:
     assert defaults.ROBOTS_OWNER_EXCEPTIONS == (
         "https://api.mangadex.org/at-home/server/",
         "https://api.mangadex.network/report",
+        "https://export.arxiv.org/api/query?",
     )
+
+
+def test_owner_exception_allows_only_the_arxiv_query_api(tmp_path: Path) -> None:
+    # owner 2026-12-23 (decision card): export.arxiv.org/robots.txt says "Disallow: /" for everyone; arXiv's own
+    # documented API for apps is /api/query, used at its published 1 request per 3 s
+    r = rig(tmp_path, "User-agent: *\nDisallow: /\n", hosts=("export.arxiv.org",))
+    assert allowed(r, "https://export.arxiv.org/api/query?search_query=all%3Aelectron&start=0&max_results=20")
+    assert not allowed(r, "https://export.arxiv.org/api/queryx?a=1")
+    assert not allowed(r, "https://export.arxiv.org/abs/2401.00001")
+    assert not allowed(r, "https://export.arxiv.org/")
