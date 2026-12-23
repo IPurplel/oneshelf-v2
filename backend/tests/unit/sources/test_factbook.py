@@ -214,3 +214,30 @@ def test_book_file_rules(tmp_path: Path) -> None:
         with pytest.raises(SourceError) as e:
             call()
         assert e.value.code == "capability"
+
+
+def test_a_search_in_another_language_downloads_nothing(tmp_path: Path) -> None:
+    ad, http = make(tmp_path)
+    assert ad.search("Estonia", 1, languages=["ar"]).items == ()
+    assert http.calls == [] and not ad.catalog_building
+
+
+def test_scratch_left_by_a_killed_build_is_removed_by_the_next(tmp_path: Path) -> None:
+    _, http = make(tmp_path / "data")
+    work = tmp_path / "cache" / "build" / "factbook"
+    work.mkdir(parents=True)
+    (work / "factbook_catalog.sqlite.tar.tmp.99").write_bytes(b"x")
+    ad = FactbookAdapter(data_dir=tmp_path / "data", work_dir=work, http=http)
+    assert ad.start_build() and ad.wait_built(10)
+    assert list(work.iterdir()) == []
+
+
+def test_a_damaged_index_is_built_again(tmp_path: Path) -> None:
+    built(tmp_path)
+    (index,) = tmp_path.glob("*.sqlite")
+    index.write_bytes(b"not a database" * 100)
+    ad, _ = make(tmp_path)
+    with pytest.raises(SourceError) as e:
+        ad.search("Estonia", 1, languages=["en"])
+    assert e.value.code == "catalog_building"
+    assert ad.wait_built(10) and keys(ad, "Germany") == ["gm"]

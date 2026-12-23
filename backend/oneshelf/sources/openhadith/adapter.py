@@ -153,12 +153,13 @@ class OpenHadithAdapter:
         return self._idx().count()
 
     def resume_interrupted_build(self) -> bool:
-        """Startup: a restart between the download and the installed index leaves the archive behind."""
+        """Startup: a restart before the index is installed leaves the archive, or a part of it, behind."""
         idx = self._index
-        if idx is None or not idx.archive.exists():
+        if idx is None or not (idx.archive.exists() or idx.part.exists()):
             return False
         if idx.ready:
             idx.archive.unlink(missing_ok=True)
+            idx.part.unlink(missing_ok=True)
             return False
         return idx.start()
 

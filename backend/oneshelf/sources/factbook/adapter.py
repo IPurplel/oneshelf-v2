@@ -158,10 +158,10 @@ class FactbookAdapter:
         languages: Sequence[str],
         content_ratings: Sequence[str] | None = None,
     ) -> SearchResult:
-        idx = self._idx()
-        idx.ensure()
         if languages and "en" not in {x.lower().split("-")[0] for x in languages}:
             return SearchResult((), None)
+        idx = self._idx()
+        idx.ensure()
         code = self.resolve_url(query)
         words = fold(query).split()
         if page < 1 or not (code or words):

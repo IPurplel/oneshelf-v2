@@ -235,3 +235,24 @@ def test_resolve_url() -> None:
 def test_every_book_has_a_listing() -> None:
     ad = OpenHadithAdapter()
     assert [ad.get_work(k).source_key for k in KEYS] == KEYS
+
+
+def test_a_download_cut_off_part_way_is_kept_and_resumed(tmp_path: Path) -> None:
+    """``http.download`` leaves a part it can resume; the next build and the next startup go on from it."""
+    ad, http = make(tmp_path)
+    part = tmp_path / "work" / f"openhadith-{SHA}.tar.gz.part"
+    whole = http.download
+
+    def cut(url: str, dest: Path, **_: object) -> int:
+        dest.write_bytes(b"half")
+        raise SourceError("unavailable", "connection lost")
+
+    http.download = cut  # type: ignore[method-assign,assignment]
+    assert ad.start_build()
+    ad.wait_built(10)
+    assert part.read_bytes() == b"half"
+
+    http.download = whole  # type: ignore[method-assign]
+    again = OpenHadithAdapter(data_dir=tmp_path / "data", work_dir=tmp_path / "work", http=http)
+    assert again.resume_interrupted_build() and again.wait_built(10)
+    assert not list((tmp_path / "work").glob("*"))
