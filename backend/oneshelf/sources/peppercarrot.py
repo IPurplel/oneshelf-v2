@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import quote, urlsplit
 
+from oneshelf.core.coverpad import pad_to_shelf_shape
 from oneshelf.settings import defaults
 from oneshelf.sources import html as h
 from oneshelf.sources.base import (
@@ -79,6 +80,9 @@ def _episode_url(lang: str, slug: str) -> str:
 
 def _fold(s: str) -> str:
     return " ".join(h.normalize_title(s).replace("&", " ").split())
+
+
+_LANG_NAMES = {"ar": "العربية", "en": "English"}
 
 
 class PepperCarrotAdapter:
@@ -172,7 +176,7 @@ class PepperCarrotAdapter:
         blurb = h.text(doc.css_first(".teaser .text-glow"))
         return Listing(
             source_key=lang,
-            title=_TITLE,
+            title=f"{_TITLE} ({_LANG_NAMES.get(lang, lang)})",  # one work per language: say which
             description=blurb or None,
             creator=_CREATOR,
             content_type="comic",
@@ -301,7 +305,7 @@ class PepperCarrotAdapter:
         if clean is None or not _COVER_PATH.match(urlsplit(clean).path):
             raise SourceError("forbidden_host", "cover is not a Pepper&Carrot source image")
         res = self._client().get_bytes(clean, priority=ticket, max_bytes=defaults.COVER_MAX_BYTES)
-        return FetchedImage(res.data, res.media_type)
+        return FetchedImage(*pad_to_shelf_shape(res.data, res.media_type))  # episode headers are wide
 
     # ---- not supported ---------------------------------------------------------------------
     def book_file(self, unit_key: str, *, ticket: Ticket | None = None) -> FileRef:

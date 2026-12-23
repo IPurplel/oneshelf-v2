@@ -60,7 +60,7 @@ def test_unbound_is_unavailable_and_configure_rejects_settings():
 def test_get_work_maps_listing_and_cover_from_first_translated_episode():
     a, http = make(dict([LIST_AR]))
     w = a.get_work("ar")
-    assert w.source_key == "ar" and w.title == "Pepper&Carrot" and w.languages == ("ar",)
+    assert w.source_key == "ar" and w.title == "Pepper&Carrot (العربية)" and w.languages == ("ar",)
     assert w.content_type == "comic" and w.reading_direction == "ltr" and w.creator == "David Revoy"
     assert w.cover_url == (
         f"{BASE}/0_sources/ep01_Potion-of-Flight/low-res/ar_Pepper-and-Carrot_by-David-Revoy_E01P00.jpg"
@@ -242,3 +242,18 @@ def test_book_file_is_a_capability_error():
     with pytest.raises(SourceError) as e:
         a.book_file("ar/ep07_The-Wish")
     assert e.value.code == "capability"
+
+
+def test_wide_cover_is_padded_to_the_shelf_shape():
+    # live 2026-12-23: the 1200x287 header was cropped at both sides in the 2:3 shelf frame
+    import io
+
+    from PIL import Image
+
+    cover = f"{BASE}/0_sources/ep01_Potion-of-Flight/low-res/ar_Pepper-and-Carrot_by-David-Revoy_E01P00.jpg"
+    buf = io.BytesIO()
+    Image.new("RGB", (1200, 287), (10, 120, 200)).save(buf, format="JPEG")
+    a, _ = make({("GET", cover): FakeResponse(body=buf.getvalue(), media_type="image/jpeg")})
+    img = a.fetch_cover(cover, ticket=Ticket(Priority.BACKGROUND))
+    w, h = Image.open(io.BytesIO(img.data)).size
+    assert (w, h) == (1200, 1800) and img.media_type == "image/jpeg"

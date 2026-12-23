@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
+from oneshelf.core.coverpad import pad_to_shelf_shape
 from oneshelf.settings import defaults
 from oneshelf.sources import html as h
 from oneshelf.sources.base import (
@@ -328,7 +329,7 @@ class XkcdAdapter:
         if clean is None:
             raise SourceError("forbidden_host", "cover is not an xkcd comic image")
         res = self._client().get_bytes(clean, priority=ticket, max_bytes=defaults.COVER_MAX_BYTES)
-        return FetchedImage(res.data, res.media_type)
+        return FetchedImage(*pad_to_shelf_shape(res.data, res.media_type))  # comic panels are wide
 
     # ---- not supported ---------------------------------------------------------------------
     def book_file(self, unit_key: str, *, ticket: Ticket | None = None) -> FileRef:

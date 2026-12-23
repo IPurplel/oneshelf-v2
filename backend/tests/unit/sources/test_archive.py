@@ -321,7 +321,7 @@ def test_fetch_cover_on_covers_class_and_allowlist():
 
 
 def latest_url(page: int = 1) -> str:
-    q = TAIL.removeprefix(" AND ") + " AND language:(ara OR eng)"
+    q = TAIL.removeprefix(" AND ") + " AND language:(ara)"
     return (
         f"{BASE}/advancedsearch.php?q={quote(q, safe='')}{FL}&sort[]=publicdate%20desc"
         f"&rows={defaults.LATEST_ROW_LIMIT}&page={page}&output=json"
@@ -390,3 +390,36 @@ def test_transport_failure_marks_down():
     with pytest.raises(SourceError):
         a.get_work(ID)
     assert len(http.calls) == n
+
+
+def _jpeg(w: int, h: int) -> bytes:
+    import io
+
+    from PIL import Image
+
+    out = io.BytesIO()
+    Image.new("RGB", (w, h), (200, 30, 30)).save(out, format="JPEG")
+    return out.getvalue()
+
+
+def test_the_archive_logo_placeholder_is_no_cover():
+    # live 2026-12-23: items without a thumbnail answer /services/img/ with the Archive logo (320x220, ~3.7 KB)
+    url = f"{BASE}/services/img/{ID}"
+    logo = _jpeg(*defaults.ARCHIVE_PLACEHOLDER_SIZE)
+    assert len(logo) <= defaults.ARCHIVE_PLACEHOLDER_MAX_BYTES
+    a, _ = make({("GET", url): FakeResponse(body=logo, media_type="image/jpeg")})
+    with pytest.raises(SourceError) as e:
+        a.fetch_cover(url, ticket=Ticket(Priority.NEAR))
+    assert e.value.code == "not_found"
+
+
+def test_a_real_thumbnail_is_kept():
+    url = f"{BASE}/services/img/{ID}"
+    real = _jpeg(180, 256)
+    a, _ = make({("GET", url): FakeResponse(body=real, media_type="image/jpeg")})
+    assert a.fetch_cover(url, ticket=Ticket(Priority.NEAR)).data == real
+
+
+def test_latest_is_arabic_first():
+    # owner 2026-12-23: Arabic first; the mixed list was all English (1902 newspapers)
+    assert defaults.ARCHIVE_LATEST_LANGUAGES == ("ara",)

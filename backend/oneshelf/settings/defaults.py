@@ -108,6 +108,7 @@ CACHE_COVERS_MAX_BYTES = 500 * MiB
 CACHE_MIN_AGE_BEFORE_EVICT_S = 600
 CACHE_SWEEP_INTERVAL_S = 900
 PAGE_MAX_BYTES = 25 * MiB
+COVER_PAD_JPEG_QUALITY = 88  # wide covers padded to 2:3 (core/coverpad.py)
 COVER_MAX_BYTES = 10 * MiB  # 3asq serves 6400x9188 covers of ~5.9 MB (measured 2026-12-23)
 # A cover over this size is stored as a JPEG that fills COVER_DISPLAY_PX. The widest cover on screen is 280 CSS px
 # (the desktop work column), so 640 covers a 2x screen, and phones at 3x (112-180 px).
@@ -392,6 +393,12 @@ ARCHIVE_MAX_PAGE = 40
 ARCHIVE_LICENSE_PATTERNS = ("creativecommons.org", "publicdomain")
 ARCHIVE_EXCLUDED_COLLECTIONS = ("inlibrary", "printdisabled", "lendinglibrary", "internetarchivebooks")
 ARCHIVE_LANGUAGES = {"ar": "ara", "en": "eng"}  # profile content language -> IA MARC language code
+ARCHIVE_LATEST_LANGUAGES = (
+    "ara",
+)  # the latest list is Arabic (owner: Arabic first; the mixed list was all English)
+# /services/img/ answers the Archive's logo for items without a thumbnail (live 2026-12-23: 320x220, 3777 bytes)
+ARCHIVE_PLACEHOLDER_SIZE = (320, 220)
+ARCHIVE_PLACEHOLDER_MAX_BYTES = 6_000
 ARCHIVE_LATEST_SORT = "publicdate desc"  # advancedsearch sort[] for the latest list (newest public first)
 
 # OpenITI (Open Islamicate Texts Initiative): premodern Arabic texts in OpenITI mARkdown, served from GitHub's

@@ -19,7 +19,8 @@ from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import unquote, urlsplit
 
-from oneshelf.core.svg_raster import SvgError, pad_to_shelf_shape, rasterize_svg
+from oneshelf.core.coverpad import pad_to_shelf_shape
+from oneshelf.core.svg_raster import SvgError, rasterize_svg
 from oneshelf.settings import defaults
 from oneshelf.sources import html as h
 from oneshelf.sources.base import (
@@ -399,10 +400,10 @@ class OpenStaxAdapter:
             raise SourceError("forbidden_host", "cover is not an OpenStax CMS cover")
         res = self._call(lambda c: c.get_bytes(clean, priority=ticket, max_bytes=defaults.SVG_MAX_BYTES))
         try:
-            png = pad_to_shelf_shape(rasterize_svg(res.data, width=defaults.SVG_RASTER_WIDTH))
+            png = rasterize_svg(res.data, width=defaults.SVG_RASTER_WIDTH)
         except SvgError as e:
             raise SourceError("unavailable", f"cover not rendered: {e}") from e
-        return FetchedImage(png, "image/png")
+        return FetchedImage(*pad_to_shelf_shape(png, "image/png"))
 
     # ---- not supported ---------------------------------------------------------------------
 
