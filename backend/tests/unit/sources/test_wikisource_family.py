@@ -118,7 +118,8 @@ def test_info_index_and_epub_language(
     a = cls()
     assert not isinstance(a, StubAdapter)
     assert a.info.id == sid and a.info.languages == (lang,) and a.info.book_format == "epub"
-    assert a.info.capabilities == {"search", "work", "catalog", "book_file", "latest"}
+    latest = {"latest"} if lang in defaults.WIKI_LATEST_BUILD_LANGUAGES else set()
+    assert a.info.capabilities == {"search", "work", "catalog", "book_file"} | latest
     check_caps(sid, a.host_classes)
     ad = built(cls, sid, fixture, tmp_path)
     assert (tmp_path / f"{sid}_catalog.sqlite").exists()

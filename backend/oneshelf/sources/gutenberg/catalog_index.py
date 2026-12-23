@@ -10,7 +10,6 @@ from __future__ import annotations
 import csv
 import gzip
 import logging
-import os
 import re
 import sqlite3
 import threading
@@ -20,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from oneshelf.settings import defaults
+from oneshelf.sources import build_io
 from oneshelf.sources.base import HttpClientLike, Priority, SourceError, Ticket
 
 log = logging.getLogger("oneshelf.gutenberg")
@@ -64,8 +64,10 @@ class CatalogIndex:
         http: HttpClientLike,
         *,
         clock: Callable[[], float] = time.time,
+        work_dir: Path | None = None,
     ) -> None:
         self.path = path
+        self._work_dir = path.parent if work_dir is None else work_dir
         self._http = http
         self._clock = clock
         self._lock = threading.Lock()
@@ -131,14 +133,15 @@ class CatalogIndex:
 
     def _build(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp_gz = self.path.with_name(self.path.name + ".csv.gz.tmp")
-        tmp_db = self.path.with_name(self.path.name + ".tmp")
+        self._work_dir.mkdir(parents=True, exist_ok=True)
+        tmp_gz = self._work_dir / (self.path.name + ".csv.gz.tmp")
+        tmp_db = self._work_dir / (self.path.name + ".tmp")
         try:
             self._http.download(
                 CATALOG_URL, tmp_gz, priority=Ticket(Priority.BACKGROUND), max_bytes=defaults.BOOK_MAX_BYTES
             )
             tmp_db.unlink(missing_ok=True)
-            db = sqlite3.connect(tmp_db)
+            db = build_io.scratch_db(tmp_db)
             try:
                 db.executescript(_SCHEMA)
                 with gzip.open(tmp_gz, "rt", encoding="utf-8", newline="") as fh:
@@ -172,7 +175,7 @@ class CatalogIndex:
                     raise SourceError("parse_error", "the catalogue lists no books")  # keep the old index
             finally:
                 db.close()
-            os.replace(tmp_db, self.path)  # atomic swap
+            build_io.install(tmp_db, self.path)  # atomic swap
             self._built_at = self._clock()
         finally:
             tmp_gz.unlink(missing_ok=True)

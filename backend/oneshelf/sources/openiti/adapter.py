@@ -75,6 +75,7 @@ class OpenItiAdapter:
         self,
         *,
         data_dir: Path | None = None,
+        work_dir: Path | None = None,
         http: HttpClientLike | None = None,
         metadata_url: str = METADATA_URL,
         clock: Callable[[], float] = time.time,
@@ -96,6 +97,7 @@ class OpenItiAdapter:
             book_format="epub",
         )
         self._data_dir = data_dir
+        self._work_dir = work_dir
         self._http = http
         self._stack: HttpStack | None = None
         self._url = metadata_url
@@ -111,7 +113,9 @@ class OpenItiAdapter:
     def _make_index(self) -> None:
         path = None if self._data_dir is None else self._data_dir / "openiti_catalog.sqlite"
         if self._http is not None:
-            self._index = CatalogIndex(path, self._http, self._url, clock=self._clock)
+            self._index = CatalogIndex(
+                path, self._http, self._url, clock=self._clock, work_dir=self._work_dir
+            )
 
     def bind_http(self, http: HttpClientLike) -> None:
         self._http = http

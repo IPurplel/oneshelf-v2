@@ -130,6 +130,7 @@ class FadedPageAdapter:
         self,
         *,
         data_dir: Path | None = None,
+        work_dir: Path | None = None,
         http: HttpClientLike | None = None,
         clock: Callable[[], float] = time.time,
         monotonic: Callable[[], float] = time.monotonic,
@@ -151,6 +152,7 @@ class FadedPageAdapter:
         )
         self.page_size = defaults.FADEDPAGE_SEARCH_PAGE_SIZE
         self._data_dir = data_dir
+        self._work_dir = work_dir
         self._http = http
         self._stack: HttpStack | None = None
         self._clock = clock
@@ -166,7 +168,7 @@ class FadedPageAdapter:
     def bind_http(self, http: HttpClientLike) -> None:
         self._http = http
         path = None if self._data_dir is None else self._data_dir / "fadedpage_catalog.sqlite"
-        self._index = CatalogIndex(path, http, clock=self._clock)
+        self._index = CatalogIndex(path, http, clock=self._clock, work_dir=self._work_dir)
 
     def bind_stack(self, stack: HttpStack) -> None:
         self._stack = stack

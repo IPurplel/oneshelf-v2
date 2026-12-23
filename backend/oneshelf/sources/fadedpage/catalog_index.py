@@ -25,6 +25,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from oneshelf.core.text import normalize_key
 from oneshelf.settings import defaults
+from oneshelf.sources import build_io
 from oneshelf.sources import html as h
 from oneshelf.sources.base import HttpClientLike, Priority, SourceError, Ticket
 
@@ -79,8 +80,14 @@ def parse_list(html: str) -> tuple[int, int, list[BookRow]]:
 
 class CatalogIndex:
     def __init__(
-        self, path: Path | None, http: HttpClientLike, *, clock: Callable[[], float] = time.time
+        self,
+        path: Path | None,
+        http: HttpClientLike,
+        *,
+        clock: Callable[[], float] = time.time,
+        work_dir: Path | None = None,
     ) -> None:
+        self._work_dir = work_dir
         self._tmp: tempfile.TemporaryDirectory[str] | None = None
         if path is None:
             self._tmp = tempfile.TemporaryDirectory(prefix="fadedpage-")
@@ -173,17 +180,19 @@ class CatalogIndex:
         if len({r.pid for r in rows}) < total * defaults.FADEDPAGE_CATALOG_MIN_COVERAGE:
             raise SourceError("parse_error", "the Faded Page walk missed too many books")
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_name(f"{self.path.name}.tmp.{os.getpid()}")
+        work = self.path.parent if self._work_dir is None else self._work_dir
+        work.mkdir(parents=True, exist_ok=True)
+        tmp = work / f"{self.path.name}.tmp.{os.getpid()}"
         tmp.unlink(missing_ok=True)
         try:
-            with closing(sqlite3.connect(tmp)) as db:
+            with closing(build_io.scratch_db(tmp)) as db:
                 db.executescript(_SCHEMA)
                 db.executemany(
                     "INSERT OR IGNORE INTO books(pid, title, author, title_key, author_key) VALUES (?,?,?,?,?)",
                     [(r.pid, r.title, r.author, fold(r.title), fold(r.author)) for r in rows],
                 )
                 db.commit()
-            os.replace(tmp, self.path)  # atomic swap
+            build_io.install(tmp, self.path)  # atomic swap
         finally:
             tmp.unlink(missing_ok=True)
 

@@ -61,6 +61,7 @@ class AozoraAdapter:
         self,
         *,
         data_dir: Path | None = None,
+        work_dir: Path | None = None,
         http: HttpClientLike | None = None,
         clock: Callable[[], float] = time.time,
         monotonic: Callable[[], float] = time.monotonic,
@@ -82,6 +83,7 @@ class AozoraAdapter:
         )
         self.page_size = defaults.AOZORA_SEARCH_PAGE_SIZE
         self._data_dir = data_dir
+        self._work_dir = work_dir
         self._http = http
         self._stack: HttpStack | None = None
         self._clock = clock
@@ -129,7 +131,7 @@ class AozoraAdapter:
                 if self._http is None:
                     raise SourceError("unavailable", "Aozora Bunko has no HTTP client bound")
                 path = None if self._data_dir is None else self._data_dir / "aozora_catalog.sqlite"
-                self._index = CatalogIndex(path, self._http, clock=self._clock)
+                self._index = CatalogIndex(path, self._http, clock=self._clock, work_dir=self._work_dir)
             return self._index
 
     def _call(self, fn: Callable[[HttpClientLike], Any]) -> Any:

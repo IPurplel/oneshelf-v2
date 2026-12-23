@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from oneshelf.settings import defaults
+from oneshelf.sources import build_io
 from oneshelf.sources.base import HttpClientLike, Priority, SourceError, Ticket
 from oneshelf.sources.openiti.normalize import norm, terms
 
@@ -91,8 +92,10 @@ class CatalogIndex:
         metadata_url: str,
         *,
         clock: Callable[[], float] = time.time,
+        work_dir: Path | None = None,
     ) -> None:
         self.path = path
+        self._work_dir = work_dir
         self._http = http
         self._url = metadata_url
         self._clock = clock
@@ -174,7 +177,8 @@ class CatalogIndex:
 
     def _scratch(self, suffix: str) -> Path:
         base = self.path if self.path is not None else Path(tempfile.gettempdir()) / "openiti-index"
-        return base.with_name(f"{base.name}{suffix}.{os.getpid()}")
+        name = f"{base.name}{suffix}.{os.getpid()}"
+        return base.with_name(name) if self._work_dir is None else self._work_dir / name
 
     def _build(self) -> None:
         tmp_tsv, tmp_db = self._scratch(".tsv.tmp"), self._scratch(".tmp")
@@ -184,7 +188,7 @@ class CatalogIndex:
                 self._url, tmp_tsv, priority=Ticket(Priority.BACKGROUND), max_bytes=defaults.BOOK_MAX_BYTES
             )
             tmp_db.unlink(missing_ok=True)
-            db = sqlite3.connect(tmp_db)
+            db = build_io.scratch_db(tmp_db)
             try:
                 db.executescript(_SCHEMA)
                 self._fill(db, tmp_tsv)
@@ -199,7 +203,7 @@ class CatalogIndex:
                         old.close()
                 else:
                     db.close()
-                    os.replace(tmp_db, self.path)  # atomic swap
+                    build_io.install(tmp_db, self.path)  # atomic swap
             finally:
                 db.close()
             self._built_at = self._clock()

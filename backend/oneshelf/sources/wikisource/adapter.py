@@ -25,6 +25,7 @@ from urllib.parse import quote, unquote, urlsplit
 from oneshelf.settings import defaults
 from oneshelf.sources import html as h
 from oneshelf.sources.base import (
+    Capability,
     CatalogResult,
     FetchedImage,
     FileRef,
@@ -104,8 +105,13 @@ class WikisourceAdapter:
         data_dir: Path | None = None,
         http: HttpClientLike | None = None,
         clock: Callable[[], float] = time.time,
+        work_dir: Path | None = None,
     ) -> None:
         project = self.project
+        capabilities: frozenset[Capability] = frozenset({"search", "work", "catalog", "book_file"})
+        # no latest list in a wiki that would not start its download for one: no empty row on Discover
+        if project.language in defaults.WIKI_LATEST_BUILD_LANGUAGES:
+            capabilities |= {"latest"}
         self.host_classes: tuple[HostClass, ...] = h.build_host_classes(
             getattr(defaults, f"{project.prefix}_HOSTS"), getattr(defaults, f"{project.prefix}_CLASSES")
         )
@@ -114,7 +120,7 @@ class WikisourceAdapter:
             name=project.name,
             kinds=("book",),
             languages=(project.language,),
-            capabilities=frozenset({"search", "work", "catalog", "book_file", "latest"}),
+            capabilities=capabilities,
             homepage_url=f"https://{project.site}/",
             attribution=project.attribution,
             default_settings=defaults.SOURCE_DEFAULT_SETTINGS[project.source_id],
@@ -122,6 +128,7 @@ class WikisourceAdapter:
             book_format="epub",
         )
         self._data_dir = data_dir
+        self._work_dir = work_dir
         self._tmp: tempfile.TemporaryDirectory[str] | None = None
         self._http = http
         self._stack: HttpStack | None = None
@@ -147,7 +154,9 @@ class WikisourceAdapter:
         if self._data_dir is None and self._tmp is None:
             self._tmp = tempfile.TemporaryDirectory(prefix=f"oneshelf-{self.project.source_id}-")
         directory = self._data_dir or Path(self._tmp.name)  # type: ignore[union-attr]
-        self._index = CatalogIndex(directory, http, project=self.project, clock=self._clock)
+        self._index = CatalogIndex(
+            directory, http, project=self.project, clock=self._clock, work_dir=self._work_dir
+        )
         return self._index
 
     def bind_stack(self, stack: HttpStack) -> None:

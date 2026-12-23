@@ -38,7 +38,7 @@ Honest User-Agent and `Accept`. No cookie, no token.
 
 ## 5. Capabilities
 `search`, `latest`, `work`, `catalog`, `book_file`, all served from the local index
-`{sources_dir}/wikisource_catalog.sqlite`. The export is downloaded to `{sources_dir}/wikisource-export/`
+`{sources_dir}/wikisource_catalog.sqlite`. The export is downloaded to `{cache_dir}/build/wikisource/`
 (preemptible, resumable), checked against its SHA-256, parsed, and deleted when the build completes (see
 **Resumable build** below).
 
@@ -76,11 +76,22 @@ Honest User-Agent and `Accept`. No cookie, no token.
   during a build therefore needs a `SCHEMA_VERSION` bump), or when SQLite reports them damaged. Room already held
   by them counts towards `<ID>_MIN_FREE_BYTES`. A staging file from before this change has no checkpoint and is
   built again (the downloaded export is kept). A build still starts only when the source is next asked for.
+- **Disks** (2026-12-23, after "database is locked" on `oneshelf.db` during builds on the home server). The
+  export, `staging.sqlite` and the index `.tmp` live in `{cache_dir}/build/<id>/`, on the cache disk (the
+  `<id>-export/` and `.tmp` paths above are in that directory). Only the finished index is put in `sources_dir`
+  (`sources/build_io.py`: fsync, then a rename, or across disks a copy flushed every `BUILD_COPY_SYNC_BYTES` and
+  an atomic rename). The two scratch databases run with `synchronous=OFF` (journal on, so a restarted server
+  still resumes; a power cut may damage them and they are then built again). An export or half-finished build in
+  the old `sources_dir` location is moved over once. `WIKISOURCE_BUILD_COMMIT_PAGES` is now 10000.
+  `<ID>_MIN_FREE_BYTES` is checked on the cache disk; the
+  copy to another disk also needs the index size plus `BUILD_KEEP_FREE_BYTES` free on the data disk.
 - **Time left**: the step (1 to 3), its percentage and the time left in that step, from the speed measured since
   the process took it up (bytes of the export in step 1, pages in steps 2 and 3). Later steps are not estimated.
   It is logged every `WIKISOURCE_BUILD_LOG_S` seconds and is in the `catalog_building` error detail. The interface
   does not show it yet: its `CATALOG_BUILDING` text is fixed and says "a few minutes".
-- **latest** (added 2026-12-23, so the source shows on Discover): no request; the listed works of the index,
+- **latest** (added 2026-12-23, so the source shows on Discover): only the wikis whose language is in
+  `WIKI_LATEST_BUILD_LANGUAGES` (ar, en) have the capability; the other six Wikisources are not on Discover. For
+  those that have it: no request; the listed works of the index,
   newest first by page id (a work's key is `w` + the id of its top page, or of its first sub-page when there is
   no top page; MediaWiki gives ids in creation order, so a higher id is a newer page). Hidden short works and
   empty works are left out exactly as search leaves them out; items are the same listings search gives (no
@@ -150,8 +161,9 @@ Status: **implemented offline; the three new exports were never downloaded or pa
 - **Connections**: Wikimedia caps an address at 3 (section 3). All four ids share one lock, so one request is in
   flight at a time, listing and checksum requests included. A first build of a small wiki therefore waits while
   `enwikisource` is downloading.
-- **Files on disk**: `{sources_dir}/<id>_catalog.sqlite`, `<id>-export/`, `<id>_failed.json`. The registry must
-  pass `data_dir`; without it the index lives in a temporary directory and is rebuilt after a restart.
+- **Files on disk**: `{sources_dir}/<id>_catalog.sqlite` and `<id>_failed.json`; scratch in
+  `{cache_dir}/build/<id>/` (section 5). The registry must
+  pass `data_dir` and `work_dir`; without it the index lives in a temporary directory and is rebuilt after a restart.
 - **Limits** (`defaults`, a limit not set per wiki is `WIKISOURCE_*`): enwikisource 5 GiB per part, 64 GiB of XML
   per part, 24 GiB of transcluded copies, 12 GiB of compressed text in the index (later works are left out, with a
   warning). These are estimates from the compressed sizes; build time, index size and peak disk use are not
