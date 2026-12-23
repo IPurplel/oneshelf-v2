@@ -57,8 +57,12 @@ No published rate limit was found; the budgets are conservative defaults.
   `pdfs.arabic` and `pdfs.english` (German PDFs are not offered), collection 2 `pdfs.reading` (not `print`).
 - Every file URL from the data is checked: https, that blob host, `/library/dadd-stories-N/NNN-…/….pdf|webp`,
   no query, port or encoded separator. `fetch_book` also requires the `%PDF-` magic.
-- No `latest` list (the data files carry no date per story, only one `generated` date for the file, and do not
-  state that `id` follows publication) and no per-story web page: `source_url` is the collection page; `resolve_url` accepts a story
+- `latest` (2026-12-23): the data files carry no date per story (only one `generated` date per file) and do not
+  state that `id` follows publication, so the list is the catalogue in the files' own order, not a dated "new"
+  list: collection 2 (original Arabic stories, the later collection) first, then collection 1, each in file order.
+  It reuses the catalogue in memory (no request when it is loaded, else the same two data files as search), pages
+  by `LATEST_ROW_LIMIT` up to `LATEST_MAX_PAGE`, with the same fields as search, covers included.
+- No per-story web page: `source_url` is the collection page; `resolve_url` accepts a story
   file link.
 - Sample PDF (`dadd-stories-1/002-…/القصة.pdf`): 200, `application/pdf`, 21 pages. Its Arabic text layer
   extracts badly, which does not matter for server-rendered pages.

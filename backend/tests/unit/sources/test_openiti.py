@@ -45,7 +45,7 @@ def built(data_dir: Path | None) -> tuple[OpenItiAdapter, FakeSourceHttp]:
 def test_info_and_host_classes() -> None:
     a = OpenItiAdapter()
     assert a.info.id == "openiti" and a.info.book_format == "epub" and a.info.languages == ("ar",)
-    assert a.info.capabilities == {"search", "work", "catalog", "book_file"}
+    assert a.info.capabilities == {"search", "work", "catalog", "book_file", "latest"}
     assert {c.name for c in a.host_classes} == {"raw"}
     check_caps("openiti", a.host_classes)
 
@@ -250,3 +250,49 @@ def test_fetch_book_refuses_non_text_body(tmp_path: Path, body: bytes) -> None:
         ad.fetch_book(ad.book_file(MAJLIS), dest, max_bytes=10**6, ticket=I)
     assert e.value.code == "unavailable"
     assert not dest.exists() and not list(tmp_path.glob("*.part"))
+
+
+# ---- latest: the index's books, the latest authors first ---------------------------------------------------
+LATEST_ORDER = [
+    "0450IshaqTabari.TarikhSanca.Masaha004117-ara1",
+    MAJLIS,
+    TABARI_MD,
+    "0001AbuTalibCabdManaf.Diwan.JK007501-ara1",
+]
+
+
+@pytest.mark.parametrize("in_memory", [False, True])
+def test_latest_lists_one_version_per_book_latest_death_year_first(tmp_path: Path, in_memory: bool) -> None:
+    ad, http = built(None if in_memory else tmp_path)
+    n = len(http.calls)
+    res = ad.latest(1)
+    assert [i.source_key for i in res.items] == LATEST_ORDER  # Arabic, not OCR, the version search shows
+    assert res.next_page is None and len(http.calls) == n  # from the index: no request
+
+
+def test_latest_items_carry_the_fields_search_gives(tmp_path: Path) -> None:
+    ad, _ = built(tmp_path)
+    item = next(i for i in ad.latest(1).items if i.source_key == MAJLIS)
+    assert ad.search("majlis", 1, languages=["ar"]).items == (item,)
+
+
+def test_latest_pages_with_the_latest_defaults(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(defaults, "LATEST_ROW_LIMIT", 3)
+    ad, _ = built(tmp_path)
+    first, second = ad.latest(1), ad.latest(2)
+    assert [i.source_key for i in (*first.items, *second.items)] == LATEST_ORDER
+    assert first.next_page == 2 and second.next_page is None
+    monkeypatch.setattr(defaults, "LATEST_ROW_LIMIT", 1)
+    monkeypatch.setattr(defaults, "LATEST_MAX_PAGE", 2)
+    assert ad.latest(1).next_page == 2 and ad.latest(2).next_page is None
+    for page in (0, 3):
+        res = ad.latest(page)
+        assert res.items == () and res.next_page is None
+
+
+def test_latest_before_build_raises_catalog_building(tmp_path: Path) -> None:
+    ad, _ = make(tmp_path)
+    with pytest.raises(SourceError) as e:
+        ad.latest(1)
+    assert e.value.code == "catalog_building"
+    assert ad.wait_built(10)

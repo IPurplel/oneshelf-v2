@@ -39,6 +39,11 @@ None found. The cleanest data is the server-rendered listing page `/{lang}/webco
 (`en_…`) images and a notification; the adapter refuses it (`unavailable`) when the image language prefix differs
 from the track language.
 
+## Latest (2026-12-23)
+`latest` returns the works themselves, one per track in `PEPPERCARROT_LANGS` order (Arabic first), on page 1
+only, with the same fields as search (cover = the first episode's header). It reads the same listing page per track
+as search (two requests, `INTERACTIVE` unless a ticket is passed); no new path, no new fixture.
+
 ## Pages
 Episode page: `img.comicpage` (page 00, the title header) and plain `<img>` per page afterwards, all
 `https://www.peppercarrot.com/0_sources/<slug>/low-res/<lang>_Pepper-and-Carrot_by-David-Revoy_E<NN>P<MM>.jpg`

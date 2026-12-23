@@ -25,6 +25,7 @@ OneShelf matches `*`.
 | path pattern we request | capability | verdict (cloud) |
 |---|---|---|
 | `/ebooks?query={q}&page={p}&per-page=24` | search | allowed |
+| `/ebooks?sort=newest&page={p}&per-page=24` | latest | allowed |
 | `/ebooks/{author}/{title}` | work, catalog | allowed |
 | `/ebooks/{author}/{title}/downloads/{file}.epub` | book_file | allowed for `*` (disallowed only for the SEO/AI group) |
 | `/images/covers/…/cover@2x.jpg` | covers | allowed |
@@ -50,13 +51,16 @@ No published rate limit for the website. One search = one page request; one book
   to O-14). The free New Releases feed could feed a later "new on Standard Ebooks" row (phase 6 Discover).
 
 ## 6. Capabilities verified
-Implemented in `sources/standardebooks.py` (P2-5): `search`, `work`, `catalog`, `book_file`; `latest` and page
-images raise `capability`. Nothing here is live-verified yet (the cloud proxy blocks the host).
+Implemented in `sources/standardebooks.py` (P2-5): `search`, `work`, `catalog`, `book_file`, `latest` (2026-12-23);
+page images raise `capability`. Nothing here is live-verified yet (the cloud proxy blocks the host).
 - `search(q, page)`: `GET /ebooks?query={q}&page={p}&per-page=24` (`site` class, INTERACTIVE). Cards are
   `ol.ebooks-list > li`; the book link is the first `a` whose path is `/ebooks/{a}/{t}[/{translator}]` (1 to 3
   segments below `/ebooks/`, reserved words `downloads`, `text`, `feeds` rejected, so author pages and file links
   are skipped); title `p:not(.author) [property=schema:name]`; author `p.author [property=schema:name]`; cover the
   card `img` on `/images/` (`images` class). `next_page` only from `a[rel=next]` whose `page` parameter is p+1.
+- `latest(page)`: `GET /ebooks?sort=newest&page={p}&per-page=24` (`site` class, INTERACTIVE unless a ticket is
+  given), the same card parser and `rel=next` rule as search, pages 1..`LATEST_MAX_PAGE`. 24 per page (the site
+  offers 12/24/48), not `LATEST_ROW_LIMIT`. The `sort=newest` parameter is not live-verified.
 - `get_work`: `h1`, `p.author`, `#description p` (joined), cover `[property=schema:image]` or `og:image`.
 - `list_units`: one `one_shot` unit, `available` when the page has the compatible-EPUB link, else `external`.
 - `book_file`: link under `/ebooks/{key}/downloads/` ending `.epub`, not `_advanced.epub`, not `.kepub.epub`, text
@@ -66,7 +70,7 @@ images raise `capability`. Nothing here is live-verified yet (the cloud proxy bl
 
 ## 6a. Fixture provenance
 `tests/fixtures/sources/standardebooks/`: `robots.txt`, `search.html`, `search-page2.html`, `search-empty.html`,
-`ebook.html`, `ebook-no-epub.html` are **SYNTHETIC** (hand-built from the markup described in section 6 and the
+`ebook.html`, `ebook-no-epub.html`, `latest.html` (2026-12-23) are **SYNTHETIC** (hand-built from the markup described in section 6 and the
 cloud WebFetch notes; each file says so in a leading comment). They are not captures. V-5 replaces them.
 
 ## 6b. Home-server checklist (V-5)

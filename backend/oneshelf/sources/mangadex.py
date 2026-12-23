@@ -72,7 +72,9 @@ class MangaDexAdapter:
         name="MangaDex",
         kinds=("manga", "manhwa", "manhua", "comic"),
         languages=None,
-        capabilities=frozenset({"search", "work", "catalog", "pages", "latest"}),
+        capabilities=frozenset(
+            {"search", "work", "catalog", "pages"}
+        ),  # no "latest": owner keeps MangaDex off Home and Discover
         homepage_url="https://mangadex.org/",
         attribution="MangaDex",
         default_settings=defaults.SOURCE_DEFAULT_SETTINGS["mangadex"],
