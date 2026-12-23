@@ -599,11 +599,19 @@ AOZORA_HOSTS = ("www.aozora.gr.jp",)
 AOZORA_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 0.5, "burst": 1, "concurrency": 1}}
 # <<< P2f-7 aozora
 # >>> P2f-8 ebookslibres
-# Ebooks libres et gratuits: free non-commercial use; robots Crawl-delay 10. Values are the lead's guesses from research/round5; the package owns them.
+# Ebooks libres et gratuits: free non-commercial use (docs/source-ledger/ebookslibres.md). robots Crawl-delay 10.
+# The site's usage notice (as reported) allows 50 books per person per day and warns that more than 5 a minute can
+# get an address banned; the whole household shares one address, so both are limits for the server.
 EBOOKSLIBRES_HOSTS = ("www.ebooksgratuits.com",)
 EBOOKSLIBRES_CLASSES: dict[str, dict[str, object]] = {
-    "site": {"rate_per_s": 0.1, "burst": 1, "concurrency": 1}
+    "site": {"rate_per_s": 0.1, "burst": 1, "concurrency": 1},
+    "download": {"path_prefix": "/newsendbook.php", "rate_per_s": 1 / 15, "burst": 1, "concurrency": 1},
 }
+EBOOKSLIBRES_DOWNLOADS_PER_DAY = 50  # different books in any 24 hours
+EBOOKSLIBRES_CATALOG_MAX_AGE_S = 7 * 24 * 3600  # walk the OPDS catalogue again at most weekly
+EBOOKSLIBRES_CATALOG_RETRY_S = 300  # after a failed walk, wait this long before resuming it
+EBOOKSLIBRES_CATALOG_MAX_PAGES = 5000  # catalogue pages in one walk (at 10 s each, about 14 hours)
+EBOOKSLIBRES_SEARCH_PAGE_SIZE = 20
 # <<< P2f-8 ebookslibres
 # >>> P2f-9 wolnelektury
 # Wolne Lektury: public domain / CC BY-SA 4.0 (docs/source-ledger/wolnelektury.md). The site publishes no rate limit
