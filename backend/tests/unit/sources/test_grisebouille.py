@@ -216,10 +216,21 @@ def test_fetch_page_refuses_other_hosts_and_paths(item: str):
     assert e.value.code == "not_found"
 
 
+def _png(w: int, h: int) -> bytes:
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (w, h), (240, 240, 240)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
 def test_fetch_cover_only_series_logos():
     cover = f"{BASE}/content/img/logo-comic-trip.png"
-    a, http = make((("GET", cover), FakeResponse(body=b"\x89PNG", media_type="image/png")))
-    assert a.fetch_cover(cover, ticket=Ticket(Priority.BACKGROUND)).data == b"\x89PNG"
+    tall = _png(200, 300)
+    a, http = make((("GET", cover), FakeResponse(body=tall, media_type="image/png")))
+    assert a.fetch_cover(cover, ticket=Ticket(Priority.BACKGROUND)).data == tall
     for bad in (f"{BASE}/content/css/style.css", "https://evil.example/content/img/logo-x.png", f"{BASE}/"):
         with pytest.raises(SourceError) as e:
             a.fetch_cover(bad, ticket=Ticket(Priority.BACKGROUND))
@@ -254,3 +265,15 @@ def test_latest_and_book_file_are_capability_errors():
         with pytest.raises(SourceError) as e:
             fn()
         assert e.value.code == "capability"
+
+
+def test_wide_logo_cover_is_padded_to_the_shelf_shape():
+    # live 2026-12-23: the 330x84 series banner was cropped in the 2:3 shelf frame
+    import io
+
+    from PIL import Image
+
+    cover = f"{BASE}/content/img/logo-comic-trip.png"
+    a, _ = make((("GET", cover), FakeResponse(body=_png(330, 84), media_type="image/png")))
+    img = a.fetch_cover(cover, ticket=Ticket(Priority.BACKGROUND))
+    assert Image.open(io.BytesIO(img.data)).size == (330, 495) and img.media_type == "image/png"

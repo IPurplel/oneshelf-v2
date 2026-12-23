@@ -3,7 +3,8 @@
 Everything derived from the book is computed once and stored in the ``book_html`` namespace (RAM tier first):
 the manifest JSON (``manifest:{unit}:{SANITIZER_VERSION}``) and each sanitised spine item
 (``spine:{unit}:{SANITIZER_VERSION}:{index}``, ``text/html; charset=utf-8``). Book images are kept in the RAM
-tier only (``book_res``): the zip on disk is already their disk copy.
+tier only (``book_res``): the zip on disk is already their disk copy. SVG images are served as PNG
+(``core.svg_raster``, P-11), rasterised on first request; refused ones are left out of the manifest.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ from selectolax.lexbor import LexborNode as Node
 from oneshelf.core.caches import Caches
 from oneshelf.core.diskcache import CachedFile
 from oneshelf.core.imagecheck import check_image
+from oneshelf.core.svg_raster import SvgError, rasterize_svg, unsafe_svg_reason
 from oneshelf.files.types import LocalFile
 from oneshelf.reader.books import BookInvalid, safe_member
 from oneshelf.settings import defaults
@@ -68,6 +70,11 @@ _XHTML_TOKEN = re.compile(
       | <(?P<name>[A-Za-z][^\s/<>"']*)(?P<attrs>(?:[^<>"']|"[^<"]*"|'[^<']*')*)>""",
     re.I | re.S | re.X,
 )
+# An inline <svg> that only wraps one bitmap or SVG file (the usual EPUB cover page).
+_SVG_WRAPPER = re.compile(
+    r"<svg(?=[\s>])[^<>]*>\s*(?:<(title|desc)>[^<]*</\1>\s*)*<image\s([^<>]*)>\s*(?:</image>\s*)?</svg>"
+)
+_IMAGE_HREF = re.compile(r"""(?:^|\s)(?:xlink:)?href\s*=\s*(?:"([^"]*)"|'([^']*)')""")
 _RTL_LANGS = ("ar", "he", "fa", "ur")
 _MAX_MEMBER_BYTES = 64 * 2**20
 
@@ -133,6 +140,24 @@ def _expand_self_closed(raw: str) -> str:
     return _XHTML_TOKEN.sub(expand, raw)
 
 
+def _unwrap_svg_image(m: re.Match[str]) -> str:
+    """``<svg><image href=X/></svg>`` -> ``<img src=X>``; X still passes the sanitiser's ``src`` filter."""
+    href = _IMAGE_HREF.search(m.group(2))
+    if href is None:
+        return m.group(0)
+    url = html.unescape(href.group(1) if href.group(1) is not None else href.group(2))
+    return f'<img src="{html.escape(url, quote=True)}" alt="">'
+
+
+def _safe_svg(z: zipfile.ZipFile, name: str) -> bool:
+    try:
+        if z.getinfo(name).file_size > defaults.SVG_MAX_BYTES:
+            return False
+        return unsafe_svg_reason(_read(z, name)) is None
+    except (KeyError, BookInvalid):
+        return False  # a broken picture never blocks reading
+
+
 def _text(node: Any) -> str:
     return " ".join("".join(node.itertext()).split()) if node is not None else ""
 
@@ -174,7 +199,7 @@ def parse_book(z: zipfile.ZipFile) -> dict[str, Any]:
     resources = {
         i["path"]: i["media"]
         for i in items.values()
-        if i["media"].startswith("image/") and "svg" not in i["media"]
+        if i["media"].startswith("image/") and ("svg" not in i["media"] or _safe_svg(z, i["path"]))
     }
     return {
         "title": title,
@@ -298,7 +323,7 @@ def sanitize_xhtml(
         return m.group(0)
 
     cleaned = nh3.clean(
-        _A_HREF.sub(show_external, _expand_self_closed(raw)),
+        _SVG_WRAPPER.sub(_unwrap_svg_image, _A_HREF.sub(show_external, _expand_self_closed(raw))),
         tags=set(ALLOWED_TAGS),
         clean_content_tags=set(CLEAN_CONTENT_TAGS),
         attributes={k: set(v) for k, v in ATTRIBUTES.items()},
@@ -423,10 +448,26 @@ class EpubStore:
         man = self.manifest(unit_id, local)
         if norm not in man["resources"] or not safe_member(norm):
             raise ResourceNotFound(path)
+        if "svg" in man["resources"][norm]:
+            return self._svg_resource(unit_id, norm, key, local)
         data = _read(self._zip(unit_id, local), norm)
         info = check_image(data, max_bytes=defaults.PAGE_MAX_BYTES)
         self._caches.mem.put("book_res", key, data, info.media_type)
         return CachedFile(Path(norm), info.media_type, len(data), "disk", data), "miss"
+
+    def _svg_resource(
+        self, unit_id: str, norm: str, key: str, local: LocalFile | None
+    ) -> tuple[CachedFile, Source]:
+        with self._lock_for(key):  # single-flight: one render worker per picture
+            hit = self._caches.mem.get("book_res", key)
+            if hit is not None:
+                return CachedFile(Path(), hit.media_type, len(hit.data), "ram", hit.data), "ram"
+            try:
+                data = rasterize_svg(_read(self._zip(unit_id, local), norm), width=defaults.SVG_RASTER_WIDTH)
+            except SvgError as e:
+                raise ResourceNotFound(norm) from e
+            self._caches.mem.put("book_res", key, data, "image/png")
+            return CachedFile(Path(norm), "image/png", len(data), "disk", data), "miss"
 
 
 __all__ = ["BookInvalid", "EpubStore", "PurePosixPath", "ResourceNotFound", "sanitize_xhtml"]

@@ -29,6 +29,7 @@ def epub(
     extra: dict[str, bytes] | None = None,
     container: str | None = CONTAINER,
     title: str = "Fixture Book",
+    items: str = "",
 ) -> bytes:
     """``chapters``: file name -> body HTML. Chapter files get the XHTML wrapper; nav/NCX list them all."""
     names = list(chapters)
@@ -48,7 +49,7 @@ def epub(
         f'<dc:identifier id="uid">urn:x</dc:identifier><dc:title>{title}</dc:title>'
         f"<dc:language>{language}</dc:language></metadata><manifest>{nav_item}{manifest}"
         '<item id="pic" href="images/pic.png" media-type="image/png"/>'
-        '<item id="secret" href="images/hidden.png" media-type="image/png"/></manifest>'
+        f'<item id="secret" href="images/hidden.png" media-type="image/png"/>{items}</manifest>'
         f"<spine{ppd}{' toc="ncx"' if ncx else ''}>{spine}</spine></package>"
     )
     if ncx:

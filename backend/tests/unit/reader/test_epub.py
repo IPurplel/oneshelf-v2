@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import random
 import zipfile
 import zlib
 from pathlib import Path
 
 import pytest
 
+from oneshelf.core.svg_raster import SvgError
 from oneshelf.reader import epub as epub_mod
 from oneshelf.reader.books import BookInvalid, validate_book
 from oneshelf.reader.epub import EpubStore, ResourceNotFound
@@ -212,3 +214,61 @@ def test_a_corrupt_member_is_book_invalid(error: Exception) -> None:
 
     with pytest.raises(BookInvalid):
         epub_mod._read(Broken(), "chapter.xhtml")  # type: ignore[arg-type]
+
+
+SVG = b'<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 30"><path d="M0 0h20v30z"/></svg>'
+EVIL_SVG = b'<svg xmlns="http://www.w3.org/2000/svg"><image href="/etc/passwd"/></svg>'
+
+
+def _svg_book(body: str, **files: bytes) -> bytes:
+    items = "".join(f'<item id="{n}" href="images/{n}.svg" media-type="image/svg+xml"/>' for n in files)
+    extra = {f"OEBPS/images/{n}.svg": data for n, data in files.items()}
+    return build.epub({"a.xhtml": body}, items=items, extra=extra)
+
+
+def test_an_svg_image_is_served_as_png(rig: Rig) -> None:
+    store = store_book(rig, _svg_book('<img src="images/title.svg" alt="t"/>', title=SVG))
+    text = (store.spine("u1", 0)[0].data or b"").decode()
+    assert 'src="/api/reader/units/u1/book/res/OEBPS/images/title.svg"' in text
+    cf, src = store.resource("u1", "OEBPS/images/title.svg")
+    assert cf.media_type == "image/png" and src == "miss" and (cf.data or b"").startswith(b"\x89PNG")
+    assert store.resource("u1", "OEBPS/images/title.svg")[1] == "ram"
+
+
+@pytest.mark.parametrize("attr", ["xlink:href", "href"])
+def test_an_svg_wrapper_around_one_image_shows_the_image(rig: Rig, attr: str) -> None:
+    body = (
+        '<div><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+        f'viewBox="0 0 30 30"><image width="30" height="30" {attr}="images/pic.png"/></svg></div>'
+    )
+    text = (store_book(rig, build.epub({"a.xhtml": body})).spine("u1", 0)[0].data or b"").decode()
+    assert 'src="/api/reader/units/u1/book/res/OEBPS/images/pic.png"' in text and "<svg" not in text
+
+
+def test_an_svg_wrapper_cannot_point_outside_the_book(rig: Rig) -> None:
+    body = '<svg><image href="https://evil.test/p.png"/></svg><p>TEXT</p>'
+    text = (store_book(rig, build.epub({"a.xhtml": body})).spine("u1", 0)[0].data or b"").decode()
+    assert "evil.test" not in text and "<img" not in text and "TEXT" in text
+
+
+@pytest.mark.parametrize(
+    "data",
+    [EVIL_SVG, SVG + b"<!--" + random.Random(1).randbytes(defaults.SVG_MAX_BYTES).hex().encode() + b"-->"],
+    ids=["external-href", "too-large"],
+)
+def test_an_unsafe_svg_stays_stripped(rig: Rig, data: bytes) -> None:
+    store = store_book(rig, _svg_book('<img src="images/bad.svg"/><p>TEXT</p>', bad=data))
+    text = (store.spine("u1", 0)[0].data or b"").decode()
+    assert "<img" not in text and "TEXT" in text
+    with pytest.raises(ResourceNotFound):
+        store.resource("u1", "OEBPS/images/bad.svg")
+
+
+def test_an_svg_that_fails_to_render_is_not_served(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(data: bytes, *, width: int) -> bytes:
+        raise SvgError("boom")
+
+    monkeypatch.setattr(epub_mod, "rasterize_svg", fail)
+    store = store_book(rig, _svg_book('<img src="images/title.svg"/>', title=SVG))
+    with pytest.raises(ResourceNotFound):
+        store.resource("u1", "OEBPS/images/title.svg")
