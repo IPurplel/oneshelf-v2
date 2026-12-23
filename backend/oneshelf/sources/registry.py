@@ -17,20 +17,26 @@ from oneshelf.sources.aco import AcoAdapter
 from oneshelf.sources.aozora import AozoraAdapter
 from oneshelf.sources.archive import ArchiveAdapter
 from oneshelf.sources.arwikibooks import ArWikibooksAdapter
+from oneshelf.sources.arwikiquote import ArWikiquoteAdapter
 from oneshelf.sources.arxiv import ArxivAdapter
 from oneshelf.sources.base import HostClass, SourceAdapter, SourceError, SourceRegistry
 from oneshelf.sources.dadd import DaddAdapter
+from oneshelf.sources.dewikisource import DeWikisourceAdapter
 from oneshelf.sources.ebookslibres import EbooksLibresAdapter
 from oneshelf.sources.enwikibooks import EnWikibooksAdapter
+from oneshelf.sources.enwikiquote import EnWikiquoteAdapter
 from oneshelf.sources.enwikisource import EnWikisourceAdapter
+from oneshelf.sources.eswikisource import EsWikisourceAdapter
 from oneshelf.sources.fadedpage import FadedPageAdapter
 from oneshelf.sources.fake import FakeAdapter
+from oneshelf.sources.fawikisource import FaWikisourceAdapter
 from oneshelf.sources.ganjoor import GanjoorAdapter
 from oneshelf.sources.governor import ungoverned_probes
 from oneshelf.sources.grisebouille import GriseBouilleAdapter
 from oneshelf.sources.gutenberg import GutenbergAdapter
 from oneshelf.sources.http import HttpStack, build_http
 from oneshelf.sources.islamhouse import IslamHouseAdapter
+from oneshelf.sources.itwikisource import ItWikisourceAdapter
 from oneshelf.sources.letsread import LetsReadAdapter
 from oneshelf.sources.local import LocalAdapter, LocalTitles
 from oneshelf.sources.mangadex import MangaDexAdapter
@@ -45,6 +51,8 @@ from oneshelf.sources.standardebooks import StandardEbooksAdapter
 from oneshelf.sources.storybooks import StorybooksAdapter
 from oneshelf.sources.tapas import TapasAdapter
 from oneshelf.sources.threeasq import ThreeAsqAdapter
+from oneshelf.sources.trwikisource import TrWikisourceAdapter
+from oneshelf.sources.urwikisource import UrWikisourceAdapter
 from oneshelf.sources.webtoon import WebtoonAdapter
 from oneshelf.sources.wikisource import WikisourceAdapter
 from oneshelf.sources.wolnelektury import WolneLekturyAdapter
@@ -120,6 +128,48 @@ def build_registry(
         ),
         "enwikibooks": _bound(
             EnWikibooksAdapter(data_dir=config.sources_dir), "enwikibooks", config, defaults.ENWIKIBOOKS_HOSTS
+        ),
+        "arwikiquote": _bound(
+            ArWikiquoteAdapter(data_dir=config.sources_dir), "arwikiquote", config, defaults.ARWIKIQUOTE_HOSTS
+        ),
+        "enwikiquote": _bound(
+            EnWikiquoteAdapter(data_dir=config.sources_dir), "enwikiquote", config, defaults.ENWIKIQUOTE_HOSTS
+        ),
+        "eswikisource": _bound(
+            EsWikisourceAdapter(data_dir=config.sources_dir),
+            "eswikisource",
+            config,
+            defaults.ESWIKISOURCE_HOSTS,
+        ),
+        "dewikisource": _bound(
+            DeWikisourceAdapter(data_dir=config.sources_dir),
+            "dewikisource",
+            config,
+            defaults.DEWIKISOURCE_HOSTS,
+        ),
+        "itwikisource": _bound(
+            ItWikisourceAdapter(data_dir=config.sources_dir),
+            "itwikisource",
+            config,
+            defaults.ITWIKISOURCE_HOSTS,
+        ),
+        "fawikisource": _bound(
+            FaWikisourceAdapter(data_dir=config.sources_dir),
+            "fawikisource",
+            config,
+            defaults.FAWIKISOURCE_HOSTS,
+        ),
+        "trwikisource": _bound(
+            TrWikisourceAdapter(data_dir=config.sources_dir),
+            "trwikisource",
+            config,
+            defaults.TRWIKISOURCE_HOSTS,
+        ),
+        "urwikisource": _bound(
+            UrWikisourceAdapter(data_dir=config.sources_dir),
+            "urwikisource",
+            config,
+            defaults.URWIKISOURCE_HOSTS,
         ),
         "islamhouse": _bound(
             IslamHouseAdapter(data_dir=config.sources_dir), "islamhouse", config, defaults.ISLAMHOUSE_HOSTS

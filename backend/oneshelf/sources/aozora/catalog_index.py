@@ -44,15 +44,16 @@ _AUTHOR, _TRANSLATOR = "著者", "翻訳者"
 _COLUMNS = frozenset(
     {
         "作品ID", "作品名", "作品名読み", "副題", "文字遣い種別", "作品著作権フラグ", "図書カードURL", "姓", "名",
-        "姓読み", "名読み", "姓ローマ字", "名ローマ字", "役割フラグ", "人物著作権フラグ", "XHTML/HTMLファイルURL",
+        "姓読み", "名読み", "姓ローマ字", "名ローマ字", "役割フラグ", "人物著作権フラグ", "XHTML/HTMLファイルURL", "公開日",
     }
 )  # fmt: skip
 _SCHEMA = """
 CREATE TABLE works (id TEXT PRIMARY KEY, title TEXT NOT NULL, subtitle TEXT NOT NULL, authors TEXT NOT NULL,
                     translators TEXT NOT NULL, spelling TEXT NOT NULL, card_url TEXT NOT NULL,
                     text_url TEXT NOT NULL, title_key TEXT NOT NULL, search_key TEXT NOT NULL,
-                    sort_key TEXT NOT NULL);
+                    sort_key TEXT NOT NULL, released TEXT NOT NULL);
 CREATE INDEX works_text_url ON works(text_url);
+CREATE INDEX works_released ON works(released DESC, id DESC);
 """
 _FIELDS = "id, title, subtitle, authors, translators, spelling, card_url, text_url"
 
@@ -108,7 +109,8 @@ def _work(rows: list[dict[str, str]]) -> tuple[str, ...] | None:
     row = WorkRow(
         work_id, title, first["副題"].strip(), authors, translators, first["文字遣い種別"], card, text
     )
-    return (*astuple(row), title_key, " ".join((title_key, *people)), _joined(reading) or _joined(title))
+    search_key = " ".join((title_key, *people))
+    return (*astuple(row), title_key, search_key, _joined(reading) or _joined(title), first["公開日"].strip())
 
 
 def parse_catalog(data: bytes) -> list[tuple[str, ...]]:
@@ -230,8 +232,8 @@ class CatalogIndex:
             with closing(sqlite3.connect(tmp)) as db:
                 db.executescript(_SCHEMA)
                 db.executemany(
-                    f"INSERT OR IGNORE INTO works({_FIELDS}, title_key, search_key, sort_key)"  # noqa: S608
-                    " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    f"INSERT OR IGNORE INTO works({_FIELDS}, title_key, search_key, sort_key, released)"  # noqa: S608
+                    " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                     rows,
                 )
                 db.commit()
@@ -254,6 +256,25 @@ class CatalogIndex:
     def work_by_text(self, url: str) -> WorkRow | None:
         rows = self._select(f"SELECT {_FIELDS} FROM works WHERE text_url = ? ORDER BY id", (url,))  # noqa: S608
         return WorkRow(*rows[0]) if rows else None
+
+    def latest(self, page: int, size: int) -> tuple[list[WorkRow], bool]:
+        """Works by release date (公開日, ``YYYY-MM-DD``), newest first. An index built before the date was kept
+        is rebuilt and ``catalog_building`` raised; it keeps answering everything else meanwhile."""
+        sql = f"SELECT {_FIELDS} FROM works ORDER BY released DESC, id DESC LIMIT ? OFFSET ?"  # noqa: S608
+        try:
+            found = self._select(sql, (size + 1, (page - 1) * size))
+        except sqlite3.OperationalError:
+            if not self.start() and not self.building:
+                raise SourceError(
+                    "unavailable",
+                    "the Aozora catalogue could not be read",
+                    retry_after=defaults.AOZORA_CATALOG_RETRY_S,
+                ) from None
+            raise SourceError(
+                "catalog_building", "building the catalogue index", retry_after=BUILDING_RETRY_AFTER_S
+            ) from None
+        rows = [WorkRow(*r) for r in found]
+        return rows[:size], len(rows) > size
 
     def search(self, query: str, page: int, size: int) -> tuple[list[WorkRow], bool]:
         """Every word must occur in the title, its reading or a person's name; title matches come first."""

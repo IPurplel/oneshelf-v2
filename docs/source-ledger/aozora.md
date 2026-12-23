@@ -41,7 +41,9 @@
 - EPUB: `lang="ja"`, horizontal, ruby kept, headings in the table of contents. Gaiji pictures become the JIS X
   0213 character named by their file (`gaiji/<plane>-<row>/<plane>-<row>-<cell>.png`); other illustrations are
   not downloaded and show as their alt text in `［］`.
-- No latest list and no covers.
+- Latest: from the local index, newest release date (公開日) first; no request. An index built before the date
+  was kept is rebuilt on the first request for the list (`catalog_building` meanwhile; search keeps working).
+- No covers.
 
 ## 6. Fixture provenance (`backend/tests/fixtures/sources/aozora/`, all from 2026-12-23, curl)
 - `list_person_all_extended_utf8.zip`: the header and 8 rows (6 works) of the real CSV, re-zipped.

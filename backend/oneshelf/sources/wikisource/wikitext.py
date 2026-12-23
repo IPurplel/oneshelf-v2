@@ -44,6 +44,7 @@ class Dialect:
     keep_first: frozenset[str] = frozenset()  # reduced to their first
     author_params: frozenset[str] = frozenset()
     disambig: frozenset[str] = frozenset()
+    hidden_ns: frozenset[str] = frozenset()  # localized File and Category names, lower case
 
     @property
     def verse(self) -> frozenset[str]:
@@ -169,7 +170,8 @@ def parse(wikitext: str, dialect: Dialect = ARABIC) -> Parsed:
     def link(body: str, outer: list[str]) -> str:
         parts = body.split("|")
         target = parts[0].strip()
-        if ":" in target and target.split(":", 1)[0].strip().lower() in _HIDDEN_NS:
+        space, colon, _ = target.partition(":")
+        if colon and space.strip().lower() in _HIDDEN_NS | dialect.hidden_ns:
             return ""
         links.append(target)
         label = parts[-1].strip() if len(parts) > 1 else ""

@@ -28,9 +28,11 @@ def test_search_work_cover_and_epub(tmp_path):
         assert any(i.source_key == "c9" for i in hits)
         work = a.get_work("c9")
         assert work.cover_url and a.fetch_cover(work.cover_url, ticket=t).data
+        units = a.list_units("c9", "fa").units
+        assert "c24" in [u.source_key for u in units]
         dest = tmp_path / "book.epub"
         t0 = time.monotonic()
-        size = a.fetch_book(a.book_file("c9"), dest, max_bytes=defaults.BOOK_MAX_BYTES, ticket=t)
+        size = a.fetch_book(a.book_file("c24"), dest, max_bytes=defaults.BOOK_MAX_BYTES, ticket=t)
         print(f"ganjoor: EPUB {size} bytes in {time.monotonic() - t0:.2f}s")
         assert zipfile.ZipFile(dest).read("mimetype") == b"application/epub+zip"
     finally:

@@ -173,7 +173,7 @@ class WikisourceAdapter:
             return ("unavailable", "no HTTP client bound")
         if self._index is not None and self._index.failed and not self._index.ready:
             return ("unavailable", "the export could not be read")
-        return ("ok", None)
+        return ("ok", None if self._index is None else self._index.progress)
 
     def _idx(self) -> CatalogIndex:
         with self._index_lock:  # two first requests must not make two builders
@@ -261,6 +261,10 @@ class WikisourceAdapter:
         if not 1 <= page <= defaults.LATEST_MAX_PAGE:
             return SearchResult((), None)
         idx = self._idx()
+        if self.project.language not in defaults.WIKI_LATEST_BUILD_LANGUAGES and not idx.ready:
+            # Discover asks every source with a latest list; a wiki in a language the household's profiles do
+            # not read by default must not download its export for that. A search (or a built index) starts it.
+            return SearchResult((), None)
         idx.ensure()
         rows, more = idx.latest(page)
         more = more and page < defaults.LATEST_MAX_PAGE
