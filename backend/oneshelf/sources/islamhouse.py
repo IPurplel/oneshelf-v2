@@ -206,6 +206,7 @@ class IslamHouseAdapter:
         self,
         *,
         data_dir: Path | None = None,
+        work_dir: Path | None = None,
         http: HttpClientLike | None = None,
         clock: Callable[[], float] = time.time,
         monotonic: Callable[[], float] = time.monotonic,
@@ -226,6 +227,8 @@ class IslamHouseAdapter:
             book_format="pdf",
         )
         self._path = None if data_dir is None else data_dir / "islamhouse_index.json"
+        # the book lists (some over 80 MB) are written here while the index is built
+        self._work_dir = data_dir if work_dir is None else work_dir
         self._http = http
         self._stack: HttpStack | None = None
         self._clock = clock
@@ -360,9 +363,9 @@ class IslamHouseAdapter:
         # not through _call: a failed background walk must not mark the source down for people reading.
         # A list page can carry whole book texts (full_description; Arabic page 40 was 81.5 MB on 2026-12-23),
         # far above get_json's cap: stream it into a file under its own cap, parse, then drop the texts.
-        fd, name = tempfile.mkstemp(
-            prefix="islamhouse-list-", suffix=".json", dir=None if self._path is None else self._path.parent
-        )
+        if self._work_dir is not None:
+            self._work_dir.mkdir(parents=True, exist_ok=True)
+        fd, name = tempfile.mkstemp(prefix="islamhouse-list-", suffix=".json", dir=self._work_dir)
         os.close(fd)
         tmp = Path(name)
         try:

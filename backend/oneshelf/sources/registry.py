@@ -8,6 +8,7 @@ its ``host_classes`` (policy -> robots -> governor -> pool) and binds it. Noor B
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 from typing import Protocol
 
 from oneshelf.config import Config
@@ -82,6 +83,11 @@ def _bound[A: _Bindable](adapter: A, source_id: str, config: Config, hosts: tupl
     return adapter
 
 
+def _scratch(config: Config, source_id: str) -> Path:
+    """Where this source's index build writes, on the cache disk (``build_io``); the same after a restart."""
+    return config.cache_dir / "build" / source_id
+
+
 def build_registry(
     config: Config, *, local_index: LocalIndex | None = None, local_titles: LocalTitles | None = None
 ) -> SourceRegistry:
@@ -103,80 +109,109 @@ def build_registry(
         "arxiv": _bound(ArxivAdapter(), "arxiv", config, defaults.ARXIV_HOSTS),
         "archive": _bound(ArchiveAdapter(), "archive", config, defaults.ARCHIVE_HOSTS),
         "openiti": _bound(
-            OpenItiAdapter(data_dir=config.sources_dir), "openiti", config, defaults.OPENITI_HOSTS
+            OpenItiAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "openiti")),
+            "openiti",
+            config,
+            defaults.OPENITI_HOSTS,
         ),
         "aco": _bound(AcoAdapter(), "aco", config, defaults.ACO_HOSTS),
         "peppercarrot": _bound(PepperCarrotAdapter(), "peppercarrot", config, defaults.PEPPERCARROT_HOSTS),
         "wikisource": _bound(
-            WikisourceAdapter(data_dir=config.sources_dir), "wikisource", config, defaults.WIKISOURCE_HOSTS
+            WikisourceAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "wikisource")),
+            "wikisource",
+            config,
+            defaults.WIKISOURCE_HOSTS,
         ),
         "oapen": _bound(OapenAdapter(data_dir=config.sources_dir), "oapen", config, defaults.OAPEN_HOSTS),
         "fadedpage": _bound(
-            FadedPageAdapter(data_dir=config.sources_dir), "fadedpage", config, defaults.FADEDPAGE_HOSTS
+            FadedPageAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "fadedpage")),
+            "fadedpage",
+            config,
+            defaults.FADEDPAGE_HOSTS,
         ),
         "xkcd": _bound(XkcdAdapter(), "xkcd", config, defaults.XKCD_HOSTS),
         "openstax": _bound(OpenStaxAdapter(), "openstax", config, defaults.OPENSTAX_HOSTS),
         "dadd": _bound(DaddAdapter(), "dadd", config, defaults.DADD_HOSTS),
         "enwikisource": _bound(
-            EnWikisourceAdapter(data_dir=config.sources_dir),
+            EnWikisourceAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "enwikisource")),
             "enwikisource",
             config,
             defaults.ENWIKISOURCE_HOSTS,
         ),
         "arwikibooks": _bound(
-            ArWikibooksAdapter(data_dir=config.sources_dir), "arwikibooks", config, defaults.ARWIKIBOOKS_HOSTS
+            ArWikibooksAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "arwikibooks")),
+            "arwikibooks",
+            config,
+            defaults.ARWIKIBOOKS_HOSTS,
         ),
         "enwikibooks": _bound(
-            EnWikibooksAdapter(data_dir=config.sources_dir), "enwikibooks", config, defaults.ENWIKIBOOKS_HOSTS
+            EnWikibooksAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "enwikibooks")),
+            "enwikibooks",
+            config,
+            defaults.ENWIKIBOOKS_HOSTS,
         ),
         "arwikiquote": _bound(
-            ArWikiquoteAdapter(data_dir=config.sources_dir), "arwikiquote", config, defaults.ARWIKIQUOTE_HOSTS
+            ArWikiquoteAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "arwikiquote")),
+            "arwikiquote",
+            config,
+            defaults.ARWIKIQUOTE_HOSTS,
         ),
         "enwikiquote": _bound(
-            EnWikiquoteAdapter(data_dir=config.sources_dir), "enwikiquote", config, defaults.ENWIKIQUOTE_HOSTS
+            EnWikiquoteAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "enwikiquote")),
+            "enwikiquote",
+            config,
+            defaults.ENWIKIQUOTE_HOSTS,
         ),
         "eswikisource": _bound(
-            EsWikisourceAdapter(data_dir=config.sources_dir),
+            EsWikisourceAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "eswikisource")),
             "eswikisource",
             config,
             defaults.ESWIKISOURCE_HOSTS,
         ),
         "dewikisource": _bound(
-            DeWikisourceAdapter(data_dir=config.sources_dir),
+            DeWikisourceAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "dewikisource")),
             "dewikisource",
             config,
             defaults.DEWIKISOURCE_HOSTS,
         ),
         "itwikisource": _bound(
-            ItWikisourceAdapter(data_dir=config.sources_dir),
+            ItWikisourceAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "itwikisource")),
             "itwikisource",
             config,
             defaults.ITWIKISOURCE_HOSTS,
         ),
         "fawikisource": _bound(
-            FaWikisourceAdapter(data_dir=config.sources_dir),
+            FaWikisourceAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "fawikisource")),
             "fawikisource",
             config,
             defaults.FAWIKISOURCE_HOSTS,
         ),
         "trwikisource": _bound(
-            TrWikisourceAdapter(data_dir=config.sources_dir),
+            TrWikisourceAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "trwikisource")),
             "trwikisource",
             config,
             defaults.TRWIKISOURCE_HOSTS,
         ),
         "urwikisource": _bound(
-            UrWikisourceAdapter(data_dir=config.sources_dir),
+            UrWikisourceAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "urwikisource")),
             "urwikisource",
             config,
             defaults.URWIKISOURCE_HOSTS,
         ),
         "islamhouse": _bound(
-            IslamHouseAdapter(data_dir=config.sources_dir), "islamhouse", config, defaults.ISLAMHOUSE_HOSTS
+            IslamHouseAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "islamhouse")),
+            "islamhouse",
+            config,
+            defaults.ISLAMHOUSE_HOSTS,
         ),
         "storybooks": _bound(StorybooksAdapter(), "storybooks", config, defaults.STORYBOOKS_HOSTS),
         "letsread": _bound(LetsReadAdapter(), "letsread", config, defaults.LETSREAD_HOSTS),
-        "aozora": _bound(AozoraAdapter(data_dir=config.sources_dir), "aozora", config, defaults.AOZORA_HOSTS),
+        "aozora": _bound(
+            AozoraAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "aozora")),
+            "aozora",
+            config,
+            defaults.AOZORA_HOSTS,
+        ),
         "ebookslibres": _bound(
             EbooksLibresAdapter(data_dir=config.sources_dir),
             "ebookslibres",

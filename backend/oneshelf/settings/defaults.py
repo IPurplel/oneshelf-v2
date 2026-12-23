@@ -470,10 +470,13 @@ WIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 4 * GiB
 # its text is verse lines (a short poem). It still opens by its key; only a work with no text at all does not.
 WIKISOURCE_MIN_TEXT_CHARS = 100
 # a build commits its checkpoint every this many pages, and logs its step and time left every this often
-WIKISOURCE_BUILD_COMMIT_PAGES = 2000
+WIKISOURCE_BUILD_COMMIT_PAGES = 10_000
 WIKISOURCE_BUILD_LOG_S = 600
 # A latest list (Discover) may start a wiki's first index build only in these languages; others wait for a search
 WIKI_LATEST_BUILD_LANGUAGES = ("ar", "en")
+# a finished index copied from the cache disk to the data disk is flushed in steps of this size (build_io)
+BUILD_COPY_SYNC_BYTES = 8 * MiB
+BUILD_KEEP_FREE_BYTES = 1 * GiB  # left free on the data disk by that copy
 # <<< P2d-1 wikisource
 # >>> P2d-2 oapen
 # OAPEN: open-access academic books (PDF, licence per book). Metadata via OAI-PMH /oai/request, files via

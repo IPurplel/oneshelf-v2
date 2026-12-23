@@ -26,6 +26,7 @@ from dataclasses import astuple, dataclass
 from pathlib import Path
 
 from oneshelf.settings import defaults
+from oneshelf.sources import build_io
 from oneshelf.sources.base import HttpClientLike, Priority, SourceError, Ticket
 
 log = logging.getLogger("oneshelf.aozora")
@@ -139,8 +140,14 @@ def parse_catalog(data: bytes) -> list[tuple[str, ...]]:
 
 class CatalogIndex:
     def __init__(
-        self, path: Path | None, http: HttpClientLike, *, clock: Callable[[], float] = time.time
+        self,
+        path: Path | None,
+        http: HttpClientLike,
+        *,
+        clock: Callable[[], float] = time.time,
+        work_dir: Path | None = None,
     ) -> None:
+        self._work_dir = work_dir
         self._tmp: tempfile.TemporaryDirectory[str] | None = None
         if path is None:
             self._tmp = tempfile.TemporaryDirectory(prefix="aozora-")
@@ -226,10 +233,12 @@ class CatalogIndex:
         if self._stop.is_set():
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_name(f"{self.path.name}.tmp.{os.getpid()}.{threading.get_ident()}")
+        work = self.path.parent if self._work_dir is None else self._work_dir
+        work.mkdir(parents=True, exist_ok=True)
+        tmp = work / f"{self.path.name}.tmp.{os.getpid()}.{threading.get_ident()}"
         tmp.unlink(missing_ok=True)
         try:
-            with closing(sqlite3.connect(tmp)) as db:
+            with closing(build_io.scratch_db(tmp)) as db:
                 db.executescript(_SCHEMA)
                 db.executemany(
                     f"INSERT OR IGNORE INTO works({_FIELDS}, title_key, search_key, sort_key, released)"  # noqa: S608
@@ -237,7 +246,7 @@ class CatalogIndex:
                     rows,
                 )
                 db.commit()
-            os.replace(tmp, self.path)  # atomic swap
+            build_io.install(tmp, self.path)  # atomic swap
         finally:
             tmp.unlink(missing_ok=True)
 

@@ -98,6 +98,7 @@ class GutenbergAdapter:
         *,
         http: HttpClientLike | None = None,
         index_dir: Path | None = None,
+        work_dir: Path | None = None,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self._stack: HttpStack | None = None
@@ -110,8 +111,13 @@ class GutenbergAdapter:
             if config is None:
                 raise ValueError("an index_dir is required without a Config")
             index_dir = config.sources_dir
+        if work_dir is None and config is not None:
+            work_dir = config.cache_dir / "build" / "gutenberg"
+        self._work_dir = work_dir
         self._http: HttpClientLike = http
-        self._index = CatalogIndex(index_dir / "gutenberg_catalog.sqlite", http, clock=clock)
+        self._index = CatalogIndex(
+            index_dir / "gutenberg_catalog.sqlite", http, clock=clock, work_dir=work_dir
+        )
 
     # ---- index lifecycle -------------------------------------------------------------------
     @property

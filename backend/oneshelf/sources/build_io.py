@@ -1,0 +1,63 @@
+"""Where index builds write. The data disk also holds ``oneshelf.db``, whose every commit waits for an fsync: a
+build that writes and syncs heavily beside it makes writers there give up ("database is locked"). So builds do
+their scratch work under ``cache_dir/build/<source id>`` and only the finished index is put on the data disk.
+"""
+
+from __future__ import annotations
+
+import errno
+import os
+import shutil
+import sqlite3
+from pathlib import Path
+
+from oneshelf.settings import defaults
+
+
+def scratch_db(path: Path) -> sqlite3.Connection:
+    """A build's own staging or half-written database: it can be rebuilt, so nothing waits for the disk. The
+    journal stays on, so a build cut by a restart of the server still resumes. Never for ``oneshelf.db``."""
+    db = sqlite3.connect(path)
+    db.execute("PRAGMA synchronous=OFF")
+    return db
+
+
+def _sync(path: Path) -> None:
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _copy(src: Path, dest: Path) -> None:
+    """Synced in steps: a large copy left in the page cache would be flushed at once, in the way of other
+    writers to that disk. Not started when it would leave that disk (the database's) nearly full."""
+    if shutil.disk_usage(dest.parent).free < src.stat().st_size + defaults.BUILD_KEEP_FREE_BYTES:
+        raise OSError(errno.ENOSPC, "not enough free space for the finished index", str(dest.parent))
+    with src.open("rb") as source, dest.open("wb") as out:
+        while chunk := source.read(defaults.BUILD_COPY_SYNC_BYTES):
+            out.write(chunk)
+            out.flush()
+            os.fdatasync(out.fileno())
+        os.fsync(out.fileno())
+
+
+def install(src: Path, dest: Path) -> None:
+    """Put the finished file ``src`` in ``dest``'s place, atomically for readers of ``dest``, and on disk. The
+    two may be on different file systems."""
+    _sync(src)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.replace(src, dest)
+    except OSError as e:
+        if e.errno != errno.EXDEV:
+            raise
+        near = dest.with_name(dest.name + ".new")
+        try:
+            _copy(src, near)
+            os.replace(near, dest)
+        finally:
+            near.unlink(missing_ok=True)
+        src.unlink()
+    _sync(dest.parent)

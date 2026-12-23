@@ -4,6 +4,9 @@ The export is downloaded at preemptible BACKGROUND priority (resumable ``.part``
 stream-parsed and deleted; the index is swapped in atomically. One builder thread at a time; an existing index
 keeps answering while a newer one is built.
 
+Downloads, staging and the half-written index are kept in ``work_dir`` (on the cache disk, see ``build_io``);
+only the finished index is put in ``directory``.
+
 The build survives a restart: ``staging.sqlite`` and the half-written index (``.tmp``) are committed in chunks
 with a checkpoint, and are deleted only when the build completes or the export run (or the schema) changes.
 
@@ -33,6 +36,7 @@ from itertools import groupby
 from pathlib import Path
 
 from oneshelf.settings import defaults
+from oneshelf.sources import build_io
 from oneshelf.sources.base import HttpClientLike, Priority, SourceError, Ticket
 from oneshelf.sources.openiti.normalize import norm, terms
 from oneshelf.sources.wikisource import export, transclude
@@ -166,10 +170,13 @@ class CatalogIndex:
         *,
         project: WikiProject = ARWIKISOURCE,
         clock: Callable[[], float] = time.time,
+        work_dir: Path | None = None,
     ) -> None:
         self.project = project
         self.path = directory / f"{project.source_id}_catalog.sqlite"
-        self._work_dir = directory / f"{project.source_id}-export"
+        old = directory / f"{project.source_id}-export"  # where builds without a work_dir write
+        self._work_dir = old if work_dir is None else work_dir
+        self._old_dir = None if work_dir is None else old
         self._bad_run = directory / f"{project.source_id}_failed.json"  # outside _work_dir, which is cleaned
         self._http = http
         self._clock = clock
@@ -375,14 +382,15 @@ class CatalogIndex:
         if run == self._indexed_run() and self._has_current_schema():
             now = self._clock()
             os.utime(self.path, (now, now))
-            shutil.rmtree(self._work_dir, ignore_errors=True)  # left over if the process died at the swap
+            self._drop_scratch()  # left over if the process died at the swap
             return
         if self._is_bad_export(run):
             self._bad_export = True
             raise SourceError("unavailable", f"export run {run} failed before; not downloading it again yet")
         self._work_dir.mkdir(parents=True, exist_ok=True)
+        self._move_old_scratch()
         for old in self._work_dir.iterdir():
-            if not old.name.startswith((f"{self.project.db}-{run}-", self._staging.name)):
+            if not old.name.startswith((f"{self.project.db}-{run}-", self._staging.name, self._tmp.name)):
                 old.unlink()
         signature = json.dumps([run, SCHEMA_VERSION, found])
         if self._staging.exists() and not self._belongs(signature):
@@ -396,9 +404,35 @@ class CatalogIndex:
             if type(e) is sqlite3.DatabaseError:  # damaged files would fail the same way every time
                 self._discard_staging()
             raise
-        os.replace(self._tmp, self.path)  # atomic swap
-        shutil.rmtree(self._work_dir, ignore_errors=True)
+        build_io.install(self._tmp, self.path)  # atomic swap
+        self._drop_scratch()
         self._bad_run.unlink(missing_ok=True)
+
+    def _move_old_scratch(self) -> None:
+        """An export and a half-finished build that an earlier version left in the data directory are moved
+        to the work directory once, so nothing is downloaded or built again."""
+        if self._old_dir is None:
+            return
+        files = list(self._old_dir.iterdir()) if self._old_dir.is_dir() else []
+        files += [
+            f
+            for f in (self._old_tmp, self._old_tmp.with_name(self._old_tmp.name + "-journal"))
+            if f.is_file()
+        ]
+        for f in files:
+            self._check_stop()
+            build_io.install(f, self._work_dir / f.name)
+        shutil.rmtree(self._old_dir, ignore_errors=True)
+
+    def _drop_scratch(self) -> None:
+        shutil.rmtree(self._work_dir, ignore_errors=True)
+        if self._old_dir is not None:
+            shutil.rmtree(self._old_dir, ignore_errors=True)
+            self._old_tmp.unlink(missing_ok=True)
+
+    @property
+    def _old_tmp(self) -> Path:
+        return self.path.with_name(self.path.name + ".tmp")
 
     @property
     def _staging(self) -> Path:
@@ -406,7 +440,7 @@ class CatalogIndex:
 
     @property
     def _tmp(self) -> Path:
-        return self.path.with_name(self.path.name + ".tmp")
+        return self._old_tmp if self._old_dir is None else self._work_dir / self._old_tmp.name
 
     def _discard_staging(self) -> None:
         for path in (self._staging, self._tmp):
@@ -428,7 +462,7 @@ class CatalogIndex:
     def _assemble(self, run: str, signature: str, files: list[Path]) -> None:
         if not self._staging.exists():
             self._discard_staging()  # a half-written index without its staging file
-        src = sqlite3.connect(self._staging)
+        src = build_io.scratch_db(self._staging)
         try:
             if not src.execute("SELECT 1 FROM sqlite_master WHERE name = 'checkpoint'").fetchone():
                 src.executescript("BEGIN;" + _STAGING)  # one transaction with the first checkpoint
@@ -439,12 +473,12 @@ class CatalogIndex:
                 src.commit()
             self._stage(src, files)
             self._resolve(src)
-            db = sqlite3.connect(self._tmp)
+            db = build_io.scratch_db(self._tmp)
             try:
                 if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'checkpoint'").fetchone():
                     db.close()
                     self._tmp.unlink(missing_ok=True)
-                    db = sqlite3.connect(self._tmp)
+                    db = build_io.scratch_db(self._tmp)
                     db.executescript("BEGIN;" + _SCHEMA + _FILL_CHECKPOINT)
                     db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
                     db.execute("INSERT INTO meta(run) VALUES (?)", (run,))
@@ -460,7 +494,8 @@ class CatalogIndex:
     def _check_space(self) -> None:
         """A build that would fill the disk is not started; retried like any other failed build. What an
         earlier try of this build already holds counts towards the room it needs."""
-        held = sum(f.stat().st_size for f in (*self._work_dir.iterdir(), self._tmp) if f.is_file())
+        files = set(self._work_dir.iterdir()) | {self._tmp}
+        held = sum(f.stat().st_size for f in files if f.is_file())
         if shutil.disk_usage(self._work_dir).free + held < self.project.limit("MIN_FREE_BYTES"):
             raise SourceError("unavailable", "not enough free disk space to build the catalogue")
 
