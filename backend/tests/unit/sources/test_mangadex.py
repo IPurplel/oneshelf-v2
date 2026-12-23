@@ -53,7 +53,8 @@ def make(
 def test_info_and_host_classes() -> None:
     ad, _, _ = make()
     assert ad.info.id == "mangadex" and ad.info.rating_scheme == "mangadex"
-    assert ad.info.capabilities == {"search", "work", "catalog", "pages", "latest"}
+    # owner 2026-12-23: MangaDex is not shown on Home or Discover, so it offers no "latest" list
+    assert ad.info.capabilities == {"search", "work", "catalog", "pages"}
     assert ad.info.default_settings == {"data_saver": False}
     got = {c.name: c for c in ad.host_classes}
     for name, spec in defaults.MANGADEX_CLASSES.items():
