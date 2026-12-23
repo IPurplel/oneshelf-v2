@@ -460,8 +460,8 @@ function SourceSection({ source, q, langs, languageName, onOpen, onAnswer, autoO
                   />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="line-clamp-2 font-read text-lead font-medium">
-                    <bdi>{item.title}</bdi>
+                  <span dir="auto" className="os-title line-clamp-2 font-read text-lead font-medium">
+                    {item.title}
                   </span>
                   {item.creator ? (
                     <span className="text-small text-text-muted">

@@ -62,6 +62,19 @@
     unicode-bidi: isolate;
   }
 
+  /* A clamped title with dir="auto": the "…" stands at the title's own end, the text keeps to the page's side, and a
+     word longer than its box breaks instead of being cut. */
+  .os-title {
+    overflow-wrap: anywhere;
+    hyphens: auto;
+    text-align: match-parent;
+  }
+  @supports not (text-align: match-parent) {
+    .os-title {
+      text-align: -webkit-match-parent;
+    }
+  }
+
   /* Native scrolling: no smooth-scroll anywhere (DESIGN §6). */
 
   /* Forced colours: boundaries use system colours, the focus ring stays visible (DESIGN §4.1). */
@@ -69,5 +82,13 @@
     :focus-visible {
       outline-color: Highlight;
     }
+  }
+}
+
+/* A Latin title set against the right edge of an Arabic page hangs its "…" just past that edge, so only the height is
+   clipped. Outside the layer: it has to win over the line-clamp utilities. */
+@supports (overflow-y: clip) {
+  .os-title[class*="line-clamp"] {
+    overflow: visible clip;
   }
 }

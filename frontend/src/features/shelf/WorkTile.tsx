@@ -60,11 +60,7 @@ export function WorkTile({
       <span className="flex flex-col">
         <span className="relative block">
           <span aria-hidden="true" className="block" style={coverTransitionStyle(opening)}>
-            {coverId ? (
-              <Cover coverId={coverId} title={title} size="lg" className="os-lift os-press" />
-            ) : (
-              <TitleCover title={title} />
-            )}
+            <Cover coverId={coverId} title={title} size="lg" className="os-lift os-press" />
             {ribbon ? (
               <span className={cx('absolute top-0 h-4 w-1.5 bg-accent', action ? 'start-2' : 'end-2')} />
             ) : null}
@@ -79,8 +75,8 @@ export function WorkTile({
           <ProgressLine value={fraction} label={progressLabel ?? title} className="mt-1" />
         ) : null}
       </span>
-      <span className="line-clamp-2 font-read text-body font-medium">
-        <bdi>{title}</bdi>
+      <span dir="auto" className="os-title line-clamp-2 font-read text-body font-medium">
+        {title}
       </span>
       {newUnits ? <span className="sr-only">{tn('follows.badge.new', newUnits)}</span> : null}
       {caption ? <span className="text-caption text-text-muted">{caption}</span> : null}
@@ -103,23 +99,6 @@ export function WorkTile({
           {action}
         </div>
       ) : null}
-    </div>
-  );
-}
-
-/** A work with no cover image: a printed title page, not an icon. The title in the reading face at the top, a rule
- * under it, on the sunk surface with a strong hairline so the block holds its own against the page in both themes. */
-function TitleCover({ title }: { title: string }) {
-  return (
-    <div
-      role="img"
-      aria-label={title}
-      className="os-lift os-press flex aspect-[2/3] w-full flex-col gap-3 overflow-hidden rounded-cover border border-border-strong bg-surface-sunk p-3 text-start"
-    >
-      <span aria-hidden="true" className="line-clamp-5 font-read text-lead font-semibold text-text">
-        <bdi>{title}</bdi>
-      </span>
-      <span aria-hidden="true" className="h-px w-8 bg-border-strong" />
     </div>
   );
 }

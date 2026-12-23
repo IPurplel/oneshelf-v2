@@ -8,27 +8,26 @@ exports[`UpdatesScreen > Arabic row: RTL plural, Western digits, isolated number
 >
   <div
     aria-label="Vagabond"
-    class="aspect-[2/3] shrink-0 overflow-hidden rounded-cover border border-border w-14 os-lift os-press flex items-center justify-center bg-surface-sunk p-2 text-center font-read font-medium text-text text-caption"
+    class="aspect-[2/3] shrink-0 overflow-hidden rounded-cover border border-border w-14 os-lift os-press flex bg-surface-sunk font-read text-text items-center justify-center p-2 text-center font-medium text-caption"
     role="img"
   >
     <span
       aria-hidden="true"
-      class="line-clamp-5"
+      class="os-title line-clamp-5 w-full"
+      dir="auto"
+      lang="en"
     >
-      <bdi>
-        Vagabond
-      </bdi>
+      Vagabond
     </span>
   </div>
   <span
     class="flex min-w-0 flex-1 flex-col gap-1"
   >
     <span
-      class="line-clamp-2 font-read text-lead"
+      class="os-title line-clamp-2 font-read text-lead"
+      dir="auto"
     >
-      <bdi>
-        Vagabond
-      </bdi>
+      Vagabond
     </span>
     <span
       class="text-small"
