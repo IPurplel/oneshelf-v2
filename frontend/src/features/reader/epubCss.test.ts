@@ -34,6 +34,10 @@ describe('buildReadingCss', () => {
     expect(css).toContain('text-indent:1.5em');
     expect(css).toContain('text-align:start');
   });
+  it('dark: pictures get a light backing, or black line art on a transparent ground disappears', () => {
+    expect(buildReadingCss({ ...base, dark: true })).toContain('img,svg{background:var(--os-text)}');
+    expect(buildReadingCss(base)).not.toContain('img,svg{background');
+  });
   it('carries the copied font faces', () => {
     expect(buildReadingCss({ ...base, fontFaces: '@font-face{x}' })).toContain('@font-face{x}');
   });

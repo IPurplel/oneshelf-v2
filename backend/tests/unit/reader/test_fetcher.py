@@ -242,3 +242,67 @@ def test_book_open_with_disk_tier_off_opens_and_leaves_the_root_untouched(rig, m
     assert got is not None
     assert not (rig.caches.books._root / ".tmp").exists()  # noqa: SLF001
     assert list(rig.caches.books._root.rglob("*")) == []  # noqa: SLF001
+
+
+def _remove_pages(monkeypatch: pytest.MonkeyPatch, fake: object, gone: set[int]) -> None:
+    """The source lists these pages but answers 404 for their images."""
+    real = fake.fetch_page  # type: ignore[attr-defined]
+
+    def fetch_page(unit_key: str, desc: PageDescriptor, index: int, *, ticket: object) -> object:
+        if index in gone:
+            fake.calls.append(("fetch_page", unit_key, index, Priority.VIEW))  # type: ignore[attr-defined]
+            raise SourceError("not_found", "removed")
+        return real(unit_key, desc, index, ticket=ticket)
+
+    monkeypatch.setattr(fake, "fetch_page", fetch_page)
+
+
+def test_a_removed_page_is_asked_for_once_not_on_every_view(
+    rig: Rig, make_unit: MakeUnit, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = [100.0]
+    fake, fetcher = rig.make(clock=lambda: now[0])
+    u = make_unit()
+    desc = fetcher.descriptor(u, Priority.VIEW)
+    _remove_pages(monkeypatch, fake, {0, 1})
+    for _ in range(3):  # preload, the image on screen, and the reader asking why
+        with pytest.raises(SourceError) as e:
+            fetcher.page(u, desc, 0, Priority.VIEW, timeout_s=5)
+        assert e.value.code == "not_found"
+    first = [c[0] for c in fake.calls]
+    assert first.count("fetch_page") == 2 and first.count("page_descriptor") == 2  # one refresh, one retry
+
+    with pytest.raises(SourceError):  # a second removed page: the unit was refreshed a moment ago
+        fetcher.page(u, desc, 1, Priority.VIEW, timeout_s=5)
+    second = [c[0] for c in fake.calls]
+    assert second.count("fetch_page") == 3 and second.count("page_descriptor") == 2
+
+    fetcher.schedule(u, [Job("page", u, Priority.AHEAD, 0, u.unit_id)])  # nor does prefetch ask again
+    fetcher.wait_idle(5)
+    assert [c[0] for c in fake.calls].count("fetch_page") == 3
+
+    now[0] += defaults.PAGE_GONE_TTL_S + 1
+    monkeypatch.undo()
+    assert fetcher.page(u, desc, 0, Priority.VIEW, timeout_s=5).data  # the site put it back
+
+
+def test_a_reuploaded_chapter_still_opens_after_one_refresh(
+    rig: Rig, make_unit: MakeUnit, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake, fetcher = rig.make()
+    u = make_unit()
+    old = PageDescriptor(u.unit_key, "old", u.quality, ("a", "b", "c"), "now")
+    rig.caches.descriptors.put_json(desc_key(u), old.to_json())
+    real = fake.fetch_page
+
+    def fetch_page(unit_key: str, desc: PageDescriptor, index: int, *, ticket: object) -> object:
+        if desc.version == "old":
+            raise SourceError("not_found", "old upload")
+        return real(unit_key, desc, index, ticket=ticket)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(fake, "fetch_page", fetch_page)
+    assert fetcher.page(u, old, 0, Priority.VIEW, timeout_s=5).data
+    assert fetcher.page(
+        u, old, 1, Priority.VIEW, timeout_s=5
+    ).data  # planned with the old list, refreshed since
+    assert [c[0] for c in fake.calls].count("page_descriptor") == 1
