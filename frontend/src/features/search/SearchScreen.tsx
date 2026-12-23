@@ -181,7 +181,16 @@ export default function SearchScreen() {
         </form>
       </search>
 
-      {resolve.isError ? <ErrorState error={resolve.error} /> : null}
+      {resolve.isError ? (
+        <ErrorState
+          error={resolve.error}
+          vars={{
+            source:
+              sources.data?.items.find((s) => s.id === resolve.variables?.source_id)?.name ??
+              t('errors.thisSource'),
+          }}
+        />
+      ) : null}
 
       {!q ? (
         <p className="max-w-prose text-body text-text-muted">{t('search.hint')}</p>
@@ -338,12 +347,10 @@ interface SectionProps {
 function SourceSection({ source, q, langs, languageName, onOpen, onAnswer, autoOpen }: SectionProps) {
   const { t, tn } = useT();
   const [pages, setPages] = useState(1);
-  const unavailable = source.status === 'unavailable';
   const queries = useQueries({
     queries: Array.from({ length: pages }, (_, i) => ({
       queryKey: keys.search(source.id, q, i + 1, langs),
       queryFn: ({ signal }: { signal: AbortSignal }) => fetchSearch(source.id, q, i + 1, langs, signal),
-      enabled: !unavailable,
     })),
   });
 
@@ -353,7 +360,7 @@ function SourceSection({ source, q, langs, languageName, onOpen, onAnswer, autoO
   const rows = queries.flatMap((query) => (query.data?.items ?? []).map((item, i) => ({ item, i })));
   const items = rows.map((row) => row.item);
   const failure = queries.find((query) => query.isError)?.error ?? null;
-  const loading = !unavailable && queries.some((query) => query.isPending);
+  const loading = queries.some((query) => query.isPending);
   const nextPage = last?.data?.next_page ?? null;
   const hiddenByFilter = queries.reduce((n, query) => n + (query.data?.hidden_by_filter ?? 0), 0);
 
@@ -386,11 +393,7 @@ function SourceSection({ source, q, langs, languageName, onOpen, onAnswer, autoO
   }, [autoOpen, only, onOpen]);
 
   const answer: Answer =
-    unavailable || (failure && items.length === 0)
-      ? 'failed'
-      : loading && items.length === 0
-        ? 'loading'
-        : items.length;
+    failure && items.length === 0 ? 'failed' : loading && items.length === 0 ? 'loading' : items.length;
   useEffect(() => onAnswer(source.id, answer), [onAnswer, source.id, answer]);
 
   const headingId = `src-${source.id}`;
@@ -409,12 +412,7 @@ function SourceSection({ source, q, langs, languageName, onOpen, onAnswer, autoO
         </p>
       </div>
 
-      {unavailable ? (
-        <div className="flex flex-col gap-1 py-4">
-          <p className="text-body">{t('search.source.unavailable', { source: source.name })}</p>
-          {source.status_detail ? <p className="text-small text-text-muted">{source.status_detail}</p> : null}
-        </div>
-      ) : failure && items.length === 0 ? (
+      {failure && items.length === 0 ? (
         <div className="py-4">
           <ErrorState
             className="sm:flex-row sm:items-center sm:justify-between"
@@ -500,7 +498,7 @@ function SourceSection({ source, q, langs, languageName, onOpen, onAnswer, autoO
         </div>
       ) : null}
 
-      {hiddenByFilter > 0 && !failure && !unavailable && !loading ? (
+      {hiddenByFilter > 0 && !failure && !loading ? (
         <p className="pt-3 text-small text-text-muted">{t('search.filtered')}</p>
       ) : null}
 

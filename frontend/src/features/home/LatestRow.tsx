@@ -85,6 +85,7 @@ export function LatestRow({ source }: { source: SourceInfo }) {
           <Link
             to={`/discover?source=${encodeURIComponent(source.id)}`}
             aria-label={t('discover.seeAll.label', { source: source.name })}
+            className="relative after:absolute after:inset-x-0 after:-inset-y-3"
           >
             {t('discover.seeAll')}
           </Link>

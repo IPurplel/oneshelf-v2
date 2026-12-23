@@ -37,7 +37,7 @@ export default function FollowingScreen() {
     <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
       <div className="flex items-baseline justify-between gap-3">
         <h1 className="text-title-2 font-semibold">{t('following.title')}</h1>
-        <Link to="/updates" className="text-body">
+        <Link to="/updates" className="inline-flex min-h-11 items-center text-body">
           {t('following.updates.link')}
         </Link>
       </div>

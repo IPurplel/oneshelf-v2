@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockApi, renderWithProviders } from '../../test';
@@ -732,4 +732,143 @@ describe('auto mode and unlabelled webtoons (3asq UnOrdinary: no type, pages 108
     await pageImg();
     expect(document.querySelector('[data-strip-index]')).toBeNull();
   });
+});
+
+describe('the place inside a tall strip page', () => {
+  const SCREEN = 800;
+  const TALL = 20_000;
+  let scrollTop = 0;
+  let ends: (() => void)[] = [];
+  beforeEach(() => {
+    scrollTop = 0;
+    ends = [];
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(private cb: (entries: { isIntersecting: boolean }[]) => void) {}
+        observe() {
+          ends.push(() => this.cb([{ isIntersecting: true }]));
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    // one page is on screen at a time: page 0 is TALL px high and scrolls under an 800 px screen
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const i = this.getAttribute('data-strip-index');
+      const top = i === null ? 0 : Number(i) * TALL - scrollTop;
+      const height = i === null ? SCREEN : TALL;
+      return { top, height, bottom: top + height, left: 0, right: 400, width: 400, x: 0, y: top } as DOMRect;
+    });
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrollTop = Number(this.getAttribute('data-strip-index')) * TALL;
+    };
+    vi.spyOn(Element.prototype, 'scrollTop', 'get').mockImplementation(() => scrollTop);
+    vi.spyOn(Element.prototype, 'scrollTop', 'set').mockImplementation((v) => {
+      scrollTop = v;
+    });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const saved = (offset: number) =>
+    progress({
+      state: 'partial',
+      revision: 4,
+      fraction: 0.2,
+      locator: { type: 'pages', page_index: 1, page_count: 3, offset },
+    });
+  const strip = context({ reading_direction: 'vertical', next_unit_id: null });
+  const auto = settings({
+    reader_pages: { mode: 'auto', direction: 'auto', fit: 'auto', spread: 'single' },
+  });
+
+  it('opens where the reader stopped, not at the top of the page', async () => {
+    mockApi(readerRoutes({ ctx: strip, settings: auto, pages: pageList(3, 1 / 50), progress: saved(0.5) }));
+    open();
+    await waitFor(() => expect(scrollTop).toBe(TALL * 1.5));
+  });
+
+  it('stays on the saved page while the pages above it load, until the reader scrolls', async () => {
+    mockApi(readerRoutes({ ctx: strip, settings: auto, pages: pageList(3), progress: saved(0) }));
+    open();
+    await waitFor(() => expect(scrollTop).toBe(TALL));
+    const above = document.querySelector('[data-strip-index="0"]') as HTMLElement;
+    const box = above.closest('.overflow-y-auto') as HTMLElement;
+    const load = (i: number, height: number) => {
+      const img = document.querySelector(`[data-strip-index="${i}"] img`) as HTMLImageElement;
+      Object.defineProperty(img, 'naturalWidth', { value: 1080, configurable: true });
+      Object.defineProperty(img, 'naturalHeight', { value: height, configurable: true });
+      fireEvent.load(img);
+    };
+    scrollTop = 500; // the page above grew and pushed the saved page down
+    load(1, 20_000);
+    expect(scrollTop).toBe(TALL);
+    fireEvent.touchStart(box);
+    scrollTop = 700;
+    load(1, 30_000);
+    expect(scrollTop).toBe(700);
+  });
+
+  it('keeps the place when the pages turn out to be a strip only after loading', async () => {
+    const rtl = context({ reading_direction: 'rtl' });
+    mockApi(readerRoutes({ ctx: rtl, settings: auto, pages: pageList(3), progress: saved(0.5) }));
+    open();
+    await waitFor(async () => expect(await alt()).toBe('Page 2 of 3'));
+    const img = (await pageImg()) as HTMLImageElement;
+    Object.defineProperty(img, 'naturalWidth', { value: 1080 });
+    Object.defineProperty(img, 'naturalHeight', { value: 62_576 });
+    fireEvent.load(img);
+    await waitFor(() => expect(document.querySelector('[data-strip-index]')).not.toBeNull());
+    expect(scrollTop).toBe(TALL * 1.5);
+  });
+
+  it('saves how far down the page the reader is, and nothing on open', async () => {
+    const api = mockApi(readerRoutes({ ctx: strip, settings: auto, pages: pageList(3, 1 / 50) }));
+    const view = open();
+    await waitFor(() => expect(document.querySelector('[data-strip-index]')).not.toBeNull());
+    const box = document.querySelector('[data-strip-index]')?.closest('.overflow-y-auto') as HTMLElement;
+    fireEvent.touchStart(box);
+    scrollTop = TALL * 0.25;
+    fireEvent.scroll(box);
+    await new Promise((r) => requestAnimationFrame(() => r(null)));
+    expect(api.calls.filter((c) => c.method === 'PUT')).toHaveLength(0);
+    view.unmount();
+    await waitFor(() => expect(api.calls.some((c) => c.method === 'PUT')).toBe(true));
+    const body = api.calls.find((c) => c.method === 'PUT')?.body as { locator: unknown; fraction: number };
+    expect(body.locator).toEqual({ type: 'pages', page_index: 0, page_count: 3, offset: 0.25 });
+    expect(body.fraction).toBeCloseTo(0.25 / 3);
+  });
+
+  it('does not finish a chapter whose last page has not loaded yet', async () => {
+    mockApi(readerRoutes({ ctx: strip, settings: auto, pages: pageList(1) }));
+    open();
+    await waitFor(() => expect(document.querySelector('[data-strip-index] img')).not.toBeNull());
+    act(() => {
+      for (const end of ends) end();
+    });
+    expect(screen.queryByRole('heading', { name: 'End of chapter 12' })).not.toBeInTheDocument();
+    fireEvent.load(document.querySelector('[data-strip-index] img') as HTMLImageElement);
+    await waitFor(() => expect(ends.length).toBeGreaterThan(0));
+    act(() => {
+      for (const end of ends) end();
+    });
+    expect(await screen.findByRole('heading', { name: 'End of chapter 12' })).toBeInTheDocument();
+  });
+});
+
+it('a failed open names the source, not "the source"', async () => {
+  mockApi([
+    ...readerRoutes({ ctx: context({ unit: { ...unit('u1', '12'), groups: ['Group A'] } }) }),
+    {
+      method: 'GET',
+      path: '/api/reader/units/u1/pages',
+      status: 503,
+      body: { type: 'about:blank', title: '', status: 503, code: 'SOURCE_UNAVAILABLE', detail: '' },
+    },
+  ]);
+  open('en');
+  expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't reach MangaDex right now");
 });

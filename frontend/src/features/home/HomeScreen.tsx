@@ -155,7 +155,11 @@ export default function HomeScreen() {
             id="home-recent"
             title={t('home.recent.title')}
             count={shelf.length}
-            action={<Link to="/shelf">{t('home.recent.open')}</Link>}
+            action={
+              <Link to="/shelf" className="relative after:absolute after:inset-x-0 after:-inset-y-3">
+                {t('home.recent.open')}
+              </Link>
+            }
           />
           <ul ref={recentRef} className={ROW}>
             {shelf.map((item, index) => (
@@ -186,7 +190,10 @@ export default function HomeScreen() {
         <LatestRow key={source.id} source={source} />
       ))}
 
-      <Link to="/discover" className="w-fit text-small">
+      <Link
+        to="/discover"
+        className="relative after:absolute after:inset-x-0 after:-inset-y-3 w-fit text-small"
+      >
         {t('discover.more')}
       </Link>
     </div>

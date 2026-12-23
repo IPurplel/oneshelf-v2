@@ -25,7 +25,7 @@ import { Scrubber } from './Scrubber';
 import { PagesSettingsSheet } from './SettingsSheet';
 import { StripView } from './StripView';
 import { buildSpreads, spreadAt } from './spreads';
-import { unitLabel } from './unitLabel';
+import { sourceName, unitLabel } from './unitLabel';
 import { useThrottledText } from './useAnnouncer';
 import { useBookResource } from './useBookResource';
 import { useChrome } from './useChrome';
@@ -40,12 +40,21 @@ const DEFAULT_PAGES: Pages = { mode: 'auto', direction: 'auto', fit: 'auto', spr
 const FALLBACK_ASPECT = 2 / 3;
 const NONE: never[] = [];
 
-function restoredIndex(progress: Progress | null | undefined, count: number): number {
+interface Start {
+  index: number;
+  /** how far down that page (0..1); a page of a long strip can be many screens tall */
+  offset: number;
+}
+
+const TOP: Start = { index: 0, offset: 0 };
+
+function restoredStart(progress: Progress | null | undefined, count: number): Start {
   const locator = progress?.locator;
-  if (locator?.type !== 'pages') return 0;
+  if (locator?.type !== 'pages') return TOP;
   // A finished chapter opens from the start; one being read again goes on from where the reader is.
-  if (progress?.state === 'read' && (progress.fraction ?? 1) >= 1) return 0;
-  return Math.min(Math.max(0, locator.page_index), Math.max(0, count - 1));
+  if (progress?.state === 'read' && (progress.fraction ?? 1) >= 1) return TOP;
+  if (locator.page_index > count - 1) return { index: Math.max(0, count - 1), offset: 0 };
+  return { index: Math.max(0, locator.page_index), offset: locator.offset ?? 0 };
 }
 
 /** Pages (manga, comics, PDF pages): loads E30, polls while a PDF is `preparing`, then shows the viewer. */
@@ -59,7 +68,7 @@ export function PagesReader({ ctx, at = null }: { ctx: ReaderContext; at?: Locat
   if (pages.isError) {
     return (
       <ReaderFrame backTo={backTo}>
-        <InlineError error={pages.error} onRetry={() => void pages.refetch()} />
+        <InlineError error={pages.error} source={sourceName(ctx)} onRetry={() => void pages.refetch()} />
       </ReaderFrame>
     );
   }
@@ -115,8 +124,12 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
 
   // `?at=` opens at a bookmark; it wins over the saved position, which is then left alone until the reader moves.
   const atIndex = at?.type === 'pages' ? Math.min(Math.max(0, at.page_index), Math.max(0, count - 1)) : null;
-  const [index, setIndex] = useState(() => atIndex ?? restoredIndex(sync.initial, count));
-  const [stripStart, setStripStart] = useState(index);
+  const [index, setIndex] = useState(() => atIndex ?? restoredStart(sync.initial, count).index);
+  const [stripStart, setStripStart] = useState<Start>(() =>
+    atIndex === null ? restoredStart(sync.initial, count) : { index: atIndex, offset: 0 },
+  );
+  /** the place on the page now on screen, when that page is taller than the screen */
+  const stripPlace = useRef<Start | null>(null);
   const [stripKey, setStripKey] = useState(0);
   const [endReached, setEndReached] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -163,7 +176,9 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
     setSeenMode(mode);
     if (mode === 'strip') {
       setIndex(Math.max(0, current));
-      setStripStart(Math.max(0, current));
+      // a chapter found to be a strip only once its first page loads: still open it at the saved place on the page
+      const saved = atIndex === null && !userMoved.current ? restoredStart(sync.initial, count) : TOP;
+      setStripStart({ index: Math.max(0, current), offset: saved.index === current ? saved.offset : 0 });
       setStripKey((k) => k + 1);
       setEndReached(false);
     }
@@ -179,14 +194,23 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
   useEffect(() => {
     if (restored.current || sync.initial === undefined) return;
     restored.current = true;
-    const target = restoredIndex(sync.initial, count);
-    if (userMoved.current || target === 0) return;
-    setIndex(target);
+    const target = restoredStart(sync.initial, count);
+    if (userMoved.current || (target.index === 0 && target.offset === 0)) return;
+    setIndex(target.index);
     setStripStart(target);
     setStripKey((k) => k + 1);
   }, [sync.initial, count]);
 
   const { save, flush } = sync;
+  const saveOffset = useCallback(
+    ({ index: page, offset }: Start) =>
+      save(
+        { type: 'pages', page_index: page, page_count: count, offset },
+        Math.min(1, (page + offset) / count),
+        'partial',
+      ),
+    [save, count],
+  );
   // Save the position after the reader moves it (never on open: that would overwrite the saved page).
   useEffect(() => {
     if (!userMoved.current) return;
@@ -195,8 +219,10 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
       void flush();
       return;
     }
-    save({ type: 'pages', page_index: firstPage, page_count: count }, (lastPage + 1) / count, 'partial');
-  }, [firstPage, lastPage, showEnd, count, lastLocator, save, flush]);
+    const place = mode === 'strip' && stripPlace.current?.index === firstPage ? stripPlace.current : null;
+    if (place) saveOffset(place);
+    else save({ type: 'pages', page_index: firstPage, page_count: count }, (lastPage + 1) / count, 'partial');
+  }, [firstPage, lastPage, showEnd, count, mode, lastLocator, save, saveOffset, flush]);
 
   // Next chapter: its context and pages are warmed cheaply once the end card shows (server-side warm).
   const nextId = ctx.next_unit_id;
@@ -238,10 +264,11 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
     [navigate],
   );
 
-  const jump = useCallback((target: number) => {
+  const jump = useCallback((target: number, offset = 0) => {
     userMoved.current = true;
     setIndex(target);
-    setStripStart(target);
+    stripPlace.current = null;
+    setStripStart({ index: target, offset });
     setStripKey((k) => k + 1);
   }, []);
 
@@ -328,6 +355,19 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
     setIndex(i);
   }, []);
 
+  const endReachedRef = useRef(endReached);
+  endReachedRef.current = endReached;
+  const onStripOffset = useCallback(
+    (page: number, offset: number | null) => {
+      stripPlace.current = offset === null ? null : { index: page, offset };
+      // the page itself is saved by the effect above; this follows the reader down a tall one
+      if (stripPlace.current === null || endReachedRef.current || page !== indexRef.current) return;
+      userMoved.current = true;
+      saveOffset(stripPlace.current);
+    },
+    [saveOffset],
+  );
+
   // Mode and fit are profile preferences (stored, shown as stored, with Auto). Direction is a per-session override
   // only (DESIGN §11): it is never stored, so one mis-tagged comic cannot flip every other work.
   const changeSettings = (patch_: Partial<Pages>) => {
@@ -399,7 +439,9 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
       backTo={backTo}
       attribution={ctx.attribution}
       error={
-        markRead.isError ? <InlineError error={markRead.error} onRetry={() => markRead.mutate()} /> : null
+        markRead.isError ? (
+          <InlineError error={markRead.error} source={sourceName(ctx)} onRetry={() => markRead.mutate()} />
+        ) : null
       }
     />
   );
@@ -444,13 +486,15 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
           <StripView
             key={stripKey}
             pages={list.pages}
-            startIndex={stripStart}
+            startIndex={stripStart.index}
+            startOffset={stripStart.offset}
             scrollRef={scrollRef}
             urlFor={preloader.urlFor}
             isLoaded={preloader.isLoaded}
             onSettled={onSettled}
             onRetry={preloader.retry}
             onIndex={onStripIndex}
+            onOffset={onStripOffset}
             onChromeTap={chrome.toggle}
             onReachEnd={() => {
               userMoved.current = true;
@@ -564,7 +608,10 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
         server={firstShown ? sync.conflict : null}
         onGo={() => {
           const server = sync.goThere();
-          if (server?.locator?.type === 'pages') jump(Math.min(server.locator.page_index, count - 1));
+          if (server?.locator?.type === 'pages') {
+            const there = restoredStart({ ...server, state: 'partial' }, count);
+            jump(there.index, there.offset);
+          }
           userMoved.current = false;
         }}
         onStay={() => void sync.stayHere()}

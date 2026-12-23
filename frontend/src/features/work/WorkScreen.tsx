@@ -11,6 +11,7 @@ import { ErrorState } from '../../components/ErrorState';
 import { Sheet } from '../../components/Sheet';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
+import type { Vars } from '../../i18n/translate';
 import { cx } from '../../lib/cx';
 import { sourceAttribution, sourceDisplayName } from '../../lib/sourceName';
 import { DESKTOP, useMediaQuery } from '../../lib/useMediaQuery';
@@ -141,6 +142,7 @@ export default function WorkScreen() {
     );
   }
   const data = work.data;
+  const trackVars: Vars = track ? { source: sourceName(track.source_id) } : {};
   const trackSource = track ? sourceOf(track.source_id) : undefined;
   const rows: UploadRow[] = showAll
     ? list.map((u) => ({ rep: u, others: [] }))
@@ -376,7 +378,9 @@ export default function WorkScreen() {
                   {tn('work.local.summary', track.local_units, { total: list.length })}
                 </p>
               ) : null}
-              {requestUnit.isError ? <ErrorState className="py-3" error={requestUnit.error} /> : null}
+              {requestUnit.isError ? (
+                <ErrorState className="py-3" error={requestUnit.error} vars={trackVars} />
+              ) : null}
 
               {hasGroups && !prefsPending ? (
                 <div className="flex flex-col gap-3 border-b border-border py-3">
@@ -417,7 +421,9 @@ export default function WorkScreen() {
                     : t('work.catalog.staleNoTime')}
                 </p>
               ) : null}
-              {refresh.isError ? <ErrorState className="py-3" error={refresh.error} /> : null}
+              {refresh.isError ? (
+                <ErrorState className="py-3" error={refresh.error} vars={trackVars} />
+              ) : null}
 
               {awaitingAccess ? (
                 <p role="status" className="py-4 text-body text-text-muted">
@@ -432,7 +438,12 @@ export default function WorkScreen() {
                   </div>
                 </Pending>
               ) : units.isError ? (
-                <ErrorState className="py-4" error={units.error} onRetry={() => units.refetch()} />
+                <ErrorState
+                  className="py-4"
+                  error={units.error}
+                  vars={trackVars}
+                  onRetry={() => units.refetch()}
+                />
               ) : sorted.length === 0 ? (
                 <p className="py-4 text-body text-text-muted">{t('work.chapters.empty')}</p>
               ) : (
@@ -460,7 +471,9 @@ export default function WorkScreen() {
               {markRead.isError ? <ErrorState className="py-3" error={markRead.error} /> : null}
             </section>
           )}
-          {book && units.isError ? <ErrorState error={units.error} onRetry={() => units.refetch()} /> : null}
+          {book && units.isError ? (
+            <ErrorState error={units.error} vars={trackVars} onRetry={() => units.refetch()} />
+          ) : null}
           {book && !target && !externalOnly && units.isSuccess ? (
             <p className="text-body text-text-muted">{t('work.nothingToRead')}</p>
           ) : null}
@@ -606,7 +619,12 @@ function AddLanguage({
           ))}
         </div>
       )}
-      {add.isError ? <ErrorState error={add.error} /> : null}
+      {add.isError ? (
+        <ErrorState
+          error={add.error}
+          vars={add.variables ? { source: sourceName(add.variables.source_id) } : {}}
+        />
+      ) : null}
       <Button
         variant="primary"
         disabled={!picked}
