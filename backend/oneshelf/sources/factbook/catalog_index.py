@@ -122,8 +122,15 @@ class CatalogIndex:
     @property
     def current(self) -> bool:
         if not self._current and self.ready:
-            with self._reader() as db:
-                self._current = db.execute("SELECT ref FROM meta").fetchone()[0] == self.ref
+            try:
+                with self._reader() as db:
+                    self._current = db.execute("SELECT ref FROM meta").fetchone()[0] == self.ref
+            except sqlite3.DatabaseError as e:
+                if e.sqlite_errorcode not in (sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_CORRUPT):
+                    raise
+                log.warning("factbook index is damaged, building it again: %s", e)
+                if self.path is not None:
+                    self.path.unlink(missing_ok=True)
         return self._current
 
     def _recent_failure(self) -> bool:
@@ -175,7 +182,7 @@ class CatalogIndex:
 
     def _build(self) -> None:
         tmp_tar, tmp_db = self._scratch(".tar.tmp"), self._scratch(".tmp")
-        tmp_db.parent.mkdir(parents=True, exist_ok=True)
+        build_io.empty_dir(self._work_dir, tmp_db.parent)
         try:
             self._http.download(
                 f"https://codeload.github.com/factbook/factbook.json/tar.gz/{self.ref}",

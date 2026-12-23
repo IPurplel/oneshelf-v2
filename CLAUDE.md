@@ -128,7 +128,8 @@ is a home-server live check, run by P6 and the lead, not a per-change gate.
   governor + pooled client). No adapter or service creates its own HTTP client.
 - **Never fetch a path that the host's robots.txt disallows** for our user agent — POST requests included,
   and a robots `Crawl-delay` is honoured. The only exceptions are the owner-approved URL prefixes in
-  `defaults.ROBOTS_OWNER_EXCEPTIONS` (MangaDex's documented reader API, 2026-12-22); never add one without the owner. If robots blocks a capability, the capability is absent; record it in
+  `defaults.ROBOTS_OWNER_EXCEPTIONS` (MangaDex's documented reader API, 2026-12-22; arXiv's
+  documented query API, 2026-12-23); never add one without the owner. If robots blocks a capability, the capability is absent; record it in
   the source's ledger `docs/source-ledger/<source>.md` (index: `docs/source-ledger.md`). Do not work around it.
 - Respect each source's published rate limits **per host class** and `Retry-After`. Honest User-Agent;
   never a browser UA. Speed never comes from raising a budget above a published limit.

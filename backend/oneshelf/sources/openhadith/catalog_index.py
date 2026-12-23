@@ -75,6 +75,10 @@ class HadithIndex:
         return self._work_dir / f"openhadith-{self._ref}.tar.gz"
 
     @property
+    def part(self) -> Path:
+        return self.archive.with_name(self.archive.name + ".part")
+
+    @property
     def building(self) -> bool:
         t = self._thread
         return t is not None and t.is_alive()
@@ -131,17 +135,14 @@ class HadithIndex:
     def _download(self) -> None:
         if self.archive.exists():
             return  # downloaded before a restart
-        part = self.archive.with_name(self.archive.name + ".part")
-        try:
-            self._http.download(
-                self._url,
-                part,
-                priority=Ticket(Priority.BACKGROUND),
-                max_bytes=defaults.OPENHADITH_ARCHIVE_MAX_BYTES,
-            )
-            part.replace(self.archive)
-        finally:
-            part.unlink(missing_ok=True)
+        # a download that fails keeps or drops its own part: what is left can be resumed
+        self._http.download(
+            self._url,
+            self.part,
+            priority=Ticket(Priority.BACKGROUND),
+            max_bytes=defaults.OPENHADITH_ARCHIVE_MAX_BYTES,
+        )
+        self.part.replace(self.archive)
 
     def _build(self) -> None:
         self._work_dir.mkdir(parents=True, exist_ok=True)
