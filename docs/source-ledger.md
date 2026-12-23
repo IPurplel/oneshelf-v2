@@ -37,6 +37,7 @@ same package. CLAUDE.md "Sources and network" is the rulebook the ledgers record
 | Wolne Lektury | `source-ledger/wolnelektury.md` | allowed: `/api/` and `/media/` not disallowed; `/szukaj/`, `/katalog/custompdf/` never requested; EPUB download not verified live | 2026-12-23 (cloud, WebFetch) |
 | دار الإسلام (IslamHouse) | `source-ledger/islamhouse.md` | allowed: `api3` `Disallow:` empty, `d1` disallows only `/tasks/`; public API, reuse allowed with the source cited and the text unaltered | 2026-12-23 (cloud, curl) |
 | Let's Read | `source-ledger/letsread.md` | allowed: no robots file on `www.letsreadasia.org` (an HTML page) or `storage.googleapis.com` (404); the bare host is not used | 2026-12-23 (cloud, curl) |
+| 青空文庫 Aozora Bunko | `source-ledger/aozora.md` | allowed: robots has no group for us; only copyright-expired works | 2026-12-23 (cloud, curl) |
 
 Phase-2 owner decisions (2026-12-19, delegated to the lead, provisional, the owner may change them; ARCHITECTURE
 §15.1): WEBTOON and Tapas = link-out only (access `link`; O-11, O-12); Safahat EPUB only if a cookie-less GET returns
