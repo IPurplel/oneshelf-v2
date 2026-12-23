@@ -2,20 +2,25 @@
 
 One work per comic series (``source_key`` = the French series slug); the series that are comics and their English
 slugs are listed in ``defaults.GRISEBOUILLE_SERIES``. A unit is ``{fr|en}/{post-slug}`` and its pages are the images
-of the post that live under the post's own path (banners from elsewhere and site artwork are left out). The image
+of the post that live under the post's own path (banners from elsewhere and site artwork are left out). "Latest"
+is the RSS feed (one request): each post's heading names its series. The image
 alt texts are not kept: the page contract has no field for them (docs/source-ledger/grisebouille.md).
 """
 
 from __future__ import annotations
 
 import hashlib
+import html
 import re
+import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 from urllib.parse import quote, unquote, urlsplit
+
+from defusedxml import ElementTree as SafeET  # type: ignore[import-untyped]  # no stubs; same as epub.py
 
 from oneshelf.settings import defaults
 from oneshelf.sources import html as h
@@ -49,6 +54,21 @@ _LOGO_PATH = re.compile(r"^/content/img/logo-[A-Za-z0-9._-]+\.(?:png|jpg)\Z")
 _IMAGE_NAME = re.compile(r"^[^/]+\.(?:png|jpe?g|gif|webp)\Z", re.IGNORECASE)
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}\Z")
 _NUMBER = re.compile(r"\((\d+)\)")
+_HEADING = re.compile(r"<h1[^>]*>(.*?)</h1>", re.DOTALL)
+_EPISODE = re.compile(r"\s*\(\d+\)\Z")
+_SLUG_ALIASES = {"g-b-b-u": "grease-boy-bullshitgraphic-universe"}  # headings whose series slug differs
+
+
+def _heading_series(description: str) -> tuple[str, str] | None:
+    """(French series slug, series name) from a feed post's first heading, "Cases noisette (19)"."""
+    m = _HEADING.search(description)
+    if m is None:
+        return None
+    name = _EPISODE.sub("", " ".join(html.unescape(m.group(1)).split()))
+    plain = unicodedata.normalize("NFKD", name.casefold()).encode("ascii", "ignore").decode()
+    slug = re.sub(r"[^a-z0-9]+", "-", plain).strip("-")
+    slug = _SLUG_ALIASES.get(slug, slug)
+    return (slug, name) if slug in defaults.GRISEBOUILLE_SERIES else None
 
 
 @dataclass(frozen=True)
@@ -95,7 +115,7 @@ class GriseBouilleAdapter:
         name=_NAME,
         kinds=("comic",),
         languages=_LANGS,
-        capabilities=frozenset({"search", "work", "catalog", "pages"}),
+        capabilities=frozenset({"search", "work", "catalog", "pages", "latest"}),
         homepage_url=f"{ORIGIN}/",
         attribution="Gee, Grise Bouille — CC BY-SA 4.0",
         default_settings=defaults.SOURCE_DEFAULT_SETTINGS["grisebouille"],
@@ -203,7 +223,30 @@ class GriseBouilleAdapter:
         return SearchResult(tuple(items), None)
 
     def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
-        raise SourceError("capability", "this source has no latest list")
+        """The comic series of the feed's newest posts, newest first, from one request. The feed is French and
+        short (10 posts), so there is one page."""
+        if page != 1:
+            return SearchResult((), None)
+        body = self._client().get_text(
+            f"{ORIGIN}/feed.rss", priority=ticket or Priority.INTERACTIVE, accept="application/rss+xml"
+        )
+        try:
+            posts = SafeET.fromstring(body.encode()).findall("./channel/item")
+        except (SafeET.ParseError, ValueError) as e:  # defusedxml's errors subclass ValueError
+            raise SourceError("parse_error", "the Grise Bouille feed is not readable XML") from e
+        if not posts:
+            raise SourceError("parse_error", "no posts in the Grise Bouille feed")
+        found: dict[str, str] = {}
+        for post in posts:
+            series = _heading_series(post.findtext("description") or "")
+            if series is not None:
+                found.setdefault(*series)
+        items = tuple(
+            # the logo is the series page's own cover file
+            self._listing(key, "fr", _Series(name, None, f"{ORIGIN}/content/img/logo-{key}.png"))
+            for key, name in found.items()
+        )
+        return SearchResult(items[: defaults.LATEST_ROW_LIMIT], None)
 
     def get_work(self, source_key: str) -> WorkMeta:
         key = _series_key(source_key)

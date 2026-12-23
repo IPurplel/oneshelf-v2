@@ -3,7 +3,8 @@
 Plain HTTP through the injected ``HttpClientLike``, using the site's public REST API (its terms recommend the
 API for reuse). The API has no search, so the one book list (``/api/books/``, ~5 MB) is kept in memory for
 ``WOLNELEKTURY_LIST_TTL_S`` and searched locally; a work, its one unit and its EPUB link come from
-``/api/books/<slug>/``; files and covers are under ``/media/``. ``/szukaj/`` and ``/katalog/`` pages are never
+``/api/books/<slug>/``, read once and reused for ``WOLNELEKTURY_DETAIL_TTL_S``; files and covers are under
+``/media/`` (their own request budget, so covers never queue in front of a book's record). ``/szukaj/`` and ``/katalog/`` pages are never
 requested (the latter's URL is only the link shown to the reader). A book marked ``preview`` is restricted to
 the site's supporters and is not fetched. See ``docs/source-ledger/wolnelektury.md``.
 """
@@ -14,7 +15,9 @@ import re
 import threading
 import time
 import unicodedata
+from collections import OrderedDict
 from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import Future
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -184,6 +187,11 @@ class WolneLekturyAdapter:
         self._lock = threading.Lock()  # one list download at a time
         self._rows: tuple[_Row, ...] | None = None
         self._next_load = 0.0
+        self._records_lock = threading.Lock()  # guards the two maps below, never held across a request
+        self._records: OrderedDict[str, tuple[float, dict[str, Any]]] = (
+            OrderedDict()
+        )  # slug -> (read at, record)
+        self._reading: dict[str, tuple[Ticket, Future[dict[str, Any]]]] = {}
         self.book_progress: Callable[[int, int | None], None] | None = None
 
     # ---- plumbing --------------------------------------------------------------------------
@@ -287,10 +295,41 @@ class WolneLekturyAdapter:
 
     # ---- work / unit / file ----------------------------------------------------------------
     def _book(self, slug: str, ticket: Ticket | Priority) -> dict[str, Any]:
-        data = self._call(lambda c: c.get_json(_detail_url(slug), priority=ticket))
-        if not isinstance(data, dict) or not _str(data.get("title")):
-            raise SourceError("parse_error", "not a book record")
-        return data
+        """One book's record. The work page, the unit list and the file link all come from it, so it is kept for
+        ``WOLNELEKTURY_DETAIL_TTL_S`` and concurrent readers share one request. A caller more urgent than the
+        request in flight does not wait for it (P-6): it sends its own."""
+        mine = Ticket.of(ticket)
+        with self._records_lock:
+            hit = self._records.get(slug)
+            if hit is not None and self._clock() - hit[0] < defaults.WOLNELEKTURY_DETAIL_TTL_S:
+                self._records.move_to_end(slug)
+                return hit[1]
+            running = self._reading.get(slug)
+            join = running is not None and running[0].priority <= mine.priority
+            future: Future[dict[str, Any]] = running[1] if running is not None and join else Future()
+            if not join:
+                self._reading[slug] = (mine, future)
+        if join:
+            return future.result()
+        try:
+            data = self._call(lambda c: c.get_json(_detail_url(slug), priority=mine))
+            if not isinstance(data, dict) or not _str(data.get("title")):
+                raise SourceError("parse_error", "not a book record")
+        except BaseException as e:
+            future.set_exception(e)
+            raise
+        else:
+            with self._records_lock:
+                self._records[slug] = (self._clock(), data)
+                self._records.move_to_end(slug)
+                while len(self._records) > defaults.WOLNELEKTURY_DETAIL_MAX:
+                    self._records.popitem(last=False)
+            future.set_result(data)
+            return data
+        finally:
+            with self._records_lock:
+                if self._reading.get(slug, (None, None))[1] is future:
+                    del self._reading[slug]
 
     def get_work(self, source_key: str) -> WorkMeta:
         slug = _check_key(source_key)
@@ -309,8 +348,9 @@ class WolneLekturyAdapter:
             content_type="book",
             original_language=None if translators else language,
             languages=(language,),
-            cover_url=_site_url(book.get("simple_thumb"), _COVER_PATH)
-            or _site_url(book.get("cover"), _COVER_PATH),
+            # ``cover`` first: it is the picture the list showed, so no second one is fetched
+            cover_url=_site_url(book.get("cover"), _COVER_PATH)
+            or _site_url(book.get("simple_thumb"), _COVER_PATH),
             source_url=_page_url(slug),
             reading_direction="ltr",
         )

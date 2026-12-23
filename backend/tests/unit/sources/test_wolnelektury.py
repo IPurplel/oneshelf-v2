@@ -2,15 +2,17 @@ from __future__ import annotations
 
 import io
 import json
+import threading
 import zipfile
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 
 from oneshelf.settings import defaults
 from oneshelf.sources.base import FileRef, Priority, SourceError, Ticket
-from oneshelf.sources.governor import check_caps
+from oneshelf.sources.governor import Governor, check_caps
 from oneshelf.sources.wolnelektury import WolneLekturyAdapter
 from tests.fakes.source_http import FakeResponse, FakeSourceHttp
 
@@ -122,7 +124,8 @@ def test_get_work():
     assert w.original_language is None  # a translation: the record names no original language
     assert w.languages == ("pl",)
     assert w.description and "Kazimierz Morawski" in w.description and "Tragedia" in w.description
-    assert w.cover_url == f"{BASE}/media/cache/cc/0d/cc0d90db9d6d1ea69c54f36fe413a7e3.jpg"
+    # the same picture the list showed, so opening a book does not fetch a second cover
+    assert w.cover_url == f"{BASE}/media/book/cover/antygona.jpg"
     assert w.reading_direction == "ltr"
 
 
@@ -235,3 +238,68 @@ def test_unsupported_capabilities():
         assert e.value.code == "capability"
     with pytest.raises(ValueError):
         a.configure({"x": 1})
+
+
+def test_work_units_and_file_of_one_book_make_one_detail_request():
+    a, http = make()
+    a.list_units("antygona", "pl")
+    a.get_work("antygona")
+    a.book_file("antygona")
+    assert [c.url for c in http.calls] == [detail_url("antygona")]  # and the list is not asked for
+
+
+def test_a_book_record_is_read_again_after_its_ttl_and_a_failure_is_not_kept():
+    now = [0.0]
+    a, http = make(clock=lambda: now[0])
+    http.fail(detail_url("antygona"), SourceError("unavailable", "HTTP 500"))
+    with pytest.raises(SourceError):
+        a.get_work("antygona")
+    http.add("GET", detail_url("antygona"), FakeResponse.from_file(FIX / "book-antygona.json"))
+    http._failures.clear()  # noqa: SLF001
+    a.get_work("antygona")
+    now[0] = defaults.WOLNELEKTURY_DETAIL_TTL_S + 1
+    a.get_work("antygona")
+    assert len(http.calls) == 3
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "requests"),
+    [
+        (Priority.INTERACTIVE, Priority.INTERACTIVE, 1),  # joined
+        (Priority.BACKGROUND, Priority.INTERACTIVE, 2),  # the reader never waits behind background work
+    ],
+)
+def test_concurrent_reads_of_one_book(first, second, requests):
+    a, http = make()
+    entered, release = threading.Event(), threading.Event()
+    get_json = http.get_json
+
+    def slow(url: str, *, priority: Any) -> Any:
+        if not entered.is_set():
+            entered.set()
+            assert release.wait(5)
+        return get_json(url, priority=priority)
+
+    http.get_json = slow  # type: ignore[method-assign]
+    one = threading.Thread(target=a.list_units, args=("antygona", "pl"), kwargs={"ticket": Ticket(first)})
+    one.start()
+    assert entered.wait(5)
+    two = threading.Thread(target=a.list_units, args=("antygona", "pl"), kwargs={"ticket": Ticket(second)})
+    two.start()
+    two.join(0.5)
+    release.set()
+    one.join(5)
+    two.join(5)
+    assert len(http.calls) == requests
+
+
+def test_covers_and_files_do_not_share_the_api_budget():
+    a, _ = make()
+    governor = Governor(a.host_classes)
+    assert governor.classes_for(httpx.URL(detail_url("antygona"))) == ["api"]
+    assert governor.classes_for(httpx.URL(f"{BASE}/robots.txt")) == ["api"]
+    assert governor.classes_for(httpx.URL(f"{BASE}/media/book/cover/antygona.jpg")) == ["media"]
+    assert {c.name: (c.rate_per_s, c.concurrency) for c in a.host_classes} == {
+        "api": (1.0, 2),
+        "media": (1.0, 2),
+    }

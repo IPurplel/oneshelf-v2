@@ -670,11 +670,16 @@ EBOOKSLIBRES_SEARCH_PAGE_SIZE = 20
 # Wolne Lektury: public domain / CC BY-SA 4.0 (docs/source-ledger/wolnelektury.md). The site publishes no rate limit
 # and its robots has no Crawl-delay, so the budget is our own polite one.
 WOLNELEKTURY_HOSTS = ("wolnelektury.pl",)
+# No published limit; our own polite budget. Covers and files (/media/) are counted apart from the API, so a page
+# of covers never delays a book's record.
 WOLNELEKTURY_CLASSES: dict[str, dict[str, object]] = {
-    "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1}
+    "api": {"rate_per_s": 1.0, "burst": 3, "concurrency": 2, "exclude_prefixes": ("/media/",)},
+    "media": {"rate_per_s": 1.0, "burst": 4, "concurrency": 2, "path_prefix": "/media/"},
 }
 WOLNELEKTURY_LIST_TTL_S = 24 * 3600  # the book list (~5 MB) is downloaded at most once a day
 WOLNELEKTURY_SEARCH_PAGE_SIZE = 20
+WOLNELEKTURY_DETAIL_TTL_S = 600  # one book record serves the work page, the unit list and the file link
+WOLNELEKTURY_DETAIL_MAX = 128  # records kept in memory
 # <<< P2f-9 wolnelektury
 # >>> P2f-10 ganjoor
 # گنجور · Ganjoor: CC BY-NC-SA 4.0, household non-commercial use (docs/source-ledger/ganjoor.md). No rate limit is

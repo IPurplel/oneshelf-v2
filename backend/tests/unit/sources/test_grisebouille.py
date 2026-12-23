@@ -43,7 +43,7 @@ def test_info_and_host_classes():
     a = GriseBouilleAdapter()
     assert a.info.id == "grisebouille" and a.info.kinds == ("comic",)
     assert a.info.languages == ("fr", "en")
-    assert a.info.capabilities == {"search", "work", "catalog", "pages"}
+    assert a.info.capabilities == {"search", "work", "catalog", "pages", "latest"}
     assert "CC BY-SA 4.0" in a.info.attribution and "Gee" in a.info.attribution
     assert [c.name for c in a.host_classes] == ["site"]
     assert a.host_classes[0].hosts == ("grisebouille.net",)
@@ -248,9 +248,56 @@ def test_series_table_matches_the_comic_series():
     assert "quoi-de-neuf" not in defaults.GRISEBOUILLE_SERIES
 
 
-def test_latest_and_book_file_are_capability_errors():
+def test_book_file_is_a_capability_error():
     a, _ = make()
-    for fn in (lambda: a.latest(1), lambda: a.book_file("fr/pinocchiogpt")):
+    for fn in (lambda: a.book_file("fr/pinocchiogpt"),):
         with pytest.raises(SourceError) as e:
             fn()
         assert e.value.code == "capability"
+
+
+FEED = ("GET", BASE + "/feed.rss"), FakeResponse.from_file(FIX / "feed.rss", media_type="application/rss+xml")
+
+
+def test_latest_maps_the_newest_posts_to_their_comic_series_in_one_request():
+    a, http = make(FEED)
+    r = a.latest(1)
+    # newest first, one row per series; "Commandes" (another licence) is not a comic series here
+    assert [i.source_key for i in r.items] == [
+        "depeches-melba",
+        "cases-noisette",
+        "tu-sais-quoi",
+        "chez-les-grecs",
+    ]
+    assert r.next_page is None
+    assert [c.url for c in http.calls] == [BASE + "/feed.rss"]
+    assert http.calls[0].priority == Priority.INTERACTIVE
+    melba = r.items[0]
+    assert melba.title == "Dépêches Melba" and r.items[2].title == "Tu sais quoi ?"
+    assert melba.cover_url == f"{BASE}/content/img/logo-depeches-melba.png"
+    assert melba.source_url == f"{BASE}/serie/depeches-melba/"
+    assert melba.languages == ("fr", "en") and r.items[3].languages == ("fr",)
+    assert melba.content_type == "comic" and melba.creator == "Gee"
+
+
+def test_latest_has_one_page():
+    a, http = make(FEED)
+    assert a.latest(2).items == ()
+    assert http.calls == []
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "<html><body>no</body></html>",
+        "not xml",
+        '<!DOCTYPE rss [<!ENTITY a "b">]><rss><channel><item><title>&a;</title></item></channel></rss>',
+    ],
+)
+def test_latest_refuses_what_is_not_the_feed(body):
+    a, _ = make(
+        (("GET", BASE + "/feed.rss"), FakeResponse(body=body.encode(), media_type="application/rss+xml"))
+    )
+    with pytest.raises(SourceError) as e:
+        a.latest(1)
+    assert e.value.code == "parse_error"
