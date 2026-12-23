@@ -45,6 +45,7 @@ def test_index_search_and_epub(adapter: EbooksLibresAdapter, tmp_path: Path) -> 
     finished = adapter.wait_built(3600)
     print(f"walk: {time.monotonic() - t0:.0f}s, complete={finished}, {adapter.index_count()} books")
     assert adapter.index_count() > 1000  # the site counted 3288 in December 2026
+    print(f"latest: {[w.title for w in adapter.latest(1).items[:3]]}")
     items = adapter.search("candide", 1, languages=["fr"]).items
     assert items
     dest = tmp_path / "b.epub"
