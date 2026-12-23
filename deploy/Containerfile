@@ -23,6 +23,9 @@ ENV PYTHONUNBUFFERED=1 \
     ONESHELF_WEB_DIR=/app/web \
     ONESHELF_PORT=8420
 
+# fonts for text inside SVG covers rendered by core/svg_raster.py (resvg reads system TTF/OTF fonts)
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
 RUN pip install uv
 
 WORKDIR /app/backend

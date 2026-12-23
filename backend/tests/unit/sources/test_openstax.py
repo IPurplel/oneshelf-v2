@@ -251,10 +251,7 @@ def test_transport_failure_marks_the_source_down_then_retries() -> None:
 def test_unsupported_capabilities() -> None:
     a, _ = make()
     t = Ticket(Priority.VIEW)
-    for fn in (
-        lambda: a.fetch_cover("https://x", ticket=t),
-        lambda: a.page_descriptor(KEY, ticket=t),
-    ):
+    for fn in (lambda: a.page_descriptor(KEY, ticket=t),):
         with pytest.raises(SourceError) as e:
             fn()
         assert e.value.code == "capability"
@@ -327,3 +324,54 @@ def test_latest_is_newest_published_first(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr(defaults, "LATEST_ROW_LIMIT", 3)
     assert a.latest(1).next_page == 2
     assert [i.source_key for i in a.latest(2).items] == ["calculus-volume-1"]
+
+
+# ---- covers: SVG on the CMS, served as a PNG made on the server (owner ask 2026-12-23) ----------------------
+SVG_URL = f"{MEDIA}/Calculus_V1_web_card.svg"
+SVG = (
+    b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300">'
+    b'<rect width="200" height="300" fill="#2a6"/></svg>'
+)
+
+
+def test_listing_carries_the_cms_cover() -> None:
+    a, _ = make(with_book(cover_url=SVG_URL))
+    (hit,) = a.search("calculus", 1, languages=["en"]).items
+    assert hit.cover_url == SVG_URL
+
+
+@pytest.mark.parametrize(
+    "cover",
+    [None, "", "https://evil.example/a.svg", f"{MEDIA}/a.pdf", "https://openstax.org/media/a.svg", 7],
+)
+def test_a_cover_off_the_cms_media_path_is_dropped(cover: Any) -> None:
+    a, _ = make(with_book(cover_url=cover))
+    (hit,) = a.search("calculus", 1, languages=["en"]).items
+    assert hit.cover_url is None
+
+
+def test_fetch_cover_renders_the_svg_as_png_on_the_files_class() -> None:
+    a, http = make()
+    http.add("GET", SVG_URL, FakeResponse(body=SVG, media_type="image/svg+xml"))
+    img = a.fetch_cover(SVG_URL, ticket=Ticket(Priority.NEAR))
+    assert img.media_type == "image/png" and img.data[:4] == b"\x89PNG"
+    assert http.calls[0].host_classes == ("files",)
+    assert http.calls[0].priority == Priority.NEAR
+
+
+def test_fetch_cover_refuses_other_urls_without_a_request() -> None:
+    a, http = make()
+    for url in ("https://evil.example/a.svg", PDF, f"{MEDIA}/../x.svg"):
+        with pytest.raises(SourceError) as e:
+            a.fetch_cover(url, ticket=Ticket(Priority.NEAR))
+        assert e.value.code == "forbidden_host"
+    assert http.calls == []
+
+
+def test_an_unsafe_svg_gives_no_cover() -> None:
+    a, http = make()
+    bad = b'<svg xmlns="http://www.w3.org/2000/svg"><image href="/etc/passwd"/></svg>'
+    http.add("GET", SVG_URL, FakeResponse(body=bad, media_type="image/svg+xml"))
+    with pytest.raises(SourceError) as e:
+        a.fetch_cover(SVG_URL, ticket=Ticket(Priority.NEAR))
+    assert e.value.code == "unavailable"
