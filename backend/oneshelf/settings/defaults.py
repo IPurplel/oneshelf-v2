@@ -616,9 +616,15 @@ WOLNELEKTURY_LIST_TTL_S = 24 * 3600  # the book list (~5 MB) is downloaded at mo
 WOLNELEKTURY_SEARCH_PAGE_SIZE = 20
 # <<< P2f-9 wolnelektury
 # >>> P2f-10 ganjoor
-# گنجور · Ganjoor: CC BY-NC-SA 4.0, household non-commercial use. Values are the lead's guesses from research/round5; the package owns them.
+# گنجور · Ganjoor: CC BY-NC-SA 4.0, household non-commercial use (docs/source-ledger/ganjoor.md). No rate limit is
+# published and robots has no Crawl-delay, so the budget is our own polite one.
 GANJOOR_HOSTS = ("api.ganjoor.net",)
 GANJOOR_CLASSES: dict[str, dict[str, object]] = {"api": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1}}
+GANJOOR_LIST_TTL_S = 24 * 3600  # the poet and book lists are read at most once a day
+GANJOOR_SEARCH_PAGE_SIZE = 20
+GANJOOR_BOOK_MAX_CATEGORIES = 200  # one request each
+GANJOOR_BOOK_MAX_POEM_FETCHES = 800  # poems holding prose are read one by one (about 27 minutes at this rate)
+GANJOOR_BOOK_MAX_TEXT_CHARS = 20_000_000  # text held in memory for one EPUB
 # <<< P2f-10 ganjoor
 # >>> P2f-11 grisebouille
 # Grise Bouille: CC BY-SA 4.0. Values are the lead's guesses from research/round5; the package owns them.
