@@ -39,7 +39,7 @@ export const en = {
   'errors.SOURCE_RATE_LIMITED': '{source} asked us to slow down. Retrying in {seconds}s.',
   'errors.SOURCE_UNAVAILABLE': "Couldn't reach {source} right now. The other sources still work.",
   'errors.CATALOG_BUILDING':
-    'Preparing the Gutenberg catalogue for the first time, about a minute. Results will appear on their own.',
+    'Preparing the {source} catalogue for the first time. It can take a few minutes; results will appear on their own.',
   'errors.SOURCE_FAILED':
     "{source} sent something we couldn't read. The site may have changed; tell the server's owner.",
   'errors.CONTENT_TOO_LARGE': 'This file is larger than the allowed size.',
@@ -101,7 +101,7 @@ export const ar: { [K in keyof typeof en]: string } = {
     '{source} لا يسمح بالوصول الآلي إلى هذا، فأوقفناه. الصق رابط العمل بدلًا من ذلك.',
   'errors.SOURCE_RATE_LIMITED': 'طلب {source} منّا التمهّل. نعيد المحاولة بعد {seconds} ث.',
   'errors.SOURCE_UNAVAILABLE': 'تعذّر الوصول إلى {source} الآن. المصادر الأخرى تعمل.',
-  'errors.CATALOG_BUILDING': 'نجهّز فهرس غوتنبرغ لأول مرة، قرابة دقيقة. ستظهر النتائج وحدها.',
+  'errors.CATALOG_BUILDING': 'نجهّز فهرس {source} لأول مرة، وقد يأخذ دقائق. ستظهر النتائج وحدها.',
   'errors.SOURCE_FAILED': 'ردّ {source} بشيء لم نفهمه. ربما تغيّر الموقع؛ أخبر صاحب الخادم.',
   'errors.CONTENT_TOO_LARGE': 'هذا الملف أكبر من الحجم المسموح.',
   'errors.BOOK_INVALID': 'ملف الكتاب تالف أو محمي بكلمة مرور، فلا يمكن فتحه هنا.',

@@ -89,6 +89,9 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
       ];
 }
 
+/** Words typed in Arabic look for Arabic books, whatever the profile reads first. */
+export const isArabicQuery = (q: string): boolean => /[\u0621-\u064a]/.test(q);
+
 /** The languages a listing can be opened in that the profile reads, in the profile's order; the listing's own
  * languages when none of them match. */
 export function openLanguages(listing: Listing, profileLanguages: string[]): string[] {

@@ -346,11 +346,13 @@ inside `<bdi dir="ltr">`; the 3×4 keypad (1–9, then empty · 0 · backspace) 
   work resolves directly.
 - Results: one section per source, stacked in a fixed order (العاشق، MangaDex، نور بوك، غوتنبرغ for an
   Arabic profile; MangaDex, Gutenberg, 3asq, Noor Book for English — the profile's first content language
-  first), each with its own header row (source name + result count or status) and its own loading/error state
+  first; a query typed in Arabic always takes the Arabic order), each with its own header row (source name + result count or status) and its own loading/error state
   [UX-ERROR-005]. Results are a **list**, not a card grid: 56 × 80 px cover, title (reading face), creator,
   language chips; rows separated by hairlines. Sources that did not answer sink below the ones that did, their
   message and "try again" on one line. Desktop: a sticky 14rem index of the sources (count, or "لم يُجب" / "No answer")
   beside the results, which take as many 22rem columns as fit. A failed "More" keeps the rows already shown.
+  Sources that found nothing have no section: one line at the end names them (above three, their number,
+  which opens to the names).
 - `/` moves to the search field from any screen, on Latin and Arabic keyboard layouts.
 - "المزيد من {source}" / "More from {source}" loads the next page inside that section [UX-SEARCH-010].
 
@@ -580,7 +582,7 @@ standard Arabic with a light, friendly register, proofread by the owner (native 
 | `search.filtered` | بعض النتائج مخفية بإعدادات المحتوى لهذا الملف. | Some results are hidden by this profile's content settings. |
 | `search.source.rateLimited` | طلب {source} منّا التمهّل. نعيد المحاولة بعد {seconds} ث. | {source} asked us to slow down. Retrying in {seconds}s. |
 | `search.source.robots` | {source} لا يسمح بالبحث الآلي، فأوقفناه. الصق رابط العمل بدلًا من ذلك. | {source} doesn't allow automated search, so it's off. Paste a link to the work instead. |
-| `search.catalogBuilding` | نجهّز فهرس غوتنبرغ لأول مرة، قرابة دقيقة. ستظهر النتائج وحدها. | Preparing the Gutenberg catalogue for the first time — about a minute. Results will appear on their own. |
+| `search.catalogBuilding` | نجهّز فهرس {source} لأول مرة، وقد يأخذ دقائق. ستظهر النتائج وحدها. | Preparing the {source} catalogue for the first time. It can take a few minutes; results will appear on their own. |
 | `shelf.empty.all` | رفّك فارغ. أضف عملًا من صفحته بزر «إلى الرف». | Your shelf is empty. Add a work from its page with “Add to shelf”. |
 | `shelf.empty.favorites` | لا مفضّلات بعد. | No favourites yet. |
 | `shelf.empty.filtered` | لا شيء على رفّك يطابق «{q}». | Nothing on your shelf matches “{q}”. |
