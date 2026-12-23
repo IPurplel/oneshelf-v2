@@ -65,8 +65,17 @@ Honest User-Agent and `Accept`. No cookie, no token.
   build: 86 minutes without finishing, staging 12.8 GB). Three steps, each committed every
   `WIKISOURCE_BUILD_COMMIT_PAGES` pages together with its checkpoint:
   1. reading: `<id>-export/staging.sqlite` records per part how many pages are stored and whether it is done. A
-     done part is not opened again. A half-read part is decompressed from its start (bz2 is not seekable here) and
-     the stored pages are skipped;
+     done part is not opened again. For a half-read part it also records where to take it up (table `positions`,
+     2026-12-23, after the home-server finding that an `enwikisource` restart re-read 2,828,000 saved pages and
+     6 minutes between deploys added nothing): the byte at which a bz2 stream starts, the XML bytes before it
+     (counted towards `<ID>_XML_MAX_BYTES`) and the number of `<page>` tags from there to pass over. On resume the
+     header (root and `<siteinfo>`) is read again from the start of the file, then the reader seeks to that stream.
+     Pages passed over are found by their tag in the decompressed bytes and are not parsed.
+     **Whether the real part files have more than one bz2 stream was not checked.** With one stream the offset is 0:
+     the file is decompressed from its start again (only the parsing is saved). The log line
+     `taking <part> up at byte N` tells which it is (N = 0: one stream up to there).
+     A staging file written before this has no position: its first resume parses from the start as before, saving a
+     position every `WIKISOURCE_BUILD_COMMIT_PAGES` pages passed, so a further restart does not start over;
   2. linking (transclusion and parsing): the last page id linked, and the transclusion budget left;
   3. sorting: the half-written index `<id>_catalog.sqlite.tmp` records the last work written, in the same
      transaction as the work. The checkpoint table is dropped before the swap, so the index schema is unchanged.
