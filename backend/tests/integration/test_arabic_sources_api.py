@@ -48,6 +48,7 @@ class World:
     def __init__(self, tmp_path: Path, *, threeasq_robots: str, noor_robots: str) -> None:
         self.log: list[tuple[float, str, str]] = []
         self.noor_down = False
+        self.three_chapter_pages = False  # serve chapter.html for any one-piece chapter; its images stay 404
         self.threeasq = ThreeAsqAdapter()
         self.noorbook = NoorBookAdapter()
         self.three_rig = Rig(
@@ -84,6 +85,8 @@ class World:
             f"{THREE}/manga/one-piece/ajax/chapters/?t=3": "chapters-end.html",
         }
         name = routes.get(url)
+        if name is None and self.three_chapter_pages and url.startswith(f"{THREE}/manga/one-piece/"):
+            name = "chapter.html"
         return page(name, "3asq") if name else httpx.Response(404)
 
     def requests(self, source_host: str) -> list[tuple[float, str, str]]:
@@ -188,6 +191,26 @@ def test_crawl_delay_5_is_respected_on_the_fake_clock(
             gaps = [b - a for a, b in zip(times, times[1:], strict=False)]
             assert all(g >= 5.0 - 1e-6 for g in gaps), (host, gaps)
         assert len(world.requests("3asq.online")) >= 2  # search + work page, spaced by the clock only
+
+
+def test_3asq_page_image_removed_upstream_is_a_not_found_problem(
+    api: tuple[TestClient, World, Any],
+) -> None:
+    c, world, _ = api
+    world.three_chapter_pages = True
+    r = c.post("/api/works/resolve", json={"source_id": "3asq", "source_key": "one-piece", "language": "ar"})
+    units_url = f"/api/tracks/{r.json()['track_id']}/units"
+    body = c.get(units_url).json()
+    end = time.monotonic() + 10
+    while (not body["units"] or body["catalog"]["refreshing"]) and time.monotonic() < end:
+        time.sleep(0.05)
+        body = c.get(units_url).json()
+    unit_id = body["units"][0]["id"]
+    r = c.get(f"/api/reader/units/{unit_id}/pages/0")
+    assert r.status_code == 404
+    assert r.headers["content-type"] == "application/problem+json"
+    assert r.json()["code"] == "NOT_FOUND"
+    assert any("/wp-content/uploads/" in url for _, _, url in world.log)  # the image itself was asked for
 
 
 def test_noorbook_unavailable_shows_in_e18_and_search_is_503(api: tuple[TestClient, World, Any]) -> None:
