@@ -35,6 +35,7 @@ same package. CLAUDE.md "Sources and network" is the rulebook the ledgers record
 | Faded Page | `source-ledger/fadedpage.md` | allowed for every path used; `/csearc2.php` disallowed and never requested; EPUB download not verified live | 2026-12-22 (cloud, Firecrawl) |
 | Global Storybooks | `source-ledger/storybooks.md` | allowed: `raw.githubusercontent.com/robots.txt` answers 404 (allow all); the published site is not requested | 2026-12-23 (cloud, curl) |
 | Wolne Lektury | `source-ledger/wolnelektury.md` | allowed: `/api/` and `/media/` not disallowed; `/szukaj/`, `/katalog/custompdf/` never requested; EPUB download not verified live | 2026-12-23 (cloud, WebFetch) |
+| Grise Bouille | `source-ledger/grisebouille.md` | allowed: `User-agent: *` with an empty `Disallow:`; live test not run (no DNS in the build sandbox) | 2026-12-23 (cloud, curl) |
 
 Phase-2 owner decisions (2026-12-19, delegated to the lead, provisional, the owner may change them; ARCHITECTURE
 §15.1): WEBTOON and Tapas = link-out only (access `link`; O-11, O-12); Safahat EPUB only if a cookie-less GET returns
