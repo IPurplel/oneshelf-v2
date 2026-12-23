@@ -13,7 +13,7 @@ PR #11 the robots gate reads a 4xx robots.txt as "no rules published" (RFC 9309 
 | class | matches | budget |
 |---|---|---|
 | `site` | `openstax.org` | 0.5 req/s, burst 2, concurrency 1 |
-| `files` | `assets.openstax.org` | 0.2 req/s, burst 1, concurrency 1 |
+| `files` | `assets.openstax.org` | 1 req/s, burst 4, concurrency 1 (PDFs and SVG covers; raised from 0.2 on 2026-12-23 for covers) |
 
 No published rate limit was found; the budgets are conservative defaults.
 
@@ -71,3 +71,11 @@ None yet.
 ## 8. Open items
 - Run the live test on the home server: the https PDF download and real file sizes are not verified. A book whose
   PDF is over `PDF_MAX_BYTES` (300 MiB) fails with `too_large`.
+
+## Covers (2026-12-23)
+The CMS listing now asks for `cover_url`: an SVG under `assets.openstax.org/oscms-prodcms/media/documents/`
+(checked live on two books; `title_image_url` is SVG too, and the only raster image, `promote_image`, is a promo
+picture, not a cover). The SVG never reaches the browser. `fetch_cover` downloads it (at most `SVG_MAX_BYTES`) and
+`core/svg_raster.py` renders it to a PNG `SVG_RASTER_WIDTH` wide in a one-shot worker process (resvg, under memory,
+CPU and no-write limits, with a timeout). An SVG with a DOCTYPE, script, foreignObject, `@import`, or an href or
+`url()` that leaves the document is refused, so it gives no cover. The owner asked for the covers to show.

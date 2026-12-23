@@ -516,11 +516,20 @@ XKCD_COVER_URL = "https://imgs.xkcd.com/comics/barrel_cropped_(1).jpg"  # strip 
 # >>> P2e-1 openstax
 # OpenStax: CC-licensed textbooks; catalogue JSON on openstax.org/apps/cms/api, PDFs on assets.openstax.org
 # (its robots.txt answers 403 = no rules published, RFC 9309 2.3.1.3, as robots.py now treats it).
+# SVG covers (OpenStax) are rasterised in a limited one-shot process (core/svg_raster.py); only PNG leaves it.
+SVG_MAX_BYTES = 2 * MiB
+SVG_RASTER_WIDTH = 640
+SVG_RASTER_MAX_WIDTH = 2_000
+SVG_RASTER_TIMEOUT_S = 15.0
+SVG_WORKER_MEM_BYTES = 512 * MiB
+SVG_WORKER_CPU_S = 10
 OPENSTAX_CATALOG_TTL_S = 24 * 3600  # the whole catalogue (~130 pages, ~1 MiB) kept in memory
 OPENSTAX_HOSTS = ("openstax.org", "assets.openstax.org")
 OPENSTAX_CLASSES: dict[str, dict[str, object]] = {
     "site": {"hosts": ("openstax.org",), "rate_per_s": 0.5, "burst": 2, "concurrency": 1},
-    "files": {"hosts": ("assets.openstax.org",), "rate_per_s": 0.2, "burst": 1, "concurrency": 1},
+    # assets.openstax.org is a CDN; no published limit. 1 req/s burst 4 lets the ~70 small SVG covers load in
+    # seconds; PDFs stay one at a time (concurrency 1).
+    "files": {"hosts": ("assets.openstax.org",), "rate_per_s": 1.0, "burst": 4, "concurrency": 1},
 }
 # <<< P2e-1 openstax
 # >>> P2e-2 dadd
