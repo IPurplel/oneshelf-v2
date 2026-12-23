@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import io
+import sqlite3
 import zipfile
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -54,7 +56,7 @@ def keys(ad: AozoraAdapter, query: str) -> list[str]:
 def test_info_and_host_classes() -> None:
     a = AozoraAdapter()
     assert a.info.id == "aozora" and a.info.book_format == "epub" and a.info.languages == ("ja",)
-    assert a.info.capabilities == {"search", "work", "catalog", "book_file"}
+    assert a.info.capabilities == {"search", "work", "catalog", "book_file", "latest"}
     check_caps("aozora", a.host_classes)
 
 
@@ -285,7 +287,6 @@ def test_a_list_that_unpacks_too_large_is_refused(tmp_path: Path, monkeypatch: p
 def test_unsupported_methods(tmp_path: Path) -> None:
     ad, _ = make(tmp_path)
     for call in (
-        lambda: ad.latest(1),
         lambda: ad.page_descriptor("043017", ticket=I),
         lambda: ad.fetch_cover(f"{ORIGIN}/x.png", ticket=I),
     ):
@@ -294,6 +295,37 @@ def test_unsupported_methods(tmp_path: Path) -> None:
         assert e.value.code == "capability"
     with pytest.raises(ValueError):
         ad.configure({"x": 1})
+
+
+def test_latest_is_newest_release_first_from_the_index(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ad, http = built(tmp_path)
+    n = len(http.calls)
+    res = ad.latest(1)
+    assert [i.source_key for i in res.items] == ["059898", "043017", "000789", "000752", "000092"]
+    assert res.next_page is None and res.items[0].languages == ("ja",)
+    monkeypatch.setattr(defaults, "LATEST_ROW_LIMIT", 2)
+    assert ad.latest(1).next_page == 2
+    assert [i.source_key for i in ad.latest(3).items] == ["000092"] and ad.latest(3).next_page is None
+    monkeypatch.setattr(defaults, "LATEST_MAX_PAGE", 1)
+    assert ad.latest(1).next_page is None and ad.latest(2).items == () and ad.latest(0).items == ()
+    assert len(http.calls) == n
+
+
+def test_latest_on_an_index_without_release_dates_rebuilds_it(tmp_path: Path) -> None:
+    built(tmp_path)
+    with closing(sqlite3.connect(tmp_path / "aozora_catalog.sqlite")) as db:
+        db.execute("DROP INDEX works_released")
+        db.execute("ALTER TABLE works DROP COLUMN released")
+        db.commit()
+    ad, _ = make(tmp_path)
+    assert keys(ad, "蜜柑") == ["043017"]  # the old copy still answers search
+    with pytest.raises(SourceError) as e:
+        ad.latest(1)
+    assert e.value.code == "catalog_building"
+    assert ad.wait_built(10)
+    assert ad.latest(1).items[0].source_key == "059898"
 
 
 def test_close_removes_the_temporary_directory() -> None:
