@@ -87,7 +87,7 @@ class PepperCarrotAdapter:
         name="Pepper&Carrot",
         kinds=("comic",),
         languages=defaults.PEPPERCARROT_LANGS,
-        capabilities=frozenset({"search", "work", "catalog", "pages"}),
+        capabilities=frozenset({"search", "work", "catalog", "pages", "latest"}),
         homepage_url=f"{ORIGIN}/",
         attribution="Pepper&Carrot by David Revoy — CC BY 4.0",
         default_settings=defaults.SOURCE_DEFAULT_SETTINGS["peppercarrot"],
@@ -200,7 +200,15 @@ class PepperCarrotAdapter:
         return SearchResult(tuple(items), None)
 
     def latest(self, page: int, *, ticket: Ticket | None = None) -> SearchResult:
-        raise SourceError("capability", "this source has no latest list")
+        """One work per translation track (Arabic first), one page: the same listing page per track as search."""
+        if page != 1:
+            return SearchResult((), None)
+        priority = ticket or Priority.INTERACTIVE
+        items = []
+        for lang in defaults.PEPPERCARROT_LANGS:
+            doc, units = self._episodes(lang, priority)
+            items.append(self._listing(lang, doc, units))
+        return SearchResult(tuple(items), None)
 
     def get_work(self, source_key: str) -> WorkMeta:
         lang = _lang(source_key)
