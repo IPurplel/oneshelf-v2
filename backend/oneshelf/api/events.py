@@ -66,7 +66,10 @@ async def events(
 
     async def stream() -> AsyncIterator[str]:
         try:
-            yield f"retry: {defaults.EVENTS_RETRY_MS}\n\n"
+            # the id makes a tab that never got an event name its place when it returns, so that it is told to
+            # resync after a restart (a block without data sets the id and dispatches nothing)
+            start = "" if sub.position is None else f"id: {sub.position}\n"
+            yield f"retry: {defaults.EVENTS_RETRY_MS}\n{start}\n"
             while True:
                 try:
                     frame = await asyncio.wait_for(sub.__anext__(), defaults.EVENTS_HEARTBEAT_S)

@@ -40,6 +40,9 @@ class Subscription:
         self._queue: asyncio.Queue[Frame | None] = asyncio.Queue(defaults.EVENTS_QUEUE_MAX)
         self._ended = False  # touched only on the loop thread
         self._serial = 0
+        self.position: int | None = (
+            None  # where a stream that named no last id starts (its first SSE ``id:``)
+        )
 
     def __aiter__(self) -> Subscription:
         return self
@@ -136,8 +139,10 @@ class EventBus:
                     evicted.append(oldest)
             sub._serial = self._next_serial()
             mine.append(sub)
-            if last_event_id is not None:
-                seq = self._seq.get(profile_id, self._base)
+            seq = self._seq.get(profile_id, self._base)
+            if last_event_id is None:
+                sub.position = seq
+            else:
                 if last_event_id > seq or last_event_id < self._floor.get(profile_id, self._base):
                     sub._offer(Frame(seq, Event("resync")))
                 else:
