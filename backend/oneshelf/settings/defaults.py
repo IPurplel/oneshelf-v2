@@ -766,3 +766,11 @@ HISTORY_PAGE_DEFAULT = 50
 HISTORY_PAGE_MAX = 100
 STATS_RANGES = ("7d", "30d", "365d", "all")
 STATS_TOP_WORKS = 5
+
+# ---- the owner's monitoring page and limits per account (ARCHITECTURE 4.7) ----
+ACCOUNT_STORAGE_GIB_DEFAULT = 20  # saved files of one account, the people it added included
+ACCOUNT_DOWNLOADS_PER_DAY_DEFAULT = 100  # chapters or books in any 24 hours
+OTHERS_TOTAL_GIB_DEFAULT = 200  # everyone but the owner, together: many new accounts cannot fill the disk
+ACCOUNT_LIMIT_MAX = 100_000
+MONITOR_UNLOCK_S = 900  # how long the PIN opens the page, however busy it is
+MONITOR_DELETE_BATCH = 20  # files deleted per request

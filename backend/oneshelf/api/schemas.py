@@ -78,6 +78,11 @@ ErrorCode = Literal[
     "STORAGE_UNAVAILABLE",
     "STORAGE_FULL",
     "NOT_DOWNLOADABLE",
+    "DOWNLOADS_BLOCKED",
+    "DAILY_LIMIT",
+    "STORAGE_LIMIT",
+    "ACCOUNT_SUSPENDED",
+    "MONITOR_LOCKED",
     "IMPORT_INVALID",
     "IMPORT_TOO_LARGE",
     "BACKUP_RUNNING",
@@ -748,7 +753,7 @@ def unit_schema(row: UnitRow) -> Unit:
 JobKind = Literal["download", "import"]
 JobState = Literal["queued", "running", "waiting", "done", "failed", "cancelled"]
 WaitReason = Literal["backoff", "preempted", "storage", "space", "paused", "source_disabled"]
-SkipReason = Literal["already_local", "queued", "not_readable", "source_policy"]
+SkipReason = Literal["already_local", "queued", "not_readable", "source_policy", "limit"]
 RootKind = Literal["data", "cache", "content", "backup"]
 RootState = Literal["ok", "unavailable", "unadopted"]
 
@@ -1496,3 +1501,73 @@ class SmartShelfItems(_Model):
     smart_shelf_id: Id | None = None  # None for a preview of an unsaved query
     items: list[SmartShelfItem]
     truncated: bool = False  # more than SMART_SHELF_ITEMS_MAX matched
+
+
+# ---- the owner's monitoring page (E120-E127; ARCHITECTURE 4.7) -----------------------------------------
+LimitValue = Annotated[int, Field(ge=0, le=defaults.ACCOUNT_LIMIT_MAX)]
+
+
+class MonitorUnlock(_Strict):
+    pin: Pin
+
+
+class MonitorDefaults(_Strict):
+    storage_gib: LimitValue
+    downloads_per_day: LimitValue
+    others_total_gib: LimitValue
+
+
+class MonitorLimits(_Strict):
+    storage_gib: LimitValue | None = None  # None = the default
+    downloads_per_day: LimitValue | None = None
+    downloads_blocked: bool
+    suspended: bool
+
+
+class MonitorAccount(_Model):
+    """An account with the people it added counted in. Never what anyone reads, never who those people are."""
+
+    id: Id
+    name: str
+    avatar: str
+    color: ProfileColor
+    username: str | None = None
+    is_owner: bool
+    created_at: Iso
+    added_people: int
+    devices: int
+    last_active_at: Iso | None = None
+    files: int
+    used_bytes: int
+    downloads_24h: int  # saved in the last 24 hours, and still waiting
+    active_downloads: int
+    storage_gib: int | None = None
+    downloads_per_day: int | None = None
+    downloads_blocked: bool
+    suspended: bool
+
+
+class MonitorDeleted(_Model):
+    files: int
+    bytes: int
+
+
+class Monitor(_Model):
+    now: Iso
+    disk_free_bytes: int | None = None
+    disk_total_bytes: int | None = None
+    saved_bytes: int
+    others_bytes: int
+    downloads_paused: bool
+    defaults: MonitorDefaults
+    accounts: list[MonitorAccount]
+    deleted_accounts: MonitorDeleted
+
+
+class MonitorCancelled(_Model):
+    cancelled: int
+
+
+class MonitorFilesDeleted(_Model):
+    deleted: int
+    remaining: int

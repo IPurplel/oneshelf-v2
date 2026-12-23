@@ -31,6 +31,7 @@ from oneshelf.api.schemas import (
 from oneshelf.core import clock
 from oneshelf.core.errors import ApiError
 from oneshelf.db.connection import transaction
+from oneshelf.files import limits_repo
 from oneshelf.profiles import accounts, accounts_repo, repo, settings_repo
 from oneshelf.profiles import pin as pin_mod
 from oneshelf.profiles.models import ProfileRow
@@ -102,6 +103,11 @@ def _verify_attempt(guard: PinGuard, profile_id: str, client: str, stored: str, 
     raise _pin_failed(attempt, guard, profile_id, client, stored)
 
 
+def verify_owner_pin(conn: Any, guard: PinGuard, owner_id: str, pin: SecretStr, client: str) -> None:
+    """The PIN once more, for something the unlocked session alone does not open."""
+    _verify_attempt(guard, owner_id, client, repo.get_pin_hash(conn, owner_id) or "", pin.get_secret_value())
+
+
 def _pin_failed(attempt: Attempt, guard: PinGuard, profile_id: str, client: str, pin_hash: str) -> ApiError:
     left = attempt.failed()
     log.info("pin outcome=invalid profile=%s client=%s", profile_id, client)
@@ -131,6 +137,8 @@ def select_profile(
         if count_profiles(conn) == 0:
             raise ApiError(409, "SETUP_REQUIRED", "no profile exists yet")
         raise ApiError(404, "NOT_FOUND", "profile not found")
+    if limits_repo.is_suspended(conn, target.id):
+        raise ApiError(403, "ACCOUNT_SUSPENDED", "the owner has suspended this account")
     label = client_label.strip()[:40] or None if client_label else None
 
     existing = hash_token(token) if token and repo.session_exists(conn, hash_token(token)) else None
