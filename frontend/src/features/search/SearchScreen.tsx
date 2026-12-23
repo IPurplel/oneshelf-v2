@@ -16,6 +16,7 @@ import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
 import { Pending } from '../shelf/Pending';
 import {
+  isArabicQuery,
   isUrl,
   openLanguages,
   sourceForUrl,
@@ -25,8 +26,8 @@ import {
   useSources,
 } from './hooks';
 
-/** What a source has said so far: still searching, no answer, or how many results. */
-type Answer = 'loading' | 'failed' | number;
+/** What a source has said so far: still searching, no answer, nothing at all, or how many results. */
+type Answer = 'loading' | 'failed' | 'empty' | number;
 type Answers = Readonly<Record<string, Answer>>;
 const NO_ANSWERS: Answers = {};
 
@@ -105,7 +106,7 @@ export default function SearchScreen() {
   let urlMiss = false;
   let linkOnly: SourceInfo[] = [];
   if (ready) {
-    const order = sourceOrder(profileLanguages[0]);
+    const order = sourceOrder(isArabicQuery(q) ? 'ar' : profileLanguages[0]);
     const rank = (id: string) => {
       const i = order.indexOf(id);
       return i < 0 ? order.length : i;
@@ -135,6 +136,8 @@ export default function SearchScreen() {
   );
   const failed = (s: SourceInfo) => answers[s.id] === 'failed';
   const ordered = [...visible.filter((s) => !failed(s)), ...visible.filter(failed)];
+  // Sites with nothing to show share one line at the end; with 30 sites, a block each buries the results.
+  const empty = isUrl(q) ? [] : visible.filter((s) => answers[s.id] === 'empty');
 
   return (
     <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
@@ -211,7 +214,7 @@ export default function SearchScreen() {
         </p>
       ) : (
         <div className="lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] lg:items-start lg:gap-10">
-          <SourceIndex sources={ordered} answers={answers} />
+          <SourceIndex sources={ordered.filter((s) => !empty.includes(s))} answers={answers} />
           <div className="flex min-w-0 flex-col gap-5 lg:gap-7">
             {ordered.map((source) => (
               <SourceSection
@@ -225,6 +228,9 @@ export default function SearchScreen() {
                 autoOpen={isUrl(q)}
               />
             ))}
+            {empty.length > 0 ? (
+              <NoResults q={q} sources={empty} hint={empty.length === visible.length} />
+            ) : null}
           </div>
         </div>
       )}
@@ -304,7 +310,7 @@ function SourceIndex({ sources, answers }: { sources: SourceInfo[]; answers: Ans
                     ? '…'
                     : answer === 'failed'
                       ? t('search.index.failed')
-                      : formatNumber(answer)}
+                      : formatNumber(answer === 'empty' ? 0 : answer)}
                 </span>
               </a>
             </li>
@@ -329,6 +335,31 @@ function LinkOnlySources({ sources, onPaste }: { sources: SourceInfo[]; onPaste:
       <Button variant="secondary" icon={ClipboardPaste} className="w-fit" onClick={onPaste}>
         {t('search.linkOnly.paste')}
       </Button>
+    </div>
+  );
+}
+
+/** As many names as still read as one line; more than that is a count that opens to the names. */
+const NAMES_IN_LINE = 3;
+
+/** The sites that found nothing, in one line; the hint only when no site found anything. */
+function NoResults({ q, sources, hint }: { q: string; sources: SourceInfo[]; hint: boolean }) {
+  const { t, tn, lang } = useT();
+  const list = new Intl.ListFormat(lang, { style: 'long', type: 'conjunction' });
+  const names = list.format(sources.map((s) => `\u2068${s.name}\u2069`));
+  return (
+    <div className="flex max-w-prose flex-col gap-1 text-body text-text-muted">
+      {sources.length > NAMES_IN_LINE ? (
+        <details>
+          <summary className="min-h-11 cursor-pointer py-2">
+            {tn('search.none.count', sources.length, { q })}
+          </summary>
+          <p className="text-small">{names}</p>
+        </details>
+      ) : (
+        <p>{t('search.none.sources', { q, sources: names })}</p>
+      )}
+      {hint ? <p>{t('search.none.hint')}</p> : null}
     </div>
   );
 }
@@ -392,11 +423,20 @@ function SourceSection({ source, q, langs, languageName, onOpen, onAnswer, autoO
     }
   }, [autoOpen, only, onOpen]);
 
+  // Hidden results or a further page are something to say, so such a source keeps its own section.
+  const nothing = items.length === 0 && hiddenByFilter === 0 && nextPage === null;
   const answer: Answer =
-    failure && items.length === 0 ? 'failed' : loading && items.length === 0 ? 'loading' : items.length;
+    failure && items.length === 0
+      ? 'failed'
+      : loading && items.length === 0
+        ? 'loading'
+        : nothing
+          ? 'empty'
+          : items.length;
   useEffect(() => onAnswer(source.id, answer), [onAnswer, source.id, answer]);
 
   const headingId = `src-${source.id}`;
+  if (answer === 'empty' && !autoOpen) return null; // named in the one line of NoResults
   return (
     <section aria-labelledby={headingId} className="flex scroll-mt-28 flex-col">
       <div className="flex items-baseline justify-between gap-3 border-b border-border pb-2">

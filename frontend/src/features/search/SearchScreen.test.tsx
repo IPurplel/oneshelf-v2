@@ -92,15 +92,47 @@ describe('SearchScreen', () => {
   ])('orders sources for content languages %j', async (langs, order) => {
     mockApi([
       ...base(langs),
-      search('3asq', page('3asq', [])),
-      search('mangadex', page('mangadex', [])),
-      search('noorbook', page('noorbook', [])),
-      search('gutenberg', page('gutenberg', [])),
+      ...['3asq', 'mangadex', 'noorbook', 'gutenberg'].map((id) => search(id, page(id, [listing()]))),
     ]);
     mount('/search?q=x');
     await screen.findAllByRole('heading', { level: 2 });
     const headings = (await screen.findAllByRole('heading', { level: 2 })).map((h) => h.textContent);
     expect(headings).toEqual(order);
+  });
+
+  it('Arabic words put the Arabic sources first, whatever the profile reads first', async () => {
+    mockApi([
+      ...base(['en', 'ar']),
+      ...['3asq', 'mangadex', 'noorbook', 'gutenberg'].map((id) => search(id, page(id, [listing()]))),
+    ]);
+    mount(`/search?q=${encodeURIComponent('ون بيس')}`);
+    const headings = (await screen.findAllByRole('heading', { level: 2 })).map((h) => h.textContent);
+    expect(headings).toEqual(['العاشق', 'MangaDex', 'نور بوك', 'Project Gutenberg']);
+  });
+
+  it('sources with no results share one line instead of a block each', async () => {
+    mockApi([
+      ...base(['en']),
+      search('mangadex', page('mangadex', [listing()])),
+      ...['3asq', 'noorbook', 'gutenberg'].map((id) => search(id, page(id, []))),
+    ]);
+    mount('/search?q=x');
+    const line = await screen.findByText(/No results for “x” in .*Project Gutenberg.*العاشق.*نور بوك/);
+    expect(line).not.toHaveTextContent('Try a shorter word');
+    await vi.waitFor(() => expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(1));
+  });
+
+  it('when no source finds anything, the line also says what to try', async () => {
+    mockApi([
+      ...base(['en']),
+      ...['3asq', 'mangadex', 'noorbook', 'gutenberg'].map((id) => search(id, page(id, []))),
+    ]);
+    mount('/search?q=x');
+    expect(await screen.findByText(/Try a shorter word/)).toBeInTheDocument();
+    // more than three names would be a wall of text: a count that opens to the names
+    await userEvent.click(screen.getByText('No results for “x” in 4 sources.'));
+    expect(screen.getByText(/MangaDex.*Project Gutenberg/)).toBeVisible();
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
   });
 
   it('sends lang once per content language, repeated', async () => {
@@ -147,14 +179,14 @@ describe('SearchScreen', () => {
     ]);
     mount('/search?q=vagabond');
     expect(await screen.findByRole('button', { name: /Open Vagabond/ })).toBeInTheDocument();
-    expect(screen.queryByText(/No results for “vagabond” in ⁨العاشق⁩/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No results for “vagabond” in .*العاشق/)).not.toBeInTheDocument();
     await act(async () => release());
-    expect(await screen.findByText(/No results for “vagabond” in ⁨العاشق⁩/)).toBeInTheDocument();
+    expect(await screen.findByText(/No results for “vagabond” in .*العاشق/)).toBeInTheDocument();
     // every source travels over one connection (E100), so a slow site never holds one of the browser's six
     expect(api.calls.filter((c) => c.path === '/api/search')).toHaveLength(1);
   });
 
-  it('shows the Gutenberg catalogue message and retries by itself', async () => {
+  it('names the source whose catalogue is being prepared and retries by itself', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       let n = 0;
@@ -178,7 +210,7 @@ describe('SearchScreen', () => {
         },
       ]);
       mount('/search?q=pride');
-      expect(await screen.findByText(/Preparing the Gutenberg catalogue/)).toBeInTheDocument();
+      expect(await screen.findByText(/Preparing the .*Project Gutenberg.* catalogue/)).toBeInTheDocument();
       await act(async () => {
         vi.advanceTimersByTime(21_000);
       });
