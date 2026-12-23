@@ -14,6 +14,8 @@ interface EndCardProps {
   marked: boolean;
   markPending: boolean;
   backTo: string;
+  /** the source and its scanlation groups, e.g. "MangaDex · Group A" (credit required by MangaDex's API policy) */
+  attribution?: string;
   /** a notice about a failed mark */
   error?: ReactNode;
 }
@@ -27,6 +29,7 @@ export function EndCard({
   marked,
   markPending,
   backTo,
+  attribution,
   error,
 }: EndCardProps) {
   const { t } = useT();
@@ -72,6 +75,11 @@ export function EndCard({
             {t('reader.end.back')}
           </ChromeLink>
         </div>
+        {attribution ? (
+          <p className="text-caption text-reader-chrome-muted">
+            {t('reader.end.source', { source: attribution })}
+          </p>
+        ) : null}
         {error}
       </div>
     </section>
