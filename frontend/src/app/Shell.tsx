@@ -171,6 +171,7 @@ export default function Shell() {
       </div>
       <nav
         aria-label={t('shell.nav.label')}
+        data-bottom-bar=""
         data-hidden={barHidden}
         onFocus={() => setFocusIn(true)}
         onBlur={(event) => {

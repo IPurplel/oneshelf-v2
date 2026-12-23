@@ -1,9 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
+import { CircleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { keys } from '../../api/keys';
 import { fetchLatest } from '../../api/multiSource';
 import type { Listing, ResolveRequest, SourceInfo } from '../../api/types';
+import { Button } from '../../components/Button';
 import { COVER_COLUMN } from '../../components/coverGrid';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
@@ -17,9 +19,43 @@ import { SectionHeader } from './SectionHeader';
 /** Mirror of backend `LATEST_ROW_LIMIT` (settings/defaults.py): how many of E43's first page the row shows. */
 export const LATEST_ROW_LIMIT = 20;
 
-/** Sources that get a "New on …" row: the capability is declared, the owner left it on and it is working. */
+/** Sources that get a "New on …" row: the capability is declared and the owner left it on. `unavailable` is only how
+ * the last request went: leaving such a source out would hide it for good, since nothing here would ask it again. */
 export const latestSources = (sources: SourceInfo[]): SourceInfo[] =>
-  sources.filter((s) => s.enabled && s.status === 'ok' && s.capabilities.includes('latest'));
+  sources.filter(
+    (s) =>
+      s.enabled && (s.status === 'ok' || s.status === 'unavailable') && s.capabilities.includes('latest'),
+  );
+
+const latestQuery = (sourceId: string) => ({
+  queryKey: keys.sources.latest(sourceId, 1),
+  queryFn: ({ signal }: { signal: AbortSignal }) => fetchLatest(sourceId, 1, signal),
+});
+
+/** The sites whose row is missing because their list failed: one line and one retry, however many they are. */
+export function LatestFailures({ sources }: { sources: SourceInfo[] }) {
+  const { t } = useT();
+  const results = useQueries({ queries: sources.map((s) => latestQuery(s.id)) });
+  const failed = results.filter((r) => r.isError);
+  if (failed.length === 0) return null;
+  const names = sources.filter((_, i) => results[i]?.isError).map((s) => `\u2068${s.name}\u2069`);
+  return (
+    <div role="status" className="flex flex-col items-start gap-3">
+      <p className="flex max-w-prose items-start gap-2 text-body text-text-muted">
+        <CircleAlert aria-hidden="true" size={20} strokeWidth={1.75} className="mt-0.5 shrink-0" />
+        <span>{t('home.latest.failed', { sources: names.join(t('settingsNav.sep')) })}</span>
+      </p>
+      <Button
+        loading={failed.some((r) => r.isFetching)}
+        onClick={() => {
+          for (const r of failed) void r.refetch();
+        }}
+      >
+        {t('common.retry')}
+      </Button>
+    </div>
+  );
+}
 
 /** The E22 body that opens a listing (shared with Discover). */
 export const toResolveRequest = (listing: Listing): ResolveRequest => ({
@@ -62,10 +98,7 @@ const ROW_CLASS =
 export function LatestRow({ source }: { source: SourceInfo }) {
   const { t } = useT();
   const resolve = useResolve();
-  const latest = useQuery({
-    queryKey: keys.sources.latest(source.id, 1),
-    queryFn: ({ signal }) => fetchLatest(source.id, 1, signal),
-  });
+  const latest = useQuery(latestQuery(source.id));
   const headingId = `home-latest-${source.id}`;
   const rowRef = useRef<HTMLUListElement>(null);
   const tileWidth = useShelfTileWidth(rowRef, latest.isSuccess);
@@ -73,7 +106,7 @@ export function LatestRow({ source }: { source: SourceInfo }) {
   const open = (listing: Listing) => resolve.mutate(toResolveRequest(listing));
 
   const items = (latest.data?.items ?? []).slice(0, LATEST_ROW_LIMIT);
-  if (latest.isSuccess && items.length === 0) return null;
+  if (latest.isError || (latest.isSuccess && items.length === 0)) return null; // a failure: LatestFailures
 
   const frame = (children: React.ReactNode) => (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
@@ -106,11 +139,6 @@ export function LatestRow({ source }: { source: SourceInfo }) {
           </div>,
         )}
       </Pending>
-    );
-  }
-  if (latest.isError) {
-    return frame(
-      <ErrorState error={latest.error} vars={{ source: source.name }} onRetry={() => latest.refetch()} />,
     );
   }
   return frame(

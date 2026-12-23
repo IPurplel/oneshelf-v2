@@ -327,6 +327,9 @@ inside `<bdi dir="ltr">`; the 3×4 keypad (1–9, then empty · 0 · backspace) 
   Desktop — a 4–6 column grid of the same items, no row scrolling. One tap opens the reader at the saved position.
 - *Recently on your shelf*: same item without the ribbon, up to 12, then "عرض الرف" / "Open shelf".
 - Nothing else on Home in phase 1 (no Discover, no banners, S-9).
+- *New on {source}* rows (one per site of the profile's Discover, 2026-12): a site whose list fails has no row. All
+  the failed ones are named in one muted line after the rows, with one retry; Discover itself shows each site's error.
+  A site whose last request failed is still asked: "unavailable" is a result, not a reason to leave it out.
 - *ui-refresh (2026-12-20, "too silent")*: the first *Continue reading* item is the **lead item** — on desktop a
   wide row (cover 160 px, title `--text-title-3` reading face, chapter line, progress line with its percentage,
   and the screen's one primary button «تابع: الفصل 12» / "Continue: Ch. 12") set on an `.os-tint` band coloured from
