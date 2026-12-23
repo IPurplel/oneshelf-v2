@@ -128,11 +128,11 @@ export default function DiscoverScreen() {
     return (
       <>
         <fieldset className="m-0 min-w-0 border-0 p-0">
+          <legend className="sr-only">{t('discover.sites.label')}</legend>
           <div
             ref={chips}
             className="-mx-4 flex scroll-px-4 gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
           >
-            <legend className="sr-only">{t('discover.sites.label')}</legend>
             {chosen.map((source) => (
               <Chip
                 key={source.id}

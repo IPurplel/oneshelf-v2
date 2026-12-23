@@ -15,6 +15,7 @@ exports[`UpdatesScreen > Arabic row: RTL plural, Western digits, isolated number
       aria-hidden="true"
       class="os-title line-clamp-5 w-full"
       dir="auto"
+      lang="en"
     >
       Vagabond
     </span>
