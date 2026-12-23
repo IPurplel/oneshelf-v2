@@ -536,6 +536,76 @@ DADD_CLASSES: dict[str, dict[str, object]] = {
     },
 }
 # <<< P2e-2 dadd
+# >>> P2f-1 enwikisource
+# Wikisource (English): CC BY-SA 4.0. Values are the lead's guesses from research/round5; the package owns them.
+ENWIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
+ENWIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+# <<< P2f-1 enwikisource
+# >>> P2f-2 arwikibooks
+# ويكي الكتب · Arabic Wikibooks: CC BY-SA 4.0. Values are the lead's guesses from research/round5; the package owns them.
+ARWIKIBOOKS_HOSTS = ("dumps.wikimedia.org",)
+ARWIKIBOOKS_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+# <<< P2f-2 arwikibooks
+# >>> P2f-3 enwikibooks
+# Wikibooks (English): CC BY-SA 4.0. Values are the lead's guesses from research/round5; the package owns them.
+ENWIKIBOOKS_HOSTS = ("dumps.wikimedia.org",)
+ENWIKIBOOKS_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+# <<< P2f-3 enwikibooks
+# >>> P2f-4 islamhouse
+# دار الإسلام · IslamHouse: free reuse with attribution, unaltered. Values are the lead's guesses from research/round5; the package owns them.
+ISLAMHOUSE_HOSTS = ("api3.islamhouse.com", "d1.islamhouse.com")
+ISLAMHOUSE_CLASSES: dict[str, dict[str, object]] = {
+    "api": {"hosts": ("api3.islamhouse.com",), "rate_per_s": 1.0, "burst": 2, "concurrency": 1},
+    "files": {"hosts": ("d1.islamhouse.com",), "rate_per_s": 0.5, "burst": 1, "concurrency": 1},
+}
+# <<< P2f-4 islamhouse
+# >>> P2f-5 storybooks
+# قصص Global Storybooks: CC BY / BY-NC per story. Values are the lead's guesses from research/round5; the package owns them.
+STORYBOOKS_HOSTS = ("global-asp.github.io", "raw.githubusercontent.com")
+STORYBOOKS_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1}}
+# <<< P2f-5 storybooks
+# >>> P2f-6 letsread
+# Let's Read: CC per book. Values are the lead's guesses from research/round5; the package owns them.
+LETSREAD_HOSTS = ("letsreadasia.org", "www.letsreadasia.org", "storage.googleapis.com")
+LETSREAD_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1}}
+# <<< P2f-6 letsread
+# >>> P2f-7 aozora
+# 青空文庫 · Aozora Bunko: public domain. Values are the lead's guesses from research/round5; the package owns them.
+AOZORA_HOSTS = ("www.aozora.gr.jp",)
+AOZORA_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 0.5, "burst": 1, "concurrency": 1}}
+# <<< P2f-7 aozora
+# >>> P2f-8 ebookslibres
+# Ebooks libres et gratuits: free non-commercial use; robots Crawl-delay 10. Values are the lead's guesses from research/round5; the package owns them.
+EBOOKSLIBRES_HOSTS = ("www.ebooksgratuits.com",)
+EBOOKSLIBRES_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.1, "burst": 1, "concurrency": 1}
+}
+# <<< P2f-8 ebookslibres
+# >>> P2f-9 wolnelektury
+# Wolne Lektury: public domain / CC BY-SA 4.0. Values are the lead's guesses from research/round5; the package owns them.
+WOLNELEKTURY_HOSTS = ("wolnelektury.pl",)
+WOLNELEKTURY_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1}
+}
+# <<< P2f-9 wolnelektury
+# >>> P2f-10 ganjoor
+# گنجور · Ganjoor: CC BY-NC-SA 4.0, household non-commercial use. Values are the lead's guesses from research/round5; the package owns them.
+GANJOOR_HOSTS = ("api.ganjoor.net",)
+GANJOOR_CLASSES: dict[str, dict[str, object]] = {"api": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1}}
+# <<< P2f-10 ganjoor
+# >>> P2f-11 grisebouille
+# Grise Bouille: CC BY-SA 4.0. Values are the lead's guesses from research/round5; the package owns them.
+GRISEBOUILLE_HOSTS = ("grisebouille.net",)
+GRISEBOUILLE_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1}
+}
+# <<< P2f-11 grisebouille
 
 # Source access levels (WEBTOON, Tapas): link = paste a URL and open on the source; catalog = also list the
 # episodes (each opens on the source); read = also show free episodes' images in OneShelf.
@@ -559,6 +629,17 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "oapen": {},
     "fadedpage": {},
     "xkcd": {},
+    "enwikisource": {},
+    "arwikibooks": {},
+    "enwikibooks": {},
+    "islamhouse": {},
+    "storybooks": {},
+    "letsread": {},
+    "aozora": {},
+    "ebookslibres": {},
+    "wolnelektury": {},
+    "ganjoor": {},
+    "grisebouille": {},
     "webtoon": {"access": "link"},
     "tapas": {"access": "link"},
     "fake": {},
@@ -571,15 +652,26 @@ SOURCE_ORDER = (
     "aco",
     "openiti",
     "wikisource",
+    "arwikibooks",
+    "islamhouse",
     "archive",
     "peppercarrot",
     "dadd",
+    "storybooks",
     "gutenberg",
     "standardebooks",
     "fadedpage",
+    "enwikisource",
+    "enwikibooks",
     "oapen",
     "openstax",
+    "letsread",
     "xkcd",
+    "grisebouille",
+    "aozora",
+    "ebookslibres",
+    "wolnelektury",
+    "ganjoor",
     "arxiv",
     "webtoon",
     "tapas",
@@ -649,6 +741,17 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "oapen": True,  # open-access licences
     "fadedpage": True,  # public domain in Canada
     "xkcd": True,  # CC BY-NC 2.5, household non-commercial use
+    "enwikisource": True,  # CC BY-SA 4.0
+    "arwikibooks": True,  # CC BY-SA 4.0
+    "enwikibooks": True,  # CC BY-SA 4.0
+    "islamhouse": True,  # free reuse with attribution, unaltered
+    "storybooks": True,  # CC BY / BY-NC per story
+    "letsread": True,  # CC per book
+    "aozora": True,  # public domain
+    "ebookslibres": True,  # free non-commercial use; robots Crawl-delay 10
+    "wolnelektury": True,  # public domain / CC BY-SA 4.0
+    "ganjoor": True,  # CC BY-NC-SA 4.0, household non-commercial use
+    "grisebouille": True,  # CC BY-SA 4.0
     "local": False,
     "fake": True,
 }
