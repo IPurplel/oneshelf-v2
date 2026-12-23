@@ -269,11 +269,9 @@ class OapenAdapter:
             )
             with dest.open("rb") as f:
                 head = f.read(5)
-        except SourceError as e:
+        except SourceError:  # http.download keeps a partial file only when a later try can resume it
             if http.last_transport_error() in ("tls", "connect"):
                 self._down = (str(http.last_transport_error()), self._mono())
-            if e.code != "preempted":  # a preempted download keeps its partial file for the Range resume
-                dest.unlink(missing_ok=True)
             raise
         self._down = None
         if head != _PDF_MAGIC:

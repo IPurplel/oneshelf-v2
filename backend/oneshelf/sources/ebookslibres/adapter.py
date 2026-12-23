@@ -298,20 +298,16 @@ class EbooksLibresAdapter:
         return size
 
     def _download(self, url: str, dest: Path, cap: int, ticket: Ticket) -> int:
-        try:
-            size = int(
-                self._call(
-                    lambda c: c.download(
-                        url, dest, priority=ticket, max_bytes=cap, on_progress=self.book_progress
-                    )
+        # http.download keeps a partial file only when a later try can resume it (Range), and removes it otherwise
+        size = int(
+            self._call(
+                lambda c: c.download(
+                    url, dest, priority=ticket, max_bytes=cap, on_progress=self.book_progress
                 )
             )
-            with dest.open("rb") as f:
-                head = f.read(4)
-        except SourceError as e:
-            if e.code != "preempted":  # the download engine resumes the partial file
-                dest.unlink(missing_ok=True)
-            raise
+        )
+        with dest.open("rb") as f:
+            head = f.read(4)
         if head != _EPUB_MAGIC:  # the site answers a page, for example when its limit is reached
             dest.unlink(missing_ok=True)
             raise SourceError("unavailable", "the download was not an EPUB")

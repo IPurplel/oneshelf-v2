@@ -270,8 +270,7 @@ class OpenStaxAdapter:
             raw.extend(items)
             if not items or len(raw) >= total:
                 break
-        books = (_parse_book(r) for r in raw)
-        return {b.key: b for b in books if b is not None}
+        return {b.key: b for r in raw if (b := _parse_book(r)) is not None}
 
     def _catalog(self, ticket: Ticket | Priority) -> dict[str, _Book]:
         """Single-flight: one listing request however many readers ask. While a refresh runs, and after one
@@ -283,7 +282,10 @@ class OpenStaxAdapter:
             if self._loaded_at is not None and self._clock() - self._loaded_at <= ttl:
                 return self._books
             try:
-                self._books = self._fetch_catalog(ticket)
+                fresh = self._fetch_catalog(ticket)
+                if self._books and not fresh:
+                    raise SourceError("parse_error", "the OpenStax listing holds no usable book")
+                self._books = fresh
                 self._loaded_at = self._clock()
             except SourceError:
                 if not self._books:
@@ -374,20 +376,16 @@ class OpenStaxAdapter:
         if url is None:
             raise SourceError("forbidden_host", "not an OpenStax PDF link")
         cap = min(max_bytes, defaults.PDF_MAX_BYTES)
-        try:
-            size = int(
-                self._call(
-                    lambda c: c.download(
-                        url, dest, priority=ticket, max_bytes=cap, on_progress=self.book_progress
-                    )
+        # http.download keeps a partial file only when a later try can resume it (Range), and removes it otherwise
+        size = int(
+            self._call(
+                lambda c: c.download(
+                    url, dest, priority=ticket, max_bytes=cap, on_progress=self.book_progress
                 )
             )
-            with dest.open("rb") as f:
-                head = f.read(5)
-        except SourceError as e:
-            if e.code != "preempted":  # a preempted download keeps its partial file for the Range resume
-                dest.unlink(missing_ok=True)
-            raise
+        )
+        with dest.open("rb") as f:
+            head = f.read(5)
         if head != _PDF_MAGIC:
             dest.unlink(missing_ok=True)
             raise SourceError("unavailable", "the download was not a PDF")

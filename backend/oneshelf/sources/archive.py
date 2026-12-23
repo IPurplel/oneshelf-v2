@@ -398,18 +398,14 @@ class ArchiveAdapter:
             raise SourceError("forbidden_host", "not an archive.org download link")
         cap = min(max_bytes, defaults.PDF_MAX_BYTES)
         progress = on_progress or self.book_progress
-        try:
-            size = int(
-                self._call(
-                    lambda c: c.download(ref.url, dest, priority=ticket, max_bytes=cap, on_progress=progress)
-                )
+        # http.download keeps a partial file only when a later try can resume it (Range), and removes it otherwise
+        size = int(
+            self._call(
+                lambda c: c.download(ref.url, dest, priority=ticket, max_bytes=cap, on_progress=progress)
             )
-            with dest.open("rb") as f:
-                head = f.read(5)
-        except SourceError as e:
-            if e.code != "preempted":  # a preempted download keeps its partial file for the Range resume
-                dest.unlink(missing_ok=True)
-            raise
+        )
+        with dest.open("rb") as f:
+            head = f.read(5)
         if head != _PDF_MAGIC:
             dest.unlink(missing_ok=True)
             raise SourceError("unavailable", "the download was not a PDF")

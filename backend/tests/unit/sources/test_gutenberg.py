@@ -120,6 +120,57 @@ def test_search_by_number_and_url(tmp_path: Path) -> None:
     assert ad.resolve_url("https://example.com/ebooks/84") is None
 
 
+def _catalogue(rows: list[tuple[str, str]]) -> bytes:
+    head = "Text#,Type,Issued,Title,Language,Authors,Subjects,LoCC,Bookshelves"
+    return gzip.compress(
+        "\n".join([head, *(f"{n},Text,2000-01-01,{t},en,,,," for n, t in rows), ""]).encode()
+    )
+
+
+def _built_from(tmp_path: Path, rows: list[tuple[str, str]]) -> tuple[GutenbergAdapter, FakeSourceHttp]:
+    ad, http = make(
+        tmp_path, {("GET", CSV_URL): FakeResponse(_catalogue(rows), media_type="application/gzip")}
+    )
+    ad.start_build()
+    assert ad.wait_built(10)
+    return ad, http
+
+
+def test_a_number_finds_that_book_and_titles_holding_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from oneshelf.sources.gutenberg import catalog_index
+
+    monkeypatch.setattr(catalog_index, "PAGE_SIZE", 2)
+    rows = [("1812", "Some Other Book"), ("5", "The War of 1812"), ("6", "In 1812"), ("7", "1812 and After")]
+    ad, _ = _built_from(tmp_path, rows)
+    first = ad.search("1812", 1, languages=[])
+    assert first.items[0].source_key == "1812" and first.next_page == 2
+    rest = ad.search("1812", 2, languages=[])
+    assert rest.next_page is None
+    keys = [i.source_key for i in (*first.items, *rest.items)]
+    assert sorted(keys) == ["1812", "5", "6", "7"]  # each once
+
+
+def test_odd_digits_and_huge_numbers_are_ordinary_searches(tmp_path: Path) -> None:
+    ad, _ = built(tmp_path)
+    for q in ("²", "9" * 25, "٨٤٨٤٨٤٨٤٨٤٨٤٨٤٨٤٨٤٨٤٨٤٨٤"):
+        assert ad.search(q, 1, languages=[]).items == ()
+    for key in ("²", "9" * 25):
+        with pytest.raises(SourceError) as e:
+            ad.get_work(key)
+        assert e.value.code == "not_found"
+    assert [i.source_key for i in ad.search("٨٤", 1, languages=[]).items] == ["84"]
+
+
+def test_an_empty_catalogue_never_replaces_a_good_one(tmp_path: Path) -> None:
+    ad, http = built(tmp_path)
+    http.add("GET", CSV_URL, FakeResponse(_catalogue([]), media_type="application/gzip"))
+    assert ad.rebuild()
+    ad.wait_built(10)
+    assert ad.index_count() == 20
+
+
 def test_language_filter(tmp_path: Path) -> None:
     ad, _ = built(tmp_path)
     assert [i.source_key for i in ad.search("quijote", 1, languages=["en"]).items] == []

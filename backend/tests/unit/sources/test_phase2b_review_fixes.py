@@ -131,7 +131,9 @@ def test_preempted_openiti_download_keeps_part_and_validator(tmp_path: Path) -> 
     with pytest.raises(SourceError):
         a.fetch_book(FileRef(url, "epub"), dest, max_bytes=10**6, ticket=Ticket(Priority.VIEW))
     assert part.exists() and part.with_name(part.name + ".validator").exists()
-    http.fail(url, SourceError("unavailable"))
+    http.fail(
+        url, SourceError("unavailable")
+    )  # a dropped connection too: http.download decides what may stay
     with pytest.raises(SourceError):
         a.fetch_book(FileRef(url, "epub"), dest, max_bytes=10**6, ticket=Ticket(Priority.VIEW))
-    assert not part.exists() and not part.with_name(part.name + ".validator").exists()
+    assert part.exists() and part.with_name(part.name + ".validator").exists()

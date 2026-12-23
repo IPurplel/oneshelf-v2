@@ -168,6 +168,8 @@ class CatalogIndex:
                             (row[0], row[1], row[2], row[4]),
                         )
                 db.commit()
+                if db.execute("SELECT 1 FROM books LIMIT 1").fetchone() is None:
+                    raise SourceError("parse_error", "the catalogue lists no books")  # keep the old index
             finally:
                 db.close()
             os.replace(tmp_db, self.path)  # atomic swap

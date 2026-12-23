@@ -286,26 +286,19 @@ class OpenItiAdapter:
                 title, author = row.title, row.creator
         cap = min(max_bytes, defaults.OPENITI_TEXT_MAX_BYTES)
         part = dest.with_name(dest.name + ".part")
-        validator = part.with_name(part.name + ".validator")
-        keep_part = False
-        try:
-            self._call(
-                lambda c: c.download(
-                    ref.url, part, priority=ticket, max_bytes=cap, on_progress=self.book_progress
-                )
+        # http.download keeps a partial file only when a later try can resume it (Range), and removes it otherwise
+        self._call(
+            lambda c: c.download(
+                ref.url, part, priority=ticket, max_bytes=cap, on_progress=self.book_progress
             )
+        )
+        try:
             return markdown_to_epub(part, dest, title=title, author=author, identifier=key)
-        except SourceError as e:
-            dest.unlink(missing_ok=True)
-            keep_part = e.code == "preempted"  # the download engine resumes it (Range on the .part file)
-            raise
         except BaseException:
             dest.unlink(missing_ok=True)
             raise
         finally:
-            if not keep_part:
-                part.unlink(missing_ok=True)
-                validator.unlink(missing_ok=True)
+            part.unlink(missing_ok=True)
 
     def fetch_cover(self, url: str, *, ticket: Ticket) -> FetchedImage:
         raise SourceError("capability", "OpenITI has no covers")

@@ -203,6 +203,9 @@ class Governor:
                             "waited too long for a request slot",
                             retry_after=max(1.0, hint or 1.0),
                         )
+                    resting = max(b.cooldown_until for b in buckets) - now
+                    if resting > limit - waited:  # the site asked for a longer rest than this caller waits
+                        raise SourceError("rate_limited", "the site asked us to wait", retry_after=resting)
                     timeout = hint if (hint is not None and not slot_blocked) else _POLL_S
                     timeout = max(1e-4, min(timeout, limit - waited))
                     if self._real_wait:
