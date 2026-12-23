@@ -1,4 +1,7 @@
-# Arabic Wikisource ledger
+# Wikisource and Wikibooks ledger
+
+One adapter (`sources/wikisource/`), four source ids. Sections 1-9 are Arabic Wikisource (`wikisource`) and,
+unless section 10 says otherwise, hold for the other three.
 
 Status: **implemented offline, NOT verified against the real export (P2d-1, 2026-12-22).** The listing,
 `SHA256SUMS` and XML layouts are assumptions; the fixture is hand-made. Do not treat the source as done until the
@@ -106,3 +109,49 @@ quoted in the research notes). Each EPUB carries `dc:rights`, `dc:source` and a 
 Allowed by the licence (`defaults` entry `wikisource: True`, set by the lead).
 
 - 2026-12-22: `{{أبيات/…}}` sub-templates (only `أبيات/ملعب`, Imru' al-Qais's mu'allaqa w64436) are read as `أبيات`. No schema bump: the work is listed after the next monthly export refresh rebuilds the index.
+
+## 10. The wiki family (P2f-1, 2026-12-23)
+Status: **implemented offline; the three new exports were never downloaded or parsed.** Fixtures are hand-made.
+
+| source id | export db | language | part files, 2026-12-01 run (bytes) | work namespaces | EPUB |
+|---|---|---|---|---|---|
+| `enwikisource` | `enwikisource` | en | `p1p4924841` 3,339,225,450; `p4924842p5295196` 197,000,756 | 0 | ltr |
+| `arwikibooks` | `arwikibooks` | ar | `p1p58021` 8,759,904 | 0 | rtl |
+| `enwikibooks` | `enwikibooks` | en | `p1p487407` 261,448,999 | 0, 110 (Wikijunior) | ltr |
+
+- **Read on 2026-12-23** (Firecrawl scrape): the run listing of `enwikisource` (runs 2026-08-01 to 2026-12-01)
+  and the `2026-12-01/xml/bzip2/` listings of all three (the sizes above; each has a `SHA256SUMS`, whose content
+  was not read). The run listings of the two Wikibooks were not read. A direct download from the build session
+  was refused by its network policy.
+- **robots** (section 2): `dumps.wikimedia.org/robots.txt` 404, no rules. Same paths as section 2 with the db name
+  swapped in. The wiki hosts (`en.wikisource.org`, `ar.wikibooks.org`, `en.wikibooks.org`) only appear in links
+  shown to the reader and are never requested.
+- **Licence**: CC BY-SA 4.0 (section 6; not re-read per wiki). Credit line, `dc:rights` and `dc:source` per wiki.
+- **Connections**: Wikimedia caps an address at 3 (section 3). All four ids share one lock, so one request is in
+  flight at a time, listing and checksum requests included. A first build of a small wiki therefore waits while
+  `enwikisource` is downloading.
+- **Files on disk**: `{sources_dir}/<id>_catalog.sqlite`, `<id>-export/`, `<id>_failed.json`. The registry must
+  pass `data_dir`; without it the index lives in a temporary directory and is rebuilt after a restart.
+- **Limits** (`defaults`, a limit not set per wiki is `WIKISOURCE_*`): enwikisource 5 GiB per part, 64 GiB of XML
+  per part, 24 GiB of transcluded copies, 12 GiB of compressed text in the index (later works are left out, with a
+  warning). These are estimates from the compressed sizes; build time, index size and peak disk use are not
+  measured.
+- **Index size cap**: `ENWIKISOURCE_INDEX_MAX_BYTES` cuts works in root-title (alphabetical, by code point) order:
+  once the limit is reached, every work later in that order is left out, whatever its interest.
+- **Free disk**: a build needs `<ID>_MIN_FREE_BYTES` free before downloading and again before staging (enwikisource
+  40 GiB, enwikibooks 4 GiB, Arabic Wikisource 2 GiB, Arabic Wikibooks 1 GiB); otherwise it fails as `unavailable`
+  and is retried like any failed build.
+- **Books**: a top page plus its sub-pages (section 5). Sub-pages named `Print version`, `Printable version`,
+  `طباعة`, `نسخة للطباعة` are left out. The English Cookbook (namespace 102, single recipes) is not read.
+  English sibling sub-pages that the top page does not link sort by Roman numeral value.
+- **English templates** (`wikitext.ENGLISH`): `ppoem` is verse; `di`/`dropinitial`/`dropcap`/`SIC` show their first
+  argument; size, small-caps and centring templates and `hws` show their last; `hwe` shows nothing. `author` and
+  `override_author` name the author; `versions`, `translations`, `disambiguation` pages are skipped. Template names
+  are as remembered and were not checked against real pages. Namespace numbers: `Page` is read from `<siteinfo>`
+  (104 if absent); Wikijunior 110 is as remembered.
+- **Known limits**: everything else in braces is dropped, `<math>` is dropped, and code blocks in Wikibooks
+  programming books are read as wikitext, so they lose their layout.
+
+## 11. Open items for the family
+- Run `ONESHELF_LIVE=1 uv run pytest -m live tests/live/test_live_wikibooks.py -s` on the home server (~9 MB).
+- After the first `enwikisource` build, record time, index size, peak disk use and whether a limit was hit.

@@ -1,0 +1,113 @@
+{
+ "title": "Księgi pierwsze",
+ "url": "https://wolnelektury.pl/katalog/lektura/fraszki-ksiegi-pierwsze/",
+ "language": "pol",
+ "epochs": [
+  {
+   "url": "https://wolnelektury.pl/katalog/epoka/renesans/",
+   "href": "https://wolnelektury.pl/api/epochs/renesans/?format=json",
+   "name": "Renesans",
+   "slug": "renesans"
+  }
+ ],
+ "genres": [
+  {
+   "url": "https://wolnelektury.pl/katalog/gatunek/fraszka/",
+   "href": "https://wolnelektury.pl/api/genres/fraszka/?format=json",
+   "name": "Fraszka",
+   "slug": "fraszka"
+  }
+ ],
+ "kinds": [
+  {
+   "url": "https://wolnelektury.pl/katalog/rodzaj/liryka/",
+   "href": "https://wolnelektury.pl/api/kinds/liryka/?format=json",
+   "name": "Liryka",
+   "slug": "liryka"
+  }
+ ],
+ "authors": [
+  {
+   "url": "https://wolnelektury.pl/katalog/autor/jan-kochanowski/",
+   "href": "https://wolnelektury.pl/api/authors/jan-kochanowski/?format=json",
+   "name": "Jan Kochanowski",
+   "slug": "jan-kochanowski"
+  }
+ ],
+ "translators": [],
+ "fragment_data": {
+  "title": "Jan Kochanowski, Fraszki, Księgi pierwsze, Na Barbarę",
+  "html": "Jakoś mi już skaczesz słabo,\nFolguj sobie, miła Barbaro, proszę cię.\n\n\nCzart rozskakał tego swata..."
+ },
+ "children": [
+  {
+   "kind": "Liryka",
+   "full_sort_key": "kochanowski jan$do baltazera$515",
+   "title": "Do Baltazera",
+   "url": "https://wolnelektury.pl/katalog/lektura/fraszki-ksiegi-pierwsze-do-baltazera/",
+   "cover_color": "#8ca629",
+   "author": "Jan Kochanowski",
+   "cover": "https://wolnelektury.pl/media/book/cover/fraszki-ksiegi-pierwsze-do-baltazera.jpg",
+   "epoch": "Renesans",
+   "href": "https://wolnelektury.pl/api/books/fraszki-ksiegi-pierwsze-do-baltazera/?format=json",
+   "has_audio": false,
+   "genre": "Fraszka",
+   "simple_thumb": "https://wolnelektury.pl/media/cache/3e/5b/3e5b16e0286ed51e3a5f1967a8c1ac53.jpg",
+   "slug": "fraszki-ksiegi-pierwsze-do-baltazera",
+   "cover_thumb": "https://wolnelektury.pl/media/cache/3e/5b/3e5b16e0286ed51e3a5f1967a8c1ac53.jpg",
+   "liked": null
+  },
+  {
+   "kind": "Liryka",
+   "full_sort_key": "kochanowski jan$do chmury$494",
+   "title": "Do Chmury",
+   "url": "https://wolnelektury.pl/katalog/lektura/fraszki-ksiegi-pierwsze-do-chmury/",
+   "cover_color": "#8ca629",
+   "author": "Jan Kochanowski",
+   "cover": "https://wolnelektury.pl/media/book/cover/fraszki-ksiegi-pierwsze-do-chmury.jpg",
+   "epoch": "Renesans",
+   "href": "https://wolnelektury.pl/api/books/fraszki-ksiegi-pierwsze-do-chmury/?format=json",
+   "has_audio": false,
+   "genre": "Fraszka",
+   "simple_thumb": "https://wolnelektury.pl/media/cache/d4/f9/d4f9da6e355321870e108c4fd0cc5033.jpg",
+   "slug": "fraszki-ksiegi-pierwsze-do-chmury",
+   "cover_thumb": "https://wolnelektury.pl/media/cache/d4/f9/d4f9da6e355321870e108c4fd0cc5033.jpg",
+   "liked": null
+  }
+ ],
+ "parent": {
+  "kind": "Liryka",
+  "full_sort_key": "kochanowski jan$fraszki$712",
+  "title": "Fraszki",
+  "url": "https://wolnelektury.pl/katalog/lektura/fraszki/",
+  "cover_color": "#8ca629",
+  "author": "Jan Kochanowski",
+  "cover": "https://wolnelektury.pl/media/book/cover/fraszki.jpg",
+  "epoch": "Renesans",
+  "href": "https://wolnelektury.pl/api/books/fraszki/?format=json",
+  "has_audio": true,
+  "genre": "Fraszka",
+  "simple_thumb": "https://wolnelektury.pl/media/cache/6d/c6/6dc6cd56b2fb959bf3ceb7502d98087f.jpg",
+  "slug": "fraszki",
+  "cover_thumb": "https://wolnelektury.pl/media/cache/6d/c6/6dc6cd56b2fb959bf3ceb7502d98087f.jpg",
+  "liked": null
+ },
+ "preview": false,
+ "epub": "https://wolnelektury.pl/media/book/epub/fraszki-ksiegi-pierwsze.epub",
+ "mobi": "https://wolnelektury.pl/media/book/mobi/fraszki-ksiegi-pierwsze.mobi",
+ "pdf": "https://wolnelektury.pl/media/book/pdf/fraszki-ksiegi-pierwsze.pdf",
+ "html": "",
+ "txt": "",
+ "fb2": "",
+ "xml": "https://wolnelektury.pl/media/book/xml/fraszki-ksiegi-pierwsze.xml",
+ "media": [],
+ "audio_length": "",
+ "cover_color": "#8ca629",
+ "simple_cover": "https://wolnelektury.pl/media/book/cover/fraszki-ksiegi-pierwsze.jpg",
+ "cover_thumb": "https://wolnelektury.pl/media/cache/00/3a/003a89f64caa8ee403d698d9dd159331.jpg",
+ "cover": "https://wolnelektury.pl/media/book/cover/fraszki-ksiegi-pierwsze.jpg",
+ "simple_thumb": "https://wolnelektury.pl/media/cache/00/3a/003a89f64caa8ee403d698d9dd159331.jpg",
+ "isbn_pdf": null,
+ "isbn_epub": null,
+ "isbn_mobi": null
+}

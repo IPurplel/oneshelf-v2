@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- synthetic, modelled on the OPDS feeds of www.ebooksgratuits.com as quoted by third parties; see the ledger -->
+<feed xmlns:dcterms="http://purl.org/dc/terms/" xmlns:opds="http://opds-spec.org/" xmlns="http://www.w3.org/2005/Atom" xml:lang="fr">
+  <id>https://www.ebooksgratuits.com/opds/feed.php?page=1</id>
+  <link type="application/atom+xml" href="https://www.ebooksgratuits.com/opds/feed.php?page=1" rel="self"/>
+  <link type="application/opensearchdescription+xml" href="/opds/opensearch.xml" rel="search"/>
+  <title>Ebooks</title>
+  <entry>
+    <title>Le Tour du monde en quatre-vingts jours</title>
+    <id>https://www.ebooksgratuits.com/details.php?book=611</id>
+    <author><name>Verne, Jules</name></author>
+    <dcterms:language>fr</dcterms:language>
+    <link type="text/html" href="https://www.ebooksgratuits.com/details.php?book=611" rel="alternate"/>
+    <link type="application/atom+xml" href="https://www.ebooksgratuits.com/opds/feed.php?mode=author&amp;id=611" rel="related"/>
+    <category term="Romans" label="Romans"/>
+    <content type="text"><![CDATA[Un roman.<br /><br />Édition Ebooks libres et gratuits]]></content>
+    <link type="application/epub+zip" href="https://www.ebooksgratuits.com/newsendbook.php?id=611&amp;format=epub" rel="http://opds-spec.org/acquisition"/>
+    <link type="application/pdf" href="https://www.ebooksgratuits.com/newsendbook.php?id=611&amp;format=pdf" rel="http://opds-spec.org/acquisition"/>
+  </entry>
+  <entry>
+    <title>Récit d'aujourd'hui</title>
+    <id>https://www.ebooksgratuits.com/details.php?book=901</id>
+    <author><name>Martin, Anne</name></author>
+    <dcterms:language>fr</dcterms:language>
+    <link type="text/html" href="https://www.ebooksgratuits.com/details.php?book=901" rel="alternate"/>
+    <link type="application/atom+xml" href="https://www.ebooksgratuits.com/opds/feed.php?mode=author&amp;id=901" rel="related"/>
+    <category term="Romans" label="Romans"/>
+    <content type="text"><![CDATA[(Auteur contemporain)<br /><br />Édition Ebooks libres et gratuits]]></content>
+    <link type="application/epub+zip" href="https://www.ebooksgratuits.com/newsendbook.php?id=901&amp;format=epub" rel="http://opds-spec.org/acquisition"/>
+    <link type="application/pdf" href="https://www.ebooksgratuits.com/newsendbook.php?id=901&amp;format=pdf" rel="http://opds-spec.org/acquisition"/>
+  </entry>
+  <entry>
+    <title>Seulement en PDF</title>
+    <id>https://www.ebooksgratuits.com/details.php?book=902</id>
+    <author><name>Zola, Émile</name></author>
+    <dcterms:language>fr</dcterms:language>
+    <link type="text/html" href="https://www.ebooksgratuits.com/details.php?book=902" rel="alternate"/>
+    <link type="application/atom+xml" href="https://www.ebooksgratuits.com/opds/feed.php?mode=author&amp;id=902" rel="related"/>
+    <category term="Romans" label="Romans"/>
+    <content type="text"><![CDATA[Un roman.<br /><br />Édition Ebooks libres et gratuits]]></content>
+    <link type="application/pdf" href="https://www.ebooksgratuits.com/newsendbook.php?id=902&amp;format=pdf" rel="http://opds-spec.org/acquisition"/>
+  </entry>
+  <entry>
+    <title>Le Journal</title>
+    <id>https://www.ebooksgratuits.com/details.php?book=903</id>
+    <author><name>Martin, Paul</name></author>
+    <dcterms:language>fr</dcterms:language>
+    <link type="text/html" href="https://www.ebooksgratuits.com/details.php?book=903" rel="alternate"/>
+    <link type="application/atom+xml" href="https://www.ebooksgratuits.com/opds/feed.php?mode=author&amp;id=903" rel="related"/>
+    <category term="Romans" label="Romans"/>
+    <content type="text"><![CDATA[Un roman.<br /><br />Édition Ebooks libres et gratuits]]></content>
+    <link type="application/epub+zip" href="https://www.ebooksgratuits.com/newsendbook.php?id=903&amp;format=epub" rel="http://opds-spec.org/acquisition"/>
+    <link type="application/pdf" href="https://www.ebooksgratuits.com/newsendbook.php?id=903&amp;format=pdf" rel="http://opds-spec.org/acquisition"/>
+  </entry>
+</feed>
