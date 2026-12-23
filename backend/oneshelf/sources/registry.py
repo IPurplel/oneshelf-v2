@@ -14,15 +14,24 @@ from oneshelf.config import Config
 from oneshelf.files.local_index import LocalIndex
 from oneshelf.settings import defaults
 from oneshelf.sources.aco import AcoAdapter
+from oneshelf.sources.aozora import AozoraAdapter
 from oneshelf.sources.archive import ArchiveAdapter
+from oneshelf.sources.arwikibooks import ArWikibooksAdapter
 from oneshelf.sources.arxiv import ArxivAdapter
 from oneshelf.sources.base import HostClass, SourceAdapter, SourceError, SourceRegistry
 from oneshelf.sources.dadd import DaddAdapter
+from oneshelf.sources.ebookslibres import EbooksLibresAdapter
+from oneshelf.sources.enwikibooks import EnWikibooksAdapter
+from oneshelf.sources.enwikisource import EnWikisourceAdapter
 from oneshelf.sources.fadedpage import FadedPageAdapter
 from oneshelf.sources.fake import FakeAdapter
+from oneshelf.sources.ganjoor import GanjoorAdapter
 from oneshelf.sources.governor import ungoverned_probes
+from oneshelf.sources.grisebouille import GriseBouilleAdapter
 from oneshelf.sources.gutenberg import GutenbergAdapter
 from oneshelf.sources.http import HttpStack, build_http
+from oneshelf.sources.islamhouse import IslamHouseAdapter
+from oneshelf.sources.letsread import LetsReadAdapter
 from oneshelf.sources.local import LocalAdapter, LocalTitles
 from oneshelf.sources.mangadex import MangaDexAdapter
 from oneshelf.sources.noorbook import NoorBookAdapter
@@ -33,10 +42,12 @@ from oneshelf.sources.peppercarrot import PepperCarrotAdapter
 from oneshelf.sources.registry_core import SimpleRegistry
 from oneshelf.sources.safahat import SafahatAdapter
 from oneshelf.sources.standardebooks import StandardEbooksAdapter
+from oneshelf.sources.storybooks import StorybooksAdapter
 from oneshelf.sources.tapas import TapasAdapter
 from oneshelf.sources.threeasq import ThreeAsqAdapter
 from oneshelf.sources.webtoon import WebtoonAdapter
 from oneshelf.sources.wikisource import WikisourceAdapter
+from oneshelf.sources.wolnelektury import WolneLekturyAdapter
 from oneshelf.sources.xkcd import XkcdAdapter
 
 
@@ -98,6 +109,33 @@ def build_registry(
         "xkcd": _bound(XkcdAdapter(), "xkcd", config, defaults.XKCD_HOSTS),
         "openstax": _bound(OpenStaxAdapter(), "openstax", config, defaults.OPENSTAX_HOSTS),
         "dadd": _bound(DaddAdapter(), "dadd", config, defaults.DADD_HOSTS),
+        "enwikisource": _bound(
+            EnWikisourceAdapter(data_dir=config.sources_dir),
+            "enwikisource",
+            config,
+            defaults.ENWIKISOURCE_HOSTS,
+        ),
+        "arwikibooks": _bound(
+            ArWikibooksAdapter(data_dir=config.sources_dir), "arwikibooks", config, defaults.ARWIKIBOOKS_HOSTS
+        ),
+        "enwikibooks": _bound(
+            EnWikibooksAdapter(data_dir=config.sources_dir), "enwikibooks", config, defaults.ENWIKIBOOKS_HOSTS
+        ),
+        "islamhouse": _bound(
+            IslamHouseAdapter(data_dir=config.sources_dir), "islamhouse", config, defaults.ISLAMHOUSE_HOSTS
+        ),
+        "storybooks": _bound(StorybooksAdapter(), "storybooks", config, defaults.STORYBOOKS_HOSTS),
+        "letsread": _bound(LetsReadAdapter(), "letsread", config, defaults.LETSREAD_HOSTS),
+        "aozora": _bound(AozoraAdapter(data_dir=config.sources_dir), "aozora", config, defaults.AOZORA_HOSTS),
+        "ebookslibres": _bound(
+            EbooksLibresAdapter(data_dir=config.sources_dir),
+            "ebookslibres",
+            config,
+            defaults.EBOOKSLIBRES_HOSTS,
+        ),
+        "wolnelektury": _bound(WolneLekturyAdapter(), "wolnelektury", config, defaults.WOLNELEKTURY_HOSTS),
+        "ganjoor": _bound(GanjoorAdapter(), "ganjoor", config, defaults.GANJOOR_HOSTS),
+        "grisebouille": _bound(GriseBouilleAdapter(), "grisebouille", config, defaults.GRISEBOUILLE_HOSTS),
         "webtoon": _bound(WebtoonAdapter(), "webtoon", config, defaults.WEBTOON_HOSTS),
         "tapas": _bound(TapasAdapter(), "tapas", config, defaults.TAPAS_HOSTS),
         "mangadex": MangaDexAdapter(config, report_images=True),  # docs: report volunteer-node image loads
