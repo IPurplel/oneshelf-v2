@@ -7,7 +7,7 @@ import type { Profile } from '../../api/types';
 import { Button } from '../../components/Button';
 import { ErrorState } from '../../components/ErrorState';
 import { useT } from '../../i18n';
-import { AccountRows } from './AccountRows';
+import { AccountCreated, AccountRows } from './AccountRows';
 import { useUpdateMe } from './hooks';
 import { ProfileForm } from './ProfileForm';
 import { SettingGroup, SettingRow } from './SettingRow';
@@ -54,7 +54,7 @@ export function ProfileSection({ profile }: { profile: Profile }) {
         extra={update.isError ? <ErrorState error={update.error} /> : null}
         onSubmit={(values) => update.mutate(values, { onSuccess: showSaved })}
       />
-      {accountsOn ? <AccountRows profile={profile} /> : null}
+      {accountsOn ? <AccountRows profile={profile} /> : <AccountCreated profile={profile} />}
       <SettingGroup>
         <SettingRow label={t('settingsProfile.switch.label')} description={t('settingsProfile.switch.hint')}>
           <Button variant="secondary" aria-label={t('settings.profile.switch')} onClick={switchProfile}>

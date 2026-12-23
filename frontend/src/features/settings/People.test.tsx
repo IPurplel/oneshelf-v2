@@ -15,6 +15,7 @@ import {
 } from '../../test';
 import { axeViolations } from '../../test/axe';
 import { AccountRows } from './AccountRows';
+import { ProfileSection } from './ProfileSection';
 import { ProfilesSection } from './ProfilesSection';
 
 const people = [personOf(owner, 'sara'), personOf(member, 'omar'), personOf(friend, 'fahad')];
@@ -175,6 +176,17 @@ describe('People someone added', () => {
 });
 
 describe('My own account', () => {
+  it.each([true, false])('says when the account was created (accounts on: %s)', async (on) => {
+    mockApi([{ method: 'GET', path: '/api/me/account', body: personOf(member, 'omar') }]);
+    renderWithProviders(<ProfileSection profile={member} />, {
+      language: 'en',
+      session: session(member, on),
+    });
+    const line = await screen.findByText(/Account created .*December 2, 2026.*\d:\d\d/);
+    expect(line).toHaveAttribute('datetime', member.created_at);
+    expect(screen.queryAllByText('omar')).toHaveLength(on ? 1 : 0);
+  });
+
   it('signs out of this device', async () => {
     const api = mockApi([
       { method: 'GET', path: '/api/me/account', body: personOf(member, 'omar') },

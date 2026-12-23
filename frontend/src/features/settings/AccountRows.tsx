@@ -13,6 +13,16 @@ import { SettingGroup, SettingRow } from './SettingRow';
 
 const SAVED_MS = 1500;
 
+/** When the account was made, in small text (owner request, 2026-12-23). */
+export function AccountCreated({ profile }: { profile: Profile }) {
+  const { t, formatDate } = useT();
+  return (
+    <time dateTime={profile.created_at} className="text-caption text-text-muted">
+      {t('accounts.created', { when: formatDate(profile.created_at, 'datetime') })}
+    </time>
+  );
+}
+
 /** Settings › My profile, while accounts are on: how this person signs in, and leaving this device. */
 export function AccountRows({ profile }: { profile: Profile }) {
   const { t } = useT();
@@ -36,7 +46,12 @@ export function AccountRows({ profile }: { profile: Profile }) {
       <SettingRow
         label={t('accounts.own.row')}
         description={
-          account.data ? username === null ? t('accounts.own.none') : <bdi>{username}</bdi> : undefined
+          account.data ? (
+            <span className="flex flex-col">
+              <span>{username === null ? t('accounts.own.none') : <bdi>{username}</bdi>}</span>
+              <AccountCreated profile={profile} />
+            </span>
+          ) : undefined
         }
       >
         <Button
