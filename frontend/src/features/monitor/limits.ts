@@ -15,10 +15,8 @@ export function parseLimit(raw: string): number | null | undefined {
 
 export const spaceLimit = (a: MonitorAccount, d: MonitorDefaults): number =>
   (a.storage_gib ?? d.storage_gib) * GIB;
-export const dailyLimit = (a: MonitorAccount, d: MonitorDefaults): number =>
-  a.downloads_per_day ?? d.downloads_per_day;
 
-export type AccountState = 'suspended' | 'blocked' | 'space' | 'daily';
+export type AccountState = 'suspended' | 'blocked' | 'space';
 
 /** The one thing worth saying about an account, the owner's own decisions first. */
 export function accountState(a: MonitorAccount, d: MonitorDefaults): AccountState | null {
@@ -26,6 +24,5 @@ export function accountState(a: MonitorAccount, d: MonitorDefaults): AccountStat
   if (a.suspended) return 'suspended';
   if (a.downloads_blocked) return 'blocked';
   if (a.used_bytes >= spaceLimit(a, d)) return 'space';
-  if (a.downloads_24h >= dailyLimit(a, d)) return 'daily';
   return null;
 }

@@ -49,7 +49,6 @@ export const en = {
   'errors.STORAGE_FULL': 'The storage is full. Free some space or delete saved files, then try again.',
   'errors.DOWNLOADS_BLOCKED':
     'Downloads are stopped for your account. You can still read. Ask the server owner.',
-  'errors.DAILY_LIMIT': 'You have reached the most you can download in 24 hours. Try again later.',
   'errors.STORAGE_LIMIT': 'The space for your saved files is full. Ask the server owner.',
   'errors.ACCOUNT_SUSPENDED': 'This account is suspended. Ask the server owner.',
   'errors.MONITOR_LOCKED': 'Enter the PIN to open this page.',
@@ -108,7 +107,6 @@ export const ar: { [K in keyof typeof en]: string } = {
   'errors.STORAGE_UNAVAILABLE': 'لا نصل إلى تخزين الخادم الآن. تفتح الملفات المحفوظة من جديد عند عودته.',
   'errors.STORAGE_FULL': 'التخزين ممتلئ. أفرغ بعض المساحة أو احذف ملفات محفوظة ثم أعد المحاولة.',
   'errors.DOWNLOADS_BLOCKED': 'التنزيل موقوف لحسابك، والقراءة متاحة. تواصل مع صاحب الخادم.',
-  'errors.DAILY_LIMIT': 'وصلت إلى حد التنزيل خلال 24 ساعة. جرّب لاحقًا.',
   'errors.STORAGE_LIMIT': 'امتلأت المساحة المخصصة لملفاتك المحفوظة. تواصل مع صاحب الخادم.',
   'errors.ACCOUNT_SUSPENDED': 'هذا الحساب موقوف. تواصل مع صاحب الخادم.',
   'errors.MONITOR_LOCKED': 'أدخل الرمز لفتح هذه الصفحة.',

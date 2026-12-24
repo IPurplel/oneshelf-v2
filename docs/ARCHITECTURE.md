@@ -399,12 +399,13 @@ The people who sign up are not all known to the owner, so nobody but the owner c
 who uses what and step in. An **account** here is a profile with `created_by IS NULL`; the people it added share its
 usage and its limits, and the owner sees them **only as a number**, never by name (§4.6 "Who sees whom").
 
-- **Limits** (`files/limits.py`, SQL in `files/limits_repo.py`): space for saved files, downloads in a rolling 24 hours
-  (saved in that window plus still active), and one total for everyone but the owner, which stops many new accounts from
-  doing together what one may not. General values: `household_settings` key `account_limits`, first values in
-  `defaults.py`. An account's own values: `account_limits` (NULL = the general one, no row = all general), so a new
-  account is covered at once. The owner has none. Checked when a download is asked for (the part that fits is queued,
-  the rest is skipped as `limit`; none fits → 409 `DAILY_LIMIT` / `STORAGE_LIMIT` / `DOWNLOADS_BLOCKED`), on retry, by
+- **Limits** (`files/limits.py`, SQL in `files/limits_repo.py`): space for saved files, 10 GB per account by default
+  (owner, 2026-12-24), and one total for everyone but the owner, which stops many new accounts from doing together
+  what one may not. There is **no limit on time or on the number of downloads**: an account may fill its space in one
+  go, and deleting saved files frees it. (`account_limits.downloads_per_day` in 0009 is an earlier daily limit, no
+  longer read.) General values: `household_settings` key `account_limits`, first values in `defaults.py`. An account's
+  own values: `account_limits` (NULL = the general one, no row = all general), so a new account is covered at once.
+  The owner has none. Checked when a download is asked for (409 `STORAGE_LIMIT` / `DOWNLOADS_BLOCKED`), on retry, by
   automatic downloads, and again before a file is saved.
 - **Whose file it is**: `download_accounts`, written in the transaction that lists the file. NULL = the account was
   deleted; the file still counts towards the total and can be deleted from the monitor. Files saved before 0009 whose
@@ -419,7 +420,8 @@ usage and its limits, and the owner sees them **only as a number**, never by nam
   opens it for `MONITOR_UNLOCK_S` (15 min) from that moment, for that browser session only, in memory only
   (`profiles/monitor_gate.py`). Otherwise 401 `MONITOR_LOCKED`.
 - **What it shows**: free disk space, saved files, and per account its devices, last activity (a time only), space,
-  downloads and waiting jobs. **Never titles, searches or anything about what someone reads.**
+  downloads in the last 24 hours (to notice a flood, not a limit) and waiting jobs. **Never titles, searches or
+  anything about what someone reads.**
 
 | ID | Call | |
 |---|---|---|

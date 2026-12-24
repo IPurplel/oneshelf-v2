@@ -4,7 +4,7 @@ import type { MonitorAccount, MonitorDefaults } from '../../api/types';
 import { Avatar } from '../../components/Avatar';
 import { Button } from '../../components/Button';
 import { useT } from '../../i18n';
-import { accountState, dailyLimit, spaceLimit } from './limits';
+import { accountState, spaceLimit } from './limits';
 import { Meter } from './Meter';
 
 function Usage({ label, value, meter }: { label: string; value: ReactNode; meter?: ReactNode }) {
@@ -32,11 +32,10 @@ export function AccountRow({
   const { t, tn, formatBytes, formatDate, formatNumber } = useT();
   const state = accountState(account, defaults);
   const space = spaceLimit(account, defaults);
-  const daily = dailyLimit(account, defaults);
   const mine = account.is_owner;
   const StateIcon = state === 'suspended' || state === 'blocked' ? Ban : CircleAlert;
   return (
-    <li className="grid gap-4 py-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_7rem] lg:items-center lg:gap-6">
+    <li className="grid gap-4 py-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_7rem] lg:items-start lg:gap-6">
       <div className="flex min-w-0 items-start gap-3">
         <Avatar profile={account} size="sm" />
         <div className="flex min-w-0 flex-col gap-0.5">
@@ -78,15 +77,7 @@ export function AccountRow({
         }
         meter={mine ? null : <Meter value={account.used_bytes} limit={space} />}
       />
-      <Usage
-        label={t('monitor.downloads')}
-        value={
-          mine
-            ? formatNumber(account.downloads_24h)
-            : t('monitor.of', { used: formatNumber(account.downloads_24h), limit: formatNumber(daily) })
-        }
-        meter={mine ? null : <Meter value={account.downloads_24h} limit={daily} />}
-      />
+      <Usage label={t('monitor.downloads')} value={formatNumber(account.downloads_24h)} />
       {mine ? (
         <span aria-hidden="true" className="hidden lg:block" />
       ) : (
