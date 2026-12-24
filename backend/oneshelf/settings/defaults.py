@@ -830,6 +830,12 @@ FACTBOOK_PROFILE_MAX_BYTES = 1 * MiB  # one country's JSON (the largest is 84 KB
 FACTBOOK_TITLE_MAX_CHARS = 60  # a longer "short form" loses its parenthesis
 FACTBOOK_SEARCH_PAGE_SIZE = 20
 # <<< P2h-11 factbook
+# >>> P2i-16 mitocw
+# MIT OpenCourseWare textbooks (CC BY-NC-SA): a fixed list in the adapter, one PDF per book from ocw.mit.edu.
+# robots.txt: allow all, no Crawl-delay (docs/source-ledger/mitocw.md). No published limit.
+MITOCW_HOSTS = ("ocw.mit.edu",)
+MITOCW_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 0.2, "burst": 2, "concurrency": 1}}
+# <<< P2i-16 mitocw
 
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
@@ -845,6 +851,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "peppercarrot": {},
     "openstax": {},
     "factbook": {},
+    "mitocw": {},
     "dadd": {},
     "wikisource": {},
     "oapen": {},
@@ -895,6 +902,7 @@ SOURCE_ORDER = (
     "oapen",
     "openstax",
     "factbook",
+    "mitocw",
     "letsread",
     "xkcd",
     "grisebouille",
@@ -977,6 +985,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "peppercarrot": True,  # CC BY 4.0
     "openstax": True,  # CC licences
     "factbook": True,  # public domain; repository CC0-1.0
+    "mitocw": True,  # CC BY-NC-SA, household non-commercial use
     "dadd": True,  # CC BY-SA / BY-NC-SA, household non-commercial use
     "wikisource": True,  # CC BY-SA 4.0
     "oapen": True,  # open-access licences
