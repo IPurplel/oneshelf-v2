@@ -35,6 +35,7 @@ def _sections(title: str, sections: list[list[tuple[str, str]]]) -> tuple[list[s
     nav: list[tuple[str, str]] = [("s0001.xhtml", title)]
     parts: list[str] = [f"<h1>{escape(title)}</h1>"]
     chars, heads, in_verse = 0, 0, False
+    above = title  # the heading just written, while nothing has followed it
 
     def close_verse() -> None:
         nonlocal in_verse
@@ -45,6 +46,9 @@ def _sections(title: str, sections: list[list[tuple[str, str]]]) -> tuple[list[s
     blocks = [(i > 0 and j == 0, b) for i, section in enumerate(sections) for j, b in enumerate(section)]
     for new_section, (kind, text) in blocks:
         heading = kind.startswith("h")
+        if heading and not new_section and text == above:
+            continue  # the page opens with its own title again
+        above = text if heading else ""
         if new_section or chars >= _SPLIT_ANYWHERE or (heading and chars >= _SPLIT_AT_HEADING):
             close_verse()
             files.append("".join(parts))
