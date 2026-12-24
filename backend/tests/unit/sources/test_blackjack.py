@@ -201,3 +201,8 @@ def test_it_has_no_page_images_of_its_own():
         a.fetch_page("ja/1", PageDescriptor("ja/1", "v", "orig", ("0",), ""), 0, ticket=view())
     with pytest.raises(SourceError):
         a.latest(1)
+
+
+def test_every_volume_fits_the_pdf_cap():
+    """The reader, the downloads and the PDF worker all refuse a PDF over PDF_MAX_BYTES."""
+    assert max(max(sizes) for sizes in defaults.BLACKJACK_PDF_BYTES.values()) <= defaults.PDF_MAX_BYTES
