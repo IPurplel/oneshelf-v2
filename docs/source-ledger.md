@@ -164,3 +164,4 @@ fetched, in ISO form; a ledger older than the robots TTL policy of the owner is 
 | 365tomorrows | `source-ledger/tomorrows.md` | allowed: empty Disallow, Crawl-delay 10; the site redirects every query-string address, so its search and REST API are not used | 2026-12-24 (cloud, curl) |
 | Free Novels (Doctorow, Rucker) | `source-ledger/freenovels.md` | allowed: craphound.com allows all; rudyrucker.com disallows only `/kickers`, `/blog/page`; CC per book | 2026-12-24 (cloud, curl) |
 | Diesel Sweeties | `source-ledger/dieselsweeties.md` | allowed: robots.txt is empty; CC BY-NC 2.5, only the 2000-2008 strips | 2026-12-24 (cloud, curl) |
+| Irregular Webcomic! | `source-ledger/irregular.md` | robots allows `*`, but the home page and strip pages answer a Cloudflare challenge (403); licence not read → not added | 2026-12-24 (cloud, curl) |
