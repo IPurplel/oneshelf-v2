@@ -40,6 +40,7 @@ None asked for. Honest User-Agent; no cookies (the HTML pages set a `csrftoken`,
 - search, latest, work, catalog: no request. The list is `sources/untcomics_works.py`.
 - pages: the IIIF Presentation 2 manifest of the item, then each canvas picture from the IIIF image server
   (level 2). The library documents OAI-PMH and IIIF on the collection's API page; no key is needed.
+- Fetched with curl only: the app's own stack was not run live (no DNS in the build sandbox).
 - Manifest of `metadc2015666` (4 pages) and its first page (1500 px wide, 503 kB) fetched 2026-12-24.
 
 ### Rights
