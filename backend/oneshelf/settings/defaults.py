@@ -830,6 +830,16 @@ FACTBOOK_PROFILE_MAX_BYTES = 1 * MiB  # one country's JSON (the largest is 84 KB
 FACTBOOK_TITLE_MAX_CHARS = 60  # a longer "short form" loses its parenthesis
 FACTBOOK_SEARCH_PAGE_SIZE = 20
 # <<< P2h-11 factbook
+# >>> P2i-8 mimieunice
+# Mimi & Eunice: CC BY-SA 3.0 (docs/source-ledger/mimieunice.md). No published rate limit, no Crawl-delay; the budget
+# is our own and covers the sitemap, the WordPress REST API and the images.
+MIMIEUNICE_HOSTS = ("mimiandeunice.com",)
+MIMIEUNICE_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 1.0, "burst": 4, "concurrency": 2}}
+MIMIEUNICE_API_PAGE_SIZE = 100  # the WordPress maximum
+MIMIEUNICE_MONTH_MAX_POSTS = 500  # the busiest month has 115
+MIMIEUNICE_SKIP_IMAGES = ("MimiEunice-Navigation.jpg",)  # site help inside the first post, not a strip
+MIMIEUNICE_COVER_URL = "https://mimiandeunice.com/wp-content/uploads/2010/07/MimiEunice_01-640x199.png"
+# <<< P2i-8 mimieunice
 
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
@@ -868,6 +878,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "trwikisource": {},
     "urwikisource": {},
     "grisebouille": {},
+    "mimieunice": {},
     "webtoon": {"access": "link"},
     "tapas": {"access": "link"},
     "fake": {},
@@ -898,6 +909,7 @@ SOURCE_ORDER = (
     "letsread",
     "xkcd",
     "grisebouille",
+    "mimieunice",
     "aozora",
     "ebookslibres",
     "wolnelektury",
@@ -1000,6 +1012,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "trwikisource": True,  # CC BY-SA 4.0
     "urwikisource": True,  # CC BY-SA 4.0
     "grisebouille": True,  # CC BY-SA 4.0
+    "mimieunice": True,  # CC BY-SA 3.0
     "local": False,
     "fake": True,
 }

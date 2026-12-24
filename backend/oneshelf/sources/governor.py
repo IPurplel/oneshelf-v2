@@ -329,6 +329,7 @@ _CAPS: dict[str, dict[str, dict[str, object]]] = {
     "wolnelektury": defaults.WOLNELEKTURY_CLASSES,
     "ganjoor": defaults.GANJOOR_CLASSES,
     "grisebouille": defaults.GRISEBOUILLE_CLASSES,
+    "mimieunice": defaults.MIMIEUNICE_CLASSES,
     "wikisource": defaults.WIKISOURCE_CLASSES,
     "oapen": defaults.OAPEN_CLASSES,
     "fadedpage": defaults.FADEDPAGE_CLASSES,
