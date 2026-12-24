@@ -41,6 +41,7 @@ from oneshelf.sources.registry_core import SimpleRegistry
 from oneshelf.sources.revoy import RevoyAdapter
 from oneshelf.sources.safahat import SafahatAdapter
 from oneshelf.sources.sandraandwoo import SandraAndWooAdapter
+from oneshelf.sources.scp import ScpAdapter
 from oneshelf.sources.standardebooks import StandardEbooksAdapter
 from oneshelf.sources.tapas import TapasAdapter
 from oneshelf.sources.threeasq import ThreeAsqAdapter
@@ -154,6 +155,12 @@ def build_registry(
         "blackjack": _bound(BlackJackAdapter(), "blackjack", config, defaults.BLACKJACK_HOSTS),
         "webtoon": _bound(WebtoonAdapter(), "webtoon", config, defaults.WEBTOON_HOSTS),
         "tapas": _bound(TapasAdapter(), "tapas", config, defaults.TAPAS_HOSTS),
+        "scp": _bound(
+            ScpAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "scp")),
+            "scp",
+            config,
+            defaults.SCP_HOSTS,
+        ),
         "womenwriters": _bound(
             WomenWritersAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "womenwriters")),
             "womenwriters",

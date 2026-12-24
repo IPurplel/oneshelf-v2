@@ -166,3 +166,4 @@ fetched, in ISO form; a ledger older than the robots TTL policy of the owner is 
 | Diesel Sweeties | `source-ledger/dieselsweeties.md` | allowed: robots.txt is empty; CC BY-NC 2.5, only the 2000-2008 strips | 2026-12-24 (cloud, curl) |
 | Irregular Webcomic! | `source-ledger/irregular.md` | robots allows `*`, but the home page and strip pages answer a Cloudflare challenge (403); licence not read → not added | 2026-12-24 (cloud, curl) |
 | NPS park history books | `source-ledger/npshistory.md` | `www.nps.gov` allows the pages, but the online books were removed; files are on `irma.nps.gov` (not verified) → not added | 2026-12-24 (cloud, curl) |
+| SCP Foundation | `source-ledger/scp.md` | allowed: only doubled `/p/` addresses disallowed; CC BY-SA 3.0, text only | 2026-12-24 (cloud, curl) |
