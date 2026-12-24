@@ -171,7 +171,7 @@ class StandardEbooksAdapter:
             result = fn(http)
         except SourceError:
             err = http.last_transport_error()
-            if err in ("tls", "connect"):
+            if err in ("tls", "connect", "refused"):
                 self._down = (err, self._clock())
             raise
         self._down = None

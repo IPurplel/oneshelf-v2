@@ -30,7 +30,7 @@ from oneshelf.sources.base import FetchResult, Priority, SourceError, Ticket
 from oneshelf.sources.governor import Governor
 from oneshelf.sources.ipfallback import DualStackTransport
 from oneshelf.sources.policy import EgressPolicy
-from oneshelf.sources.robots import RobotsGate
+from oneshelf.sources.robots import RobotsGate, RobotsRefused
 
 _ALLOWED_HEADERS = frozenset({"accept", "accept-language", "referer", "x-requested-with"})
 _REDIRECTS = frozenset({301, 302, 303, 307, 308})
@@ -96,7 +96,8 @@ class ClientPool:
 
 
 def _transport_class(exc: BaseException) -> str:
-    """'tls' | 'connect' | 'timeout' for a failed request (the failure class feeds adapter.status())."""
+    """'tls' | 'connect' | 'timeout' for a failed request (the failure class feeds adapter.status(), as does
+    'refused' for a site whose robots.txt is a block page)."""
     seen: set[int] = set()
     cur: BaseException | None = exc
     while cur is not None and id(cur) not in seen:
@@ -255,7 +256,7 @@ class SourceHttp:
                 if (
                     e.code == "unavailable" and req.tracks_status
                 ):  # robots.txt unreachable: the site is, too (source status follows it)
-                    self._transport_error = "connect"
+                    self._transport_error = "refused" if isinstance(e, RobotsRefused) else "connect"
                 raise
             client = self._pool.client_for(checked.host, max_connections=self._max_connections)
             with self._governor.slot(checked, ticket):

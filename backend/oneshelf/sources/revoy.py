@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
-from oneshelf.core.coverpad import pad_to_shelf_shape
+from oneshelf.core.coverpad import crop_top_to_shelf_shape
 from oneshelf.settings import defaults
 from oneshelf.sources import html as h
 from oneshelf.sources.base import (
@@ -169,7 +169,7 @@ class RevoyAdapter:
         if self._http is None:
             return ("unavailable", "no HTTP client bound")
         err = self._http.last_transport_error()
-        if err in ("tls", "connect"):
+        if err in ("tls", "connect", "refused"):
             return ("unavailable", err)
         return ("ok", None)
 
@@ -375,7 +375,7 @@ class RevoyAdapter:
         res = self._client().get_bytes(
             ORIGIN + quote(path), priority=ticket, max_bytes=defaults.COVER_MAX_BYTES
         )
-        return FetchedImage(*pad_to_shelf_shape(res.data, res.media_type))  # some strips are wide
+        return FetchedImage(*crop_top_to_shelf_shape(res.data, res.media_type))  # strips: tall or wide
 
     # ---- not supported ---------------------------------------------------------------------
     def book_file(self, unit_key: str, *, ticket: Ticket | None = None) -> FileRef:

@@ -62,8 +62,10 @@ record, not a statement by the library. The attribution credits the Government D
 Digital Library.
 
 ### What is listed (from the 262 records of 2026-12-24)
-191 items: 59 pamphlets (one work each) and 132 issues of PS, The Preventive Maintenance Monthly (one work,
-1979-2000, the U.S. Army's maintenance magazine in comics form).
+59 pamphlets (one work each).
+
+PS Magazine (The Preventive Maintenance Monthly, 132 issues in the same collection) was listed at first and dropped
+on 2026-12-24: the owner excluded magazines and reference or maintenance material.
 
 Left out:
 - 30 records with the subject "Children's literature";
@@ -80,7 +82,7 @@ Left out:
 - not comics: Businesslike Government, Meeting the Press, Political Cartoons in the 1848 Election Campaign,
   Day-Care Center Resource Allocation System.
 
-The pamphlets' first pages (and every 20th PS issue's) were looked at; inner pages were not, so a borrowed
+The pamphlets' first pages were looked at; inner pages were not, so a borrowed
 character or picture inside a booklet could have been missed. New records in the collection do not appear until
 the list is regenerated.
 
@@ -92,7 +94,7 @@ the list is regenerated.
 Not measured.
 
 ## 8. Open items
-- Owner: keep PS Magazine (a maintenance magazine, 132 of the 191 items) or drop it.
+None.
 
 ## 9. Downloads (phase 3)
 Allowed: U.S. government works, a copy for household reading.

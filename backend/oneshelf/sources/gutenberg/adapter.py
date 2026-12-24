@@ -264,4 +264,4 @@ class GutenbergAdapter:
 
     def status(self) -> tuple[Literal["ok", "unavailable"], str | None]:
         err = self._http.last_transport_error()
-        return ("unavailable", err) if err in ("tls", "connect") else ("ok", None)
+        return ("unavailable", err) if err in ("tls", "connect", "refused") else ("ok", None)
