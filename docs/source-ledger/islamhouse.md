@@ -1,5 +1,7 @@
 # دار الإسلام (IslamHouse) ledger
 
+> **Off by the owner's content rule (2026-12-24):** wholly religious, so switched off once at startup (`defaults.SOURCES_OFF_BY_POLICY`; see `docs/source-ledger.md`, "What belongs"). The owner can switch it back on in Settings.
+
 Status: **implemented (P2f-2, 2026-12-23)**. Robots files, the API documentation and sample responses read
 2026-12-23 with curl and the honest User-Agent `OneShelf/2 (self-hosted reader; …)`; the owner allowed
 `api3.islamhouse.com` and `d1.islamhouse.com` for the build machine that day. The adapter's own HTTP stack has not

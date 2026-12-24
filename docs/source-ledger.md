@@ -6,6 +6,23 @@ P2-5 standardebooks — drafts by the phase-2 lead) and updated by P6 with the l
 is not "done" until its ledger exists with the sections below filled in. This index is kept current by the
 same package. CLAUDE.md "Sources and network" is the rulebook the ledgers record evidence for.
 
+## What belongs (owner rule, 2026-12-24)
+
+Read this before proposing or building a source. OneShelf is a library of things people read: novels and
+stories, science and other non-fiction, textbooks and reference, poetry, and manga, manhwa and comics.
+
+- **Yes:** general libraries and collections, even when some of their books are religious, tafsir included.
+  "A library with novels, science books, a few tafsir books and a Qur'an" is added as usual.
+- **No:** Quran sites (the Qur'an is not added as a book source), and sites whose content is wholly or mostly
+  religious: tafsir, hadith, fiqh or fatwa collections, da'wah libraries. "A library where every book is tafsir
+  or fiqh" is not added.
+- **Mixed collections** are judged by what they hold, not by one title.
+- Sources live before the rule that fail it are listed in `defaults.SOURCES_OFF_BY_POLICY`: switched off once at
+  startup, reversibly (the owner can switch one back on in Settings; library items and reading progress stay).
+
+The other rules still apply on top: legal, official or openly licensed only; read in-app; robots and rate limits
+as in CLAUDE.md.
+
 ## Index
 
 | Source | Ledger file | Robots verdict | Verified on |

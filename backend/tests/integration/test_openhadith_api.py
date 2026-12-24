@@ -23,7 +23,10 @@ from tests.unit.sources.test_openhadith import URL, first_word, tarball
 
 
 @pytest.fixture
-def api(tmp_path: Path) -> Iterator[tuple[TestClient, list[str]]]:
+def api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[TestClient, list[str]]]:
+    monkeypatch.setattr(
+        defaults, "SOURCES_OFF_BY_POLICY", ()
+    )  # the adapter still works when the owner switches it on
     log: list[str] = []
     body = tarball()
 
