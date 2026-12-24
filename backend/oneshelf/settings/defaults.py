@@ -863,8 +863,54 @@ SANDRAANDWOO_INDEX_TTL_S = 6 * 3600  # how long the /archive/ strip list is reus
 SANDRAANDWOO_COVER_URL = "https://www.sandraandwoo.com/comics/2008-10-19-a-sly-raccoon.png"  # strip 1
 # <<< P2i-7 sandraandwoo
 
+# >>> P2i-1 blackjack
+# Give My Regards to Black Jack (Shuho Sato), free to copy and redistribute with title and author credit
+# (docs/source-ledger/blackjack.md). robots.txt is 404. No published limit; our own choice. A volume is a zip of
+# 317-481 MB holding one image PDF of 329-501 MB; ``files`` covers only those, so a long download never makes the
+# volume list or a cover wait.
+BLACKJACK_HOSTS = ("densho810.com",)
+BLACKJACK_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 2, "exclude_prefixes": ("/free/dl/",)},
+    "files": {"rate_per_s": 0.2, "burst": 2, "concurrency": 2, "path_prefix": "/free/dl/"},
+}
+# Unpacked PDF size of volumes 1-13, read from each zip's directory (2026-12-24): the size shown while it arrives.
+BLACKJACK_PDF_BYTES: dict[str, tuple[int, ...]] = {
+    "ja": (
+        354097132,
+        338861901,
+        352447961,
+        405223224,
+        401991883,
+        354567874,
+        369251595,
+        412652860,
+        435550363,
+        398185905,
+        356259189,
+        363999383,
+        329138691,
+    ),
+    "en": (
+        419481819,
+        395294646,
+        404789158,
+        468282011,
+        450929040,
+        406582843,
+        424970334,
+        473347124,
+        500592958,
+        458086635,
+        409130007,
+        421271891,
+        377311806,
+    ),
+}
+# <<< P2i-1 blackjack
+
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
+    "blackjack": {},
     "gutenberg": {},
     "3asq": {},
     "noorbook": {},
@@ -936,6 +982,7 @@ SOURCE_ORDER = (
     "xkcd",
     "grisebouille",
     "mimieunice",
+    "blackjack",
     "aozora",
     "ebookslibres",
     "wolnelektury",
@@ -1043,6 +1090,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "grisebouille": True,  # CC BY-SA 4.0
     "mimieunice": True,  # CC BY-SA 3.0
     "sandraandwoo": True,  # CC BY-NC-ND 3.0: unaltered copies, household non-commercial use
+    "blackjack": True,  # free reuse with credit (densho810.com terms)
     "local": False,
     "fake": True,
     "siyavula": True,  # CC BY-ND, the PDF unaltered
