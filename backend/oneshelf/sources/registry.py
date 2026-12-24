@@ -21,6 +21,7 @@ from oneshelf.sources.arwikibooks import ArWikibooksAdapter
 from oneshelf.sources.arwikiquote import ArWikiquoteAdapter
 from oneshelf.sources.arxiv import ArxivAdapter
 from oneshelf.sources.base import HostClass, SourceAdapter, SourceRegistry
+from oneshelf.sources.blackjack import BlackJackAdapter
 from oneshelf.sources.dadd import DaddAdapter
 from oneshelf.sources.dewikisource import DeWikisourceAdapter
 from oneshelf.sources.ebookslibres import EbooksLibresAdapter
@@ -226,6 +227,7 @@ def build_registry(
         ),
         "ganjoor": _bound(GanjoorAdapter(), "ganjoor", config, defaults.GANJOOR_HOSTS),
         "grisebouille": _bound(GriseBouilleAdapter(), "grisebouille", config, defaults.GRISEBOUILLE_HOSTS),
+        "blackjack": _bound(BlackJackAdapter(), "blackjack", config, defaults.BLACKJACK_HOSTS),
         "webtoon": _bound(WebtoonAdapter(), "webtoon", config, defaults.WEBTOON_HOSTS),
         "tapas": _bound(TapasAdapter(), "tapas", config, defaults.TAPAS_HOSTS),
         "mangadex": MangaDexAdapter(config, report_images=True),  # docs: report volunteer-node image loads

@@ -328,6 +328,7 @@ _CAPS: dict[str, dict[str, dict[str, object]]] = {
     "ebookslibres": defaults.EBOOKSLIBRES_CLASSES,
     "wolnelektury": defaults.WOLNELEKTURY_CLASSES,
     "ganjoor": defaults.GANJOOR_CLASSES,
+    "blackjack": defaults.BLACKJACK_CLASSES,
     "grisebouille": defaults.GRISEBOUILLE_CLASSES,
     "wikisource": defaults.WIKISOURCE_CLASSES,
     "oapen": defaults.OAPEN_CLASSES,

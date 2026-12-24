@@ -63,6 +63,7 @@ def test_phase3_defaults_match_the_plan() -> None:
         "ebookslibres": True,
         "wolnelektury": True,
         "ganjoor": True,
+        "blackjack": True,
         "eswikisource": True,
         "dewikisource": True,
         "itwikisource": True,

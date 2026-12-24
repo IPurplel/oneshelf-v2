@@ -81,6 +81,7 @@ def test_rated_only_for_mangadex_and_fake(tmp_path: Path) -> None:
         "ebookslibres": False,
         "wolnelektury": False,
         "ganjoor": False,
+        "blackjack": True,
         "eswikisource": False,
         "dewikisource": False,
         "itwikisource": False,
