@@ -8,7 +8,6 @@ from pathlib import Path
 from oneshelf.settings import defaults
 from oneshelf.sources.base import Priority, Ticket
 from tests.fakes.source_http import FakeResponse, FakeSourceHttp
-from tests.unit.sources import test_arxiv as arxiv_tests
 from tests.unit.sources import test_gutenberg as gutenberg_tests
 from tests.unit.sources import test_noorbook as noorbook_tests
 from tests.unit.sources import test_safahat as safahat_tests
@@ -66,16 +65,6 @@ def test_noorbook(tmp_path: Path) -> None:
     _only_download(http, t)
 
 
-def test_arxiv(tmp_path: Path) -> None:
-    body = (arxiv_tests.FX / "paper.pdf").read_bytes()
-    ad, http = arxiv_tests.make(
-        {("GET", arxiv_tests.PDF_URL): FakeResponse(body, media_type="application/pdf")}
-    )
-    t = _ticket()
-    ad.fetch_book(ad.book_file("1109.2262"), tmp_path / "p.pdf", max_bytes=defaults.PDF_MAX_BYTES, ticket=t)
-    _only_download(http, t)
-
-
 # ---- M5: book_file resolves the link with the caller's ticket (the engine passes BACKGROUND) ------------
 def _bg() -> Ticket:
     return Ticket(Priority.BACKGROUND)
@@ -110,8 +99,8 @@ def test_book_file_standardebooks_uses_the_ticket() -> None:
 def test_book_file_noorbook_gutenberg_signatures_take_a_ticket() -> None:
     import inspect
 
-    from oneshelf.sources import arxiv, noorbook
+    from oneshelf.sources import noorbook
     from oneshelf.sources.gutenberg.adapter import GutenbergAdapter
 
-    for cls in (noorbook.NoorBookAdapter, GutenbergAdapter, arxiv.ArxivAdapter):
+    for cls in (noorbook.NoorBookAdapter, GutenbergAdapter):
         assert "ticket" in inspect.signature(cls.book_file).parameters, cls

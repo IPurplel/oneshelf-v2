@@ -412,7 +412,7 @@ describe('SearchScreen', () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
-  describe('sources without search (WEBTOON, Tapas, arXiv in link-only mode)', () => {
+  describe('sources without search (WEBTOON, Tapas)', () => {
     const webtoonUrl = 'https://www.webtoons.com/en/fantasy/tower-of-god/list?title_no=95';
 
     it('a pasted URL is sent to sources without search', async () => {

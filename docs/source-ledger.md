@@ -1,7 +1,7 @@
 # Source ledger
 
 One ledger file per source in `docs/source-ledger/<source>.md`, written by the package that implements the
-source (P2a: mangadex, gutenberg; P2b: 3asq, noorbook; phase 2: P2-1 webtoon, P2-2 tapas, P2-3 safahat, P2-4 arxiv,
+source (P2a: mangadex, gutenberg; P2b: 3asq, noorbook; phase 2: P2-1 webtoon, P2-2 tapas, P2-3 safahat,
 P2-5 standardebooks — drafts by the phase-2 lead) and updated by P6 with the live bench numbers. A source
 is not "done" until its ledger exists with the sections below filled in. This index is kept current by the
 same package. CLAUDE.md "Sources and network" is the rulebook the ledgers record evidence for.
@@ -9,7 +9,7 @@ same package. CLAUDE.md "Sources and network" is the rulebook the ledgers record
 ## What belongs (owner rule, 2026-12-24)
 
 Read this before proposing or building a source. OneShelf is a library of things people read: novels and
-stories, science and other non-fiction, textbooks and reference, poetry, and manga, manhwa and comics.
+stories, science and other non-fiction, poetry, and manga, manhwa and comics.
 
 - **Yes:** general libraries and collections, even when some of their books are religious, tafsir included.
   "A library with novels, science books, a few tafsir books and a Qur'an" is added as usual.
@@ -17,13 +17,21 @@ stories, science and other non-fiction, textbooks and reference, poetry, and man
   religious: tafsir, hadith, fiqh or fatwa collections, da'wah libraries. "A library where every book is tafsir
   or fiqh" is not added.
 - **No:** children's stories (owner, 2026-12-24): a site that is wholly or mostly picture books and stories for
-  children. School and university textbooks (OpenStax, Siyavula) stay, and so do comics for all ages
-  (Pepper&Carrot) and general libraries that hold some children's books.
+  children. Comics for all ages (Pepper&Carrot) stay, and so do general libraries that hold some children's books.
+- **No:** educational, academic and reference sites (owner, 2026-12-24): textbooks and courses, scholarly books and
+  papers, encyclopedias, almanacs and the like. General science books for readers (NASA e-books) are fine, and so is
+  a general library that also holds some textbooks or scholarly books.
+- **Language:** a source has Arabic, English or both (owner, 2026-12-24). It may have other languages beside them.
 - **Mixed collections** are judged by what they hold, not by one title.
-- IslamHouse and Open Hadith Data (religious), and حكايات ض (DADD), Global Storybooks and Let's Read (children's
-  stories) were live before these rules and fail them. They were taken out of the app on 2026-12-24; do not add them
-  back. What people had saved from them stays: the shelf entry and the reading progress
-  show, downloaded books open, and the rest says that its source was removed.
+- These were live before the rules, fail them, and were taken out of the app on 2026-12-24. Do not add them back:
+  - religious: IslamHouse, Open Hadith Data;
+  - children's stories: حكايات ض (DADD), Global Storybooks, Let's Read;
+  - educational, academic, reference: OpenStax, Siyavula, MIT OpenCourseWare, Green Tea Press, Wikibooks and
+    Wikiversity (Arabic and English), OAPEN, arXiv, The World Factbook;
+  - neither Arabic nor English: Aozora Bunko, Wolne Lektury, Ganjoor, Ebooks libres et gratuits, and Wikisource in
+    Spanish, German, Italian, Persian, Turkish and Urdu.
+- What people had saved from a removed source stays: the shelf entry and the reading progress show, downloaded books
+  open, and the rest says that its source was removed.
 
 The other rules still apply on top: legal, official or openly licensed only; read in-app; robots and rate limits
 as in CLAUDE.md.
@@ -39,7 +47,6 @@ as in CLAUDE.md.
 | WEBTOON | `source-ledger/webtoon.md` | partial (cloud reading): search disallowed; work, episode API and viewer allowed for `*`; image CDN not verified; terms restrict scraping (O-11) | 2026-12-19 (cloud, WebFetch; exact file pending V-1) |
 | Tapas | `source-ledger/tapas.md` | partial (cloud reading): `/search` and `/mature` disallowed; series info, episode list and episodes allowed; CDN not verified; terms restrict automated readers (O-12) | 2026-12-19 (cloud, WebFetch; exact file pending V-2) |
 | Safahat (صفحات, Hindawi) | `source-ledger/safahat.md` | allowed for search and book pages (cloud reading); `downloads.hindawi.org` not verified (V-3, O-13) | 2026-12-19 (cloud, WebFetch) |
-| arXiv | `source-ledger/arxiv.md` | partial: `arxiv.org` allows `/abs` and `/pdf` (Crawl-delay 15), disallows `/api` and `/search`; `export.arxiv.org` not verified (V-4, O-15) | 2026-09-25 (WebFetch stored copy of arxiv.org) |
 | Internet Archive | `source-ledger/archive.md` | allowed: archive.org disallows only `/control/`, `/report/`; data node `ia800407.us.archive.org` robots 404 (allow) | 2026-12-20 (cloud, curl + Firecrawl) |
 | OpenITI | `source-ledger/openiti.md` | allowed: `raw.githubusercontent.com/robots.txt` answers 404 (allow all) | 2026-12-20 (cloud, curl) |
 | Arabic Collections Online | `source-ledger/aco.md` | allowed: aco.dlib.nyu.edu empty Disallow; mc.dlib.nyu.edu disallows only `/files/nyupress/pdfs/*.pdf` | 2026-12-20 (cloud, Firecrawl) |
@@ -48,29 +55,13 @@ as in CLAUDE.md.
 | Sandra and Woo | `source-ledger/sandraandwoo.md` | allowed: robots.txt bars only `ia_archiver`; comic strips CC BY-NC-ND 3.0 | 2026-12-24 (cloud, curl) |
 | Arabic Wikisource | `source-ledger/wikisource.md` | allowed: dumps.wikimedia.org/robots.txt 404; export layout and schema NOT verified | 2026-12-22 (cloud, Firecrawl) |
 | Wikisource (English) | `source-ledger/wikisource.md` section 10 | allowed: dumps.wikimedia.org/robots.txt 404; export files listed, content NOT verified | 2026-12-23 (cloud, Firecrawl) |
-| Arabic Wikibooks | `source-ledger/wikisource.md` section 10 | allowed: dumps.wikimedia.org/robots.txt 404; export files listed, content NOT verified | 2026-12-23 (cloud, Firecrawl) |
-| Wikibooks (English) | `source-ledger/wikisource.md` section 10 | allowed: dumps.wikimedia.org/robots.txt 404; export files listed, content NOT verified | 2026-12-23 (cloud, Firecrawl) |
 | Arabic Wikiquote | `source-ledger/wikisource.md` section 12 | allowed: dumps.wikimedia.org/robots.txt 404; export NOT listed or verified | 2026-12-23 (offline) |
 | Wikiquote (English) | `source-ledger/wikisource.md` section 12 | allowed: dumps.wikimedia.org/robots.txt 404; export NOT listed or verified | 2026-12-23 (offline) |
-| Arabic Wikiversity | `source-ledger/wikiversity.md` | allowed: dumps.wikimedia.org/robots.txt 404; real export indexed | 2026-12-24 (cloud, curl) |
-| Wikiversity (English) | `source-ledger/wikiversity.md` | allowed: dumps.wikimedia.org/robots.txt 404; real export indexed | 2026-12-24 (cloud, curl) |
-| Wikisource (Español) | `source-ledger/wikisource.md` section 12 | allowed: dumps.wikimedia.org/robots.txt 404; export NOT listed or verified | 2026-12-23 (offline) |
-| Wikisource (Deutsch) | `source-ledger/wikisource.md` section 12 | allowed: dumps.wikimedia.org/robots.txt 404; export NOT listed or verified | 2026-12-23 (offline) |
-| Wikisource (Italiano) | `source-ledger/wikisource.md` section 12 | allowed: dumps.wikimedia.org/robots.txt 404; export NOT listed or verified | 2026-12-23 (offline) |
-| Persian Wikisource | `source-ledger/wikisource.md` section 12 | allowed: dumps.wikimedia.org/robots.txt 404; export NOT listed or verified | 2026-12-23 (offline) |
-| Wikisource (Türkçe) | `source-ledger/wikisource.md` section 12 | allowed: dumps.wikimedia.org/robots.txt 404; export NOT listed or verified | 2026-12-23 (offline) |
-| Urdu Wikisource | `source-ledger/wikisource.md` section 12 | allowed: dumps.wikimedia.org/robots.txt 404; export NOT listed or verified | 2026-12-23 (offline) |
 | Rawiya (راوية) | `source-ledger/rawiya.md` | robots allows all, but terms license display on the site only → not added | 2026-12-20 (cloud, Firecrawl) |
 | Open Book Publishers | `source-ledger/obp.md` | blocked: `www.openbookpublishers.com` answers robots.txt with a bot challenge (429); files on `books.openbookpublishers.com`, not read → not added | 2026-12-24 (cloud, curl) |
 | Motion Mountain | `source-ledger/motionmountain.md` | robots allows all, but the licence bars use in any product or service without written consent → not added | 2026-12-24 (cloud, curl) |
-| OpenStax | `source-ledger/openstax.md` | allowed: openstax.org catalogue path allowed; assets.openstax.org robots 403 (no rules, RFC 9309); PDF download not verified live | 2026-12-22 (cloud, Firecrawl) |
-| OAPEN Library | `source-ledger/oapen.md` | allowed: `/oai/` and `/bitstream/` not disallowed, Crawl-delay 10; daily request limit 1000 | 2026-12-22 (cloud, Firecrawl) |
 | Standard Ebooks | `source-ledger/standardebooks.md` | allowed for `*` (only `/honeypot` disallowed); OPDS feeds are members-only by policy, not by robots (O-14) | 2026-12-19 (cloud, WebFetch) |
 | Faded Page | `source-ledger/fadedpage.md` | allowed for every path used; `/csearc2.php` disallowed and never requested; EPUB download not verified live | 2026-12-22 (cloud, Firecrawl) |
-| Wolne Lektury | `source-ledger/wolnelektury.md` | allowed: `/api/` and `/media/` not disallowed; `/szukaj/`, `/katalog/custompdf/` never requested; EPUB download not verified live | 2026-12-23 (cloud, WebFetch) |
-| 青空文庫 Aozora Bunko | `source-ledger/aozora.md` | allowed: robots has no group for us; only copyright-expired works | 2026-12-23 (cloud, curl) |
-| Ebooks libres et gratuits | `source-ledger/ebookslibres.md` | **not read**: the host reset every connection from the build machine; reported lines allow the paths used (`/newsendbook.php/` with a slash is disallowed, we use `/newsendbook.php?`); nothing verified live | 2026-12-23 (not reached) |
-| Ganjoor | `source-ledger/ganjoor.md` | allowed: `api.ganjoor.net` disallows only `/User/`, `/Admin/`, `/login`, `/SignUp`, `/ResetPassword`; only `/api/ganjoor/` is requested | 2026-12-23 (cloud, curl) |
 | Grise Bouille | `source-ledger/grisebouille.md` | allowed: `User-agent: *` with an empty `Disallow:`; live test not run (no DNS in the build sandbox) | 2026-12-23 (cloud, curl) |
 | BCcampus Open Textbooks (Pressbooks) | `source-ledger/bccampus.md` | robots allows `*`, but the site and its API answer a Cloudflare challenge (403) → not added | 2026-12-24 (cloud, curl) |
 | WHO EMRO e-library | `source-ledger/whoemro.md` | **not built**: `applications.emro.who.int` has no robots.txt (404) and no book listing found there; `www.emro.who.int` not allowed by the network settings, not read | 2026-12-24 (cloud, curl) |
@@ -78,21 +69,17 @@ as in CLAUDE.md.
 | Biodiversity Heritage Library | `source-ledger/bhl.md` | blocked: `/oai` and `/data/` allowed, but every page-image, PDF, scan and text path is disallowed for `*` → not added | 2026-12-24 (cloud, curl) |
 | MetPublications (the Met) | `source-ledger/metpub.md` | blocked: a bot challenge (HTTP 429) answers every request, robots.txt included → not added | 2026-12-24 (cloud, curl) |
 | UNODC E4J comics | `source-ledger/unodc.md` | robots allows `/e4j/`, but every E4J page tried answers 404 → not added | 2026-12-24 (cloud, curl) |
-| Siyavula | `source-ledger/siyavula.md` | allowed: `/read`, `/static/common/files/books/` and `/downloads/` not disallowed; no Crawl-delay; only the CC BY-ND books are listed | 2026-12-24 (cloud, curl) |
 | Mimi & Eunice | `source-ledger/mimieunice.md` | allowed: `User-agent: *` disallows only `/wp-admin/`; CC BY-SA 3.0 | 2026-12-24 (cloud, curl) |
 | Give My Regards to Black Jack | `source-ledger/blackjack.md` | allowed: `densho810.com/robots.txt` 404 (no rules); free reuse with title and author credit | 2026-12-24 (cloud, curl) |
-| Green Tea Press | `source-ledger/greentea.md` | allowed: only `/wp/wp-includes/*.php` disallowed; Crawl-delay 10 | 2026-12-24 (cloud, curl) |
-| MIT OpenCourseWare | `source-ledger/mitocw.md` | allowed: `User-Agent: *` with `Allow: /` | 2026-12-24 (cloud, curl) |
 
 Phase-2 owner decisions (2026-12-19, delegated to the lead, provisional, the owner may change them; ARCHITECTURE
 §15.1): WEBTOON and Tapas = link-out only (access `link`; O-11, O-12); Safahat EPUB only if a cookie-less GET returns
-it (O-13); Standard Ebooks = public website, no credentials (O-14); arXiv paste-only if `export.arxiv.org` robots
-disallows `/api` (O-15). The five phase-2 adapters are implemented; WEBTOON and Tapas `read` is not built or not enabled (not advertised) until the owner chooses it.
+it (O-13); Standard Ebooks = public website, no credentials (O-14). The phase-2 adapters are implemented; WEBTOON and Tapas `read` is not built or not enabled (not advertised) until the owner chooses it.
 
 ## Downloads (phase 3)
 
 Each ledger has a section 9 "Downloads (phase 3)" with the policy and its reason (O-16, decided 2026-12-19,
-provisional): MangaDex, Gutenberg, 3asq, Safahat (when its book files are on), arXiv and Standard Ebooks are allowed;
+provisional): MangaDex, Gutenberg, 3asq, Safahat (when its book files are on) and Standard Ebooks are allowed;
 Noor Book is off until the owner enables it; WEBTOON and Tapas are never downloadable. The local source "My files"
 (`local`) has no host class and no ledger: it makes no outbound request.
 
@@ -107,7 +94,6 @@ target; a miss is measured (`Server-Timing`, `iostat -x`) and recorded. Owner PI
 | V-1 | WEBTOON robots (www, m., image hosts), lock field, URL form, age gate | `uv run pytest -m live tests/live/test_live_webtoon.py -s` | webtoon.md 2, 5, 6c | none (level stays the owner's O-11 choice) |
 | V-2 | Tapas robots, CDN hosts, four lock flags, mature | `uv run pytest -m live tests/live/test_live_tapas.py -s` | tapas.md 2, 7a | new image host -> lead adds to `TAPAS_HOSTS` |
 | V-3 | `downloads.hindawi.org` robots; cookie-less EPUB GET | `test_live_safahat.py`, then `ONESHELF_SAFAHAT_EPUB=1` once | safahat.md 2, 6c | body starts `PK` -> `SAFAHAT_BOOK_FILES_ENABLED = True`; else stay `False` |
-| V-4 | `export.arxiv.org` + `arxiv.org` robots; one API query; one PDF | `test_live_arxiv.py` | arxiv.md 8 | `/api` disallowed -> `ARXIV_REDUCED = True`; else stay `False` |
 | V-5 | Standard Ebooks paging, EPUB link, cookie-less GET returns `PK` | `test_live_standardebooks.py` | standardebooks.md 6b | none (absent `book_file` = external units) |
 | V-6 | 3asq latest path allowed by robots (with O-9) | `test_live_arabic_sources.py` | 3asq.md (latest) | row hides itself if disallowed |
 | phase-1 leftovers | O-4/O-5 MangaDex, O-6 Gutenberg, O-7/O-10 Noor Book, O-9 3asq | README section 7 | each ledger | as recorded there |
@@ -118,8 +104,6 @@ Then the bench (S-1b only after the owner sets `access=read`; safahat only after
 python scripts/bench_open.py --base http://server:8420 --source tapas --url https://tapas.io/series/534/info
 python scripts/bench_open.py --base http://server:8420 --source standardebooks      # then --cached, --cached --cold-ram
 python scripts/bench_open.py --base http://server:8420 --source safahat
-python scripts/bench_open.py --base http://server:8420 --source arxiv
-python scripts/bench_open.py --base http://server:8420 --source arxiv --search-timing --search-query transformer --search-query diffusion
 python scripts/bench_open.py --base http://server:8420 --source standardebooks --search-timing --search-query sherlock
 ```
 
@@ -172,7 +156,6 @@ fetched, in ISO form; a ledger older than the robots TTL policy of the owner is 
 ## 8. Open items
 - Owner decisions or checks still pending (ARCHITECTURE section 15 ids), each with who decides.
 ```
-| The World Factbook (archive) | `source-ledger/factbook.md` | allowed: codeload.github.com has no robots.txt (not re-read for this source) | 2026-12-23 |
 | Open Textbook Library | `source-ledger/opentextlib.md` | allowed (Crawl-delay 120), CC BY 4.0, but a referatory: no book files on open.umn.edu → not added | 2026-12-24 (cloud, curl) |
 | NASA e-books | `source-ledger/nasa.md` | allowed: `User-agent: *` / `Allow: /` | 2026-12-24 |
 | PositiveNegatives | `source-ledger/positivenegatives.md` | allowed: only `/wp-admin/` disallowed | 2026-12-24 |

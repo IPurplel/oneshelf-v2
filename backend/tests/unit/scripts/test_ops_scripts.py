@@ -103,7 +103,7 @@ def test_smoke_accepts_an_empty_database() -> None:
 
 
 # ---- phase 2 (P2-8): new --source values ----------------------------------------------------------
-NEW_SOURCES = ("webtoon", "tapas", "safahat", "arxiv", "standardebooks")
+NEW_SOURCES = ("webtoon", "tapas", "safahat", "standardebooks")
 
 
 @pytest.mark.parametrize("source", NEW_SOURCES)
@@ -122,11 +122,6 @@ def test_book_file_sources_use_the_s8_overhead_target() -> None:
     for s in ("safahat", "standardebooks"):
         assert bench_open.TARGETS[s] == defaults.TARGET_BOOK_FILE_OVERHEAD_S
         assert s in bench_open.EPUB_SOURCES
-
-
-def test_arxiv_is_a_pdf_source_median_only_with_the_pdf_overhead_target() -> None:
-    assert bench_open.TARGETS["arxiv"] == defaults.TARGET_PDF_RENDER_OVERHEAD_S
-    assert "arxiv" in bench_open.MEDIAN_ONLY and "arxiv" not in bench_open.EPUB_SOURCES
 
 
 def test_epub_overhead_is_what_remains_after_the_download() -> None:

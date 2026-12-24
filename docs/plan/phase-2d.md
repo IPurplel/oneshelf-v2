@@ -32,12 +32,12 @@ Package P2d-N owns `sources/<id>.py` (or `sources/<id>/`), its defaults block, t
   most monthly. Work = a text (with its sub-pages as units when it has them); `fetch_book` converts wikitext to a
   small sanitized RTL EPUB (headings, paragraphs, poetry lines; drop templates you can't render, never execute
   anything). Skip redirects, disambiguation, author/index/portal namespaces. Search over the local index.
-- **P2d-2 oapen** (`book`, PDF via the PDF worker). OAI-PMH `https://library.oapen.org/oai/request`
+- **P2d-2 oapen** (taken out of the app on 2026-12-24, see `docs/source-ledger.md` "What belongs"; `book`, PDF via the PDF worker). OAI-PMH `https://library.oapen.org/oai/request`
   (`ListRecords`, resumption tokens) harvested into a local index (title, authors, language, licence, PDF
   bitstream URL, size); robots `Crawl-delay: 10` is honoured by the stack, so harvest in the background and resume
   across restarts. List only records with an open licence and a PDF bitstream; Arabic records first for Arabic
   profiles. The REST API refused us (403): do not use it.
-- **P2d-3 openstax** (`book`, PDF). Catalogue JSON on `openstax.org/apps/cms/api/…` (books list with PDF URLs).
+- **P2d-3 openstax** (taken out of the app on 2026-12-24, see `docs/source-ledger.md` "What belongs"; `book`, PDF). Catalogue JSON on `openstax.org/apps/cms/api/…` (books list with PDF URLs).
   **Gate:** read the robots.txt of every host the PDFs are served from. `assets.openstax.org/robots.txt` answered
   403 during research; our robots gate treats that as disallow-all. If the PDFs are only on such a host, STOP and
   report (no workaround). Licence per book in metadata.

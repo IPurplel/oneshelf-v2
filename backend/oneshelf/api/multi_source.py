@@ -4,7 +4,7 @@ A browser opens at most six HTTP/1.1 connections to the server. One request per 
 dead site delayed the pictures and the next tap. These answer one NDJSON line per source the moment it is ready:
 
     {"source_id": "3asq", "status": 200, "data": {SearchPage}}
-    {"source_id": "arxiv", "status": 503, "problem": {problem JSON}}
+    {"source_id": "gutenberg", "status": 503, "problem": {problem JSON}}
 
 Each line is exactly what E20 / E43 would have answered for that source (same service, same content filter)."""
 

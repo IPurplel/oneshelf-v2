@@ -1,6 +1,6 @@
 """Covers wider than the shelf's 2:3 frame are centred on a 2:3 canvas so the shelf's cropping cuts nothing.
 
-Used by sources whose covers are banners or square cards (OpenStax, Pepper&Carrot, xkcd). Off the request path:
+Used by sources whose covers are banners or square cards (Pepper&Carrot, xkcd). Off the request path:
 covers are fetched in the background and cached. The input is checked with ``core.imagecheck`` (bomb limits)
 before Pillow decodes it; anything it cannot check passes through unchanged for the normal cover validation.
 """

@@ -5,7 +5,7 @@
 > `superpowers:subagent-driven-development` (one Sonnet worker per package, lead review per PR) or
 > `superpowers:executing-plans`. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** the five remaining v1 sources (WEBTOON, Tapas, Safahat/Hindawi, arXiv, Standard Ebooks) exist in v2
+**Goal:** the five remaining v1 sources (WEBTOON, Tapas, Safahat/Hindawi, arXiv (removed 2026-12-24), Standard Ebooks) exist in v2
 at the capability level their robots.txt and terms allow, plus two follow-ups: a per-track preferred scanlation
 group (MangaDex) and a "new on 3asq" row on Home.
 

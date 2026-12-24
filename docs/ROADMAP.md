@@ -8,7 +8,7 @@ into a running phase.
 | Phase | Theme | Depends on |
 |---|---|---|
 | 1 | MVP: profiles (owner PIN), per-profile content filter, shelf, fast reader (pages, EPUB, **PDF**), progress sync, **MangaDex + Gutenberg + 3asq + Noor Book**, new design (`docs/DESIGN.md`) | — |
-| 2 | Remaining v1 sources: WEBTOON, Tapas, Hindawi/Safahat, arXiv, Standard Ebooks (+ MangaDex follow-ups) | 1 |
+| 2 | Remaining v1 sources: WEBTOON, Tapas, Hindawi/Safahat, arXiv (removed 2026-12-24), Standard Ebooks (+ MangaDex follow-ups) | 1 |
 | 3 | Files: downloads, storage, import, nightly DB backup | 1 |
 | 4 | Follow & notifications (+ live events) | 1 (3 for "download new") |
 | 5 | Organise: collections, tags, notes, bookmarks, highlights, history | 1 |
@@ -97,7 +97,7 @@ budgets.
 **Scope:** the five other v1 sources, each only after a capability check recorded in its ledger file
 (robots per path, terms, rate limits, bytes opened on the home server): **WEBTOON** and **Tapas** (official
 free episodes; vertical strip; no search where robots forbids it), **Hindawi / Safahat** (free Arabic books;
-EPUB/PDF), **arXiv** (Atom API + PDF; text PDFs may adopt pdf.js under the rules in ARCHITECTURE §8.3a),
+EPUB/PDF), **arXiv** (taken out of the app on 2026-12-24; Atom API + PDF; text PDFs may adopt pdf.js under the rules in ARCHITECTURE §8.3a),
 **Standard Ebooks** (OPDS + EPUB). Plus MangaDex follow-ups (per-track preferred scanlation group) and a
 "new on 3asq" row from its latest list. v1's recipes and fixtures for these sources are the starting point;
 the same rules as phase 1 apply (no impersonation, no browser automation, robots enforced). A source whose

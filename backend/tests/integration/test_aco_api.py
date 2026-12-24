@@ -36,6 +36,7 @@ PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
 class World:
     def __init__(self, tmp_path: Path) -> None:
         self.log: list[str] = []
+        self.pdf = PDF
         self.adapter = AcoAdapter()
         self.rig = Rig(
             tmp_path / "rig", self._handle, hosts=defaults.ACO_HOSTS, classes=self.adapter.host_classes
@@ -54,7 +55,7 @@ class World:
         if url == f"{BASE}/search?q={KEY}":
             return httpx.Response(200, content=(FX / "search_by_id.html").read_bytes(), headers=html)
         if url == LO:
-            return httpx.Response(200, content=PDF, headers={"content-type": "application/pdf"})
+            return httpx.Response(200, content=self.pdf, headers={"content-type": "application/pdf"})
         return httpx.Response(404)
 
 

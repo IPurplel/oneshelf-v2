@@ -1,4 +1,4 @@
-"""At startup, enabled sources continue a catalogue harvest a restart interrupted (live 2026-12-22: OAPEN sat idle)."""
+"""At startup, enabled sources continue a catalogue harvest a restart interrupted (live 2026-12-22: one sat idle)."""
 
 from __future__ import annotations
 
@@ -40,10 +40,10 @@ class _Reg:
 
 
 def test_resumes_only_enabled_sources_that_support_it() -> None:
-    oapen, off = _Resumable(), _Resumable()
-    reg = _Reg({"oapen": oapen, "plain": _Plain(), "off": off}, enabled={"oapen", "plain"})
-    assert resume_interrupted_builds(reg) == ["oapen"]  # type: ignore[arg-type]
-    assert oapen.calls == 1 and off.calls == 0
+    big, off = _Resumable(), _Resumable()
+    reg = _Reg({"big": big, "plain": _Plain(), "off": off}, enabled={"big", "plain"})
+    assert resume_interrupted_builds(reg) == ["big"]  # type: ignore[arg-type]
+    assert big.calls == 1 and off.calls == 0
 
 
 def test_a_failing_source_does_not_stop_startup() -> None:

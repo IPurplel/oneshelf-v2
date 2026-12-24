@@ -1,6 +1,5 @@
-"""The wiki family: one adapter for Wikisource, Wikibooks, Wikiquote and Wikiversity in several
-languages (Arabic
-Wikisource's own tests are in test_wikisource*.py). Fixtures are hand-made, except Wikiversity's (trimmed from the real exports)."""
+"""The wiki family: one adapter for Wikisource and Wikiquote in several languages (Arabic
+Wikisource's own tests are in test_wikisource*.py). Fixtures are hand-made."""
 
 from __future__ import annotations
 
@@ -19,22 +18,12 @@ import pytest
 
 from oneshelf.reader.books import validate_epub
 from oneshelf.settings import defaults
-from oneshelf.sources.arwikibooks import ArWikibooksAdapter
 from oneshelf.sources.arwikiquote import ArWikiquoteAdapter
-from oneshelf.sources.arwikiversity import ArWikiversityAdapter
 from oneshelf.sources.base import Priority, SourceError, Ticket
-from oneshelf.sources.dewikisource import DeWikisourceAdapter
-from oneshelf.sources.enwikibooks import EnWikibooksAdapter
 from oneshelf.sources.enwikiquote import EnWikiquoteAdapter
 from oneshelf.sources.enwikisource import EnWikisourceAdapter
-from oneshelf.sources.enwikiversity import EnWikiversityAdapter
-from oneshelf.sources.eswikisource import EsWikisourceAdapter
-from oneshelf.sources.fawikisource import FaWikisourceAdapter
 from oneshelf.sources.governor import check_caps
-from oneshelf.sources.itwikisource import ItWikisourceAdapter
 from oneshelf.sources.registry_core import StubAdapter
-from oneshelf.sources.trwikisource import TrWikisourceAdapter
-from oneshelf.sources.urwikisource import UrWikisourceAdapter
 from oneshelf.sources.wikisource import WikisourceAdapter, transclude
 from tests.fakes.source_http import FakeResponse, FakeSourceHttp
 
@@ -43,38 +32,15 @@ RUN = "2026-12-01"
 I = Ticket(Priority.INTERACTIVE)  # noqa: E741
 CASES = [
     (EnWikisourceAdapter, "enwikisource", "export_enwikisource.xml", "en", "ltr"),
-    (EnWikibooksAdapter, "enwikibooks", "export_enwikibooks.xml", "en", "ltr"),
-    (ArWikibooksAdapter, "arwikibooks", "export_arwikibooks.xml", "ar", "rtl"),
-    (ArWikiversityAdapter, "arwikiversity", "export_arwikiversity.xml", "ar", "rtl"),
-    (EnWikiversityAdapter, "enwikiversity", "export_enwikiversity.xml", "en", "ltr"),
-]
-# the Wikisources of the other languages: (class, id, language, direction, search word, scanned text)
-SOURCES = [
-    (EsWikisourceAdapter, "eswikisource", "es", "ltr", "faro", "La noche cae despacio"),
-    (DeWikisourceAdapter, "dewikisource", "de", "ltr", "leuchtturm", "Der Abend sinkt langsam"),
-    (ItWikisourceAdapter, "itwikisource", "it", "ltr", "citta", "La sera scende piano"),
-    (FaWikisourceAdapter, "fawikisource", "fa", "rtl", "چراغ", "شب آرام"),
-    (TrWikisourceAdapter, "trwikisource", "tr", "ltr", "kulesi", "Akşam kulenin"),
-    (UrWikisourceAdapter, "urwikisource", "ur", "rtl", "مینار", "شام آہستہ"),
 ]
 QUOTES = [
     (ArWikiquoteAdapter, "arwikiquote", "ar", "rtl", "الصبر", "الصبر مفتاح", "من انتظر الفجر"),
     (EnWikiquoteAdapter, "enwikiquote", "en", "ltr", "patience", "Patience opens", "Who waits for dawn"),
 ]
-CASES += [(c, sid, f"export_{sid}.xml", lang, d) for c, sid, lang, d, *_ in [*SOURCES, *QUOTES]]
+CASES += [(c, sid, f"export_{sid}.xml", lang, d) for c, sid, lang, d, *_ in QUOTES]
 QUERIES = {
     "enwikisource": "lantern road",
-    "enwikibooks": "garden",
-    "arwikibooks": "الفلك",
-    "arwikiversity": "هندسة",
-    "enwikiversity": "korea",
-    **{case[1]: case[4] for case in [*SOURCES, *QUOTES]},
-}
-
-
-# read before the fixture below sets them to 0
-_MIN_FREE = {
-    k.removesuffix("_MIN_FREE_BYTES"): v for k, v in vars(defaults).items() if k.endswith("_MIN_FREE_BYTES")
+    **{case[1]: case[4] for case in QUOTES},
 }
 
 
@@ -129,8 +95,7 @@ def test_info_index_and_epub_language(
     a = cls()
     assert not isinstance(a, StubAdapter)
     assert a.info.id == sid and a.info.languages == (lang,) and a.info.book_format == "epub"
-    latest = {"latest"} if lang in defaults.WIKI_LATEST_BUILD_LANGUAGES else set()
-    assert a.info.capabilities == {"search", "work", "catalog", "book_file"} | latest
+    assert a.info.capabilities == {"search", "work", "catalog", "book_file", "latest"}
     check_caps(sid, a.host_classes)
     ad = built(cls, sid, fixture, tmp_path)
     assert (tmp_path / f"{sid}_catalog.sqlite").exists()
@@ -165,24 +130,6 @@ def test_english_wikisource_scans_order_templates_and_namespaces(tmp_path: Path)
     assert "<p>The tide comes in at seven</p><p>and leaves again by nine</p>" in poem
 
 
-@pytest.mark.parametrize(("cls", "sid", "lang", "direction", "query", "scanned"), SOURCES)
-def test_localized_page_namespace_is_read_from_siteinfo(
-    cls: type[WikisourceAdapter],
-    sid: str,
-    lang: str,
-    direction: str,
-    query: str,
-    scanned: str,
-    tmp_path: Path,
-) -> None:
-    ad = built(cls, sid, f"export_{sid}.xml", tmp_path)
-    assert ad.index_count() == 1  # the leaf is not a work
-    text = text_of(book(ad, query, lang, tmp_path / "b.epub"))
-    assert scanned in text and "CABECERA" not in text
-    assert "Oculta" not in text  # the localized category link is not text
-    assert ("،" if direction == "rtl" else ",") + " CC BY-SA 4.0." in text
-
-
 @pytest.mark.parametrize(("cls", "sid", "lang", "direction", "query", "first", "templated"), QUOTES)
 def test_wikiquote_page_of_quotes_is_one_work(
     cls: type[WikisourceAdapter],
@@ -213,39 +160,6 @@ def test_roman_numbered_parts_sort_by_value_without_links(tmp_path: Path) -> Non
     ]
 
 
-def test_wikibooks_group_subpages_and_choose_namespaces(tmp_path: Path) -> None:
-    ad = built(EnWikibooksAdapter, "enwikibooks", "export_enwikibooks.xml", tmp_path)
-    assert ad.index_count() == 2  # no recipe, nothing from namespace 104
-    assert keys(ad, "planets", "en") and not keys(ad, "bread", "en") and not keys(ad, "stray", "en")
-    text = text_of(book(ad, "garden", "en", tmp_path / "g.epub"))
-    assert text.index("Good soil holds") < text.index("Water early")
-    assert "Printable copy" not in text
-    assert "Source: Wikibooks, CC BY-SA 4.0." in text
-
-
-def test_arabic_wikibooks_book_is_rtl_and_ordered_by_the_top_page(tmp_path: Path) -> None:
-    ad = built(ArWikibooksAdapter, "arwikibooks", "export_arwikibooks.xml", tmp_path)
-    text = text_of(book(ad, "الفلك", "ar", tmp_path / "a.epub"))
-    assert text.index("الشمس نجم") < text.index("القمر تابع")
-    assert "المصدر: ويكي الكتب، CC BY-SA 4.0." in text
-
-
-def test_arabic_wikiversity_course_is_one_book_in_the_course_pages_order(tmp_path: Path) -> None:
-    ad = built(ArWikiversityAdapter, "arwikiversity", "export_arwikiversity.xml", tmp_path)
-    assert ad.index_count() == 1
-    text = text_of(book(ad, "هندسة", "ar", tmp_path / "a.epub"))
-    assert text.index("فرع من فروع الهندسة المدنية") < text.index("أحجام المرور")
-    assert "المصدر: ويكي الجامعة، CC BY-SA 4.0." in text
-
-
-def test_english_wikiversity_course_is_one_book_and_is_credited(tmp_path: Path) -> None:
-    ad = built(EnWikiversityAdapter, "enwikiversity", "export_enwikiversity.xml", tmp_path)
-    assert ad.index_count() == 1
-    text = text_of(book(ad, "korea", "en", tmp_path / "k.epub"))
-    assert text.index("Prehistoric Era") < text.index("ancient Korean kingdom")
-    assert "Source: Wikiversity, CC BY-SA 4.0." in text
-
-
 def test_index_size_limit_stops_adding_works(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(defaults, "ENWIKISOURCE_INDEX_MAX_BYTES", 1)
     ad = built(EnWikisourceAdapter, "enwikisource", "export_enwikisource.xml", tmp_path)
@@ -257,14 +171,6 @@ def test_each_project_has_its_own_limits() -> None:
     assert defaults.ENWIKISOURCE_XML_MAX_BYTES > defaults.WIKISOURCE_XML_MAX_BYTES
     assert defaults.ENWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES > defaults.WIKISOURCE_EXPANDED_TOTAL_MAX_BYTES
     assert defaults.GiB == defaults.WIKISOURCE_EXPORT_MAX_BYTES
-    # above the compressed size of the whole export (research 2026-12), so above any one part
-    sizes_mb = {"es": 262, "de": 615, "it": 464, "fa": 49, "tr": 27, "ur": 11}
-    for lang, mb in sizes_mb.items():
-        prefix = f"{lang.upper()}WIKISOURCE"
-        assert getattr(defaults, f"{prefix}_EXPORT_MAX_BYTES") > mb * 1_000_000
-        assert getattr(defaults, f"{prefix}_XML_MAX_BYTES") >= 10 * mb * 1_000_000
-    free = [_MIN_FREE[f"{lang.upper()}WIKISOURCE"] for lang in ("de", "it", "es", "ur")]
-    assert free == sorted(free, reverse=True) and len(set(free)) == 4
 
 
 def test_the_wiki_ids_download_one_file_at_a_time(tmp_path: Path) -> None:
@@ -303,9 +209,9 @@ def test_closing_while_waiting_for_the_download_lock_stops(tmp_path: Path) -> No
     from oneshelf.sources.wikisource import catalog_index
 
     http = FakeSourceHttp(
-        routes("arwikibooks", "export_arwikibooks.xml"), classes=ArWikibooksAdapter().host_classes
+        routes("arwikiquote", "export_arwikiquote.xml"), classes=ArWikiquoteAdapter().host_classes
     )
-    ad = ArWikibooksAdapter(data_dir=tmp_path, http=http)
+    ad = ArWikiquoteAdapter(data_dir=tmp_path, http=http)
     with catalog_index.DOWNLOAD_LOCK:
         ad.start_build()
         time.sleep(0.05)
@@ -317,8 +223,8 @@ def test_closing_while_waiting_for_the_download_lock_stops(tmp_path: Path) -> No
 def test_foreign_pages_are_refused(tmp_path: Path) -> None:
     from oneshelf.sources.base import FileRef
 
-    ad = built(EnWikibooksAdapter, "enwikibooks", "export_enwikibooks.xml", tmp_path)
-    ref = FileRef(url="https://ar.wikibooks.org/wiki/x", format="epub")
+    ad = built(EnWikiquoteAdapter, "enwikiquote", "export_enwikiquote.xml", tmp_path)
+    ref = FileRef(url="https://ar.wikiquote.org/wiki/x", format="epub")
     with pytest.raises(SourceError) as e:
         ad.fetch_book(ref, tmp_path / "x.epub", max_bytes=1000, ticket=I)
     assert e.value.code == "forbidden_host"
@@ -330,18 +236,6 @@ def test_words_that_only_start_like_a_roman_number_are_left_alone() -> None:
     for title in ("Lantern", "Xylophone", "Vale of Ink", "Iron"):
         assert catalog_index.natural_key(title, roman=True) == [title]
     assert catalog_index.natural_key("Part XL", roman=True) == ["Part ", 40, ""]
-
-
-def test_latest_does_not_start_a_download_for_other_languages(tmp_path: Path) -> None:
-    from oneshelf.sources.eswikisource import EsWikisourceAdapter
-    from tests.fakes.source_http import FakeSourceHttp
-
-    a = EsWikisourceAdapter(data_dir=tmp_path)
-    http = FakeSourceHttp({}, classes=a.host_classes)
-    a.bind_http(http)
-    assert a.latest(1).items == ()
-    assert http.calls == []
-    a.close()
 
 
 @pytest.mark.parametrize(
@@ -368,13 +262,13 @@ def test_leaves_numbered_in_local_digits_are_found_in_order() -> None:
 
 
 def test_the_build_reads_plain_page_transclusions_of_its_own_wiki(tmp_path: Path) -> None:
-    source = (FX / "export_dewikisource.xml").read_text(encoding="utf-8")
-    tag = '&lt;pages index="Libro.djvu" from="1" to="1" /&gt;'
+    source = (FX / "export_enwikisource.xml").read_text(encoding="utf-8")
+    tag = '&lt;pages index="Lantern.djvu" from="1" to="2" /&gt;'
     assert tag in source
-    (tmp_path / "plain.xml").write_text(source.replace(tag, "{{Seite:Libro.djvu/1}}"), encoding="utf-8")
-    ad = built(DeWikisourceAdapter, "dewikisource", str(tmp_path / "plain.xml"), tmp_path / "data")
-    text = text_of(book(ad, "leuchtturm", "de", tmp_path / "b.epub"))
-    assert "Der Abend sinkt langsam" in text
+    (tmp_path / "plain.xml").write_text(source.replace(tag, "{{Page:Lantern.djvu/1}}"), encoding="utf-8")
+    ad = built(EnWikisourceAdapter, "enwikisource", str(tmp_path / "plain.xml"), tmp_path / "data")
+    text = text_of(book(ad, "lantern road", "en", tmp_path / "b.epub"))
+    assert "The first chapter opens at dusk near the lighthouse" in text
 
 
 @contextmanager

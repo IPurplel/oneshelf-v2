@@ -15,56 +15,35 @@ from oneshelf.config import Config
 from oneshelf.files.local_index import LocalIndex
 from oneshelf.settings import defaults
 from oneshelf.sources.aco import AcoAdapter
-from oneshelf.sources.aozora import AozoraAdapter
 from oneshelf.sources.archive import ArchiveAdapter
-from oneshelf.sources.arwikibooks import ArWikibooksAdapter
 from oneshelf.sources.arwikiquote import ArWikiquoteAdapter
-from oneshelf.sources.arwikiversity import ArWikiversityAdapter
-from oneshelf.sources.arxiv import ArxivAdapter
 from oneshelf.sources.base import HostClass, SourceAdapter, SourceRegistry
 from oneshelf.sources.blackjack import BlackJackAdapter
-from oneshelf.sources.dewikisource import DeWikisourceAdapter
-from oneshelf.sources.ebookslibres import EbooksLibresAdapter
-from oneshelf.sources.enwikibooks import EnWikibooksAdapter
 from oneshelf.sources.enwikiquote import EnWikiquoteAdapter
 from oneshelf.sources.enwikisource import EnWikisourceAdapter
-from oneshelf.sources.enwikiversity import EnWikiversityAdapter
-from oneshelf.sources.eswikisource import EsWikisourceAdapter
-from oneshelf.sources.factbook import FactbookAdapter
 from oneshelf.sources.fadedpage import FadedPageAdapter
 from oneshelf.sources.fake import FakeAdapter
-from oneshelf.sources.fawikisource import FaWikisourceAdapter
-from oneshelf.sources.ganjoor import GanjoorAdapter
 from oneshelf.sources.governor import ungoverned_probes
-from oneshelf.sources.greentea import GreenTeaAdapter
 from oneshelf.sources.grisebouille import GriseBouilleAdapter
 from oneshelf.sources.gutenberg import GutenbergAdapter
 from oneshelf.sources.http import HttpStack, build_http
-from oneshelf.sources.itwikisource import ItWikisourceAdapter
 from oneshelf.sources.local import LocalAdapter, LocalTitles
 from oneshelf.sources.mangadex import MangaDexAdapter
 from oneshelf.sources.mimieunice import MimiEuniceAdapter
-from oneshelf.sources.mitocw import MitOcwAdapter
 from oneshelf.sources.nasa import NasaAdapter
 from oneshelf.sources.noorbook import NoorBookAdapter
-from oneshelf.sources.oapen import OapenAdapter
 from oneshelf.sources.openiti import OpenItiAdapter
-from oneshelf.sources.openstax import OpenStaxAdapter
 from oneshelf.sources.peppercarrot import PepperCarrotAdapter
 from oneshelf.sources.positivenegatives import PositiveNegativesAdapter
 from oneshelf.sources.registry_core import SimpleRegistry
 from oneshelf.sources.safahat import SafahatAdapter
 from oneshelf.sources.sandraandwoo import SandraAndWooAdapter
-from oneshelf.sources.siyavula import SiyavulaAdapter
 from oneshelf.sources.standardebooks import StandardEbooksAdapter
 from oneshelf.sources.tapas import TapasAdapter
 from oneshelf.sources.threeasq import ThreeAsqAdapter
 from oneshelf.sources.tomorrows import TomorrowsAdapter
-from oneshelf.sources.trwikisource import TrWikisourceAdapter
-from oneshelf.sources.urwikisource import UrWikisourceAdapter
 from oneshelf.sources.webtoon import WebtoonAdapter
 from oneshelf.sources.wikisource import WikisourceAdapter
-from oneshelf.sources.wolnelektury import WolneLekturyAdapter
 from oneshelf.sources.xkcd import XkcdAdapter
 
 
@@ -114,7 +93,6 @@ def build_registry(
         "standardebooks": _bound(
             StandardEbooksAdapter(), "standardebooks", config, defaults.STANDARDEBOOKS_HOSTS
         ),
-        "arxiv": _bound(ArxivAdapter(), "arxiv", config, defaults.ARXIV_HOSTS),
         "archive": _bound(ArchiveAdapter(), "archive", config, defaults.ARCHIVE_HOSTS),
         "openiti": _bound(
             OpenItiAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "openiti")),
@@ -130,7 +108,6 @@ def build_registry(
             config,
             defaults.WIKISOURCE_HOSTS,
         ),
-        "oapen": _bound(OapenAdapter(data_dir=config.sources_dir), "oapen", config, defaults.OAPEN_HOSTS),
         "fadedpage": _bound(
             FadedPageAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "fadedpage")),
             "fadedpage",
@@ -139,15 +116,7 @@ def build_registry(
         ),
         "xkcd": _bound(XkcdAdapter(), "xkcd", config, defaults.XKCD_HOSTS),
         "sandraandwoo": _bound(SandraAndWooAdapter(), "sandraandwoo", config, defaults.SANDRAANDWOO_HOSTS),
-        "openstax": _bound(OpenStaxAdapter(), "openstax", config, defaults.OPENSTAX_HOSTS),
-        "factbook": _bound(
-            FactbookAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "factbook")),
-            "factbook",
-            config,
-            defaults.FACTBOOK_HOSTS,
-        ),
         "nasa": _bound(NasaAdapter(), "nasa", config, defaults.NASA_HOSTS),
-        "mitocw": _bound(MitOcwAdapter(), "mitocw", config, defaults.MITOCW_HOSTS),
         "tomorrows": _bound(
             TomorrowsAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "tomorrows")),
             "tomorrows",
@@ -159,18 +128,6 @@ def build_registry(
             "enwikisource",
             config,
             defaults.ENWIKISOURCE_HOSTS,
-        ),
-        "arwikibooks": _bound(
-            ArWikibooksAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "arwikibooks")),
-            "arwikibooks",
-            config,
-            defaults.ARWIKIBOOKS_HOSTS,
-        ),
-        "enwikibooks": _bound(
-            EnWikibooksAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "enwikibooks")),
-            "enwikibooks",
-            config,
-            defaults.ENWIKIBOOKS_HOSTS,
         ),
         "arwikiquote": _bound(
             ArWikiquoteAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "arwikiquote")),
@@ -184,80 +141,11 @@ def build_registry(
             config,
             defaults.ENWIKIQUOTE_HOSTS,
         ),
-        "arwikiversity": _bound(
-            ArWikiversityAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "arwikiversity")),
-            "arwikiversity",
-            config,
-            defaults.ARWIKIVERSITY_HOSTS,
-        ),
-        "enwikiversity": _bound(
-            EnWikiversityAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "enwikiversity")),
-            "enwikiversity",
-            config,
-            defaults.ENWIKIVERSITY_HOSTS,
-        ),
-        "eswikisource": _bound(
-            EsWikisourceAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "eswikisource")),
-            "eswikisource",
-            config,
-            defaults.ESWIKISOURCE_HOSTS,
-        ),
-        "dewikisource": _bound(
-            DeWikisourceAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "dewikisource")),
-            "dewikisource",
-            config,
-            defaults.DEWIKISOURCE_HOSTS,
-        ),
-        "itwikisource": _bound(
-            ItWikisourceAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "itwikisource")),
-            "itwikisource",
-            config,
-            defaults.ITWIKISOURCE_HOSTS,
-        ),
-        "fawikisource": _bound(
-            FaWikisourceAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "fawikisource")),
-            "fawikisource",
-            config,
-            defaults.FAWIKISOURCE_HOSTS,
-        ),
-        "trwikisource": _bound(
-            TrWikisourceAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "trwikisource")),
-            "trwikisource",
-            config,
-            defaults.TRWIKISOURCE_HOSTS,
-        ),
-        "urwikisource": _bound(
-            UrWikisourceAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "urwikisource")),
-            "urwikisource",
-            config,
-            defaults.URWIKISOURCE_HOSTS,
-        ),
-        "aozora": _bound(
-            AozoraAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "aozora")),
-            "aozora",
-            config,
-            defaults.AOZORA_HOSTS,
-        ),
-        "ebookslibres": _bound(
-            EbooksLibresAdapter(data_dir=config.sources_dir),
-            "ebookslibres",
-            config,
-            defaults.EBOOKSLIBRES_HOSTS,
-        ),
-        "wolnelektury": _bound(
-            WolneLekturyAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "wolnelektury")),
-            "wolnelektury",
-            config,
-            defaults.WOLNELEKTURY_HOSTS,
-        ),
-        "ganjoor": _bound(GanjoorAdapter(), "ganjoor", config, defaults.GANJOOR_HOSTS),
         "grisebouille": _bound(GriseBouilleAdapter(), "grisebouille", config, defaults.GRISEBOUILLE_HOSTS),
-        "siyavula": _bound(SiyavulaAdapter(), "siyavula", config, defaults.SIYAVULA_HOSTS),
         "mimieunice": _bound(MimiEuniceAdapter(), "mimieunice", config, defaults.MIMIEUNICE_HOSTS),
         "blackjack": _bound(BlackJackAdapter(), "blackjack", config, defaults.BLACKJACK_HOSTS),
         "webtoon": _bound(WebtoonAdapter(), "webtoon", config, defaults.WEBTOON_HOSTS),
         "tapas": _bound(TapasAdapter(), "tapas", config, defaults.TAPAS_HOSTS),
-        "greentea": _bound(GreenTeaAdapter(), "greentea", config, defaults.GREENTEA_HOSTS),
         "positivenegatives": _bound(
             PositiveNegativesAdapter(), "positivenegatives", config, defaults.POSITIVENEGATIVES_HOSTS
         ),
@@ -277,8 +165,8 @@ log = logging.getLogger(__name__)
 
 
 def resume_interrupted_builds(registry: SourceRegistry) -> list[str]:
-    """Startup: let each enabled source continue a catalogue harvest that a restart cut off (OAPEN's is
-    ~60 000 records at its daily budget, so an idle index stayed half built until someone searched). Sources that
+    """Startup: let each enabled source continue a catalogue harvest that a restart cut off (a big
+    list on a small request budget stayed half built until someone searched). Sources that
     never started a harvest make no requests. Returns the ids that resumed; a failure is logged, never raised."""
     resumed: list[str] = []
     for source_id in registry.ids():

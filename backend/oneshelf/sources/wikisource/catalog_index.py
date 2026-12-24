@@ -652,7 +652,7 @@ class CatalogIndex:
                     "INSERT OR REPLACE INTO scans VALUES (?,?)",
                     (transclude.scan_key(page.title), zlib.compress(body.encode(), 1)),
                 )
-        elif not (page.title.startswith(project.skip_prefixes) or page.title.endswith(project.skip_suffixes)):
+        elif not page.title.startswith(project.skip_prefixes):
             src.execute(
                 "INSERT OR REPLACE INTO raw VALUES (?,?,?)",
                 (page.id, page.title, zlib.compress(page.text.encode(), 1)),

@@ -6,15 +6,13 @@ to the last byte. Exits non-zero if the median or any run misses the target. The
 `--cached` re-opens the saved chapters (RAM tier, S-2); `--cached --cold-ram` after a server restart or with
 ONESHELF_RAM_CACHE_MIB=0 (HDD tier, S-6). Budgets are never raised to pass: a miss is reported with Server-Timing.
 
-Phase-2 sources (`--source webtoon|tapas|safahat|arxiv|standardebooks`):
+Phase-2 sources (`--source webtoon|tapas|safahat|standardebooks`):
   webtoon, tapas   S-1b, first page <= 2.5 s median, ONLY at access `read` (refused otherwise). They have no search:
                    pass the series with `--url https://...` (repeatable); the first free episode is opened.
   safahat,         EPUB: S-8. Reports download time (from the 202 progress of E32) and the overhead after it
   standardebooks   (parse + first spine item) separately; the target is overhead <= 1 s per run. safahat needs
                    SAFAHAT_BOOK_FILES_ENABLED (else its book is "open on Safahat" and there is nothing to time).
-  arxiv            PDF pages: like Noor Book (median of the post-download overhead <= 1 s). A second paper within
-                   15 s of the last arxiv.org request waits for the Crawl-delay: that wait shows as `download=`.
-S-9 (search first answer, medians, live): `--search-timing`, no chapters opened; arXiv's target is 4 s, the rest 3 s.
+S-9 (search first answer, medians, live): `--search-timing`, no chapters opened; the target is 3 s.
 
 Phase 3 (files; needs an owner PIN where the profile has one, via getpass or ONESHELF_BENCH_PIN, never an argument):
   --local            S-10/S-11: queue downloads of the chosen chapters (E47), wait until they are files, then open them.
@@ -54,7 +52,6 @@ TARGETS: dict[str, float] = {
     "tapas": defaults.TARGET_FIRST_PAGE_COLD_WEBCOMIC_S,
     "safahat": defaults.TARGET_BOOK_FILE_OVERHEAD_S,
     "standardebooks": defaults.TARGET_BOOK_FILE_OVERHEAD_S,
-    "arxiv": defaults.TARGET_PDF_RENDER_OVERHEAD_S,
 }
 DEFAULT_QUERY = {
     "mangadex": "berserk",
@@ -63,17 +60,14 @@ DEFAULT_QUERY = {
     "fake": "fake",
     "safahat": "تاريخ",
     "standardebooks": "sherlock",
-    "arxiv": "diffusion",
 }
 # WEBTOON and Tapas robots-disallow search: their series are named by pasted URL (E20), and only `read` has pages.
 URL_ONLY = {"webtoon", "tapas"}
 NEEDS_READ_ACCESS = {"webtoon", "tapas"}
 EPUB_SOURCES = {"safahat", "standardebooks"}  # E32/E33, not E30/E31
-SEARCH_TARGETS = {
-    "arxiv": defaults.TARGET_SEARCH_FIRST_ANSWER_ARXIV_S
-}  # S-9; everyone else TARGET_SEARCH_FIRST_ANSWER_S
+SEARCH_TARGETS = {}  # S-9; everyone else TARGET_SEARCH_FIRST_ANSWER_S
 # 3asq's target is a median target only (its chapter HTML sits behind a 1-per-3-s budget)
-MEDIAN_ONLY = {"3asq", "noorbook", "arxiv"}
+MEDIAN_ONLY = {"3asq", "noorbook"}
 
 
 def verdict(times_s: list[float], *, target_s: float, per_run: bool = True) -> Verdict:
@@ -317,7 +311,7 @@ def pick_chapters(
             if len(found) >= n:
                 break
             is_book = item["content_type"] in ("book", "novel")
-            if is_book != epub and source not in ("arxiv", "noorbook"):
+            if is_book != epub and source != "noorbook":
                 continue  # EPUB books have no page list (and PDF sources no spine): pick the kind being timed
             if source == "noorbook" and is_book:
                 continue

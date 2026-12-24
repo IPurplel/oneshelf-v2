@@ -1,3 +1,0 @@
-# SYNTHETIC: the case O-15 describes (export.arxiv.org disallows /api).
-User-agent: *
-Disallow: /api

@@ -1,6 +1,6 @@
-# Wikisource and Wikibooks ledger
+# Wikisource and Wikiquote ledger
 
-One adapter (`sources/wikisource/`), twelve source ids. Sections 1-9 are Arabic Wikisource (`wikisource`) and,
+One adapter (`sources/wikisource/`), four source ids. Sections 1-9 are Arabic Wikisource (`wikisource`) and,
 unless sections 10 and 12 say otherwise, hold for the others.
 
 Status: **implemented offline, NOT verified against the real export (P2d-1, 2026-12-22).** The listing,
@@ -151,21 +151,20 @@ Allowed by the licence (`defaults` entry `wikisource: True`, set by the lead).
 - 2026-12-22: `{{أبيات/…}}` sub-templates (only `أبيات/ملعب`, Imru' al-Qais's mu'allaqa w64436) are read as `أبيات`. No schema bump: the work is listed after the next monthly export refresh rebuilds the index.
 
 ## 10. The wiki family (P2f-1, 2026-12-23)
-Status: **implemented offline; the three new exports were never downloaded or parsed.** Fixtures are hand-made.
+Status: **implemented offline.** Fixtures are hand-made. Wikibooks and Wikiversity (Arabic and English) were part of
+this family until 2026-12-24 ("What belongs" in `docs/source-ledger.md`).
 
 | source id | export db | language | part files, 2026-12-01 run (bytes) | work namespaces | EPUB |
 |---|---|---|---|---|---|
 | `enwikisource` | `enwikisource` | en | `p1p4924841` 3,339,225,450; `p4924842p5295196` 197,000,756 | 0 | ltr |
-| `arwikibooks` | `arwikibooks` | ar | `p1p58021` 8,759,904 | 0 | rtl |
-| `enwikibooks` | `enwikibooks` | en | `p1p487407` 261,448,999 | 0, 110 (Wikijunior) | ltr |
 
 - **Read on 2026-12-23** (Firecrawl scrape): the run listing of `enwikisource` (runs 2026-08-01 to 2026-12-01)
-  and the `2026-12-01/xml/bzip2/` listings of all three (the sizes above; each has a `SHA256SUMS`, whose content
-  was not read). The run listings of the two Wikibooks were not read. A direct download from the build session
+  and the `2026-12-01/xml/bzip2/` listing (the sizes above; it has a `SHA256SUMS`, whose content
+  was not read). A direct download from the build session
   was refused by its network policy.
 - **robots** (section 2): `dumps.wikimedia.org/robots.txt` 404, no rules. Same paths as section 2 with the db name
-  swapped in. The wiki hosts (`en.wikisource.org`, `ar.wikibooks.org`, `en.wikibooks.org`) only appear in links
-  shown to the reader and are never requested.
+  swapped in. The wiki host (`en.wikisource.org`) only appears in links
+  shown to the reader and is never requested.
 - **Licence**: CC BY-SA 4.0 (section 6; not re-read per wiki). Credit line, `dc:rights` and `dc:source` per wiki.
 - **Connections**: Wikimedia caps an address at 3 (section 3). All four ids share one lock, so one request is in
   flight at a time, listing and checksum requests included. A first build of a small wiki therefore waits while
@@ -180,37 +179,29 @@ Status: **implemented offline; the three new exports were never downloaded or pa
 - **Index size cap**: `ENWIKISOURCE_INDEX_MAX_BYTES` cuts works in root-title (alphabetical, by code point) order:
   once the limit is reached, every work later in that order is left out, whatever its interest.
 - **Free disk**: a build needs `<ID>_MIN_FREE_BYTES` free before downloading and again before staging (enwikisource
-  24 GiB (measured peak 20.9 GB), counting what the build already holds; it builds on the cache disk when that has the room beside the caches' caps, else on the data disk, enwikibooks 4 GiB, Arabic Wikisource 2 GiB, Arabic Wikibooks 1 GiB); otherwise it fails as `unavailable`
+  24 GiB (measured peak 20.9 GB), counting what the build already holds; it builds on the cache disk when that has the room beside the caches' caps, else on the data disk, Arabic Wikisource 2 GiB); otherwise it fails as `unavailable`
   and is retried like any failed build.
-- **Books**: a top page plus its sub-pages (section 5). Sub-pages named `Print version`, `Printable version`,
-  `طباعة`, `نسخة للطباعة` are left out. The English Cookbook (namespace 102, single recipes) is not read.
+- **Books**: a top page plus its sub-pages (section 5).
   English sibling sub-pages that the top page does not link sort by Roman numeral value.
 - **English templates** (`wikitext.ENGLISH`): `ppoem` is verse; `di`/`dropinitial`/`dropcap`/`SIC` show their first
   argument; size, small-caps and centring templates and `hws` show their last; `hwe` shows nothing. `author` and
   `override_author` name the author; `versions`, `translations`, `disambiguation` pages are skipped. Template names
   are as remembered and were not checked against real pages. Namespace numbers: `Page` is read from `<siteinfo>`
-  (104 if absent); Wikijunior 110 is as remembered.
+  (104 if absent).
 - **Known limits**: everything else in braces is dropped, except a formula or code inside it. `<math>` is shown as one
   line of plain text, not drawn; code blocks keep their lines and indentation.
 
 ## 11. Open items for the family
-- Run `ONESHELF_LIVE=1 uv run pytest -m live tests/live/test_live_wikibooks.py -s` on the home server (~9 MB).
 - After the first `enwikisource` build, record time, index size, peak disk use and whether a limit was hit.
 
-## 12. Wikiquote and six more Wikisources (P2h, 2026-12-23)
-Status: **implemented offline; none of these eight exports was listed, downloaded or parsed** (the build session
+## 12. Wikiquote (P2h, 2026-12-23)
+Status: **implemented offline; neither export was listed, downloaded or parsed** (the build session
 cannot reach `dumps.wikimedia.org`). Fixtures `export_<id>.xml` are hand-made with invented text.
 
 | source id / export db | language, direction | whole export, compressed (research 2026-12) | Page namespace name (fallback number) | free disk needed |
 |---|---|---|---|---|
 | `arwikiquote` | ar, rtl | 14.2 MB | none | 512 MiB |
 | `enwikiquote` | en, ltr | not looked up; assumed near 200 MB | none | 3 GiB |
-| `eswikisource` | es, ltr | 262 MB | `Página` (102) | 4 GiB |
-| `dewikisource` | de, ltr | 615 MB | `Seite` (102) | 8 GiB |
-| `itwikisource` | it, ltr | 464 MB | `Pagina` (108) | 6 GiB |
-| `fawikisource` | fa, rtl | 49 MB | `برگه` (104) | 1 GiB |
-| `trwikisource` | tr, ltr | 27 MB | `Sayfa` (104) | 768 MiB |
-| `urwikisource` | ur, rtl | 11 MB | `صفحہ` (250) | 512 MiB |
 
 - **robots, licence, connections, files on disk**: as sections 2, 6 and 10 (same host and paths with the db name
   swapped in; CC BY-SA 4.0, not re-read per wiki; one shared download lock for all wiki ids). The wiki hosts appear
@@ -219,15 +210,6 @@ cannot reach `dumps.wikimedia.org`). Fixtures `export_<id>.xml` are hand-made wi
   measured. No index size cap.
 - **Wikiquote**: a work is one main-namespace page of quotes about a person or topic; bulleted quotes are list
   lines. `quote` and, in Arabic, `اقتباس` show their first argument.
-- **From memory, not checked against any real wiki** (`project.py`): the Page, File and Category namespace names and
-  numbers above, the pseudo-namespace prefixes skipped (Author, Portal, Index), the author parameters (`autor`,
-  `autore`, `yazar`, `مؤلف`, `نویسنده`, `پدیدآورنده`, `مصنف`) and the disambiguation templates. The export's
-  `<siteinfo>` gives the number of a namespace whose name matches; a wrong name means the fallback number is used,
-  and if that is wrong too, texts held in scans come out empty and are not listed.
-- **Known limits**: verse templates of these wikis are unknown, so verse held only in a template is dropped;
-  German Wikisource's `{{#lst:...}}` section transclusion is not resolved and its author pages sit in the main
-  namespace, so they may be listed as works; search does not fold Turkish dotless `ı` to `i`, nor Arabic `ي`/`ك` to
-  Persian `ی`/`ک`.
 
 ## 13. Open items (P2h)
 - After the first real build of each: does the Page namespace name match, how many works are listed, how much of

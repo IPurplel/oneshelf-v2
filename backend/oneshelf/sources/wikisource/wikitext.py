@@ -52,9 +52,6 @@ class Dialect:
     lines: frozenset[str] = frozenset()  # one verse per line of its arguments
     keep_last: frozenset[str] = frozenset()  # reduced to their last positional argument
     keep_first: frozenset[str] = frozenset()  # reduced to their first
-    text_params: frozenset[str] = (
-        frozenset()
-    )  # named arguments that hold a template's text, whatever its name
     author_params: frozenset[str] = frozenset()
     disambig: frozenset[str] = frozenset()
     hidden_ns: frozenset[str] = frozenset()  # localized File and Category names, lower case
@@ -73,7 +70,7 @@ ARABIC = Dialect(
     author_params=frozenset({"مؤلف", "المؤلف", "author"}),
     disambig=frozenset({"توضيح", "صفحة توضيح", "disambig"}),
 )
-# English Wikisource and Wikibooks. ``hws`` (start of a word split over two scans) shows the whole word and
+# English Wikisource. ``hws`` (start of a word split over two scans) shows the whole word and
 # ``hwe`` (its end) nothing, as ProofreadPage does when it transcludes.
 ENGLISH = Dialect(
     lines=frozenset({"ppoem"}),
@@ -225,7 +222,6 @@ def parse(wikitext: str, dialect: Dialect = ARABIC) -> Parsed:
         parts = body.split("|")
         name = _template_name(body, dialect)
         positional: list[str] = []
-        texts: list[str] = []
         for part in parts[1:]:
             key, eq, value = part.partition("=")
             # a poem's text may hold "=": what spans lines or hemistichs is not a parameter name
@@ -233,8 +229,6 @@ def parse(wikitext: str, dialect: Dialect = ARABIC) -> Parsed:
                 positional.append(part.strip())
             elif key.strip().isdigit():
                 positional.append(value.strip())
-            elif key.strip() in dialect.text_params:
-                texts.append(value.strip())
             elif key.strip().lower() in dialect.author_params and value.strip():
                 author.append(value.strip())
         if name in dialect.disambig:
@@ -246,8 +240,6 @@ def parse(wikitext: str, dialect: Dialect = ARABIC) -> Parsed:
                 if line:
                     out.append(f"\n{_VERSE}{line}")
             return "".join(out) + "\n"
-        if texts:
-            return "\n".join(texts)
         in_verse = any(_template_name(o[:_NAME_MAX_CHARS], dialect) in dialect.verse for o in outer)
         if positional and name in dialect.keep_first:
             return positional[0]
