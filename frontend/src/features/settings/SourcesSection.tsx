@@ -20,6 +20,9 @@ export const currentAccess = (source: SourceInfo): AccessLevel => {
   return source.access_levels.find((l) => l === value) ?? source.access_levels[0] ?? 'link';
 };
 
+/** Sources whose list of works is kept on the server and can be fetched again on request (E21). */
+const REBUILDABLE = new Set(['gutenberg', 'openiti', 'pgau', 'scp', 'tomorrows']);
+
 /** Owner: enable toggle, status in words, access level and per-source options (E19, E21). Everyone else
  * (`readOnly`): only the access level of the sources that have one, as words. No content ratings here (per profile). */
 export function SourcesSection({ readOnly = false }: { readOnly?: boolean }) {
@@ -88,7 +91,7 @@ function SourceRow({
   const { t } = useT();
   const toast = useToast();
   const patch = usePatchSource(source.id);
-  const rebuild = useRebuildCatalog();
+  const rebuild = useRebuildCatalog(source.id);
   const saver = source.settings.data_saver === true;
   const level = currentAccess(source);
   const labels = useSourceLabels(source);
@@ -180,7 +183,7 @@ function SourceRow({
                 onChange={(value) => patch.mutate({ settings: { data_saver: value } })}
               />
             ) : null}
-            {source.id === 'gutenberg' ? (
+            {REBUILDABLE.has(source.id) ? (
               <Button
                 variant="secondary"
                 size="sm"

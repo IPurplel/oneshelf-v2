@@ -271,8 +271,9 @@ class CatalogIndex:
     def matching(
         self, words: list[str], ratings: Sequence[str] | None, *, limit: int, offset: int
     ) -> list[Work]:
-        """Works whose name and title contain all of ``words``: the page named by the words first, then SCP
-        articles, then tales, each in the list's order."""
+        """Works whose name and title contain all of ``words``: the page named by the words first, then
+        those holding the words as a whole ("scp 001" before "scp 1001"), then SCP articles before tales,
+        each in the list's order."""
         where = " AND ".join(["instr(search, ?) > 0"] * len(words))
         args: list[object] = list(words)
         if ratings is not None:
@@ -281,8 +282,8 @@ class CatalogIndex:
         with self._reader() as db:
             found = db.execute(
                 f"SELECT key, title, tale, rating FROM works WHERE {where} "  # noqa: S608
-                "ORDER BY key != ?, tale, rowid LIMIT ? OFFSET ?",
-                [*args, "-".join(words), limit, offset],
+                "ORDER BY key != ?, instr(' ' || search || ' ', ?) = 0, tale, rowid LIMIT ? OFFSET ?",
+                [*args, "-".join(words), f" {' '.join(words)} ", limit, offset],
             )
             return [Work(key, title, bool(tale), rating) for key, title, tale, rating in found]
 
