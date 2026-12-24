@@ -2,7 +2,7 @@
 
 One Governor per adapter, built from its HostClass list. A request is charged to EVERY matching class (one
 token + one concurrency slot each, per concrete host for ``per_host`` classes). Waiters are ordered by their
-ticket's *current* priority then arrival. AHEAD/PREFETCH/BACKGROUND can never take the last free slot nor the
+ticket's *current* priority then arrival (``after_peers`` tickets last). AHEAD/PREFETCH/BACKGROUND can never take the last free slot nor the
 last token of a class that has more than one, so the page on screen never waits behind prefetch (P-6).
 """
 
@@ -87,8 +87,8 @@ class _Waiter:
     arrived: float
     buckets: list[_Bucket]
 
-    def order(self) -> tuple[int, int]:
-        return int(self.ticket.priority), self.seq
+    def order(self) -> tuple[int, bool, int]:
+        return int(self.ticket.priority), self.ticket.after_peers, self.seq
 
 
 @dataclass(frozen=True)

@@ -338,3 +338,30 @@ def test_gutenberg_background_download_leaves_a_slot_for_a_book_open() -> None:
         with g.slot(U("https://www.gutenberg.org/ebooks/84.opds"), Ticket(Priority.INTERACTIVE)):
             pass
     assert ft.t - before < 5  # no wait for the download to finish (the fake clock only moves on sleeps)
+
+
+def test_opening_a_book_goes_before_the_covers_queued_by_the_search() -> None:
+    """Home server 2026-12-24: a work waited 12.6 s behind three covers, at Gutenberg's one request per 2 s."""
+    g = Governor([FAST])
+    order: list[str] = []
+    asked = [
+        ("next chapter", Ticket(Priority.AHEAD)),
+        ("cover 1", Ticket(Priority.INTERACTIVE, after_peers=True)),
+        ("cover 2", Ticket(Priority.INTERACTIVE, after_peers=True)),
+        ("work", Ticket(Priority.INTERACTIVE)),
+    ]
+    threads = []
+    with g.slot(URL, Ticket(Priority.VIEW)):
+        for name, tk in asked:
+
+            def run(n: str = name, t: Ticket = tk) -> None:
+                with g.slot(URL, t):
+                    order.append(n)
+
+            th = threading.Thread(target=run)
+            th.start()
+            threads.append(th)
+            wait_for(lambda: waiting(g) == len(threads))
+    for t in threads:
+        t.join(5)
+    assert order == ["work", "cover 1", "cover 2", "next chapter"]

@@ -90,6 +90,13 @@ def test_a_request_raises_the_background_fetch_it_joins(rig: Rig) -> None:
     assert rig.site.tickets["u/a"].priority == Priority.NEAR and rig.site.calls == ["u/a"]
 
 
+def test_covers_let_other_requests_of_their_priority_go_first(rig: Rig) -> None:
+    rig.warm("a")
+    assert rig.wait("b", priority=Priority.INTERACTIVE) is not None
+    eventually(lambda: len(rig.site.tickets) == 2)
+    assert all(t.after_peers for t in rig.site.tickets.values())
+
+
 def test_a_slow_site_does_not_delay_another_ones_covers(rig: Rig) -> None:
     real = rig.site.open
     real.clear()
