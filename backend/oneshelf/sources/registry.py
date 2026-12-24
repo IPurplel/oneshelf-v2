@@ -68,6 +68,7 @@ from oneshelf.sources.urwikisource import UrWikisourceAdapter
 from oneshelf.sources.webtoon import WebtoonAdapter
 from oneshelf.sources.wikisource import WikisourceAdapter
 from oneshelf.sources.wolnelektury import WolneLekturyAdapter
+from oneshelf.sources.womenwriters import WomenWritersAdapter
 from oneshelf.sources.xkcd import XkcdAdapter
 
 
@@ -264,6 +265,12 @@ def build_registry(
         "webtoon": _bound(WebtoonAdapter(), "webtoon", config, defaults.WEBTOON_HOSTS),
         "tapas": _bound(TapasAdapter(), "tapas", config, defaults.TAPAS_HOSTS),
         "greentea": _bound(GreenTeaAdapter(), "greentea", config, defaults.GREENTEA_HOSTS),
+        "womenwriters": _bound(
+            WomenWritersAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "womenwriters")),
+            "womenwriters",
+            config,
+            defaults.WOMENWRITERS_HOSTS,
+        ),
         "positivenegatives": _bound(
             PositiveNegativesAdapter(), "positivenegatives", config, defaults.POSITIVENEGATIVES_HOSTS
         ),

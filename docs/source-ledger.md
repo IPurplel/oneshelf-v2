@@ -82,6 +82,7 @@ as in CLAUDE.md.
 | Give My Regards to Black Jack | `source-ledger/blackjack.md` | allowed: `densho810.com/robots.txt` 404 (no rules); free reuse with title and author credit | 2026-12-24 (cloud, curl) |
 | Green Tea Press | `source-ledger/greentea.md` | allowed: only `/wp/wp-includes/*.php` disallowed; Crawl-delay 10 | 2026-12-24 (cloud, curl) |
 | MIT OpenCourseWare | `source-ledger/mitocw.md` | allowed: `User-Agent: *` with `Allow: /` | 2026-12-24 (cloud, curl) |
+| A Celebration of Women Writers | `source-ledger/womenwriters.md` | allowed: only `Crawl-delay: 5`; public-domain local editions, no children's or religious books | 2026-12-24 (cloud, curl) |
 
 Phase-2 owner decisions (2026-12-19, delegated to the lead, provisional, the owner may change them; ARCHITECTURE
 §15.1): WEBTOON and Tapas = link-out only (access `link`; O-11, O-12); Safahat EPUB only if a cookie-less GET returns
