@@ -298,6 +298,10 @@ class SourceHttp:
                         return sink(resp)
                 except httpx.DecodingError as e:  # a corrupt compressed body: the site did answer
                     raise _Retryable(SourceError("unavailable", "undecodable response body")) from e
+                except RuntimeError as e:
+                    if client.is_closed:  # the server is shutting down: not the site's fault, not retried
+                        raise SourceError("unavailable", "shutting down") from e
+                    raise
                 except httpx.TransportError as e:
                     cls = _transport_class(e)
                     if req.tracks_status:

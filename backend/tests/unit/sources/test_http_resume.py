@@ -317,3 +317,17 @@ def test_a_last_modified_within_a_second_of_date_is_not_a_validator(
         )
     rig.join()
     assert not rig.sidecar.exists()
+
+
+def test_a_request_after_shutdown_closed_the_client_is_unavailable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # home server 2026-12-24: /api/latest raised "Cannot send a request, as the client has been closed"
+    rig = Rig(tmp_path, Server(), monkeypatch)
+    rig.http.get_bytes(URL, priority=Priority.VIEW, max_bytes=10**6)  # robots fetched, client pooled
+    for c in list(rig.http._pool._clients.values()):
+        c.close()  # what shutdown does while a request is still on its way
+    with pytest.raises(SourceError) as e:
+        rig.http.get_bytes(URL, priority=Priority.VIEW, max_bytes=10**6)
+    assert e.value.code == "unavailable"
+    assert rig.http.last_transport_error() is None  # shutting down is not the site being down
