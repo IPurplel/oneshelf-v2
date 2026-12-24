@@ -123,6 +123,7 @@ def build_registry(
         "sandraandwoo": _bound(SandraAndWooAdapter(), "sandraandwoo", config, defaults.SANDRAANDWOO_HOSTS),
         "dieselsweeties": _bound(
             DieselSweetiesAdapter(), "dieselsweeties", config, defaults.DIESELSWEETIES_HOSTS
+        ),
         "nasa": _bound(NasaAdapter(), "nasa", config, defaults.NASA_HOSTS),
         "tomorrows": _bound(
             TomorrowsAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "tomorrows")),
@@ -156,7 +157,9 @@ def build_registry(
         "womenwriters": _bound(
             WomenWritersAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "womenwriters")),
             "womenwriters",
+            config,
             defaults.WOMENWRITERS_HOSTS,
+        ),
         "positivenegatives": _bound(
             PositiveNegativesAdapter(), "positivenegatives", config, defaults.POSITIVENEGATIVES_HOSTS
         ),

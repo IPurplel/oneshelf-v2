@@ -762,28 +762,80 @@ FREENOVELS_BOOKS: dict[str, dict[str, str]] = {
 # <<< P2j-15 freenovels
 # >>> P2j-13 revoy
 # David Revoy's comics other than Pepper&Carrot, CC BY / CC BY-SA 4.0. robots.txt disallows /tmp/, the thumbnail
+# script and */show; no Crawl-delay or published rate limit, so one request a second.
 REVOY_HOSTS = ("www.davidrevoy.com",)
 REVOY_CLASSES: dict[str, dict[str, object]] = {
     "site": {"hosts": REVOY_HOSTS, "rate_per_s": 1.0, "burst": 3, "concurrency": 2},
+}
 REVOY_INDEX_TTL_S = 6 * 3600  # how long the post list is reused
 REVOY_MAX_LIST_PAGES = 40  # /tag/webcomic had 11 pages on 2026-12-24
+# the peppercarrot source has the former; sketches are not comics
 REVOY_SKIP_TAGS = ("peppercarrot", "sketch")
 REVOY_MFT_COVER_URL = "https://www.davidrevoy.com/data/images/blog/2024/2024-04-21_morning-routine.jpg"
 REVOY_SHORT_COVER_URL = "https://www.davidrevoy.com/data/images/blog/2011/08/chat-etoile-vdm_davidrevoy.jpg"
 # <<< P2j-13 revoy
 # >>> P2j-9 womenwriters
+# A Celebration of Women Writers: the site's own editions, read as EPUB built from their HTML. robots.txt has
+# only "Crawl-delay: 5" (2026-12-24). The index is the three lists of local editions (by copyright status, category
+# and subject). Left out: published after 1926, children's books (owner rule) and religious books.
 WOMENWRITERS_HOSTS = ("digital.library.upenn.edu",)
 WOMENWRITERS_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1},
+}
 WOMENWRITERS_INDEX_MAX_AGE_S = 30 * 24 * 3600
 WOMENWRITERS_SEARCH_PAGE_SIZE = 20
 WOMENWRITERS_PD_LAST_YEAR = 1926
 WOMENWRITERS_MAX_PAGES = 40  # pages of one book, 5 s each ("Art and Handicraft" has about 30)
 WOMENWRITERS_MAX_SOURCE_BYTES = 8 * 1024 * 1024
 WOMENWRITERS_SKIP_CATEGORIES = frozenset(
+    {
+        "Children's poetry",
+        "Counting-out rhymes",
+        "Fables",
+        "Fairy tales",
+        "Juvenile fiction",
+        "Juvenile literature",
+        "Juvenile poetry",
+        "Nursery rhymes",
+        "Spiritual life",
+    }
+)
+# the lists must still name these, or the build is refused rather than let children's books through
 WOMENWRITERS_CHECK_CATEGORIES = frozenset({"Juvenile fiction"})
 WOMENWRITERS_SKIP_SUBJECTS = (
+    r"Juvenile|Children's (stories|poetry|literature|songs)|Nursery|Fairy tales|Christian|Religio|Theolog|"
+    r"Spiritual|Bible|Society of Friends|Faith\b|Hymn|Missions|Prayer|Sermon|Quaker|Devotion|saints\b|"
+    r"Meditations|Son of Jacob"
+)
 WOMENWRITERS_SKIP_TITLES = (
+    r"\bfor (little |young )?(children|boys|girls|young people|the young)\b|Newbery|Caldecott|"
+    r"story for (girls|boys)|Child's|for little|Acting edition"
+)
+# children's books the site files under other headings, and one anthology of hundreds of pages
 WOMENWRITERS_SKIP_BOOKS = frozenset(
+    {
+        "aitch/songs/songs",
+        "baskerville/king/king",
+        "dehuff/taytay/taytay",
+        "eagle/congress/congress",
+        "gask/tales/tales",
+        "johnston/desert/desert",
+        "marshall/country/country",
+        "mcclung/danny/danny",
+        "mcclung/second/second",
+        "montgomery/chronicles/chronicles",
+        "montgomery/further/further",
+        "montgomery/rainbow/rainbow",
+        "montgomery/rilla/rilla",
+        "montgomery/story/story",
+        "saunders/joe/joe",
+        "steel/punjab/punjab",
+        "weatherly/pictures/pictures",
+        "webster/college/college",
+        "webster/patty/patty",
+        "yonge/history/history",
+    }
+)
 # <<< P2j-9 womenwriters
 
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
