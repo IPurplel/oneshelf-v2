@@ -59,6 +59,8 @@ def test_phase3_defaults_match_the_plan() -> None:
         "arwikiquote": True,
         "enwikibooks": True,
         "enwikiquote": True,
+        "arwikiversity": True,
+        "enwikiversity": True,
         "storybooks": True,
         "letsread": True,
         "aozora": True,

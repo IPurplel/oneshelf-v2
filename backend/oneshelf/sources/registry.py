@@ -19,6 +19,7 @@ from oneshelf.sources.aozora import AozoraAdapter
 from oneshelf.sources.archive import ArchiveAdapter
 from oneshelf.sources.arwikibooks import ArWikibooksAdapter
 from oneshelf.sources.arwikiquote import ArWikiquoteAdapter
+from oneshelf.sources.arwikiversity import ArWikiversityAdapter
 from oneshelf.sources.arxiv import ArxivAdapter
 from oneshelf.sources.base import HostClass, SourceAdapter, SourceRegistry
 from oneshelf.sources.blackjack import BlackJackAdapter
@@ -28,6 +29,7 @@ from oneshelf.sources.ebookslibres import EbooksLibresAdapter
 from oneshelf.sources.enwikibooks import EnWikibooksAdapter
 from oneshelf.sources.enwikiquote import EnWikiquoteAdapter
 from oneshelf.sources.enwikisource import EnWikisourceAdapter
+from oneshelf.sources.enwikiversity import EnWikiversityAdapter
 from oneshelf.sources.eswikisource import EsWikisourceAdapter
 from oneshelf.sources.factbook import FactbookAdapter
 from oneshelf.sources.fadedpage import FadedPageAdapter
@@ -175,6 +177,18 @@ def build_registry(
             "enwikiquote",
             config,
             defaults.ENWIKIQUOTE_HOSTS,
+        ),
+        "arwikiversity": _bound(
+            ArWikiversityAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "arwikiversity")),
+            "arwikiversity",
+            config,
+            defaults.ARWIKIVERSITY_HOSTS,
+        ),
+        "enwikiversity": _bound(
+            EnWikiversityAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "enwikiversity")),
+            "enwikiversity",
+            config,
+            defaults.ENWIKIVERSITY_HOSTS,
         ),
         "eswikisource": _bound(
             EsWikisourceAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "eswikisource")),

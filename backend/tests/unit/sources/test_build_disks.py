@@ -203,7 +203,7 @@ def test_the_registry_puts_build_scratch_under_the_cache_dir(tmp_path: Path) -> 
     reg = build_registry(config)
     build = tmp_path / "cache" / "build"
     ids = ("openiti", "fadedpage", "aozora", "gutenberg", "wikisource", "enwikisource",
-           "arwikibooks", "enwikibooks", "arwikiquote", "enwikiquote", "eswikisource", "dewikisource",
+           "arwikibooks", "enwikibooks", "arwikiquote", "enwikiquote", "arwikiversity", "enwikiversity", "eswikisource", "dewikisource",
            "itwikisource", "fawikisource", "trwikisource", "urwikisource")  # fmt: skip
     for sid in ids:
         assert reg.get(sid)._work_dir == build / sid, sid  # type: ignore[attr-defined]  # noqa: SLF001
@@ -214,7 +214,7 @@ def test_the_registry_puts_build_scratch_under_the_cache_dir(tmp_path: Path) -> 
 def test_only_wikis_in_the_default_languages_offer_a_latest_list(tmp_path: Path) -> None:
     reg = build_registry(Config(data_dir=tmp_path))
     wikis = [i for i in reg.ids() if "wiki" in i]
-    assert len(wikis) == 12
+    assert len(wikis) == 14
     for sid in wikis:
         info = reg.get(sid).info
         wanted = info.languages[0] in defaults.WIKI_LATEST_BUILD_LANGUAGES  # type: ignore[index]

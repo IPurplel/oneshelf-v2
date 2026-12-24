@@ -48,6 +48,8 @@ as in CLAUDE.md.
 | Wikibooks (English) | `source-ledger/wikisource.md` section 10 | allowed: dumps.wikimedia.org/robots.txt 404; export files listed, content NOT verified | 2026-12-23 (cloud, Firecrawl) |
 | Arabic Wikiquote | `source-ledger/wikisource.md` section 12 | allowed: dumps.wikimedia.org/robots.txt 404; export NOT listed or verified | 2026-12-23 (offline) |
 | Wikiquote (English) | `source-ledger/wikisource.md` section 12 | allowed: dumps.wikimedia.org/robots.txt 404; export NOT listed or verified | 2026-12-23 (offline) |
+| Arabic Wikiversity | `source-ledger/wikiversity.md` | allowed: dumps.wikimedia.org/robots.txt 404; real export indexed | 2026-12-24 (cloud, curl) |
+| Wikiversity (English) | `source-ledger/wikiversity.md` | allowed: dumps.wikimedia.org/robots.txt 404; real export indexed | 2026-12-24 (cloud, curl) |
 | Wikisource (Español) | `source-ledger/wikisource.md` section 12 | allowed: dumps.wikimedia.org/robots.txt 404; export NOT listed or verified | 2026-12-23 (offline) |
 | Wikisource (Deutsch) | `source-ledger/wikisource.md` section 12 | allowed: dumps.wikimedia.org/robots.txt 404; export NOT listed or verified | 2026-12-23 (offline) |
 | Wikisource (Italiano) | `source-ledger/wikisource.md` section 12 | allowed: dumps.wikimedia.org/robots.txt 404; export NOT listed or verified | 2026-12-23 (offline) |

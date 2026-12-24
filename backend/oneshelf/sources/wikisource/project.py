@@ -166,6 +166,38 @@ ENWIKIQUOTE = WikiProject(
     wiki_name="Wikiquote",
     dialect=replace(wikitext.ENGLISH, keep_first=wikitext.ENGLISH.keep_first | {"quote"}),
 )
+ARWIKIVERSITY = WikiProject(
+    source_id="arwikiversity",
+    db="arwikiversity",
+    prefix="ARWIKIVERSITY",
+    name="ويكي الجامعة · Arabic Wikiversity",
+    label="Wikiversity",
+    language="ar",
+    direction="rtl",
+    site="ar.wikiversity.org",
+    attribution="مساهمو ويكي الجامعة — CC BY-SA 4.0",
+    credit="المصدر: ويكي الجامعة",
+    truncated="تتمة النص على ويكي الجامعة: ",
+    wiki_name="Arabic Wikiversity",
+    dialect=wikitext.ARABIC,
+)
+ENWIKIVERSITY = WikiProject(
+    source_id="enwikiversity",
+    db="enwikiversity",
+    prefix="ENWIKIVERSITY",
+    name="Wikiversity (English)",
+    label="Wikiversity",
+    language="en",
+    direction="ltr",
+    site="en.wikiversity.org",
+    attribution="Wikiversity contributors — CC BY-SA 4.0",
+    credit="Source: Wikiversity",
+    truncated="The rest of the text is on Wikiversity: ",
+    wiki_name="Wikiversity",
+    dialect=wikitext.ENGLISH,
+    skip_suffixes=("/Sidebar", "/sidebar"),  # navigation boxes, not lessons
+    roman_order=True,
+)
 ESWIKISOURCE = WikiProject(
     source_id="eswikisource",
     db="eswikisource",
