@@ -203,11 +203,7 @@ def request_downloads(
             eligible.append(unit_id)
     with transaction(conn):  # one commit (one fsync on the HDD) for the whole request, not one per unit
         allowed = limits.allowance(conn, me.id)
-        room = len(eligible) if allowed.units is None else allowed.units
-        for unit_id in eligible:
-            if len(created) >= room:
-                skipped.append(DownloadSkip(unit_id=unit_id, reason="limit"))
-                continue
+        for unit_id in eligible if allowed.refusal is None else ():
             job = _insert(conn, unit_id, me)
             if job is None:  # lost a race with another request for the same unit
                 skipped.append(DownloadSkip(unit_id=unit_id, reason="queued"))

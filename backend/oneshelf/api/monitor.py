@@ -124,7 +124,6 @@ def _account(row: limits_repo.AccountRow, last_active: str | None) -> schemas.Mo
         downloads_24h=row.saved_recently + row.active_downloads,
         active_downloads=row.active_downloads,
         storage_gib=row.limits.storage_gib,
-        downloads_per_day=row.limits.downloads_per_day,
         downloads_blocked=row.limits.downloads_blocked,
         suspended=row.limits.suspended,
     )
@@ -133,7 +132,6 @@ def _account(row: limits_repo.AccountRow, last_active: str | None) -> schemas.Mo
 def _defaults(value: limits_repo.LimitDefaults) -> schemas.MonitorDefaults:
     return schemas.MonitorDefaults(
         storage_gib=value.storage_gib,
-        downloads_per_day=value.downloads_per_day,
         others_total_gib=value.others_total_gib,
     )
 

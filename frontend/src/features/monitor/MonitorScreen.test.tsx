@@ -33,7 +33,6 @@ const account = (over: Partial<MonitorAccount> = {}): MonitorAccount => ({
   downloads_24h: 12,
   active_downloads: 4,
   storage_gib: null,
-  downloads_per_day: null,
   downloads_blocked: false,
   suspended: false,
   ...over,
@@ -45,7 +44,7 @@ const monitor = (over: Partial<Monitor> = {}): Monitor => ({
   saved_bytes: 30 * GiB,
   others_bytes: 5 * GiB,
   downloads_paused: false,
-  defaults: { storage_gib: 20, downloads_per_day: 100, others_total_gib: 200 },
+  defaults: { storage_gib: 10, others_total_gib: 200 },
   accounts: [
     account({ id: owner.id, name: owner.name, is_owner: true, added_people: 0, used_bytes: 25 * GiB }),
     account(),
@@ -113,8 +112,8 @@ describe('MonitorScreen', () => {
     mockApi([opened()]);
     const { container } = mount();
     const item = within(await row());
-    expect(item.getByText('5 GB of 20 GB')).toBeInTheDocument();
-    expect(item.getByText('12 of 100')).toBeInTheDocument();
+    expect(item.getByText('5 GB of 10 GB')).toBeInTheDocument();
+    expect(item.getByText('12')).toBeInTheDocument();
     expect(item.getByText(/Added 3 people/)).toBeInTheDocument();
     expect(item.getByText(/2 devices/)).toBeInTheDocument();
     expect(screen.getByText('640 GB')).toBeInTheDocument();
@@ -127,8 +126,8 @@ describe('MonitorScreen', () => {
     mockApi([
       opened({
         accounts: [
-          account({ id: 'a', name: 'سعد', used_bytes: 20 * GiB }),
-          account({ id: 'b', name: 'ليلى', downloads_24h: 7, downloads_per_day: 7 }),
+          account({ id: 'a', name: 'سعد', used_bytes: 10 * GiB }),
+          account({ id: 'b', name: 'ليلى', downloads_24h: 900 }),
           account({ id: 'c', name: 'ماجد', suspended: true, downloads_blocked: true }),
           account({ id: 'd', name: 'نورة', downloads_blocked: true }),
         ],
@@ -136,32 +135,37 @@ describe('MonitorScreen', () => {
     ]);
     mount();
     expect(within(await row('سعد')).getByText('Space limit reached')).toBeInTheDocument();
-    expect(within(await row('ليلى')).getByText('Daily limit reached')).toBeInTheDocument();
+    expect(within(await row('ليلى')).queryByText(/reached/)).toBeNull(); // many downloads are no limit
     expect(within(await row('ماجد')).getByText('Account suspended')).toBeInTheDocument();
     expect(within(await row('نورة')).getByText('Downloads stopped')).toBeInTheDocument();
   });
 
-  it('saves limits typed with Arabic digits; empty means the general limit', async () => {
-    const api = mockApi([
-      opened({ accounts: [account({ downloads_per_day: 30 })] }),
-      { method: 'PUT', path: `/api/monitor/accounts/${friend.id}`, handler: ({ body }) => ({ body }) },
-    ]);
-    mount();
-    const dialog = within(await manage());
-    await userEvent.type(dialog.getByLabelText('Space in GB'), '٥');
-    await userEvent.clear(dialog.getByLabelText('Downloads in 24 hours'));
-    await userEvent.click(dialog.getByRole('switch', { name: 'Stop downloads' }));
-    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(api.calls.find((c) => c.method === 'PUT')?.body).toEqual({
-        storage_gib: 5,
-        downloads_per_day: null,
-        downloads_blocked: true,
-        suspended: false,
-      }),
-    );
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  });
+  it.each([
+    ['٥', 5],
+    ['', null],
+  ])(
+    'saves a limit typed as "%s" (Arabic digits work, empty means the general limit)',
+    async (typed, storage_gib) => {
+      const api = mockApi([
+        opened({ accounts: [account({ storage_gib: 30 })] }),
+        { method: 'PUT', path: `/api/monitor/accounts/${friend.id}`, handler: ({ body }) => ({ body }) },
+      ]);
+      mount();
+      const dialog = within(await manage());
+      await userEvent.clear(dialog.getByLabelText('Space in GB'));
+      if (typed) await userEvent.type(dialog.getByLabelText('Space in GB'), typed);
+      await userEvent.click(dialog.getByRole('switch', { name: 'Stop downloads' }));
+      await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(api.calls.find((c) => c.method === 'PUT')?.body).toEqual({
+          storage_gib,
+          downloads_blocked: true,
+          suspended: false,
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    },
+  );
 
   it('refuses a limit that is not a whole number', async () => {
     const api = mockApi([opened()]);
@@ -242,8 +246,7 @@ describe('MonitorScreen', () => {
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(api.calls.find((c) => c.method === 'PUT')?.body).toEqual({
-        storage_gib: 20,
-        downloads_per_day: 100,
+        storage_gib: 10,
         others_total_gib: 300,
       }),
     );

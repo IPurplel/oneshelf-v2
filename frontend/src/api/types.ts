@@ -61,7 +61,6 @@ export const ERROR_CODES = [
   'STORAGE_FULL',
   // limits per account and the owner's monitor (ARCHITECTURE §4.7)
   'DOWNLOADS_BLOCKED',
-  'DAILY_LIMIT',
   'STORAGE_LIMIT',
   'ACCOUNT_SUSPENDED',
   'MONITOR_LOCKED',
@@ -754,7 +753,7 @@ export type LocalState = 'none' | 'ready' | 'unavailable';
 export type JobKind = 'download' | 'import';
 export type JobState = 'queued' | 'running' | 'waiting' | 'done' | 'failed' | 'cancelled';
 export type WaitReason = 'backoff' | 'preempted' | 'storage' | 'space' | 'paused' | 'source_disabled';
-export type SkipReason = 'already_local' | 'queued' | 'not_readable' | 'source_policy' | 'limit';
+export type SkipReason = 'already_local' | 'queued' | 'not_readable' | 'source_policy';
 export type RootKind = 'data' | 'cache' | 'content' | 'backup';
 export type RootState = 'ok' | 'unavailable' | 'unadopted';
 
@@ -951,14 +950,12 @@ export interface LiveEvent {
 // ---- the owner's monitor (ARCHITECTURE §4.7, E120-E127) ----
 export interface MonitorDefaults {
   storage_gib: number;
-  downloads_per_day: number;
   /** everyone but the owner, together */
   others_total_gib: number;
 }
 export interface MonitorLimits {
   /** null = the default */
   storage_gib: number | null;
-  downloads_per_day: number | null;
   downloads_blocked: boolean;
   suspended: boolean;
 }

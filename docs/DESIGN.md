@@ -447,13 +447,14 @@ the chapter list ("3 فصول جديدة" with links that open the reader).
 
 **Monitoring** ("المراقبة" / "Monitoring", `/monitor`, owner only, ARCHITECTURE §4.7) — its own page, reached from
 Settings › Shortcuts (the row exists for the owner only; anyone else gets the not-found screen). First the PIN pad, in
-the page, max 22.5rem, every time; then a "أقفل الآن" / "Lock now" button beside the title. Three plain figures (free on
-the disk, all saved files, everyone but the owner against their total), then the accounts as a hairline-separated list,
-most space first after the owner: name and username, one state in words with an icon when there is one, last activity,
-and two figures with a 4 px neutral meter (ink on track; danger only at the limit, which the words also say). No charts,
-no cards. "إدارة" / "Manage" opens a `Sheet` with the two switches, the account's own limits (empty = the general limit)
-and, below a rule, cancelling and deleting; deleting files asks in a `Dialog` that says what stays. The people an
-account added are one line with a number, never a name.
+the page, max 22.5rem, every time; then a "أقفل الآن" / "Lock now" button beside the title. Three plain figures (free
+on the disk, all saved files, everyone but the owner against their total), then the accounts as a hairline-separated
+list, most space first after the owner: name and username, one state in words with an icon when there is one, last
+activity, and two figures: space, with a 4 px neutral meter (ink on track; danger only at the limit, which the words
+also say), and the downloads of the last 24 hours, which have no limit and so no meter. No charts, no cards. "إدارة" /
+"Manage" opens a `Sheet` with the two switches, the account's own limits (empty = the general limit) and, below a
+rule, cancelling and deleting; deleting files asks in a `Dialog` that says what stays. The people an account added are
+one line with a number, never a name.
 
 **Downloads** ("التنزيلات" / "Downloads", `/downloads`, phase 3) — single column, the two sections side by side at wide, reached from Settings and
 from the work page when the profile has jobs. Two sections with `--text-title-3` headings, "جارٍ" / "Active" and

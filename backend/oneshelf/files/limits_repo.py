@@ -20,7 +20,6 @@ _ACTIVE = "('queued','running','waiting')"
 @dataclass(frozen=True)
 class AccountLimits:
     storage_gib: int | None = None  # None = the default
-    downloads_per_day: int | None = None
     downloads_blocked: bool = False
     suspended: bool = False
 
@@ -28,7 +27,6 @@ class AccountLimits:
 @dataclass(frozen=True)
 class LimitDefaults:
     storage_gib: int = defaults.ACCOUNT_STORAGE_GIB_DEFAULT
-    downloads_per_day: int = defaults.ACCOUNT_DOWNLOADS_PER_DAY_DEFAULT
     others_total_gib: int = defaults.OTHERS_TOTAL_GIB_DEFAULT  # everyone but the owner, together
 
 
@@ -91,9 +89,8 @@ def is_limitable(conn: Any, account_id: str) -> bool:
 
 
 def _limits(r: Any) -> AccountLimits:
-    return AccountLimits(
-        r["storage_gib"], r["downloads_per_day"], bool(r["downloads_blocked"]), bool(r["suspended"])
-    )
+    # the table also has ``downloads_per_day``: a daily limit the owner took out on 2026-12-24, no longer read
+    return AccountLimits(r["storage_gib"], bool(r["downloads_blocked"]), bool(r["suspended"]))
 
 
 def get(conn: Any, account_id: str) -> AccountLimits:
@@ -103,14 +100,13 @@ def get(conn: Any, account_id: str) -> AccountLimits:
 
 def put(conn: Any, account_id: str, value: AccountLimits) -> None:
     conn.execute(
-        "INSERT INTO account_limits(profile_id, storage_gib, downloads_per_day, downloads_blocked, suspended,"
-        " updated_at) VALUES (?,?,?,?,?,?) ON CONFLICT(profile_id) DO UPDATE SET storage_gib = excluded.storage_gib,"
-        " downloads_per_day = excluded.downloads_per_day, downloads_blocked = excluded.downloads_blocked,"
+        "INSERT INTO account_limits(profile_id, storage_gib, downloads_blocked, suspended,"
+        " updated_at) VALUES (?,?,?,?,?) ON CONFLICT(profile_id) DO UPDATE SET storage_gib = excluded.storage_gib,"
+        " downloads_blocked = excluded.downloads_blocked,"
         " suspended = excluded.suspended, updated_at = excluded.updated_at",
         (
             account_id,
             value.storage_gib,
-            value.downloads_per_day,
             int(value.downloads_blocked),
             int(value.suspended),
             clock.now_iso(),
@@ -151,16 +147,6 @@ def others_bytes(conn: Any) -> int:
     )
 
 
-def saved_since(conn: Any, account_id: str, since: str) -> int:
-    return int(
-        conn.execute(
-            "SELECT count(*) FROM download_accounts d JOIN local_files l ON l.unit_id = d.unit_id"
-            " WHERE d.account_id = ? AND l.created_at >= ?",
-            (account_id, since),
-        ).fetchone()[0]
-    )
-
-
 def active_job_ids(conn: Any, account_id: str) -> list[str]:
     rows = conn.execute(
         "SELECT j.id FROM file_jobs j JOIN profiles p ON p.id = j.requested_by"  # noqa: S608  (fixed text)
@@ -169,10 +155,6 @@ def active_job_ids(conn: Any, account_id: str) -> list[str]:
         (account_id,),
     )
     return [r["id"] for r in rows]
-
-
-def active_jobs(conn: Any, account_id: str) -> int:
-    return len(active_job_ids(conn, account_id))
 
 
 def unit_ids(conn: Any, account_id: str | None, limit: int) -> list[str]:
@@ -210,7 +192,7 @@ def list_accounts(conn: Any, since: str) -> list[AccountRow]:
         "   COALESCE(added.n, 0) AS added_people, COALESCE(devices.n, 0) AS devices,"
         "   COALESCE(saved.files, 0) AS files, COALESCE(saved.bytes, 0) AS bytes,"
         "   COALESCE(saved.recent, 0) AS recent, COALESCE(waiting.n, 0) AS active,"
-        "   l.storage_gib, l.downloads_per_day, COALESCE(l.downloads_blocked, 0) AS downloads_blocked,"
+        "   l.storage_gib, COALESCE(l.downloads_blocked, 0) AS downloads_blocked,"
         "   COALESCE(l.suspended, 0) AS suspended"
         " FROM profiles p LEFT JOIN saved ON saved.id = p.id LEFT JOIN waiting ON waiting.id = p.id"
         " LEFT JOIN added ON added.id = p.id LEFT JOIN devices ON devices.id = p.id"
