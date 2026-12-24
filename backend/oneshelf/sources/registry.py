@@ -19,14 +19,17 @@ from oneshelf.sources.aozora import AozoraAdapter
 from oneshelf.sources.archive import ArchiveAdapter
 from oneshelf.sources.arwikibooks import ArWikibooksAdapter
 from oneshelf.sources.arwikiquote import ArWikiquoteAdapter
+from oneshelf.sources.arwikiversity import ArWikiversityAdapter
 from oneshelf.sources.arxiv import ArxivAdapter
 from oneshelf.sources.base import HostClass, SourceAdapter, SourceRegistry
+from oneshelf.sources.blackjack import BlackJackAdapter
 from oneshelf.sources.dadd import DaddAdapter
 from oneshelf.sources.dewikisource import DeWikisourceAdapter
 from oneshelf.sources.ebookslibres import EbooksLibresAdapter
 from oneshelf.sources.enwikibooks import EnWikibooksAdapter
 from oneshelf.sources.enwikiquote import EnWikiquoteAdapter
 from oneshelf.sources.enwikisource import EnWikisourceAdapter
+from oneshelf.sources.enwikiversity import EnWikiversityAdapter
 from oneshelf.sources.eswikisource import EsWikisourceAdapter
 from oneshelf.sources.factbook import FactbookAdapter
 from oneshelf.sources.fadedpage import FadedPageAdapter
@@ -34,6 +37,7 @@ from oneshelf.sources.fake import FakeAdapter
 from oneshelf.sources.fawikisource import FaWikisourceAdapter
 from oneshelf.sources.ganjoor import GanjoorAdapter
 from oneshelf.sources.governor import ungoverned_probes
+from oneshelf.sources.greentea import GreenTeaAdapter
 from oneshelf.sources.grisebouille import GriseBouilleAdapter
 from oneshelf.sources.gutenberg import GutenbergAdapter
 from oneshelf.sources.http import HttpStack, build_http
@@ -41,17 +45,24 @@ from oneshelf.sources.itwikisource import ItWikisourceAdapter
 from oneshelf.sources.letsread import LetsReadAdapter
 from oneshelf.sources.local import LocalAdapter, LocalTitles
 from oneshelf.sources.mangadex import MangaDexAdapter
+from oneshelf.sources.mimieunice import MimiEuniceAdapter
+from oneshelf.sources.mitocw import MitOcwAdapter
+from oneshelf.sources.nasa import NasaAdapter
 from oneshelf.sources.noorbook import NoorBookAdapter
 from oneshelf.sources.oapen import OapenAdapter
 from oneshelf.sources.openiti import OpenItiAdapter
 from oneshelf.sources.openstax import OpenStaxAdapter
 from oneshelf.sources.peppercarrot import PepperCarrotAdapter
+from oneshelf.sources.positivenegatives import PositiveNegativesAdapter
 from oneshelf.sources.registry_core import SimpleRegistry
 from oneshelf.sources.safahat import SafahatAdapter
+from oneshelf.sources.sandraandwoo import SandraAndWooAdapter
+from oneshelf.sources.siyavula import SiyavulaAdapter
 from oneshelf.sources.standardebooks import StandardEbooksAdapter
 from oneshelf.sources.storybooks import StorybooksAdapter
 from oneshelf.sources.tapas import TapasAdapter
 from oneshelf.sources.threeasq import ThreeAsqAdapter
+from oneshelf.sources.tomorrows import TomorrowsAdapter
 from oneshelf.sources.trwikisource import TrWikisourceAdapter
 from oneshelf.sources.urwikisource import UrWikisourceAdapter
 from oneshelf.sources.webtoon import WebtoonAdapter
@@ -130,12 +141,21 @@ def build_registry(
             defaults.FADEDPAGE_HOSTS,
         ),
         "xkcd": _bound(XkcdAdapter(), "xkcd", config, defaults.XKCD_HOSTS),
+        "sandraandwoo": _bound(SandraAndWooAdapter(), "sandraandwoo", config, defaults.SANDRAANDWOO_HOSTS),
         "openstax": _bound(OpenStaxAdapter(), "openstax", config, defaults.OPENSTAX_HOSTS),
         "factbook": _bound(
             FactbookAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "factbook")),
             "factbook",
             config,
             defaults.FACTBOOK_HOSTS,
+        ),
+        "nasa": _bound(NasaAdapter(), "nasa", config, defaults.NASA_HOSTS),
+        "mitocw": _bound(MitOcwAdapter(), "mitocw", config, defaults.MITOCW_HOSTS),
+        "tomorrows": _bound(
+            TomorrowsAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "tomorrows")),
+            "tomorrows",
+            config,
+            defaults.TOMORROWS_HOSTS,
         ),
         "dadd": _bound(DaddAdapter(), "dadd", config, defaults.DADD_HOSTS),
         "enwikisource": _bound(
@@ -167,6 +187,18 @@ def build_registry(
             "enwikiquote",
             config,
             defaults.ENWIKIQUOTE_HOSTS,
+        ),
+        "arwikiversity": _bound(
+            ArWikiversityAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "arwikiversity")),
+            "arwikiversity",
+            config,
+            defaults.ARWIKIVERSITY_HOSTS,
+        ),
+        "enwikiversity": _bound(
+            EnWikiversityAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "enwikiversity")),
+            "enwikiversity",
+            config,
+            defaults.ENWIKIVERSITY_HOSTS,
         ),
         "eswikisource": _bound(
             EsWikisourceAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "eswikisource")),
@@ -226,8 +258,15 @@ def build_registry(
         ),
         "ganjoor": _bound(GanjoorAdapter(), "ganjoor", config, defaults.GANJOOR_HOSTS),
         "grisebouille": _bound(GriseBouilleAdapter(), "grisebouille", config, defaults.GRISEBOUILLE_HOSTS),
+        "siyavula": _bound(SiyavulaAdapter(), "siyavula", config, defaults.SIYAVULA_HOSTS),
+        "mimieunice": _bound(MimiEuniceAdapter(), "mimieunice", config, defaults.MIMIEUNICE_HOSTS),
+        "blackjack": _bound(BlackJackAdapter(), "blackjack", config, defaults.BLACKJACK_HOSTS),
         "webtoon": _bound(WebtoonAdapter(), "webtoon", config, defaults.WEBTOON_HOSTS),
         "tapas": _bound(TapasAdapter(), "tapas", config, defaults.TAPAS_HOSTS),
+        "greentea": _bound(GreenTeaAdapter(), "greentea", config, defaults.GREENTEA_HOSTS),
+        "positivenegatives": _bound(
+            PositiveNegativesAdapter(), "positivenegatives", config, defaults.POSITIVENEGATIVES_HOSTS
+        ),
         "mangadex": MangaDexAdapter(config, report_images=True),  # docs: report volunteer-node image loads
         "3asq": threeasq,
         "noorbook": noorbook,

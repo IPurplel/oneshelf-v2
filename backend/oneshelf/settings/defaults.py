@@ -148,7 +148,7 @@ EPUB_MAX_UNCOMPRESSED = 1 * GiB
 EPUB_MAX_RATIO = 100
 
 # PDF (ARCHITECTURE 8.3a)
-PDF_MAX_BYTES = 300 * MiB
+PDF_MAX_BYTES = 512 * MiB  # Black Jack volumes reach 478 MiB
 PDF_MAX_PAGES = 3000
 PDF_RENDER_WORKERS = 2  # ONESHELF_PDF_RENDER_WORKERS overrides
 PDF_RENDER_WIDTH = 1600
@@ -635,6 +635,26 @@ ENWIKIQUOTE_MIN_FREE_BYTES = 3 * GiB
 ENWIKIQUOTE_EXPORT_MAX_BYTES = 1 * GiB
 ENWIKIQUOTE_XML_MAX_BYTES = 6 * GiB
 # <<< P2h-2 enwikiquote
+# >>> P2i-12 wikiversity
+# ويكي الجامعة · Arabic Wikiversity: CC BY-SA 4.0, the shared wiki adapter. The 2026-12-01 export is 6,054,569 bytes.
+ARWIKIVERSITY_HOSTS = ("dumps.wikimedia.org",)
+ARWIKIVERSITY_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+ARWIKIVERSITY_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/arwikiversity/"
+ARWIKIVERSITY_MIN_FREE_BYTES = 512 * MiB
+ARWIKIVERSITY_EXPORT_MAX_BYTES = 128 * MiB
+ARWIKIVERSITY_XML_MAX_BYTES = 1 * GiB
+# Wikiversity (English): CC BY-SA 4.0, the shared wiki adapter. The 2026-12-01 export is 196,392,341 bytes.
+ENWIKIVERSITY_HOSTS = ("dumps.wikimedia.org",)
+ENWIKIVERSITY_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+ENWIKIVERSITY_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/enwikiversity/"
+ENWIKIVERSITY_MIN_FREE_BYTES = 3 * GiB
+ENWIKIVERSITY_EXPORT_MAX_BYTES = 1 * GiB
+ENWIKIVERSITY_XML_MAX_BYTES = 8 * GiB
+# <<< P2i-12 wikiversity
 # >>> P2h-3 eswikisource
 # Wikisource (Español): CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): 262 MB.
 ESWIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
@@ -830,9 +850,118 @@ FACTBOOK_PROFILE_MAX_BYTES = 1 * MiB  # one country's JSON (the largest is 84 KB
 FACTBOOK_TITLE_MAX_CHARS = 60  # a longer "short form" loses its parenthesis
 FACTBOOK_SEARCH_PAGE_SIZE = 20
 # <<< P2h-11 factbook
+# >>> P2i-8 mimieunice
+# Mimi & Eunice: CC BY-SA 3.0 (docs/source-ledger/mimieunice.md). No published rate limit, no Crawl-delay; the budget
+# is our own and covers the sitemap, the WordPress REST API and the images.
+MIMIEUNICE_HOSTS = ("mimiandeunice.com",)
+MIMIEUNICE_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 1.0, "burst": 4, "concurrency": 2}}
+MIMIEUNICE_API_PAGE_SIZE = 100  # the WordPress maximum
+MIMIEUNICE_MONTH_MAX_POSTS = 500  # the busiest month has 115
+MIMIEUNICE_SKIP_IMAGES = ("MimiEunice-Navigation.jpg",)  # site help inside the first post, not a strip
+MIMIEUNICE_COVER_URL = "https://mimiandeunice.com/wp-content/uploads/2010/07/MimiEunice_01-640x199.png"
+# <<< P2i-8 mimieunice
+
+# >>> P2i-2 nasa
+# NASA e-books (U.S. government works): the list on www.nasa.gov/ebooks/, EPUB or PDF from /wp-content/uploads/.
+# No published limit; robots.txt asks 1 s only of another crawler. We stay at that pace. Ledger: nasa.md.
+NASA_HOSTS = ("www.nasa.gov",)
+NASA_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 1.0, "burst": 4, "concurrency": 2},
+}
+NASA_CATALOG_TTL_S = 24 * 3600  # the one list page (~340 KiB) kept in memory
+NASA_COVER_WIDTH = 600
+# <<< P2i-2 nasa
+
+# >>> P2i-7 sandraandwoo
+# Sandra and Woo: webcomic by Oliver Knörzer & Puri Andini, CC BY-NC-ND 3.0 (strips shown unaltered). robots.txt
+# bars only ia_archiver; no published rate limit, so one request a second.
+SANDRAANDWOO_HOSTS = ("www.sandraandwoo.com",)
+SANDRAANDWOO_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"hosts": SANDRAANDWOO_HOSTS, "rate_per_s": 1.0, "burst": 3, "concurrency": 2},
+}
+SANDRAANDWOO_INDEX_TTL_S = 6 * 3600  # how long the /archive/ strip list is reused
+SANDRAANDWOO_COVER_URL = "https://www.sandraandwoo.com/comics/2008-10-19-a-sly-raccoon.png"  # strip 1
+# <<< P2i-7 sandraandwoo
+
+# >>> P2i-1 blackjack
+# Give My Regards to Black Jack (Shuho Sato), free to copy and redistribute with title and author credit
+# (docs/source-ledger/blackjack.md). robots.txt is 404. No published limit; our own choice. A volume is a zip of
+# 317-481 MB holding one image PDF of 329-501 MB; ``files`` covers only those, so a long download never makes the
+# volume list or a cover wait.
+BLACKJACK_HOSTS = ("densho810.com",)
+BLACKJACK_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 2, "exclude_prefixes": ("/free/dl/",)},
+    "files": {"rate_per_s": 0.2, "burst": 2, "concurrency": 2, "path_prefix": "/free/dl/"},
+}
+# Unpacked PDF size of volumes 1-13, read from each zip's directory (2026-12-24): the size shown while it arrives.
+BLACKJACK_PDF_BYTES: dict[str, tuple[int, ...]] = {
+    "ja": (
+        354097132,
+        338861901,
+        352447961,
+        405223224,
+        401991883,
+        354567874,
+        369251595,
+        412652860,
+        435550363,
+        398185905,
+        356259189,
+        363999383,
+        329138691,
+    ),
+    "en": (
+        419481819,
+        395294646,
+        404789158,
+        468282011,
+        450929040,
+        406582843,
+        424970334,
+        473347124,
+        500592958,
+        458086635,
+        409130007,
+        421271891,
+        377311806,
+    ),
+}
+# <<< P2i-1 blackjack
+# >>> P2i-16 mitocw
+# MIT OpenCourseWare textbooks (CC BY-NC-SA): a fixed list in the adapter, one PDF per book from ocw.mit.edu.
+# robots.txt: allow all, no Crawl-delay (docs/source-ledger/mitocw.md). No published limit.
+MITOCW_HOSTS = ("ocw.mit.edu",)
+MITOCW_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 0.2, "burst": 2, "concurrency": 1}}
+# <<< P2i-16 mitocw
+# >>> P2i-19 positivenegatives
+# PositiveNegatives: non-fiction comics, CC BY-NC-ND 4.0. robots.txt disallows only /wp-admin/; no Crawl-delay or
+# published limit (ledger positivenegatives.md), so the budgets are our own modest choice.
+POSITIVENEGATIVES_HOSTS = ("positivenegatives.org",)
+POSITIVENEGATIVES_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 2, "exclude_prefixes": ("/wp-content/",)},
+    "images": {"rate_per_s": 1.0, "burst": 3, "concurrency": 2, "path_prefix": "/wp-content/"},
+}
+POSITIVENEGATIVES_LANGS = ("ar", "en", "fr", "es", "pt-br", "de", "ru", "ko", "no", "so", "ny")  # editions
+POSITIVENEGATIVES_PAGE_SIZE = 20
+# <<< P2i-19 positivenegatives
+
+# >>> P2i-6 tomorrows
+# 365tomorrows (365tomorrows.com): daily flash science fiction, CC BY-NC-ND 3.0 (docs/source-ledger/tomorrows.md).
+# robots.txt says "Crawl-delay: 10" above its group line, where a parser may not read it: the budget is one
+# request per 10 s by declaration.
+TOMORROWS_HOSTS = ("365tomorrows.com",)
+TOMORROWS_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 0.1, "burst": 1, "concurrency": 1}}
+TOMORROWS_FIRST_MONTH = "2005-08"
+TOMORROWS_INDEX_MAX_AGE_S = 7 * 86400  # title index of the post sitemaps
+TOMORROWS_MAX_SITEMAPS = 40  # post sitemaps (8 on 2026-12-24, about 1000 stories each)
+TOMORROWS_MONTH_MAX_PAGES = 12  # listing pages of one month (5 stories a page)
+TOMORROWS_SEARCH_PAGE_SIZE = 20
+TOMORROWS_NAMED_STORIES = 8  # story titles named in one search result
+# <<< P2i-6 tomorrows
 
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
+    "blackjack": {},
     "gutenberg": {},
     "3asq": {},
     "noorbook": {},
@@ -845,6 +974,9 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "peppercarrot": {},
     "openstax": {},
     "factbook": {},
+    "nasa": {},
+    "mitocw": {},
+    "tomorrows": {},
     "dadd": {},
     "wikisource": {},
     "oapen": {},
@@ -855,6 +987,8 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "arwikiquote": {},
     "enwikibooks": {},
     "enwikiquote": {},
+    "arwikiversity": {},
+    "enwikiversity": {},
     "storybooks": {},
     "letsread": {},
     "aozora": {},
@@ -867,10 +1001,15 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "fawikisource": {},
     "trwikisource": {},
     "urwikisource": {},
+    "siyavula": {},
     "grisebouille": {},
+    "mimieunice": {},
     "webtoon": {"access": "link"},
     "tapas": {"access": "link"},
+    "sandraandwoo": {},
+    "greentea": {},
     "fake": {},
+    "positivenegatives": {},
 }
 SOURCE_ORDER = (
     "mangadex",
@@ -882,6 +1021,7 @@ SOURCE_ORDER = (
     "wikisource",
     "arwikibooks",
     "arwikiquote",
+    "arwikiversity",
     "archive",
     "peppercarrot",
     "dadd",
@@ -892,12 +1032,18 @@ SOURCE_ORDER = (
     "enwikisource",
     "enwikibooks",
     "enwikiquote",
+    "enwikiversity",
     "oapen",
     "openstax",
     "factbook",
+    "nasa",
+    "mitocw",
     "letsread",
+    "tomorrows",
     "xkcd",
     "grisebouille",
+    "mimieunice",
+    "blackjack",
     "aozora",
     "ebookslibres",
     "wolnelektury",
@@ -908,9 +1054,13 @@ SOURCE_ORDER = (
     "fawikisource",
     "trwikisource",
     "urwikisource",
+    "siyavula",
     "arxiv",
     "webtoon",
     "tapas",
+    "sandraandwoo",
+    "greentea",
+    "positivenegatives",
     "local",  # phase 3: imported files (ملفاتي · My files); no network, no host classes
 )
 
@@ -977,6 +1127,9 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "peppercarrot": True,  # CC BY 4.0
     "openstax": True,  # CC licences
     "factbook": True,  # public domain; repository CC0-1.0
+    "nasa": True,  # U.S. government works
+    "mitocw": True,  # CC BY-NC-SA, household non-commercial use
+    "tomorrows": True,  # CC BY-NC-ND 3.0, household non-commercial use
     "dadd": True,  # CC BY-SA / BY-NC-SA, household non-commercial use
     "wikisource": True,  # CC BY-SA 4.0
     "oapen": True,  # open-access licences
@@ -987,6 +1140,8 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "arwikiquote": True,  # CC BY-SA 4.0
     "enwikibooks": True,  # CC BY-SA 4.0
     "enwikiquote": True,  # CC BY-SA 4.0
+    "arwikiversity": True,  # CC BY-SA 4.0
+    "enwikiversity": True,  # CC BY-SA 4.0
     "storybooks": True,  # CC BY / BY-NC per story
     "letsread": True,  # CC per book
     "aozora": True,  # public domain
@@ -1000,8 +1155,14 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "trwikisource": True,  # CC BY-SA 4.0
     "urwikisource": True,  # CC BY-SA 4.0
     "grisebouille": True,  # CC BY-SA 4.0
+    "mimieunice": True,  # CC BY-SA 3.0
+    "sandraandwoo": True,  # CC BY-NC-ND 3.0: unaltered copies, household non-commercial use
+    "blackjack": True,  # free reuse with credit (densho810.com terms)
     "local": False,
     "fake": True,
+    "siyavula": True,  # CC BY-ND, the PDF unaltered
+    "greentea": True,  # CC BY-NC(-SA) / GNU FDL, household non-commercial use
+    "positivenegatives": True,  # CC BY-NC-ND: an unaltered personal copy
 }
 AUTO_DOWNLOAD_MAX_NEXT = 3  # O-20; profile setting auto_download.next_units 0..3, default 0
 # CBZ (written by downloads, read by the reader and the importer)
@@ -1135,3 +1296,113 @@ MONITOR_DELETE_BATCH = 20  # files deleted per request
 HTTP_IPV6_CONNECT_TIMEOUT_S = 1.5
 HTTP_IPV4_PREFER_S = 6 * 3600  # how long that answer is remembered before IPv6 is tried again
 # <<< P2h-12 ipv4
+# >>> P2i-11 siyavula
+# Siyavula open textbooks: the /read page lists every book; PDFs (CC BY-ND) under /downloads/books on the same host.
+# No published limit and no Crawl-delay; a download has its own class, so it never holds up search or covers.
+SIYAVULA_CATALOG_TTL_S = 24 * 3600  # one ~250 KiB page, kept in memory
+SIYAVULA_HOSTS = ("www.siyavula.com",)
+SIYAVULA_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.5, "burst": 4, "concurrency": 1, "exclude_prefixes": ("/downloads/",)},
+    "files": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1, "path_prefix": "/downloads/"},
+}
+# <<< P2i-11 siyavula
+
+# >>> P2i-18 greentea
+# Green Tea Press (Allen Downey): free textbooks as PDF, licence per book. A fixed list, so search needs no
+# request; only the PDF is downloaded. robots.txt Crawl-delay: 10 (2026-12-24). The licence is the one the PDF
+# itself states (docs/source-ledger/greentea.md). "page" is the book's page under /wp/.
+GREENTEA_HOSTS = ("greenteapress.com",)
+GREENTEA_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.1, "burst": 1, "concurrency": 1},
+}
+GREENTEA_BOOKS: dict[str, dict[str, str]] = {
+    "think-python-2e": {
+        "title": "Think Python, 2nd edition",
+        "authors": "Allen B. Downey",
+        "page": "think-python-2e",
+        "file": "thinkpython2/thinkpython2.pdf",
+        "licence": "CC BY-NC 3.0",
+        "about": "programming in Python for beginners",
+    },
+    "think-stats-2e": {
+        "title": "Think Stats, 2nd edition",
+        "authors": "Allen B. Downey",
+        "page": "think-stats-2e",
+        "file": "thinkstats2/thinkstats2.pdf",
+        "licence": "CC BY-NC-SA 4.0",
+        "about": "probability and statistics, data analysis in Python",
+    },
+    "think-dsp": {
+        "title": "Think DSP",
+        "authors": "Allen B. Downey",
+        "page": "think-dsp",
+        "file": "thinkdsp/thinkdsp.pdf",
+        "licence": "CC BY-NC-SA 4.0",
+        "about": "digital signal processing in Python",
+    },
+    "think-complexity-2e": {
+        "title": "Think Complexity, 2nd edition",
+        "authors": "Allen B. Downey",
+        "page": "think-complexity-2e",
+        "file": "complexity2/thinkcomplexity2.pdf",
+        "licence": "CC BY-NC-SA 4.0",
+        "about": "complexity science, networks, automata, Python",
+    },
+    "think-java-2e": {
+        "title": "Think Java, 2nd edition",
+        "authors": "Allen B. Downey, Chris Mayfield",
+        "page": "think-java-2e",
+        "file": "thinkjava7/thinkjava2.pdf",
+        "licence": "CC BY-NC-SA 4.0",
+        "about": "computer science and programming in Java",
+    },
+    "think-data-structures": {
+        "title": "Think Data Structures",
+        "authors": "Allen B. Downey",
+        "page": "think-data-structures",
+        "file": "thinkdast/thinkdast.pdf",
+        "licence": "CC BY-NC-SA 3.0",
+        "about": "algorithms and information retrieval in Java",
+    },
+    "physical-modeling-in-matlab": {
+        "title": "Physical Modeling in MATLAB",
+        "authors": "Allen B. Downey",
+        "page": "physical-modeling-in-matlab",
+        "file": "matlab/PhysicalModelingInMatlab4.pdf",
+        "licence": "CC BY-NC 4.0",
+        "about": "modeling and simulation in MATLAB and GNU Octave",
+    },
+    "think-os": {
+        "title": "Think OS",
+        "authors": "Allen B. Downey",
+        "page": "think-os",
+        "file": "thinkos/thinkos.pdf",
+        "licence": "CC BY-NC-SA 4.0",
+        "about": "operating systems and C",
+    },
+    "think-cpp": {
+        "title": "Think C++",
+        "authors": "Allen B. Downey",
+        "page": "think-c",
+        "file": "thinkcpp/thinkCScpp.pdf",
+        "licence": "CC BY-NC-SA 4.0",
+        "about": "introduction to programming in C++",
+    },
+    "think-ocaml": {
+        "title": "Think OCaml",
+        "authors": "Allen Downey, Nicholas Monje",
+        "page": "think-ocaml",
+        "file": "thinkocaml/thinkocaml.pdf",
+        "licence": "GNU FDL 1.1 or later",
+        "about": "functional programming in OCaml",
+    },
+    "semaphores": {
+        "title": "The Little Book of Semaphores",
+        "authors": "Allen B. Downey",
+        "page": "semaphores",
+        "file": "semaphores/LittleBookOfSemaphores.pdf",
+        "licence": "CC BY-NC-SA 4.0",
+        "about": "synchronization and concurrent programming",
+    },
+}
+# <<< P2i-18 greentea

@@ -1214,7 +1214,7 @@ prebuilt wheels with no system dependencies; 5.15.2 current on PyPI 2026-12-19; 
 the dependency review) `[PERF-FRONTEND-007, API-SEC-008, LIB-MANGA-006, LIB-EBOOK-016]`:
 
 - **Input.** The PDF is downloaded once into the `books` cache (`book:{unit_id}`) through `fetch_book`, with
-  `%PDF-` magic, `PDF_MAX_BYTES` = 300 MB and a page-count cap `PDF_MAX_PAGES` = 3 000. A PDF that needs a
+  `%PDF-` magic, `PDF_MAX_BYTES` = 512 MiB and a page-count cap `PDF_MAX_PAGES` = 3 000. A PDF that needs a
   password to open → `BOOK_INVALID` ("encrypted PDF"). No password guessing, no DRM removal.
 - **Isolation.** `reader/pdf.py` never parses the file in the web process. It sends jobs to
   `reader/pdf_worker.py` processes (`PDF_RENDER_WORKERS` = 2, spawned, not forked), each with

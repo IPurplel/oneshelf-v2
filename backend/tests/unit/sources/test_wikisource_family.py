@@ -1,5 +1,6 @@
-"""The wiki family: one adapter for Wikisource, Wikibooks and Wikiquote in several languages (Arabic
-Wikisource's own tests are in test_wikisource*.py). Fixtures are hand-made."""
+"""The wiki family: one adapter for Wikisource, Wikibooks, Wikiquote and Wikiversity in several
+languages (Arabic
+Wikisource's own tests are in test_wikisource*.py). Fixtures are hand-made, except Wikiversity's (trimmed from the real exports)."""
 
 from __future__ import annotations
 
@@ -20,11 +21,13 @@ from oneshelf.reader.books import validate_epub
 from oneshelf.settings import defaults
 from oneshelf.sources.arwikibooks import ArWikibooksAdapter
 from oneshelf.sources.arwikiquote import ArWikiquoteAdapter
+from oneshelf.sources.arwikiversity import ArWikiversityAdapter
 from oneshelf.sources.base import Priority, SourceError, Ticket
 from oneshelf.sources.dewikisource import DeWikisourceAdapter
 from oneshelf.sources.enwikibooks import EnWikibooksAdapter
 from oneshelf.sources.enwikiquote import EnWikiquoteAdapter
 from oneshelf.sources.enwikisource import EnWikisourceAdapter
+from oneshelf.sources.enwikiversity import EnWikiversityAdapter
 from oneshelf.sources.eswikisource import EsWikisourceAdapter
 from oneshelf.sources.fawikisource import FaWikisourceAdapter
 from oneshelf.sources.governor import check_caps
@@ -42,6 +45,8 @@ CASES = [
     (EnWikisourceAdapter, "enwikisource", "export_enwikisource.xml", "en", "ltr"),
     (EnWikibooksAdapter, "enwikibooks", "export_enwikibooks.xml", "en", "ltr"),
     (ArWikibooksAdapter, "arwikibooks", "export_arwikibooks.xml", "ar", "rtl"),
+    (ArWikiversityAdapter, "arwikiversity", "export_arwikiversity.xml", "ar", "rtl"),
+    (EnWikiversityAdapter, "enwikiversity", "export_enwikiversity.xml", "en", "ltr"),
 ]
 # the Wikisources of the other languages: (class, id, language, direction, search word, scanned text)
 SOURCES = [
@@ -61,6 +66,8 @@ QUERIES = {
     "enwikisource": "lantern road",
     "enwikibooks": "garden",
     "arwikibooks": "الفلك",
+    "arwikiversity": "هندسة",
+    "enwikiversity": "korea",
     **{case[1]: case[4] for case in [*SOURCES, *QUOTES]},
 }
 
@@ -221,6 +228,22 @@ def test_arabic_wikibooks_book_is_rtl_and_ordered_by_the_top_page(tmp_path: Path
     text = text_of(book(ad, "الفلك", "ar", tmp_path / "a.epub"))
     assert text.index("الشمس نجم") < text.index("القمر تابع")
     assert "المصدر: ويكي الكتب، CC BY-SA 4.0." in text
+
+
+def test_arabic_wikiversity_course_is_one_book_in_the_course_pages_order(tmp_path: Path) -> None:
+    ad = built(ArWikiversityAdapter, "arwikiversity", "export_arwikiversity.xml", tmp_path)
+    assert ad.index_count() == 1
+    text = text_of(book(ad, "هندسة", "ar", tmp_path / "a.epub"))
+    assert text.index("فرع من فروع الهندسة المدنية") < text.index("أحجام المرور")
+    assert "المصدر: ويكي الجامعة، CC BY-SA 4.0." in text
+
+
+def test_english_wikiversity_course_is_one_book_and_is_credited(tmp_path: Path) -> None:
+    ad = built(EnWikiversityAdapter, "enwikiversity", "export_enwikiversity.xml", tmp_path)
+    assert ad.index_count() == 1
+    text = text_of(book(ad, "korea", "en", tmp_path / "k.epub"))
+    assert text.index("Prehistoric Era") < text.index("ancient Korean kingdom")
+    assert "Source: Wikiversity, CC BY-SA 4.0." in text
 
 
 def test_index_size_limit_stops_adding_works(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -41,12 +41,15 @@ as in CLAUDE.md.
 | Arabic Collections Online | `source-ledger/aco.md` | allowed: aco.dlib.nyu.edu empty Disallow; mc.dlib.nyu.edu disallows only `/files/nyupress/pdfs/*.pdf` | 2026-12-20 (cloud, Firecrawl) |
 | Pepper&Carrot | `source-ledger/peppercarrot.md` | allowed: disallows only `/cache/`, `/extras/temp/`, `index-maintainance.html` | 2026-12-20 (cloud, Firecrawl) |
 | xkcd | `source-ledger/xkcd.md` | partial: `xkcd.com` allows all we use (only `/personal/` disallowed); `imgs.xkcd.com` robots status not determined | 2026-12-22 (cloud, Firecrawl) |
+| Sandra and Woo | `source-ledger/sandraandwoo.md` | allowed: robots.txt bars only `ia_archiver`; comic strips CC BY-NC-ND 3.0 | 2026-12-24 (cloud, curl) |
 | Arabic Wikisource | `source-ledger/wikisource.md` | allowed: dumps.wikimedia.org/robots.txt 404; export layout and schema NOT verified | 2026-12-22 (cloud, Firecrawl) |
 | Wikisource (English) | `source-ledger/wikisource.md` section 10 | allowed: dumps.wikimedia.org/robots.txt 404; export files listed, content NOT verified | 2026-12-23 (cloud, Firecrawl) |
 | Arabic Wikibooks | `source-ledger/wikisource.md` section 10 | allowed: dumps.wikimedia.org/robots.txt 404; export files listed, content NOT verified | 2026-12-23 (cloud, Firecrawl) |
 | Wikibooks (English) | `source-ledger/wikisource.md` section 10 | allowed: dumps.wikimedia.org/robots.txt 404; export files listed, content NOT verified | 2026-12-23 (cloud, Firecrawl) |
 | Arabic Wikiquote | `source-ledger/wikisource.md` section 12 | allowed: dumps.wikimedia.org/robots.txt 404; export NOT listed or verified | 2026-12-23 (offline) |
 | Wikiquote (English) | `source-ledger/wikisource.md` section 12 | allowed: dumps.wikimedia.org/robots.txt 404; export NOT listed or verified | 2026-12-23 (offline) |
+| Arabic Wikiversity | `source-ledger/wikiversity.md` | allowed: dumps.wikimedia.org/robots.txt 404; real export indexed | 2026-12-24 (cloud, curl) |
+| Wikiversity (English) | `source-ledger/wikiversity.md` | allowed: dumps.wikimedia.org/robots.txt 404; real export indexed | 2026-12-24 (cloud, curl) |
 | Wikisource (Español) | `source-ledger/wikisource.md` section 12 | allowed: dumps.wikimedia.org/robots.txt 404; export NOT listed or verified | 2026-12-23 (offline) |
 | Wikisource (Deutsch) | `source-ledger/wikisource.md` section 12 | allowed: dumps.wikimedia.org/robots.txt 404; export NOT listed or verified | 2026-12-23 (offline) |
 | Wikisource (Italiano) | `source-ledger/wikisource.md` section 12 | allowed: dumps.wikimedia.org/robots.txt 404; export NOT listed or verified | 2026-12-23 (offline) |
@@ -54,6 +57,8 @@ as in CLAUDE.md.
 | Wikisource (Türkçe) | `source-ledger/wikisource.md` section 12 | allowed: dumps.wikimedia.org/robots.txt 404; export NOT listed or verified | 2026-12-23 (offline) |
 | Urdu Wikisource | `source-ledger/wikisource.md` section 12 | allowed: dumps.wikimedia.org/robots.txt 404; export NOT listed or verified | 2026-12-23 (offline) |
 | Rawiya (راوية) | `source-ledger/rawiya.md` | robots allows all, but terms license display on the site only → not added | 2026-12-20 (cloud, Firecrawl) |
+| Open Book Publishers | `source-ledger/obp.md` | blocked: `www.openbookpublishers.com` answers robots.txt with a bot challenge (429); files on `books.openbookpublishers.com`, not read → not added | 2026-12-24 (cloud, curl) |
+| Motion Mountain | `source-ledger/motionmountain.md` | robots allows all, but the licence bars use in any product or service without written consent → not added | 2026-12-24 (cloud, curl) |
 | OpenStax | `source-ledger/openstax.md` | allowed: openstax.org catalogue path allowed; assets.openstax.org robots 403 (no rules, RFC 9309); PDF download not verified live | 2026-12-22 (cloud, Firecrawl) |
 | OAPEN Library | `source-ledger/oapen.md` | allowed: `/oai/` and `/bitstream/` not disallowed, Crawl-delay 10; daily request limit 1000 | 2026-12-22 (cloud, Firecrawl) |
 | حكايات ض (DADD) | `source-ledger/dadd.md` | allowed: site disallows only `/docs/`, `/admin/`, `/qodwa/jury-review/`; the blob file host answers robots 401 (no rules published, RFC 9309) | 2026-12-22 (cloud, Firecrawl) |
@@ -66,6 +71,17 @@ as in CLAUDE.md.
 | Ebooks libres et gratuits | `source-ledger/ebookslibres.md` | **not read**: the host reset every connection from the build machine; reported lines allow the paths used (`/newsendbook.php/` with a slash is disallowed, we use `/newsendbook.php?`); nothing verified live | 2026-12-23 (not reached) |
 | Ganjoor | `source-ledger/ganjoor.md` | allowed: `api.ganjoor.net` disallows only `/User/`, `/Admin/`, `/login`, `/SignUp`, `/ResetPassword`; only `/api/ganjoor/` is requested | 2026-12-23 (cloud, curl) |
 | Grise Bouille | `source-ledger/grisebouille.md` | allowed: `User-agent: *` with an empty `Disallow:`; live test not run (no DNS in the build sandbox) | 2026-12-23 (cloud, curl) |
+| BCcampus Open Textbooks (Pressbooks) | `source-ledger/bccampus.md` | robots allows `*`, but the site and its API answer a Cloudflare challenge (403) → not added | 2026-12-24 (cloud, curl) |
+| WHO EMRO e-library | `source-ledger/whoemro.md` | **not built**: `applications.emro.who.int` has no robots.txt (404) and no book listing found there; `www.emro.who.int` not allowed by the network settings, not read | 2026-12-24 (cloud, curl) |
+| Getty Publications | `source-ledger/getty.md` | `www.getty.edu` allows the paths read; book files are on `media.getty.edu` (not allowed here, not read) → not added | 2026-12-24 (cloud, curl) |
+| Biodiversity Heritage Library | `source-ledger/bhl.md` | blocked: `/oai` and `/data/` allowed, but every page-image, PDF, scan and text path is disallowed for `*` → not added | 2026-12-24 (cloud, curl) |
+| MetPublications (the Met) | `source-ledger/metpub.md` | blocked: a bot challenge (HTTP 429) answers every request, robots.txt included → not added | 2026-12-24 (cloud, curl) |
+| UNODC E4J comics | `source-ledger/unodc.md` | robots allows `/e4j/`, but every E4J page tried answers 404 → not added | 2026-12-24 (cloud, curl) |
+| Siyavula | `source-ledger/siyavula.md` | allowed: `/read`, `/static/common/files/books/` and `/downloads/` not disallowed; no Crawl-delay; only the CC BY-ND books are listed | 2026-12-24 (cloud, curl) |
+| Mimi & Eunice | `source-ledger/mimieunice.md` | allowed: `User-agent: *` disallows only `/wp-admin/`; CC BY-SA 3.0 | 2026-12-24 (cloud, curl) |
+| Give My Regards to Black Jack | `source-ledger/blackjack.md` | allowed: `densho810.com/robots.txt` 404 (no rules); free reuse with title and author credit | 2026-12-24 (cloud, curl) |
+| Green Tea Press | `source-ledger/greentea.md` | allowed: only `/wp/wp-includes/*.php` disallowed; Crawl-delay 10 | 2026-12-24 (cloud, curl) |
+| MIT OpenCourseWare | `source-ledger/mitocw.md` | allowed: `User-Agent: *` with `Allow: /` | 2026-12-24 (cloud, curl) |
 
 Phase-2 owner decisions (2026-12-19, delegated to the lead, provisional, the owner may change them; ARCHITECTURE
 §15.1): WEBTOON and Tapas = link-out only (access `link`; O-11, O-12); Safahat EPUB only if a cookie-less GET returns
@@ -156,3 +172,7 @@ fetched, in ISO form; a ledger older than the robots TTL policy of the owner is 
 - Owner decisions or checks still pending (ARCHITECTURE section 15 ids), each with who decides.
 ```
 | The World Factbook (archive) | `source-ledger/factbook.md` | allowed: codeload.github.com has no robots.txt (not re-read for this source) | 2026-12-23 |
+| Open Textbook Library | `source-ledger/opentextlib.md` | allowed (Crawl-delay 120), CC BY 4.0, but a referatory: no book files on open.umn.edu → not added | 2026-12-24 (cloud, curl) |
+| NASA e-books | `source-ledger/nasa.md` | allowed: `User-agent: *` / `Allow: /` | 2026-12-24 |
+| PositiveNegatives | `source-ledger/positivenegatives.md` | allowed: only `/wp-admin/` disallowed | 2026-12-24 |
+| 365tomorrows | `source-ledger/tomorrows.md` | allowed: empty Disallow, Crawl-delay 10; the site redirects every query-string address, so its search and REST API are not used | 2026-12-24 (cloud, curl) |

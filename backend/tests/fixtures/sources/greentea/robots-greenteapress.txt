@@ -1,0 +1,7 @@
+User-agent: * 
+Crawl-Delay: 10
+# WordPress internal PHP files: not pages; they return errors when requested
+# directly (Search Console 5xx report, 2026-10-25). CSS and JS there stay crawlable.
+Disallow: /wp/wp-includes/*.php$
+
+Sitemap: https://greenteapress.com/wp/wp-sitemap.xml

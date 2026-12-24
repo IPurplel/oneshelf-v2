@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:atom="http://www.w3.org/2005/Atom"
+	xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+	xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+	>
+
+<channel>
+	<title>365tomorrows</title>
+	<atom:link href="https://365tomorrows.com/feed/" rel="self" type="application/rss+xml" />
+	<link>https://365tomorrows.com/</link>
+	<description>A New Flash of Science Fiction Every Day</description>
+	<lastBuildDate>Wed, 23 Dec 2026 05:23:08 +0000</lastBuildDate>
+	<language>en-US</language>
+	<sy:updatePeriod>
+	hourly	</sy:updatePeriod>
+	<sy:updateFrequency>
+	1	</sy:updateFrequency>
+	
+
+<image>
+	<url>https://365tomorrows.com/wp-content/uploads/2016/05/cropped-365_Eclipse_Square_600x600-e1462241653845-32x32.jpg</url>
+	<title>365tomorrows</title>
+	<link>https://365tomorrows.com/</link>
+	<width>32</width>
+	<height>32</height>
+</image> 
+	<item>
+		<title>Emissary</title>
+		<link>https://365tomorrows.com/2026/12/23/emissary/</link>
+					<comments>https://365tomorrows.com/2026/12/23/emissary/#respond</comments>
+		
+		<dc:creator><![CDATA[submission]]></dc:creator>
+		<pubDate>Wed, 23 Dec 2026 05:03:24 +0000</pubDate>
+				<category><![CDATA[Story]]></category>
+		<guid isPermaLink="false">https://365tomorrows.com/?p=220993</guid>
+
+					<description><![CDATA[<p>Author: Tom Coupland They were all here. Every Prime’s focal, all on the same da [...]</p>
+<p>The post <a href="https://365tomorrows.com/2026/12/23/emissary/">Emissary</a> appeared first on <a href="https://365tomorrows.com">365tomorrows</a>.</p>
+]]></description>
+		
+					<wfw:commentRss>https://365tomorrows.com/2026/12/23/emissary/feed/</wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+			</item>
+<item>
+		<title>Thou Shalt Not</title>
+		<link>https://365tomorrows.com/2026/12/22/thou-shalt-not/</link>
+					<comments>https://365tomorrows.com/2026/12/22/thou-shalt-not/#respond</comments>
+		
+		<dc:creator><![CDATA[submission]]></dc:creator>
+		<pubDate>Tue, 22 Dec 2026 05:03:51 +0000</pubDate>
+				<category><![CDATA[Story]]></category>
+		<guid isPermaLink="false">https://365tomorrows.com/?p=220949</guid>
+
+					<description><![CDATA[<p>Author: Majoki Not many folks expected it to happen the way it has, but the whol [...]</p>
+<p>The post <a href="https://365tomorrows.com/2026/12/22/thou-shalt-not/">Thou Shalt Not</a> appeared first on <a href="https://365tomorrows.com">365tomorrows</a>.</p>
+]]></description>
+		
+					<wfw:commentRss>https://365tomorrows.com/2026/12/22/thou-shalt-not/feed/</wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+			</item>
+<item>
+		<title>Solstice Angels</title>
+		<link>https://365tomorrows.com/2026/12/21/solstice-angels/</link>
+					<comments>https://365tomorrows.com/2026/12/21/solstice-angels/#comments</comments>
+		
+		<dc:creator><![CDATA[Julian Miles]]></dc:creator>
+		<pubDate>Mon, 21 Dec 2026 05:03:46 +0000</pubDate>
+				<category><![CDATA[Story]]></category>
+		<guid isPermaLink="false">https://365tomorrows.com/?p=221031</guid>
+
+					<description><![CDATA[<p>Author: Julian Miles, Staff Writer It’s the morning of the solstice and flurries [...]</p>
+<p>The post <a href="https://365tomorrows.com/2026/12/21/solstice-angels/">Solstice Angels</a> appeared first on <a href="https://365tomorrows.com">365tomorrows</a>.</p>
+]]></description>
+		
+					<wfw:commentRss>https://365tomorrows.com/2026/12/21/solstice-angels/feed/</wfw:commentRss>
+			<slash:comments>3</slash:comments>
+		
+		
+			</item>
+<item>
+		<title>Eleven Seconds Before Distinction</title>
+		<link>https://365tomorrows.com/2026/12/20/eleven-seconds-before-distinction/</link>
+					<comments>https://365tomorrows.com/2026/12/20/eleven-seconds-before-distinction/#respond</comments>
+		
+		<dc:creator><![CDATA[submission]]></dc:creator>
+		<pubDate>Sun, 20 Dec 2026 05:03:36 +0000</pubDate>
+				<category><![CDATA[Story]]></category>
+		<guid isPermaLink="false">https://365tomorrows.com/?p=220976</guid>
+
+					<description><![CDATA[<p>Author: Leng Ian Hon When Meridian University replaced its professors with Oracl [...]</p>
+<p>The post <a href="https://365tomorrows.com/2026/12/20/eleven-seconds-before-distinction/">Eleven Seconds Before Distinction</a> appeared first on <a href="https://365tomorrows.com">365tomorrows</a>.</p>
+]]></description>
+		
+					<wfw:commentRss>https://365tomorrows.com/2026/12/20/eleven-seconds-before-distinction/feed/</wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+			</item>
+</channel></rss>
