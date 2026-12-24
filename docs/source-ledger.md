@@ -66,6 +66,7 @@ as in CLAUDE.md.
 | Ebooks libres et gratuits | `source-ledger/ebookslibres.md` | **not read**: the host reset every connection from the build machine; reported lines allow the paths used (`/newsendbook.php/` with a slash is disallowed, we use `/newsendbook.php?`); nothing verified live | 2026-12-23 (not reached) |
 | Ganjoor | `source-ledger/ganjoor.md` | allowed: `api.ganjoor.net` disallows only `/User/`, `/Admin/`, `/login`, `/SignUp`, `/ResetPassword`; only `/api/ganjoor/` is requested | 2026-12-23 (cloud, curl) |
 | Grise Bouille | `source-ledger/grisebouille.md` | allowed: `User-agent: *` with an empty `Disallow:`; live test not run (no DNS in the build sandbox) | 2026-12-23 (cloud, curl) |
+| UNODC E4J comics | `source-ledger/unodc.md` | robots allows `/e4j/`, but every E4J page tried answers 404 → not added | 2026-12-24 (cloud, curl) |
 
 Phase-2 owner decisions (2026-12-19, delegated to the lead, provisional, the owner may change them; ARCHITECTURE
 §15.1): WEBTOON and Tapas = link-out only (access `link`; O-11, O-12); Safahat EPUB only if a cookie-less GET returns
