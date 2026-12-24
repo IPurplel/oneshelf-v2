@@ -883,6 +883,18 @@ SANDRAANDWOO_INDEX_TTL_S = 6 * 3600  # how long the /archive/ strip list is reus
 SANDRAANDWOO_COVER_URL = "https://www.sandraandwoo.com/comics/2008-10-19-a-sly-raccoon.png"  # strip 1
 # <<< P2i-7 sandraandwoo
 
+# >>> P2j-12 dieselsweeties
+# Diesel Sweeties: pixel webcomic by Richard Stevens 3, CC BY-NC 2.5. Only the 2000-2008 strips
+# (docs/source-ledger/dieselsweeties.md). robots.txt is empty; no published rate limit, so one request a second.
+DIESELSWEETIES_HOSTS = ("www.dieselsweeties.com",)
+DIESELSWEETIES_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"hosts": DIESELSWEETIES_HOSTS, "rate_per_s": 1.0, "burst": 3, "concurrency": 2},
+}
+DIESELSWEETIES_LAST_STRIP = 2181  # the strip of 2008-12-31
+DIESELSWEETIES_VOLUME_SIZE = 100
+DIESELSWEETIES_COVER_URL = "https://www.dieselsweeties.com/hstrips/0/0/0/0/00001.png"  # strip 1
+# <<< P2j-12 dieselsweeties
+
 # >>> P2i-1 blackjack
 # Give My Regards to Black Jack (Shuho Sato), free to copy and redistribute with title and author credit
 # (docs/source-ledger/blackjack.md). robots.txt is 404. No published limit; our own choice. A volume is a zip of
@@ -1007,6 +1019,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "webtoon": {"access": "link"},
     "tapas": {"access": "link"},
     "sandraandwoo": {},
+    "dieselsweeties": {},
     "greentea": {},
     "fake": {},
     "positivenegatives": {},
@@ -1047,6 +1060,7 @@ SOURCE_ORDER = (
     "grisebouille",
     "mimieunice",
     "sandraandwoo",
+    "dieselsweeties",
     "blackjack",
     "aozora",
     "ebookslibres",
@@ -1157,6 +1171,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "grisebouille": True,  # CC BY-SA 4.0
     "mimieunice": True,  # CC BY-SA 3.0
     "sandraandwoo": True,  # CC BY-NC-ND 3.0: unaltered copies, household non-commercial use
+    "dieselsweeties": True,  # CC BY-NC 2.5, household non-commercial use
     "blackjack": True,  # free reuse with credit (densho810.com terms)
     "local": False,
     "fake": True,
