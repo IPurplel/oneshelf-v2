@@ -175,3 +175,4 @@ fetched, in ISO form; a ledger older than the robots TTL policy of the owner is 
 | Open Textbook Library | `source-ledger/opentextlib.md` | allowed (Crawl-delay 120), CC BY 4.0, but a referatory: no book files on open.umn.edu → not added | 2026-12-24 (cloud, curl) |
 | NASA e-books | `source-ledger/nasa.md` | allowed: `User-agent: *` / `Allow: /` | 2026-12-24 |
 | PositiveNegatives | `source-ledger/positivenegatives.md` | allowed: only `/wp-admin/` disallowed | 2026-12-24 |
+| 365tomorrows | `source-ledger/tomorrows.md` | allowed: empty Disallow, Crawl-delay 10; the site redirects every query-string address, so its search and REST API are not used | 2026-12-24 (cloud, curl) |

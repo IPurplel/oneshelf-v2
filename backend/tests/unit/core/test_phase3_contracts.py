@@ -54,6 +54,7 @@ def test_phase3_defaults_match_the_plan() -> None:
         "factbook": True,
         "nasa": True,
         "mitocw": True,
+        "tomorrows": True,
         "dadd": True,
         "enwikisource": True,
         "arwikibooks": True,

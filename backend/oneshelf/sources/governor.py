@@ -313,6 +313,7 @@ _CAPS: dict[str, dict[str, dict[str, object]]] = {
     "factbook": defaults.FACTBOOK_CLASSES,
     "nasa": defaults.NASA_CLASSES,
     "mitocw": defaults.MITOCW_CLASSES,
+    "tomorrows": defaults.TOMORROWS_CLASSES,
     "dadd": defaults.DADD_CLASSES,
     "enwikisource": defaults.ENWIKISOURCE_CLASSES,
     "arwikibooks": defaults.ARWIKIBOOKS_CLASSES,
