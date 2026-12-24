@@ -83,7 +83,12 @@ _CHROME = (
     ".scp-image-block",
     ".collapsible-block-folded",
     ".collapsible-block-unfolded-link",
+    "#u-adult-warning .choice",
 )
+# hidden until a click, and part of the text: folded blocks and the tabs behind the first one
+_UNFOLDS = "collapsible-block-unfolded"
+_TAB = "wiki-tab-"
+_PLACEHOLDER = re.compile(r"\{\$[A-Za-z0-9_-]+\}")  # a wiki template's argument that nobody filled in
 _AUTHOR = re.compile(r"[\"”] by (.+?), from the SCP Wiki")
 _XML_BAD = re.compile("[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
 _NS = 'xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"'
@@ -104,7 +109,8 @@ def _markup(node: h.Node, depth: int = 0) -> str:
     for child in node.iter(include_text=True):
         tag = child.tag
         if tag == "-text":
-            out.append(escape(_XML_BAD.sub("", child.text_content or ""), quote=False))
+            words = _PLACEHOLDER.sub("", child.text_content or "")
+            out.append(escape(_XML_BAD.sub("", words), quote=False))
         elif tag is None or tag.startswith(("-", "_", "!")) or tag in _DROPPED:
             continue
         elif tag in _VOID:
@@ -126,6 +132,30 @@ class Article:
     author: str | None
 
 
+def _drop_hidden(content: h.Node) -> None:
+    """Take out what the page itself never shows: a theme's own CSS listing, unused parts of a template, and the
+    adult notice's warnings that this page does not set."""
+    for warning in content.css("#u-adult-warning .content-descriptor span"):
+        if "display:block" not in _style(warning):
+            warning.decompose()
+    for note in content.css("#u-adult-warning p"):
+        if "click Continue" in h.text(note):
+            note.decompose()
+    hidden = [
+        node
+        for node in content.css("[style]")
+        if "display:none" in _style(node)
+        and _UNFOLDS not in (node.attributes.get("class") or "")
+        and not (node.attributes.get("id") or "").startswith(_TAB)
+    ]
+    for node in reversed(hidden):  # inner ones first: an outer one takes its own with it
+        node.decompose()
+
+
+def _style(node: h.Node) -> str:
+    return "".join((node.attributes.get("style") or "").lower().split())
+
+
 def parse_page(source: str) -> Article:
     doc = h.parse(source)
     content = doc.css_first("#page-content")
@@ -134,6 +164,7 @@ def parse_page(source: str) -> Article:
     for selector in _CHROME:
         for node in content.css(selector):
             node.decompose()
+    _drop_hidden(content)
     credit_parts, author = [], None
     for box in content.css(".licensebox"):
         for block in box.css("blockquote"):

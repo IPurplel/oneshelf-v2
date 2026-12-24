@@ -1,9 +1,9 @@
 """The article index: the wiki's own lists -> one SQLite row per SCP article or tale.
 
-The series pages name the SCP articles, the ``tale`` tag pages name the tales, and the ``_adult`` tag pages (the
-wiki's own adult-content mark) say which of both a stricter content filter hides. About 85 pages, one at a time at
-BACKGROUND priority; written to a scratch database and swapped in atomically. An index older than
-``SCP_INDEX_MAX_AGE_S`` is built again while the old one keeps answering.
+The series pages name the SCP articles, SCP-001's page its many versions, the ``tale`` tag pages the tales, and the
+``_adult`` tag pages (the wiki's own adult-content mark) say which of them a stricter content filter hides. About
+85 pages, one at a time at BACKGROUND priority; written to a scratch database and swapped in atomically. An index
+older than ``SCP_INDEX_MAX_AGE_S`` is built again while the old one keeps answering.
 """
 
 from __future__ import annotations
@@ -35,6 +35,7 @@ _HOSTS = frozenset({"scp-wiki.wikidot.com", "scpwiki.com", "www.scpwiki.com"})
 KEY = re.compile(r"[a-z0-9_][a-z0-9_-]{0,100}")
 # an article: a number, or a joke ("-j"); never a hub or a list
 _ENTRY = re.compile(r"/(scp-(?!series)(?![a-z0-9-]*-hub$)(?:[a-z0-9-]*\d[a-z0-9-]*|[a-z0-9-]+-j))")
+_CODE_NAME = "CODE NAME:"  # how SCP-001's page names each of its many versions
 _PAGER = re.compile(r"page\s+\d+\s+of\s+(\d+)")
 _WORDS = re.compile(r"[\W_]+")
 _SCHEMA = """
@@ -82,6 +83,20 @@ def entries(page: str) -> Iterator[tuple[str, str]]:
         title = " ".join(line.replace("\xa0", " ").split()).rstrip(" -")
         if title:
             yield found.group(1), title
+
+
+def proposals(page: str) -> Iterator[tuple[str, str]]:
+    """``(key, "SCP-001 - Dr. Gears: The Prototype")`` of the versions SCP-001's page links to."""
+    for item in h.parse(page).css("#page-content p"):
+        link = item.css_first("a")
+        name = "" if link is None else h.text(link)
+        if link is None or not name.startswith(_CODE_NAME):
+            continue
+        key = (link.attributes.get("href") or "").removeprefix("/")
+        author = name.removeprefix(_CODE_NAME).strip()
+        title = h.text(item).partition(name)[2].strip(" -\xa0")
+        if KEY.fullmatch(key) and author:
+            yield key, f"SCP-001 - {author}: {title}" if title else f"SCP-001 - {author}"
 
 
 def tagged(page: str) -> Iterator[tuple[str, str]]:
@@ -210,6 +225,8 @@ class CatalogIndex:
                 raise SourceError("parse_error", f"no articles on {name}")
             for key, title in rows:
                 titles.setdefault(key, (title, False))
+        for key, title in proposals(self._get(defaults.SCP_PROPOSALS_PAGE, ticket)):
+            titles.setdefault(key, (title, False))
         for key, title in self._tag_list(defaults.SCP_TALE_TAG, ticket):
             titles.setdefault(key, (title, True))
         adult = {key for key, _ in self._tag_list(defaults.SCP_ADULT_TAG, ticket)}
