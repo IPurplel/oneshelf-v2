@@ -54,13 +54,14 @@ User-Agent only.
 
 ## 5. Capabilities
 - search, work, catalog, book_file (EPUB). Not offered: latest, covers, pages.
-- Index: 12 list pages, the tale tag (70 pages of 100 on 2026-12-24) and the `_adult` tag (3 pages): about 85
+- Index: 12 list pages, SCP-001's page (its 63 versions, which no list names), the tale tag (70 pages of 100 on 2026-12-24) and the `_adult` tag (3 pages): about 85
   requests, about 3 minutes, again after 30 days. Seen live on 2026-12-24: 998 entries on `scp-series`, 425 on
   `joke-scps`, 69 on `scp-ex`, about 6,900 tales. Series 2 to 9 were not opened (same layout expected; a list with
   no article refuses the build). A build that fails starts over.
 - One work is one wiki page, one request. Linked sub-pages (logs, further parts, "offset" variants) are not
   followed. Interactive frames, sound, video and pictures are left out; folded blocks and tabs are written out.
-  A page that is only pictures or frames cannot be opened.
+  A page that is only pictures or frames cannot be opened. What the page itself keeps hidden for good (a theme's
+  CSS listing, unused template parts, adult warnings the page does not set) is left out.
 - Creator is not shown in search (the lists name none); the book credits the author.
 
 ## 6. Content rating (the content filter)
@@ -73,6 +74,7 @@ pages the wiki itself tags `_adult`. Open item for the lead below.
   in `scp-series.html` is shortened by hand).
 - `tag-tale-1.html`, `tag-tale-2.html`, `tag-adult-1.html`: a few real list items; the second tale page and the
   pager numbers are made up (two items of page 1 stand in).
+- `scp-001.html`: made by hand in the page's layout, two versions.
 - `scp-173.html` (by Moto42): the article block as served, with its citation box.
 - `intrinsic-motivation.html` (a tale): the article block with most paragraphs cut. Scripts and iframes of the
   served block are kept, to show they are dropped.

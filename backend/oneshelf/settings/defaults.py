@@ -793,6 +793,7 @@ SCP_CLASSES: dict[str, dict[str, object]] = {
     "site": {"rate_per_s": 0.5, "burst": 1, "concurrency": 1},
 }
 SCP_ENTRY_PAGES = ("scp-series", *(f"scp-series-{n}" for n in range(2, 11)), "scp-ex", "joke-scps")
+SCP_PROPOSALS_PAGE = "scp-001"  # links to the versions of SCP-001, which no list names
 SCP_TALE_TAG = "tale"
 SCP_ADULT_TAG = "_adult"  # the wiki's own adult-content mark
 SCP_RATING = "suggestive"  # horror: hidden from a profile that sees only "safe"

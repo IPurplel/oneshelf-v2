@@ -9,7 +9,7 @@ import pytest
 
 from oneshelf.settings import defaults
 from oneshelf.sources.base import FileRef, Priority, SourceError, Ticket
-from oneshelf.sources.scp import ScpAdapter
+from oneshelf.sources.scp import ScpAdapter, epub
 from tests.fakes.source_http import FakeResponse, FakeSourceHttp
 
 FIX = Path(__file__).parents[2] / "fixtures" / "sources" / "scp"
@@ -24,7 +24,7 @@ def _fx(name: str) -> FakeResponse:
 
 def _http() -> FakeSourceHttp:
     routes = {("GET", f"{SITE}/{name}"): _fx("scp-series-10.html") for name in defaults.SCP_ENTRY_PAGES}
-    for name in ("scp-series", "scp-ex", "joke-scps", "scp-173", "intrinsic-motivation"):
+    for name in ("scp-series", "scp-ex", "joke-scps", "scp-001", "scp-173", "intrinsic-motivation"):
         routes[("GET", f"{SITE}/{name}")] = _fx(f"{name}.html")
     routes[("GET", TALES)] = _fx("tag-tale-1.html")
     routes[("GET", f"{TALES}/p/2")] = _fx("tag-tale-2.html")
@@ -64,9 +64,13 @@ def test_first_search_builds_the_index_from_the_lists(tmp_path: Path) -> None:
     assert (hit.content_rating, hit.content_type, hit.source_url) == ("suggestive", "book", f"{SITE}/scp-173")
     assert all(c.priority is Priority.BACKGROUND for c in http.calls)
     urls = [c.url for c in http.calls]
-    assert urls == [f"{SITE}/{n}" for n in defaults.SCP_ENTRY_PAGES] + [TALES, f"{TALES}/p/2", ADULT]
+    assert urls == [f"{SITE}/{n}" for n in (*defaults.SCP_ENTRY_PAGES, "scp-001")] + [
+        TALES,
+        f"{TALES}/p/2",
+        ADULT,
+    ]
     # entries of every list and both pages of tales; the links to the tales edition and the hub are not entries
-    assert a.index_count() == 3 + 1 + 1 + 1 + 4
+    assert a.index_count() == 3 + 1 + 1 + 1 + 4 + 2  # the last two: SCP-001's proposals
 
 
 def test_tales_and_adult_pages_are_rated_so_the_filter_can_act(tmp_path: Path) -> None:
@@ -174,3 +178,46 @@ def test_the_size_cap_and_a_foreign_address_are_refused(tmp_path: Path) -> None:
             ticket=Ticket(Priority.VIEW),
         )
     assert e.value.code == "forbidden_host"
+
+
+def _body(inner: str) -> str:
+    return epub.parse_page(
+        f"<html><body><div id='page-title'>T</div><div id='page-content'>{inner}</div></body></html>"
+    ).body
+
+
+def test_what_the_page_never_shows_is_left_out_but_folded_text_and_tabs_stay() -> None:
+    body = _body(
+        "<div style='display: none'><div class='code'><pre>/* THEME CSS */</pre></div></div>"
+        "<div class='collapsible-block-unfolded' style='display:none'><p>unfolded log</p></div>"
+        "<div id='wiki-tab-0-1' style='display:none'><p>second tab</p></div>"
+        "<div class='code'><pre>terminal output</pre></div><p>Story {$doesthisfixthebug}goes on.</p>"
+    )
+    assert "THEME CSS" not in body and "{$" not in body
+    for kept in ("unfolded log", "second tab", "terminal output", "Story goes on."):
+        assert kept in body
+
+
+def test_an_adult_page_lists_only_the_warnings_it_sets() -> None:
+    body = _body(
+        "<div id='u-adult-warning'><p>ADULT CONTENT</p><div class='content-descriptor'>"
+        "<span style='display: block'>Gore: blood.</span><br/>"
+        "<span style='display: none'>Suicide: described.</span><br/>"
+        "<span style='display: syntax error near `{$torture}`'>Torture: described.</span><br/>"
+        "<span style='display: syntax error near `{$custom}`'>{$custom-content}</span></div>"
+        "<p>If you are 18, you may click Continue to view said content.</p>"
+        "<div class='choice'><a>Continue</a></div><div class='choice'><a>Back to Front Page</a></div></div>"
+        "<p>the story</p>"
+    )
+    assert "ADULT CONTENT" in body and "Gore: blood." in body and "the story" in body
+    for gone in ("Suicide", "Torture", "{$", "Continue", "Front Page"):
+        assert gone not in body
+
+
+def test_the_proposals_of_scp_001_can_be_found_and_opened(tmp_path: Path) -> None:
+    a = _built(tmp_path, _http())
+    found = {x.source_key: x.title for x in a.search("scp-001", 1, languages=["en"]).items}
+    assert found["dr-gears-s-proposal"] == "SCP-001 - Dr. Gears: The Prototype"
+    assert "qntm-s-proposal" in found and "scp-series" not in found
+    (unit,) = a.list_units("qntm-s-proposal", "en").units
+    assert a.book_file(unit.source_key).url == f"{SITE}/qntm-s-proposal"
