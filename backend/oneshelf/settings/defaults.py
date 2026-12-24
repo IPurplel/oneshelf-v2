@@ -831,6 +831,17 @@ FACTBOOK_TITLE_MAX_CHARS = 60  # a longer "short form" loses its parenthesis
 FACTBOOK_SEARCH_PAGE_SIZE = 20
 # <<< P2h-11 factbook
 
+# >>> P2i-7 sandraandwoo
+# Sandra and Woo: webcomic by Oliver Knörzer & Puri Andini, CC BY-NC-ND 3.0 (strips shown unaltered). robots.txt
+# bars only ia_archiver; no published rate limit, so one request a second.
+SANDRAANDWOO_HOSTS = ("www.sandraandwoo.com",)
+SANDRAANDWOO_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"hosts": SANDRAANDWOO_HOSTS, "rate_per_s": 1.0, "burst": 3, "concurrency": 2},
+}
+SANDRAANDWOO_INDEX_TTL_S = 6 * 3600  # how long the /archive/ strip list is reused
+SANDRAANDWOO_COVER_URL = "https://www.sandraandwoo.com/comics/2008-10-19-a-sly-raccoon.png"  # strip 1
+# <<< P2i-7 sandraandwoo
+
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
     "gutenberg": {},
@@ -870,6 +881,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "grisebouille": {},
     "webtoon": {"access": "link"},
     "tapas": {"access": "link"},
+    "sandraandwoo": {},
     "fake": {},
 }
 SOURCE_ORDER = (
@@ -911,6 +923,7 @@ SOURCE_ORDER = (
     "arxiv",
     "webtoon",
     "tapas",
+    "sandraandwoo",
     "local",  # phase 3: imported files (ملفاتي · My files); no network, no host classes
 )
 
@@ -1000,6 +1013,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "trwikisource": True,  # CC BY-SA 4.0
     "urwikisource": True,  # CC BY-SA 4.0
     "grisebouille": True,  # CC BY-SA 4.0
+    "sandraandwoo": True,  # CC BY-NC-ND 3.0: unaltered copies, household non-commercial use
     "local": False,
     "fake": True,
 }
