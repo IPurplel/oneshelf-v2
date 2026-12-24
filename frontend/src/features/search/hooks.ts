@@ -67,6 +67,7 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'fawikisource',
         'trwikisource',
         'urwikisource',
+        'greentea',
       ]
     : [
         'mangadex',
@@ -101,6 +102,7 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'fawikisource',
         'trwikisource',
         'urwikisource',
+        'greentea',
         '3asq',
         'noorbook',
         'safahat',
