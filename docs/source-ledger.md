@@ -70,6 +70,7 @@ as in CLAUDE.md.
 | WHO EMRO e-library | `source-ledger/whoemro.md` | **not built**: `applications.emro.who.int` has no robots.txt (404) and no book listing found there; `www.emro.who.int` not allowed by the network settings, not read | 2026-12-24 (cloud, curl) |
 | Getty Publications | `source-ledger/getty.md` | `www.getty.edu` allows the paths read; book files are on `media.getty.edu` (not allowed here, not read) → not added | 2026-12-24 (cloud, curl) |
 | Biodiversity Heritage Library | `source-ledger/bhl.md` | blocked: `/oai` and `/data/` allowed, but every page-image, PDF, scan and text path is disallowed for `*` → not added | 2026-12-24 (cloud, curl) |
+| MetPublications (the Met) | `source-ledger/metpub.md` | blocked: a bot challenge (HTTP 429) answers every request, robots.txt included → not added | 2026-12-24 (cloud, curl) |
 
 Phase-2 owner decisions (2026-12-19, delegated to the lead, provisional, the owner may change them; ARCHITECTURE
 §15.1): WEBTOON and Tapas = link-out only (access `link`; O-11, O-12); Safahat EPUB only if a cookie-less GET returns
