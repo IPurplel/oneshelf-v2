@@ -63,6 +63,7 @@ def test_phase3_defaults_match_the_plan() -> None:
         "sandraandwoo": True,
         "dieselsweeties": True,
         "positivenegatives": True,
+        "untcomics": True,
         "revoy": True,
         "local": False,
         "fake": True,

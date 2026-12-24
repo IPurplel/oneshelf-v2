@@ -169,3 +169,4 @@ fetched, in ISO form; a ledger older than the robots TTL policy of the owner is 
 | NPS park history books | `source-ledger/npshistory.md` | `www.nps.gov` allows the pages, but the online books were removed; files are on `irma.nps.gov` (not verified) → not added | 2026-12-24 (cloud, curl) |
 | SCP Foundation | `source-ledger/scp.md` | allowed: only doubled `/p/` addresses disallowed; CC BY-SA 3.0, text only | 2026-12-24 (cloud, curl) |
 | SciDev.Net | `source-ledger/scidev.md` | allowed: only `wp-admin` disallowed; written content CC BY (Arabic 2.0, English 3.0), pictures not taken | 2026-12-24 (cloud, curl) |
+| US Government Comics (UNT) | `source-ledger/untcomics.md` | allowed: `User-agent: *` disallows only stats, feedback and `*/zoom/`; Crawl-delay 3; only U.S. government works | 2026-12-24 (cloud, curl) |

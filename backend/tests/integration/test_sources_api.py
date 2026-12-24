@@ -85,6 +85,7 @@ def test_rated_only_for_mangadex_and_fake(tmp_path: Path) -> None:
         "scp": True,  # horror fiction
         "pgau": False,
         "positivenegatives": False,
+        "untcomics": False,
         "revoy": False,
         "local": False,
         "fake": True,

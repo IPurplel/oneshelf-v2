@@ -48,6 +48,7 @@ from oneshelf.sources.standardebooks import StandardEbooksAdapter
 from oneshelf.sources.tapas import TapasAdapter
 from oneshelf.sources.threeasq import ThreeAsqAdapter
 from oneshelf.sources.tomorrows import TomorrowsAdapter
+from oneshelf.sources.untcomics import UntComicsAdapter
 from oneshelf.sources.webtoon import WebtoonAdapter
 from oneshelf.sources.wikisource import WikisourceAdapter
 from oneshelf.sources.womenwriters import WomenWritersAdapter
@@ -180,6 +181,7 @@ def build_registry(
             PositiveNegativesAdapter(), "positivenegatives", config, defaults.POSITIVENEGATIVES_HOSTS
         ),
         "freenovels": _bound(FreeNovelsAdapter(), "freenovels", config, defaults.FREENOVELS_HOSTS),
+        "untcomics": _bound(UntComicsAdapter(), "untcomics", config, defaults.UNTCOMICS_HOSTS),
         "mangadex": MangaDexAdapter(config, report_images=True),  # docs: report volunteer-node image loads
         "3asq": threeasq,
         "noorbook": noorbook,
