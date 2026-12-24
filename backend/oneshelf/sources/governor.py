@@ -316,6 +316,8 @@ _CAPS: dict[str, dict[str, dict[str, object]]] = {
     "enwikibooks": defaults.ENWIKIBOOKS_CLASSES,
     "arwikiquote": defaults.ARWIKIQUOTE_CLASSES,
     "enwikiquote": defaults.ENWIKIQUOTE_CLASSES,
+    "arwikiversity": defaults.ARWIKIVERSITY_CLASSES,
+    "enwikiversity": defaults.ENWIKIVERSITY_CLASSES,
     "eswikisource": defaults.ESWIKISOURCE_CLASSES,
     "dewikisource": defaults.DEWIKISOURCE_CLASSES,
     "itwikisource": defaults.ITWIKISOURCE_CLASSES,

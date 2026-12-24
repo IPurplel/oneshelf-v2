@@ -75,6 +75,8 @@ def test_rated_only_for_mangadex_and_fake(tmp_path: Path) -> None:
         "arwikiquote": False,
         "enwikibooks": False,
         "enwikiquote": False,
+        "arwikiversity": False,
+        "enwikiversity": False,
         "storybooks": False,
         "letsread": False,
         "aozora": False,

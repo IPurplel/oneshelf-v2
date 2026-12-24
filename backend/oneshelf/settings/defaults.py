@@ -635,6 +635,26 @@ ENWIKIQUOTE_MIN_FREE_BYTES = 3 * GiB
 ENWIKIQUOTE_EXPORT_MAX_BYTES = 1 * GiB
 ENWIKIQUOTE_XML_MAX_BYTES = 6 * GiB
 # <<< P2h-2 enwikiquote
+# >>> P2i-12 wikiversity
+# ويكي الجامعة · Arabic Wikiversity: CC BY-SA 4.0, the shared wiki adapter. The 2026-12-01 export is 6,054,569 bytes.
+ARWIKIVERSITY_HOSTS = ("dumps.wikimedia.org",)
+ARWIKIVERSITY_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+ARWIKIVERSITY_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/arwikiversity/"
+ARWIKIVERSITY_MIN_FREE_BYTES = 512 * MiB
+ARWIKIVERSITY_EXPORT_MAX_BYTES = 128 * MiB
+ARWIKIVERSITY_XML_MAX_BYTES = 1 * GiB
+# Wikiversity (English): CC BY-SA 4.0, the shared wiki adapter. The 2026-12-01 export is 196,392,341 bytes.
+ENWIKIVERSITY_HOSTS = ("dumps.wikimedia.org",)
+ENWIKIVERSITY_CLASSES: dict[str, dict[str, object]] = {
+    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
+}
+ENWIKIVERSITY_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/enwikiversity/"
+ENWIKIVERSITY_MIN_FREE_BYTES = 3 * GiB
+ENWIKIVERSITY_EXPORT_MAX_BYTES = 1 * GiB
+ENWIKIVERSITY_XML_MAX_BYTES = 8 * GiB
+# <<< P2i-12 wikiversity
 # >>> P2h-3 eswikisource
 # Wikisource (Español): CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): 262 MB.
 ESWIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
@@ -855,6 +875,8 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "arwikiquote": {},
     "enwikibooks": {},
     "enwikiquote": {},
+    "arwikiversity": {},
+    "enwikiversity": {},
     "storybooks": {},
     "letsread": {},
     "aozora": {},
@@ -882,6 +904,7 @@ SOURCE_ORDER = (
     "wikisource",
     "arwikibooks",
     "arwikiquote",
+    "arwikiversity",
     "archive",
     "peppercarrot",
     "dadd",
@@ -892,6 +915,7 @@ SOURCE_ORDER = (
     "enwikisource",
     "enwikibooks",
     "enwikiquote",
+    "enwikiversity",
     "oapen",
     "openstax",
     "factbook",
@@ -987,6 +1011,8 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "arwikiquote": True,  # CC BY-SA 4.0
     "enwikibooks": True,  # CC BY-SA 4.0
     "enwikiquote": True,  # CC BY-SA 4.0
+    "arwikiversity": True,  # CC BY-SA 4.0
+    "enwikiversity": True,  # CC BY-SA 4.0
     "storybooks": True,  # CC BY / BY-NC per story
     "letsread": True,  # CC per book
     "aozora": True,  # public domain
