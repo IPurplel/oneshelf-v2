@@ -556,26 +556,6 @@ OPENSTAX_CLASSES: dict[str, dict[str, object]] = {
     "files": {"hosts": ("assets.openstax.org",), "rate_per_s": 1.0, "burst": 4, "concurrency": 1},
 }
 # <<< P2e-1 openstax
-# >>> P2e-2 dadd
-# DADD Initiative (حكايات ض): Arabic illustrated children's stories, CC licence per story. Catalogue in the static
-# data files /assets/js/stories{1,2}-data.js; PDFs and covers on an Azure blob host (robots 401 = no rules).
-DADD_CATALOG_TTL_S = 86_400  # the two data files are static; kept in memory, re-read at most daily
-DADD_SEARCH_PAGE_SIZE = 20
-# Licences listed (a story with any other value is left out). Collection 2 has no per-story field: its page says
-# every story is CC BY-SA 4.0.
-DADD_LICENSES = ("CC BY-SA 4.0", "CC BY-NC-SA 4.0")
-DADD_COLLECTION2_LICENSE = "CC BY-SA 4.0"
-DADD_HOSTS = ("dadd-initiative.org", "daddwebmedia.blob.core.windows.net")
-DADD_CLASSES: dict[str, dict[str, object]] = {
-    "site": {"hosts": ("dadd-initiative.org",), "rate_per_s": 0.5, "burst": 2, "concurrency": 1},
-    "files": {
-        "hosts": ("daddwebmedia.blob.core.windows.net",),
-        "rate_per_s": 0.5,
-        "burst": 1,
-        "concurrency": 1,
-    },
-}
-# <<< P2e-2 dadd
 # >>> P2f-1 enwikisource
 # Wikisource (English): CC BY-SA 4.0, the shared wiki adapter (sources/wikisource/). The 2026-12-01 export is two
 # files of 3,339,225,450 and 197,000,756 bytes. A limit not set here is Arabic Wikisource's (WIKISOURCE_*).
@@ -727,28 +707,6 @@ URWIKISOURCE_EXPORT_MAX_BYTES = 64 * MiB
 URWIKISOURCE_XML_MAX_BYTES = 512 * MiB
 URWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 256 * MiB
 # <<< P2h-8 urwikisource
-# >>> P2f-5 storybooks
-# قصص Global Storybooks: CC BY / BY-NC per story, read from the project's public repositories. No rate limit is
-# published for raw.githubusercontent.com; a book is one page plus about a dozen 30 KB pictures, so the burst
-# covers one book. See docs/source-ledger/storybooks.md.
-STORYBOOKS_HOSTS = ("raw.githubusercontent.com",)
-STORYBOOKS_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 2.0, "burst": 8, "concurrency": 2}}
-STORYBOOKS_CATALOG_TTL_S = 24 * 3600
-STORYBOOKS_SEARCH_PAGE_SIZE = 20
-STORYBOOKS_IMAGE_MAX_BYTES = 5 * MiB
-STORYBOOKS_MAX_PAGES = 60  # pages of one story
-# <<< P2f-5 storybooks
-# >>> P2f-6 letsread
-# Let's Read: CC per book. No published rate limit, so the budgets are our own, modest ones; the bare
-# letsreadasia.org is left out (it redirects robots.txt, which the robots gate treats as disallow-all). One
-# search is one request per language (3 at most). See docs/source-ledger/letsread.md.
-LETSREAD_HOSTS = ("www.letsreadasia.org", "storage.googleapis.com")
-LETSREAD_CLASSES: dict[str, dict[str, object]] = {
-    "api": {"hosts": ("www.letsreadasia.org",), "rate_per_s": 1.0, "burst": 3, "concurrency": 1},
-    "files": {"hosts": ("storage.googleapis.com",), "rate_per_s": 2.0, "burst": 8, "concurrency": 2},
-}
-LETSREAD_SEARCH_PAGE_SIZE = 20  # the site's own value; the API answered 500 to limit=3
-# <<< P2f-6 letsread
 # >>> P2f-7 aozora
 # 青空文庫 · Aozora Bunko: only works whose copyright has expired (docs/source-ledger/aozora.md). No rate limit is
 # published and robots has no group for us, so the budget is our own polite one.
@@ -977,7 +935,6 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "nasa": {},
     "mitocw": {},
     "tomorrows": {},
-    "dadd": {},
     "wikisource": {},
     "oapen": {},
     "fadedpage": {},
@@ -989,8 +946,6 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "enwikiquote": {},
     "arwikiversity": {},
     "enwikiversity": {},
-    "storybooks": {},
-    "letsread": {},
     "aozora": {},
     "ebookslibres": {},
     "wolnelektury": {},
@@ -1024,8 +979,6 @@ SOURCE_ORDER = (
     "arwikiversity",
     "archive",
     "peppercarrot",
-    "dadd",
-    "storybooks",
     "positivenegatives",
     "gutenberg",
     "standardebooks",
@@ -1041,7 +994,6 @@ SOURCE_ORDER = (
     "nasa",
     "mitocw",
     "greentea",
-    "letsread",
     "tomorrows",
     "xkcd",
     "grisebouille",
@@ -1130,7 +1082,6 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "nasa": True,  # U.S. government works
     "mitocw": True,  # CC BY-NC-SA, household non-commercial use
     "tomorrows": True,  # CC BY-NC-ND 3.0, household non-commercial use
-    "dadd": True,  # CC BY-SA / BY-NC-SA, household non-commercial use
     "wikisource": True,  # CC BY-SA 4.0
     "oapen": True,  # open-access licences
     "fadedpage": True,  # public domain in Canada
@@ -1142,8 +1093,6 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "enwikiquote": True,  # CC BY-SA 4.0
     "arwikiversity": True,  # CC BY-SA 4.0
     "enwikiversity": True,  # CC BY-SA 4.0
-    "storybooks": True,  # CC BY / BY-NC per story
-    "letsread": True,  # CC per book
     "aozora": True,  # public domain
     "ebookslibres": True,  # free non-commercial use; robots Crawl-delay 10
     "wolnelektury": True,  # public domain / CC BY-SA 4.0

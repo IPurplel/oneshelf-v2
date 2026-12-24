@@ -211,9 +211,6 @@ def _ready(name: str, tmp_path: Path) -> tuple[Any, Any, FileRef]:
     if name == "archive":
         a, http = m.make({})
         return a, http, FileRef(m.PDF_URL, "pdf")
-    if name == "dadd":
-        a, http = m.make({})
-        return a, http, FileRef(m.pdf_url(1, 2, "arabic"), "pdf")
     a, http = m.make()
     return a, http, FileRef(m.PDF, "pdf") if name == "openstax" else FileRef(m.EPUB, "epub")
 
@@ -223,10 +220,8 @@ def _ready(name: str, tmp_path: Path) -> tuple[Any, Any, FileRef]:
     [
         "aco",
         "archive",
-        "dadd",
         "ebookslibres",
         "fadedpage",
-        "letsread",
         "noorbook",
         "openiti",
         "openstax",

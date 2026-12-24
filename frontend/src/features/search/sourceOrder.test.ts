@@ -13,8 +13,6 @@ const ARABIC_FIRST = [
   'arwikiversity',
   'archive',
   'peppercarrot',
-  'dadd',
-  'storybooks',
   'positivenegatives',
   'gutenberg',
   'standardebooks',
@@ -30,7 +28,6 @@ const ARABIC_FIRST = [
   'nasa',
   'mitocw',
   'greentea',
-  'letsread',
   'tomorrows',
   'xkcd',
   'grisebouille',
@@ -69,7 +66,6 @@ const OTHER_FIRST = [
   'nasa',
   'mitocw',
   'greentea',
-  'letsread',
   'tomorrows',
   'arxiv',
   'xkcd',
@@ -100,8 +96,6 @@ const OTHER_FIRST = [
   'arwikiquote',
   'arwikiversity',
   'peppercarrot',
-  'dadd',
-  'storybooks',
 ];
 
 describe('sourceOrder', () => {

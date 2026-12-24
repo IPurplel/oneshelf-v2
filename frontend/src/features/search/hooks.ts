@@ -36,8 +36,6 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'arwikiversity',
         'archive',
         'peppercarrot',
-        'dadd',
-        'storybooks',
         'positivenegatives',
         'gutenberg',
         'standardebooks',
@@ -53,7 +51,6 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'nasa',
         'mitocw',
         'greentea',
-        'letsread',
         'tomorrows',
         'xkcd',
         'grisebouille',
@@ -91,7 +88,6 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'nasa',
         'mitocw',
         'greentea',
-        'letsread',
         'tomorrows',
         'arxiv',
         'xkcd',
@@ -122,8 +118,6 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'arwikiquote',
         'arwikiversity',
         'peppercarrot',
-        'dadd',
-        'storybooks',
       ];
 }
 

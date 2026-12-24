@@ -22,7 +22,7 @@ NEW = ("safahat", "standardebooks", "arxiv", "webtoon", "tapas")
 
 def test_source_order_has_the_remote_sources_then_local() -> None:
     assert defaults.SOURCE_ORDER == (
-        "mangadex", "3asq", "noorbook", "safahat", "aco", "openiti", "wikisource", "arwikibooks", "arwikiquote", "arwikiversity", "archive", "peppercarrot", "dadd", "storybooks", "positivenegatives", "gutenberg", "standardebooks", "fadedpage", "enwikisource", "enwikibooks", "enwikiquote", "enwikiversity", "oapen", "openstax", "siyavula", "factbook", "nasa", "mitocw", "greentea", "letsread", "tomorrows", "xkcd", "grisebouille", "mimieunice", "sandraandwoo", "blackjack", "aozora", "ebookslibres", "wolnelektury", "ganjoor", "eswikisource", "dewikisource", "itwikisource", "fawikisource", "trwikisource", "urwikisource", "arxiv", "webtoon", "tapas", "local",
+        "mangadex", "3asq", "noorbook", "safahat", "aco", "openiti", "wikisource", "arwikibooks", "arwikiquote", "arwikiversity", "archive", "peppercarrot", "positivenegatives", "gutenberg", "standardebooks", "fadedpage", "enwikisource", "enwikibooks", "enwikiquote", "enwikiversity", "oapen", "openstax", "siyavula", "factbook", "nasa", "mitocw", "greentea", "tomorrows", "xkcd", "grisebouille", "mimieunice", "sandraandwoo", "blackjack", "aozora", "ebookslibres", "wolnelektury", "ganjoor", "eswikisource", "dewikisource", "itwikisource", "fawikisource", "trwikisource", "urwikisource", "arxiv", "webtoon", "tapas", "local",
     )  # fmt: skip
 
 

@@ -23,7 +23,6 @@ from oneshelf.sources.arwikiversity import ArWikiversityAdapter
 from oneshelf.sources.arxiv import ArxivAdapter
 from oneshelf.sources.base import HostClass, SourceAdapter, SourceRegistry
 from oneshelf.sources.blackjack import BlackJackAdapter
-from oneshelf.sources.dadd import DaddAdapter
 from oneshelf.sources.dewikisource import DeWikisourceAdapter
 from oneshelf.sources.ebookslibres import EbooksLibresAdapter
 from oneshelf.sources.enwikibooks import EnWikibooksAdapter
@@ -42,7 +41,6 @@ from oneshelf.sources.grisebouille import GriseBouilleAdapter
 from oneshelf.sources.gutenberg import GutenbergAdapter
 from oneshelf.sources.http import HttpStack, build_http
 from oneshelf.sources.itwikisource import ItWikisourceAdapter
-from oneshelf.sources.letsread import LetsReadAdapter
 from oneshelf.sources.local import LocalAdapter, LocalTitles
 from oneshelf.sources.mangadex import MangaDexAdapter
 from oneshelf.sources.mimieunice import MimiEuniceAdapter
@@ -59,7 +57,6 @@ from oneshelf.sources.safahat import SafahatAdapter
 from oneshelf.sources.sandraandwoo import SandraAndWooAdapter
 from oneshelf.sources.siyavula import SiyavulaAdapter
 from oneshelf.sources.standardebooks import StandardEbooksAdapter
-from oneshelf.sources.storybooks import StorybooksAdapter
 from oneshelf.sources.tapas import TapasAdapter
 from oneshelf.sources.threeasq import ThreeAsqAdapter
 from oneshelf.sources.tomorrows import TomorrowsAdapter
@@ -157,7 +154,6 @@ def build_registry(
             config,
             defaults.TOMORROWS_HOSTS,
         ),
-        "dadd": _bound(DaddAdapter(), "dadd", config, defaults.DADD_HOSTS),
         "enwikisource": _bound(
             EnWikisourceAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "enwikisource")),
             "enwikisource",
@@ -236,8 +232,6 @@ def build_registry(
             config,
             defaults.URWIKISOURCE_HOSTS,
         ),
-        "storybooks": _bound(StorybooksAdapter(), "storybooks", config, defaults.STORYBOOKS_HOSTS),
-        "letsread": _bound(LetsReadAdapter(), "letsread", config, defaults.LETSREAD_HOSTS),
         "aozora": _bound(
             AozoraAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "aozora")),
             "aozora",
