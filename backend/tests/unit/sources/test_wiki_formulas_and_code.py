@@ -8,6 +8,7 @@ import time
 import pytest
 
 from oneshelf.sources.wikisource import wikitext
+from oneshelf.sources.wikisource.epub import _sections
 from oneshelf.sources.wikisource.mathtext import to_text
 from oneshelf.sources.wikisource.project import ARWIKIVERSITY, ENWIKIVERSITY
 
@@ -35,6 +36,13 @@ def _plain(text: str, dialect: wikitext.Dialect = EN) -> list[tuple[str, str]]:
         (r"\begin{pmatrix} a & b \\ c & d \end{pmatrix}", "a, b; c, d"),
         (r"\begin{align} x &= 1 \\ y &= 2 \end{align}", "x = 1; y = 2"),
         (r"\vec{F}=m\vec a", "F\u20d7=ma\u20d7"),
+        (r"\overrightarrow{OM}", "OM\u20d7"),
+        (r"\overline{AB}", "A\u0305B\u0305"),
+        (r"\overline{z_1+z_2}", "z\u0305₁\u0305+\u0305z\u0305₂\u0305"),
+        (r"\overline{\vec{a}b}", "a\u0305\u20d7b\u0305"),
+        (r"\mathbb{C}^* \ni z_A", "ℂ* ∋ z_A"),
+        (r"\sum_{n=0}^\infty a_n", "∑ₙ₌₀^∞ aₙ"),
+        (r"z_Ax", "z_A x"),
         (r"\unknowncmd{x}", "unknowncmdx"),
         (r"a}}{b", "ab"),
         (r"\frac", "/"),
@@ -99,3 +107,11 @@ def test_header_cells_and_indented_tables() -> None:
 
 def test_a_page_cannot_forge_a_placeholder() -> None:
     assert _plain("<math>a</math> &#4;0&#5; \x040\x05") == [("p", "a 0 0")]
+
+
+def test_a_heading_the_page_repeats_shows_once() -> None:
+    lesson = [("h2", "Operations"), ("h3", "Operations"), ("p", "Text."), ("h3", "Operations")]
+    files, nav = _sections("Numbers", [[("h2", "Numbers"), ("p", "Intro.")], lesson])
+    assert files[0] == "<h1>Numbers</h1><p>Intro.</p>"
+    assert files[1].count("Operations") == 2  # the one after the text is the author's own
+    assert [t for _, t in nav] == ["Numbers", "Operations", "Operations"]

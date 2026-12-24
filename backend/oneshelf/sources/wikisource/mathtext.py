@@ -5,6 +5,7 @@ over the tokens does it all, so odd markup cannot make it slow."""
 from __future__ import annotations
 
 import re
+import unicodedata
 
 _TOKEN = re.compile(r"\\[A-Za-z]+\*?|\\.|\s+|.", re.DOTALL)
 _BEGIN = re.compile(r"\\(?:begin|end)\s*\{([A-Za-z]*)\*?\}(?:\s*\{[lcr|\s]*\})?")
@@ -98,9 +99,10 @@ _PLAIN = frozenset(
         "mathscr boldsymbol bm pmb operatorname underbrace overbrace underline boxed cancel ce rm"
     )
 )
+_LINE, _ARROW = "\u0305", "\u20d7"  # over everything they are put on, not only over one letter
 _ACCENTS = {
-    **{"bar": "\u0304", "overline": "\u0304", "hat": "\u0302", "widehat": "\u0302", "tilde": "\u0303"},
-    **{"widetilde": "\u0303", "vec": "\u20d7", "overrightarrow": "\u20d7", "dot": "\u0307", "ddot": "\u0308"},
+    **{"bar": _LINE, "overline": _LINE, "hat": "\u0302", "widehat": "\u0302", "tilde": "\u0303"},
+    **{"widetilde": "\u0303", "vec": _ARROW, "overrightarrow": _ARROW, "dot": "\u0307", "ddot": "\u0308"},
 }
 _DOUBLE = dict(zip("NZQRCPEH", "ℕℤℚℝℂℙ𝔼ℍ", strict=True))
 _SUPER = dict(zip("0123456789+-=()ni", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ", strict=True))
@@ -112,11 +114,18 @@ def _group(s: str) -> str:
     return s if len(s) < 2 or s.isalnum() else f"({s})"
 
 
+def _accented(s: str, mark: str) -> str:
+    """``AB`` with a line over both letters, or with an arrow after the last one; a hat or a dot needs one letter."""
+    if mark == _LINE:
+        return "".join(c if c.isspace() or unicodedata.combining(c) else c + mark for c in s)
+    return s + mark if len(s) == 1 or (mark == _ARROW and s.isalnum()) else s
+
+
 def _script(s: str, mark: str, small: dict[str, str]) -> str:
     s = s.strip()
     if s in ("∘", "°") and mark == "^":
         return "°"
-    if s and not s.strip("′∗"):
+    if s and not s.strip("′∗*"):
         return s
     if s and all(c in small for c in s):
         return "".join(small[c] for c in s)
@@ -164,7 +173,13 @@ class _Reader:
         if tok == "{":
             return self.run(depth + 1, until="}")
         if tok in "^_":
-            return _script(self._argument(depth + 1), tok, _SUPER if tok == "^" else _SUB)
+            said = _script(self._argument(depth + 1), tok, _SUPER if tok == "^" else _SUB)
+            after = self._peek()[:1]  # "^∞ a": what follows is not part of the exponent
+            return (
+                said + " "
+                if said[:1] == tok and said[-1] != ")" and (after.isalnum() or after == "\\")
+                else said
+            )
         if tok == "'":
             return "′"
         if tok in "&~":
@@ -197,7 +212,7 @@ class _Reader:
             return "".join(_DOUBLE.get(c, c) for c in arg)
         if name in _ACCENTS:
             arg = self._argument(depth + 1)
-            return arg + _ACCENTS[name] if len(arg) == 1 else arg
+            return _accented(arg, _ACCENTS[name])
         if name in ("frac", "dfrac", "tfrac", "cfrac"):
             top, bottom = self._argument(depth + 1), self._argument(depth + 1)
             return f"{_group(top)}/{_group(bottom)}"
