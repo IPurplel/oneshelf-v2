@@ -14,7 +14,7 @@ import { useT } from '../../i18n';
 import { errorText } from '../../i18n/errors';
 import type { StringKey } from '../../i18n/strings';
 import { cx } from '../../lib/cx';
-import { sourceDisplayName } from '../../lib/sourceName';
+import { sourceDisplayName, sourceRemoved } from '../../lib/sourceName';
 import { useSources } from '../search/hooks';
 import { Pending } from '../shelf/Pending';
 import { LiveAnnouncer, useAnnouncer } from './announce';
@@ -54,6 +54,7 @@ export default function DownloadsScreen() {
       id,
       sources.data?.items.find((s) => s.id === id),
       t,
+      sourceRemoved(id, sources.data?.items),
     );
   // Only the polled list is current: the finished list's flag is as old as its last fetch (review M1).
   const paused = active.data?.paused === true;

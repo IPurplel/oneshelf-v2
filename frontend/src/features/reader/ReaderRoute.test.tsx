@@ -84,11 +84,30 @@ describe('ReaderRoute: the right reader for each kind', () => {
   });
 
   it('unavailable kind shows a notice and a way back', async () => {
-    mockApi(readerRoutes({ ctx: context({ kind: 'unavailable', page_source: null }) }));
+    const ctx = context({ kind: 'unavailable', page_source: null });
+    mockApi([
+      ...readerRoutes({ ctx }),
+      { method: 'GET', path: '/api/sources', body: { items: [{ id: ctx.track.source_id }] } },
+    ]);
     open();
     expect(
       await screen.findByText("This chapter isn't available from the source right now."),
     ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to the work' })).toHaveAttribute('href', '/works/w1');
+  });
+
+  it('an unavailable unit of a source that was removed from the app says that instead', async () => {
+    mockApi([
+      ...readerRoutes({ ctx: context({ kind: 'unavailable', page_source: null }) }),
+      { method: 'GET', path: '/api/sources', body: { items: [] } },
+    ]);
+    open();
+    expect(
+      await screen.findByText(
+        /^This work's source was removed from OneShelf, and this part wasn't downloaded/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("This chapter isn't available from the source right now.")).toBeNull();
     expect(screen.getByRole('link', { name: 'Back to the work' })).toHaveAttribute('href', '/works/w1');
   });
 

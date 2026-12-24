@@ -13,7 +13,7 @@ import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import type { Vars } from '../../i18n/translate';
 import { cx } from '../../lib/cx';
-import { sourceAttribution, sourceDisplayName } from '../../lib/sourceName';
+import { sourceAttribution, sourceDisplayName, sourceRemoved } from '../../lib/sourceName';
 import { DESKTOP, useMediaQuery } from '../../lib/useMediaQuery';
 import { useRequestDownload } from '../downloads/hooks';
 import { FollowPanel, NewChapters } from '../follows/FollowPanel';
@@ -94,7 +94,8 @@ export default function WorkScreen() {
   const prefsPending = (hasGroups && prefs.isPending) || awaitingAccess;
 
   const sourceOf = (id: string) => sources.data?.items.find((s) => s.id === id);
-  const sourceName = (id: string) => sourceDisplayName(id, sourceOf(id), t);
+  const isRemoved = (id: string | undefined) => sourceRemoved(id, sources.data?.items);
+  const sourceName = (id: string) => sourceDisplayName(id, sourceOf(id), t, isRemoved(id));
   const names = new Intl.DisplayNames([lang], { type: 'language' });
   const languageName = (tag: string) => {
     try {
@@ -179,6 +180,12 @@ export default function WorkScreen() {
 
   const stale = units.data?.refresh_error;
 
+  const removed = isRemoved(track?.source_id);
+  const removedNote = removed ? (
+    <p role="status" className="max-w-prose text-body text-text-muted">
+      {t('work.sourceRemoved')}
+    </p>
+  ) : null;
   const actions = (
     <div className="flex flex-col gap-3">
       {externalOnly ? (
@@ -253,9 +260,11 @@ export default function WorkScreen() {
             </button>
           );
         })}
-        <Button variant="quiet" onClick={() => setAdding(true)}>
-          {t('work.track.add')}
-        </Button>
+        {tracks.length > 0 && tracks.every((x) => isRemoved(x.source_id)) ? null : (
+          <Button variant="quiet" onClick={() => setAdding(true)}>
+            {t('work.track.add')}
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -299,6 +308,7 @@ export default function WorkScreen() {
                   <Title data={data} />
                 </div>
               </div>
+              {removedNote}
               {actions}
               <FollowPanel workId={workId} />
               {trackPicker}
@@ -314,6 +324,7 @@ export default function WorkScreen() {
               <Title data={data} />
             </div>
           ) : null}
+          {desktop ? removedNote : null}
           {about}
           {desktop ? (
             <>
@@ -352,15 +363,17 @@ export default function WorkScreen() {
                   >
                     {t(newestFirst ? 'work.sort.oldest' : 'work.sort.newest')}
                   </Button>
-                  <Button
-                    variant="quiet"
-                    size="sm"
-                    icon={RefreshCw}
-                    loading={refresh.isPending}
-                    onClick={() => refresh.mutate()}
-                  >
-                    {t('work.catalog.refresh')}
-                  </Button>
+                  {removed ? null : (
+                    <Button
+                      variant="quiet"
+                      size="sm"
+                      icon={RefreshCw}
+                      loading={refresh.isPending}
+                      onClick={() => refresh.mutate()}
+                    >
+                      {t('work.catalog.refresh')}
+                    </Button>
+                  )}
                 </div>
               </div>
 
@@ -371,6 +384,7 @@ export default function WorkScreen() {
                   downloads={downloads}
                   fileCount={tracks.reduce((n, x) => n + x.local_units, 0)}
                   isImported={tracks.some((x) => x.source_id === 'local')}
+                  sourceRemoved={removed}
                 />
               ) : null}
               {track && track.local_units > 0 ? (
@@ -474,7 +488,7 @@ export default function WorkScreen() {
           {book && units.isError ? (
             <ErrorState error={units.error} vars={trackVars} onRetry={() => units.refetch()} />
           ) : null}
-          {book && !target && !externalOnly && units.isSuccess ? (
+          {book && !target && !externalOnly && !removed && units.isSuccess ? (
             <p className="text-body text-text-muted">{t('work.nothingToRead')}</p>
           ) : null}
         </div>
@@ -514,6 +528,7 @@ export default function WorkScreen() {
           trackId={track.id}
           workId={workId}
           isImported={track.source_id === 'local'}
+          sourceRemoved={removed}
           lastFile={track.local_units <= 1}
           onClose={() => setDeleting(null)}
         />

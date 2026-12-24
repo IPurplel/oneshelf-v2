@@ -430,8 +430,9 @@ def get_hidden_sources(conn: Any, me: ProfileRow, profile_id: str) -> HiddenSour
 def set_hidden_sources(
     conn: Any, known_source_ids: Collection[str], me: ProfileRow, profile_id: str, value: HiddenSources
 ) -> HiddenSources:
-    """Set by whoever added the profile; an id that is not a registered source is a 422 (nothing is stored). Order is kept."""
-    known = set(known_source_ids)
+    """Set by whoever added the profile; an id that is not a registered source is a 422 (nothing is stored). Order is kept.
+    An id already hidden stays accepted: its source may have been taken out of the app since."""
+    known = set(known_source_ids) | set(get_hidden_sources(conn, me, profile_id).source_ids)
     if not me.is_owner:
         known -= settings_repo.get_hidden_sources(conn, me.id)
     unknown = [(i, s) for i, s in enumerate(value.source_ids) if s not in known]

@@ -63,6 +63,51 @@ const mount = (language: 'ar' | 'en' = 'en', route = '/works/w-op') =>
   });
 
 describe('WorkScreen', () => {
+  describe('a work whose source was removed from the app', () => {
+    const gone = { tracks: [track({ id: 't-op', source_id: 'gone-source' })] };
+
+    it('says so, never shows the raw source id, and offers no refresh', async () => {
+      api({
+        work: workDetail(gone),
+        units: unitList([unit(1, { local: 'ready' }), unit(2, { availability: 'unavailable' })]),
+      });
+      mount('en');
+      expect(await screen.findByText(/^This work's source was removed from OneShelf\./)).toBeInTheDocument();
+      expect(await screen.findByText('Removed source')).toBeInTheDocument();
+      expect(screen.queryByText(/gone-source/)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Refresh the list' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Add language' })).toBeNull();
+      expect(await screen.findByRole('button', { name: 'Start' })).toBeInTheDocument();
+      expect(screen.getByText('Unavailable')).toBeInTheDocument();
+    });
+
+    it('deleting its files warns that they cannot be downloaded again', async () => {
+      api({
+        work: workDetail({ tracks: [track({ id: 't-op', source_id: 'gone-source', local_units: 1 })] }),
+        units: unitList([unit(1, { local: 'ready' })]),
+        extra: [
+          { method: 'GET', path: '/api/files/jobs', body: { jobs: [], paused: false } },
+          { method: 'GET', path: '/api/files/settings', body: {} },
+        ],
+      });
+      mount('ar');
+      const open = await screen.findByRole('button', { name: 'حذف ملفات هذا العمل' });
+      await userEvent.click(open);
+      expect(await screen.findByText('لا يمكن تنزيله مرة أخرى.')).toBeInTheDocument();
+    });
+
+    it('a book that was never downloaded says the same instead of offering to read', async () => {
+      api({
+        work: workDetail({ ...gone, content_type: 'book' }),
+        units: unitList([unit(1, { unit_type: 'one_shot', availability: 'unavailable' })]),
+      });
+      mount('ar');
+      expect(await screen.findByText(/^أُزيل مصدر هذا العمل من OneShelf\./)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'اقرأ' })).toBeNull();
+      expect(screen.queryByText('لا شيء هنا يمكن قراءته بعد.')).toBeNull();
+    });
+  });
+
   it('lays an Arabic description out right-to-left even in the English UI (dir=auto)', async () => {
     const text = 'قصة قرصان يبحث عن الكنز العظيم.';
     api({ work: workDetail({ description: text }) });

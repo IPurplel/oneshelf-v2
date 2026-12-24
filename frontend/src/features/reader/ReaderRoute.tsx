@@ -3,7 +3,9 @@ import { useEffect } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import type { ReaderContext } from '../../api/types';
 import { useT } from '../../i18n';
+import { sourceRemoved } from '../../lib/sourceName';
 import { parseAt } from '../annotations/anchors';
+import { useSources } from '../search/hooks';
 import { ChromeAnchor } from './ChromeControls';
 import { EpubReader } from './EpubReader';
 import { PagesReader } from './PagesReader';
@@ -30,6 +32,14 @@ function ReaderForUnit({ unitId }: { unitId: string }) {
   return <ReaderByKind ctx={ctx.data} />;
 }
 
+/** Why a unit can't be opened; its own component so that only this case asks for the source list. */
+function Unavailable({ sourceId }: { sourceId: string }) {
+  const { t } = useT();
+  const sources = useSources();
+  if (sources.isPending) return null;
+  return t(sourceRemoved(sourceId, sources.data?.items) ? 'reader.sourceRemoved' : 'reader.unavailable');
+}
+
 const safeUrl = (url: string | null): string | null => (url && /^https?:\/\//i.test(url) ? url : null);
 
 function ReaderByKind({ ctx }: { ctx: ReaderContext }) {
@@ -45,7 +55,7 @@ function ReaderByKind({ ctx }: { ctx: ReaderContext }) {
     <ReaderFrame backTo={backTo}>
       <div className="flex max-w-sm flex-col items-start gap-4">
         <p className="text-body">
-          {ctx.kind === 'external' ? t('reader.external') : t('reader.unavailable')}
+          {ctx.kind === 'external' ? t('reader.external') : <Unavailable sourceId={ctx.track.source_id} />}
         </p>
         {external ? (
           <ChromeAnchor variant="primary" href={external}>

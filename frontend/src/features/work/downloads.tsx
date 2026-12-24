@@ -87,12 +87,15 @@ export function DownloadBar({
   downloads,
   fileCount,
   isImported,
+  sourceRemoved,
 }: {
   track: Track;
   workId: string;
   downloads: WorkDownloads;
   fileCount: number;
   isImported: boolean;
+  /** the source is no longer in the app: a deleted file cannot be fetched again */
+  sourceRemoved: boolean;
 }) {
   const { t, tn } = useT();
   const toast = useToast();
@@ -160,7 +163,10 @@ export function DownloadBar({
         {isImported ? (
           <p className="text-body">{t('work.delete.importedWork')}</p>
         ) : (
-          <p className="text-body">{tn('work.delete.worksBody', fileCount)}</p>
+          <>
+            <p className="text-body">{tn('work.delete.worksBody', fileCount)}</p>
+            {sourceRemoved ? <p className="text-body font-medium">{t('work.delete.imported')}</p> : null}
+          </>
         )}
         {remove.isError ? <ErrorState error={remove.error} /> : null}
         <div className="flex justify-end gap-2">
@@ -196,6 +202,7 @@ export function DeleteUnitDialog({
   trackId,
   workId,
   isImported,
+  sourceRemoved,
   lastFile,
   onClose,
 }: {
@@ -204,6 +211,7 @@ export function DeleteUnitDialog({
   trackId: string;
   workId: string;
   isImported: boolean;
+  sourceRemoved: boolean;
   /** the only file left of an imported work: deleting it removes the work too */
   lastFile: boolean;
   onClose: () => void;
@@ -216,7 +224,7 @@ export function DeleteUnitDialog({
   return (
     <Dialog open={unit !== null} onClose={onClose} title={t('work.delete.title')}>
       <p className="text-body">{t('work.delete.unitBody', { unit: unitLabel })}</p>
-      {isImported ? (
+      {isImported || sourceRemoved ? (
         <p className="text-body font-medium">
           {t(gone ? 'work.delete.importedWork' : 'work.delete.imported')}
         </p>

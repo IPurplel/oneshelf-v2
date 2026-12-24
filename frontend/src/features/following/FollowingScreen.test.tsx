@@ -94,6 +94,13 @@ describe('FollowingScreen', () => {
     expect(await within(rowOf('Vagabond')).findByText(/MangaDex/)).toBeInTheDocument();
   });
 
+  it('a follow whose source was removed from the app never shows the raw source id', async () => {
+    mockApi([list([item({ source_id: 'gone-source' })])]);
+    mount();
+    expect(await screen.findByText(/Removed source/)).toBeInTheDocument();
+    expect(screen.queryByText(/gone-source/)).toBeNull();
+  });
+
   it('toggling notifications PUTs notify with download_new unchanged', async () => {
     const api = mockApi([
       list(rows),

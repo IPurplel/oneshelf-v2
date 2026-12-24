@@ -17,13 +17,12 @@ from oneshelf.sources import build_io
 from oneshelf.sources.aozora import AozoraAdapter
 from oneshelf.sources.fadedpage import FadedPageAdapter
 from oneshelf.sources.gutenberg import GutenbergAdapter
-from oneshelf.sources.islamhouse import IslamHouseAdapter
 from oneshelf.sources.openiti import OpenItiAdapter
 from oneshelf.sources.registry import build_registry
 from oneshelf.sources.wikisource import WikisourceAdapter
 from oneshelf.sources.wikisource import catalog_index as ci
 from tests.fakes.source_http import FakeResponse, FakeSourceHttp
-from tests.unit.sources import test_aozora, test_fadedpage, test_gutenberg, test_islamhouse, test_openiti
+from tests.unit.sources import test_aozora, test_fadedpage, test_gutenberg, test_openiti
 from tests.unit.sources.test_wikisource_resume import _build, _dump, _index
 
 PARTS = ["arwikisource-2026-12-01-p1p11.xml.bz2", "arwikisource-2026-12-01-p20p27.xml.bz2"]
@@ -167,17 +166,6 @@ def _aozora(data: Path, work: Path) -> Any:
     return AozoraAdapter(data_dir=data, work_dir=work, http=http)
 
 
-def _islamhouse(data: Path, work: Path) -> Any:
-    ad = IslamHouseAdapter(data_dir=data, work_dir=work)
-    ad.bind_http(FakeSourceHttp(test_islamhouse.routes(), classes=ad.host_classes))
-    return ad
-
-
-def _start(ad: Any) -> None:
-    with pytest.raises(Exception, match="catalogue"):
-        ad.search("x", 1, languages=["ar"])
-
-
 def _gutenberg(data: Path, work: Path) -> Any:
     http = FakeSourceHttp(
         {
@@ -210,29 +198,11 @@ def test_the_other_index_builds_use_the_work_dir(
     assert [(p.parent, s) for p, s in scratch_dbs] == [(work, 0)]
 
 
-def test_islamhouse_downloads_its_lists_into_the_work_dir(tmp_path: Path) -> None:
-    data, work = tmp_path / "data", tmp_path / "work"
-    seen: list[Path] = []
-
-    class Spy(FakeSourceHttp):
-        def download(self, url: str, dest: Path, **kw: Any) -> Any:
-            seen.append(Path(dest).parent)
-            return super().download(url, dest, **kw)
-
-    ad = IslamHouseAdapter(data_dir=data, work_dir=work)
-    ad.bind_http(Spy(test_islamhouse.routes(), classes=ad.host_classes))
-    with pytest.raises(Exception, match="catalogue"):
-        ad.search("x", 1, languages=["ar"])
-    assert ad.wait_for_index(5)
-    assert set(seen) == {work}
-    assert _files(data) == ["islamhouse_index.json"] and _files(work) == []
-
-
 def test_the_registry_puts_build_scratch_under_the_cache_dir(tmp_path: Path) -> None:
     config = Config(data_dir=tmp_path / "data", cache_dir_override=tmp_path / "cache")
     reg = build_registry(config)
     build = tmp_path / "cache" / "build"
-    ids = ("openiti", "fadedpage", "aozora", "gutenberg", "islamhouse", "wikisource", "enwikisource",
+    ids = ("openiti", "fadedpage", "aozora", "gutenberg", "wikisource", "enwikisource",
            "arwikibooks", "enwikibooks", "arwikiquote", "enwikiquote", "eswikisource", "dewikisource",
            "itwikisource", "fawikisource", "trwikisource", "urwikisource")  # fmt: skip
     for sid in ids:
@@ -414,12 +384,12 @@ def test_a_half_done_wiki_build_continues_at_startup(tmp_path: Path, monkeypatch
     assert not WikisourceAdapter(data_dir=data, work_dir=work, http=http).resume_interrupted_build()
 
 
-@pytest.mark.parametrize("make", [_openiti, _fadedpage, _aozora, _islamhouse])
+@pytest.mark.parametrize("make", [_openiti, _fadedpage, _aozora])
 def test_scratch_left_by_a_killed_build_is_removed_by_the_next(make: Any, tmp_path: Path) -> None:
     data, work = tmp_path / "data", tmp_path / "cache" / "build" / "x"
     ad = make(data, work)
     work.mkdir(parents=True)
     (work / "left.tmp.123.456").write_bytes(b"x")
-    ad.start_build() if hasattr(ad, "start_build") else _start(ad)
-    assert (ad.wait_built if hasattr(ad, "wait_built") else ad.wait_for_index)(10)
+    ad.start_build()
+    assert ad.wait_built(10)
     assert _files(work) == []

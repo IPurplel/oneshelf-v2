@@ -707,27 +707,6 @@ URWIKISOURCE_EXPORT_MAX_BYTES = 64 * MiB
 URWIKISOURCE_XML_MAX_BYTES = 512 * MiB
 URWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 256 * MiB
 # <<< P2h-8 urwikisource
-# >>> P2f-4 islamhouse
-# دار الإسلام · IslamHouse: reuse allowed with the source cited and the text unaltered. No published rate limit:
-# the budgets are conservative. The API key is the public one its documentation prints for every developer
-# (IslamHouse-API hub, openapi/islamhouse.json), not a secret. See docs/source-ledger/islamhouse.md.
-ISLAMHOUSE_HOSTS = ("api3.islamhouse.com", "d1.islamhouse.com")
-ISLAMHOUSE_CLASSES: dict[str, dict[str, object]] = {
-    "api": {"hosts": ("api3.islamhouse.com",), "rate_per_s": 1.0, "burst": 2, "concurrency": 1},
-    "files": {"hosts": ("d1.islamhouse.com",), "rate_per_s": 0.5, "burst": 1, "concurrency": 1},
-}
-ISLAMHOUSE_API_KEY = "paV29H2gm56kvLPy"
-ISLAMHOUSE_API_PAGE_SIZE = 50  # the API's maximum
-# one list page, streamed to a file: pages carry whole book texts (Arabic page 40 was 81.5 MB on 2026-12-23)
-ISLAMHOUSE_LIST_MAX_BYTES = 256 * MiB
-ISLAMHOUSE_INDEX_MAX_PAGES = 500  # per language; the Arabic list had 103 on 2026-12-23
-ISLAMHOUSE_INDEX_MIN_COVERAGE = 0.95  # of the list's own total (it can shift while it is walked)
-ISLAMHOUSE_INDEX_MAX_AGE_S = 30 * 24 * 3600  # the terms ask to keep the copy up to date; a walk is heavy
-ISLAMHOUSE_INDEX_RETRY_S = 600
-ISLAMHOUSE_ITEM_TTL_S = 3600
-ISLAMHOUSE_ITEM_CACHE_SIZE = 200
-ISLAMHOUSE_SEARCH_PAGE_SIZE = 20
-# <<< P2f-4 islamhouse
 # >>> P2f-5 storybooks
 # قصص Global Storybooks: CC BY / BY-NC per story, read from the project's public repositories. No rate limit is
 # published for raw.githubusercontent.com; a book is one page plus about a dozen 30 KB pictures, so the burst
@@ -832,19 +811,6 @@ GRISEBOUILLE_SERIES: dict[str, str | None] = {
     "grease-boy-bullshitgraphic-universe": None,
 }
 # <<< P2f-11 grisebouille
-# >>> P2h-10 openhadith
-# كتب الحديث التسعة · Open-Hadith-Data: ODbL 1.0 / DbCL 1.0 (docs/source-ledger/openhadith.md). One download of the
-# pinned commit's archive builds the local index; no published rate limit, so the budget is our own.
-OPENHADITH_HOSTS = ("codeload.github.com",)
-OPENHADITH_CLASSES: dict[str, dict[str, object]] = {
-    "source": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
-}
-OPENHADITH_REF = "1515f6cba21efed20d8916bf55acef1dffa0d2d5"  # master on 2026-12-23 (last push 2022-07-30)
-OPENHADITH_ARCHIVE_MAX_BYTES = 128 * MiB  # 40 MB on 2026-12-23
-OPENHADITH_CSV_MAX_BYTES = 64 * MiB  # one book's file unpacked (the largest is 47 MB)
-OPENHADITH_CHAPTER_HADITHS = 100  # hadiths in one EPUB chapter (the files have no kitab field)
-OPENHADITH_SEARCH_CHAPTERS = 3  # chapters named in one search result
-# <<< P2h-10 openhadith
 
 # Source access levels (WEBTOON, Tapas): link = paste a URL and open on the source; catalog = also list the
 # episodes (each opens on the source); read = also show free episodes' images in OneShelf.
@@ -864,10 +830,6 @@ FACTBOOK_PROFILE_MAX_BYTES = 1 * MiB  # one country's JSON (the largest is 84 KB
 FACTBOOK_TITLE_MAX_CHARS = 60  # a longer "short form" loses its parenthesis
 FACTBOOK_SEARCH_PAGE_SIZE = 20
 # <<< P2h-11 factbook
-# Owner rule, 2026-12-24 (docs/source-ledger.md "What belongs"): no Quran sites and no sites whose content is
-# wholly or mostly religious. Sources live before the rule that fail it are switched off once at startup; the
-# owner can switch them back on in Settings, and nothing in anyone's library is removed.
-SOURCES_OFF_BY_POLICY: tuple[str, ...] = ("islamhouse", "openhadith")
 
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
@@ -879,7 +841,6 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "standardebooks": {},
     "archive": {},
     "openiti": {},
-    "openhadith": {},
     "aco": {},
     "peppercarrot": {},
     "openstax": {},
@@ -894,7 +855,6 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "arwikiquote": {},
     "enwikibooks": {},
     "enwikiquote": {},
-    "islamhouse": {},
     "storybooks": {},
     "letsread": {},
     "aozora": {},
@@ -919,11 +879,9 @@ SOURCE_ORDER = (
     "safahat",
     "aco",
     "openiti",
-    "openhadith",
     "wikisource",
     "arwikibooks",
     "arwikiquote",
-    "islamhouse",
     "archive",
     "peppercarrot",
     "dadd",
@@ -1015,7 +973,6 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "standardebooks": True,
     "archive": True,  # open licence or public-domain mark only (ARCHIVE_LICENSE_PATTERNS)
     "openiti": True,  # CC BY-NC-SA 4.0, household non-commercial use
-    "openhadith": True,  # ODbL 1.0 / DbCL 1.0
     "aco": True,  # public domain
     "peppercarrot": True,  # CC BY 4.0
     "openstax": True,  # CC licences
@@ -1030,7 +987,6 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "arwikiquote": True,  # CC BY-SA 4.0
     "enwikibooks": True,  # CC BY-SA 4.0
     "enwikiquote": True,  # CC BY-SA 4.0
-    "islamhouse": True,  # free reuse with attribution, unaltered
     "storybooks": True,  # CC BY / BY-NC per story
     "letsread": True,  # CC per book
     "aozora": True,  # public domain

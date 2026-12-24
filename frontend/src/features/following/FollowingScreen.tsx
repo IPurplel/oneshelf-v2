@@ -17,6 +17,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
+import { sourceDisplayName, sourceRemoved } from '../../lib/sourceName';
 import { useSources } from '../search/hooks';
 import { ItemMenu } from '../shelf/ItemMenu';
 import { Pending } from '../shelf/Pending';
@@ -157,7 +158,15 @@ function FollowRows({
     },
   });
 
-  const sourceName = (id: string) => sources.data?.items.find((s) => s.id === id)?.name ?? id;
+  const sourceName = (id: string) => {
+    const known = sources.data?.items;
+    return sourceDisplayName(
+      id,
+      known?.find((s) => s.id === id),
+      t,
+      sourceRemoved(id, known),
+    );
+  };
   const live = new Set(items.map((i) => i.track_id));
 
   return (
