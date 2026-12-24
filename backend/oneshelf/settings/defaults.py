@@ -861,6 +861,13 @@ PGAU_INDEX_MAX_AGE_S = 30 * 24 * 3600  # the site stopped adding books on 2024-1
 PGAU_SEARCH_PAGE_SIZE = 20
 PGAU_LAST_DEATH_YEAR = 1975
 # <<< P2k-2 pgau
+# >>> P2k-7 scidev
+# SciDev.Net (www.scidev.net): science journalism, Arabic MENA and English editions, written content CC BY
+# (docs/source-ledger/scidev.md). robots.txt disallows only wp-admin, no Crawl-delay, no published rate limit.
+SCIDEV_HOSTS = ("www.scidev.net",)
+SCIDEV_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1}}
+SCIDEV_MAX_FEED_PAGES = 200
+# <<< P2k-7 scidev
 
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
@@ -895,6 +902,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "fake": {},
     "positivenegatives": {},
     "freenovels": {},
+    "scidev": {},
 }
 SOURCE_ORDER = (
     "mangadex",
@@ -928,6 +936,7 @@ SOURCE_ORDER = (
     "webtoon",
     "tapas",
     "revoy",
+    "scidev",
     "local",  # phase 3: imported files (ملفاتي · My files); no network, no host classes
 )
 
@@ -1011,6 +1020,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "pgau": True,  # public domain in Australia; the site lets its books be copied unaltered
     "positivenegatives": True,  # CC BY-NC-ND: an unaltered personal copy
     "freenovels": True,  # CC per book, the EPUB unaltered, household non-commercial use
+    "scidev": True,  # CC BY text, credit and link kept
 }
 AUTO_DOWNLOAD_MAX_NEXT = 3  # O-20; profile setting auto_download.next_units 0..3, default 0
 # CBZ (written by downloads, read by the reader and the importer)

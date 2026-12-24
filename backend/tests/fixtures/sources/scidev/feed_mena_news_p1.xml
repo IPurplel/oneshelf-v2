@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:atom="http://www.w3.org/2005/Atom"
+	xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+	xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+	>
+
+<channel>
+	<title>أخبار Archives - الشرق الأوسط وشمال أفريقيا</title>
+	<atom:link href="https://www.scidev.net/mena/content/news/feed/" rel="self" type="application/rss+xml" />
+	<link>https://www.scidev.net/mena/content/news/</link>
+	<description></description>
+	<lastBuildDate>Thu, 26 Nov 2026 23:21:52 +0000</lastBuildDate>
+	<language>en-US</language>
+	<sy:updatePeriod>
+	hourly	</sy:updatePeriod>
+	<sy:updateFrequency>
+	1	</sy:updateFrequency>
+	<generator>https://wordpress.org/?v=7.2</generator>
+
+<image>
+	<url>https://www.scidev.net/mena/wp-content/uploads/sites/6/favicon-1.ico</url>
+	<title>أخبار Archives - الشرق الأوسط وشمال أفريقيا</title>
+	<link>https://www.scidev.net/mena/content/news/</link>
+	<width>32</width>
+	<height>32</height>
+</image> 
+	<item>
+		<title>”كوب 31“.. تعهد جديد بالكهربة وإخفاق في الاتفاق الختامي</title>
+		<link>https://www.scidev.net/mena/news/cop31-a-new-pledge-on-electrification-and-a-failure-to-reach-a-final-agreement/</link>
+		
+		<dc:creator><![CDATA[nehallasheen]]></dc:creator>
+		<pubDate>Sun, 22 Nov 2026 22:14:47 +0000</pubDate>
+				<guid isPermaLink="false">https://www.scidev.net/mena/?post_type=article&#038;p=482817</guid>
+
+					
+										
+					
+		
+		
+			</item>
+<item>
+		<title>كوب31 ينطلق بمطالبات بتحويل تعهدات تمويل المناخ إلى أفعال</title>
+		<link>https://www.scidev.net/mena/news/cop31-opens-with-calls-to-honour-climate-finance-pledges-2/</link>
+		
+		<dc:creator><![CDATA[davisweddi]]></dc:creator>
+		<pubDate>Mon, 09 Nov 2026 18:54:44 +0000</pubDate>
+				<guid isPermaLink="false">https://www.scidev.net/mena/?post_type=article&#038;p=482777</guid>
+
+					
+										
+					
+		
+		
+			</item>
+</channel>
+</rss>

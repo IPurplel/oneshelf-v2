@@ -43,6 +43,7 @@ from oneshelf.sources.revoy import RevoyAdapter
 from oneshelf.sources.safahat import SafahatAdapter
 from oneshelf.sources.sandraandwoo import SandraAndWooAdapter
 from oneshelf.sources.scp import ScpAdapter
+from oneshelf.sources.scidev import ScidevAdapter
 from oneshelf.sources.standardebooks import StandardEbooksAdapter
 from oneshelf.sources.tapas import TapasAdapter
 from oneshelf.sources.threeasq import ThreeAsqAdapter
@@ -127,6 +128,7 @@ def build_registry(
             DieselSweetiesAdapter(), "dieselsweeties", config, defaults.DIESELSWEETIES_HOSTS
         ),
         "nasa": _bound(NasaAdapter(), "nasa", config, defaults.NASA_HOSTS),
+        "scidev": _bound(ScidevAdapter(), "scidev", config, defaults.SCIDEV_HOSTS),
         "tomorrows": _bound(
             TomorrowsAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "tomorrows")),
             "tomorrows",
