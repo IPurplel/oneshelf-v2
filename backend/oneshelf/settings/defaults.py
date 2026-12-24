@@ -785,7 +785,7 @@ WOMENWRITERS_CLASSES: dict[str, dict[str, object]] = {
 WOMENWRITERS_INDEX_MAX_AGE_S = 30 * 24 * 3600
 WOMENWRITERS_SEARCH_PAGE_SIZE = 20
 WOMENWRITERS_PD_LAST_YEAR = 1926
-WOMENWRITERS_MAX_PAGES = 40  # pages of one book, 5 s each ("Art and Handicraft" has about 30)
+WOMENWRITERS_MAX_PAGES = 80  # pages of one book, 5 s each ("Canadian Poets" has a page for each of 50 poets)
 WOMENWRITERS_MAX_SOURCE_BYTES = 8 * 1024 * 1024
 WOMENWRITERS_SKIP_CATEGORIES = frozenset(
     {

@@ -76,6 +76,11 @@ _DROPPED = frozenset(
     ]
 )
 _HEADINGS = ("h1", "h2", "h3")
+# markup inside a sentence: words beside it, outside any paragraph, belong to the same line
+_INLINE = frozenset(
+    ["a", "b", "big", "cite", "em", "font", "i", "s", "small", "span", "strong", "sub", "sup", "u"]
+)
+_WRAPPERS = frozenset(["article", "center", "div", "main", "section"])
 _SIBLING = re.compile(r"(?!\.)[A-Za-z0-9_.-]{1,80}\.html")
 _XML_BAD = re.compile("[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
 _NS = 'xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"'
@@ -124,30 +129,64 @@ class Page:
 
 
 def _blocks(section: h.Node) -> list[Block]:
-    out = []
+    out: list[Block] = []
+    line: list[str] = []  # a run of words and inline markup outside any paragraph
+
+    def end_line() -> None:
+        while line and line[-1] == "<br/>":
+            line.pop()
+        if line:
+            body = "".join(line).strip()
+            out.append(Block(f"<p>{body}</p>", None, len(body)))
+            line.clear()
+
     for child in section.iter(include_text=True):
         tag = child.tag
         if tag == "-text":
-            words = (child.text_content or "").strip()
-            if words:
-                out.append(Block(f"<p>{escape(_XML_BAD.sub('', words), quote=False)}</p>", None, len(words)))
+            words = child.text_content or ""
+            if line or words.strip():
+                line.append(escape(_XML_BAD.sub("", words), quote=False))
             continue
         if tag is None or tag.startswith(("-", "_", "!")) or tag in _DROPPED:
             continue
+        if tag == "br" and line:
+            line.append("<br/>")
+            continue
+        if tag in _INLINE and (line or child.text().strip()):
+            body = _markup(child, 1)
+            line.append(f"<{tag}>{body}</{tag}>" if tag in _KEPT else body)
+            continue
+        end_line()
         if tag in _VOID:
             out.append(Block(f"<{tag}/>", None, 0))
             continue
-        body = _markup(child, 1)
         if not child.text().strip():
+            continue
+        body = _markup(child, 1)
+        if tag in _WRAPPERS and len(body) > _SPLIT_AT_HEADING:
+            out.extend(_blocks(child))  # a wrapper around a whole book: its chapters can be told apart
             continue
         xhtml = f"<{tag}>{body}</{tag}>" if tag in _KEPT else f"<div>{body}</div>"
         out.append(Block(xhtml, h.text(child) if tag in _HEADINGS else None, len(body)))
+    end_line()
     return out
+
+
+def _inside_section(node: h.Node) -> bool:
+    parent = node.parent
+    while parent is not None:
+        if parent.tag == "section":
+            return True
+        parent = parent.parent
+    return False
 
 
 def parse_page(source: str) -> Page:
     doc = h.parse(source)
-    sections = [n for n in doc.css("section") if n.attributes.get("id") != "metadata"]
+    # a section inside a section (notes, an appendix) already comes with the outer one
+    sections = [
+        n for n in doc.css("section") if n.attributes.get("id") != "metadata" and not _inside_section(n)
+    ]
     if not sections and doc.body is not None:
         sections = [doc.body]  # an older page without the site's sections
     blocks = [b for section in sections for b in _blocks(section)]

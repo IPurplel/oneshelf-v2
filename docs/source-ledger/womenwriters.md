@@ -52,8 +52,10 @@ Crawl-delay: 5
 ## 6. Capabilities
 - search, work, catalog, book_file (EPUB). Not offered: latest, covers, pages.
 - A book is its page plus the `.html` pages of the same folder it links to (chapters, further volumes), at most
-  40 pages and 8 MB of HTML; a dead link among them is skipped. A long multi-page book takes minutes to open
-  the first time (5 s a page).
+  80 pages and 8 MB of HTML; a dead link or a page of pictures among them is skipped. A long multi-page book
+  takes minutes to open the first time (5 s a page; the longest, "Canadian Poets", about five minutes).
+- Pages named by their page number (`29.html`, `261.html`) are put in that order, whatever links to them first.
+- All 254 books were built and validated on 2026-12-24. Ten of them have more than one page.
 - The EPUB keeps the text and plain markup. Scripts, forms, attributes, links and pictures are left out
   (pictures would each cost a request); footnote links become plain text.
 

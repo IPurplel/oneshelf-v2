@@ -56,6 +56,11 @@ def _listing(book: Book) -> Listing:
     )
 
 
+def _page_number(name: str) -> int:
+    stem = name.removesuffix(".html")
+    return int(stem) if stem.isascii() and stem.isdigit() else -1
+
+
 class WomenWritersAdapter:
     def __init__(
         self,
@@ -211,7 +216,8 @@ class WomenWritersAdapter:
             raise SourceError("unavailable", "Women Writers has no HTTP client bound")
         folder, name = ref.url.rsplit("/", 1)
         # the book's page, then the pages of its own folder it leads to (chapters, further volumes)
-        queue, pages, total = [name], [], 0
+        queue, total = [name], 0
+        read: list[tuple[int, epub.Page]] = []
         for number, page_name in enumerate(queue, 1):
             if number > defaults.WOMENWRITERS_MAX_PAGES:
                 raise SourceError("too_large", "the book has too many pages")
@@ -224,9 +230,17 @@ class WomenWritersAdapter:
             total += len(source)
             if total > defaults.WOMENWRITERS_MAX_SOURCE_BYTES:
                 raise SourceError("too_large", "the book is too large")
-            page = epub.parse_page(source)
-            pages.append(page)
+            try:
+                page = epub.parse_page(source)
+            except SourceError:
+                if number == 1:
+                    raise
+                continue  # a page of pictures only
+            read.append((_page_number(page_name), page))
             queue.extend(s for s in page.siblings if s not in queue)
+        # pages named by their page number (261.html) are read in that order: a preface may mention a later one
+        read.sort(key=lambda r: r[0])
+        pages = [page for _, page in read]
         # the index knows the title; a pasted address may be opened before it is built
         book = self._index.book(key) if self._index is not None and self._index.ready else None
         try:
