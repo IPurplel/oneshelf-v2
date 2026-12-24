@@ -55,6 +55,7 @@ as in CLAUDE.md.
 | Urdu Wikisource | `source-ledger/wikisource.md` section 12 | allowed: dumps.wikimedia.org/robots.txt 404; export NOT listed or verified | 2026-12-23 (offline) |
 | Rawiya (راوية) | `source-ledger/rawiya.md` | robots allows all, but terms license display on the site only → not added | 2026-12-20 (cloud, Firecrawl) |
 | Open Book Publishers | `source-ledger/obp.md` | blocked: `www.openbookpublishers.com` answers robots.txt with a bot challenge (429); files on `books.openbookpublishers.com`, not read → not added | 2026-12-24 (cloud, curl) |
+| Motion Mountain | `source-ledger/motionmountain.md` | robots allows all, but the licence bars use in any product or service without written consent → not added | 2026-12-24 (cloud, curl) |
 | OpenStax | `source-ledger/openstax.md` | allowed: openstax.org catalogue path allowed; assets.openstax.org robots 403 (no rules, RFC 9309); PDF download not verified live | 2026-12-22 (cloud, Firecrawl) |
 | OAPEN Library | `source-ledger/oapen.md` | allowed: `/oai/` and `/bitstream/` not disallowed, Crawl-delay 10; daily request limit 1000 | 2026-12-22 (cloud, Firecrawl) |
 | حكايات ض (DADD) | `source-ledger/dadd.md` | allowed: site disallows only `/docs/`, `/admin/`, `/qodwa/jury-review/`; the blob file host answers robots 401 (no rules published, RFC 9309) | 2026-12-22 (cloud, Firecrawl) |
