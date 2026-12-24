@@ -771,6 +771,20 @@ REVOY_SKIP_TAGS = ("peppercarrot", "sketch")
 REVOY_MFT_COVER_URL = "https://www.davidrevoy.com/data/images/blog/2024/2024-04-21_morning-routine.jpg"
 REVOY_SHORT_COVER_URL = "https://www.davidrevoy.com/data/images/blog/2011/08/chat-etoile-vdm_davidrevoy.jpg"
 # <<< P2j-13 revoy
+# >>> P2j-9 womenwriters
+WOMENWRITERS_HOSTS = ("digital.library.upenn.edu",)
+WOMENWRITERS_CLASSES: dict[str, dict[str, object]] = {
+WOMENWRITERS_INDEX_MAX_AGE_S = 30 * 24 * 3600
+WOMENWRITERS_SEARCH_PAGE_SIZE = 20
+WOMENWRITERS_PD_LAST_YEAR = 1926
+WOMENWRITERS_MAX_PAGES = 40  # pages of one book, 5 s each ("Art and Handicraft" has about 30)
+WOMENWRITERS_MAX_SOURCE_BYTES = 8 * 1024 * 1024
+WOMENWRITERS_SKIP_CATEGORIES = frozenset(
+WOMENWRITERS_CHECK_CATEGORIES = frozenset({"Juvenile fiction"})
+WOMENWRITERS_SKIP_SUBJECTS = (
+WOMENWRITERS_SKIP_TITLES = (
+WOMENWRITERS_SKIP_BOOKS = frozenset(
+# <<< P2j-9 womenwriters
 
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
@@ -799,6 +813,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "sandraandwoo": {},
     "dieselsweeties": {},
     "revoy": {},
+    "womenwriters": {},
     "fake": {},
     "positivenegatives": {},
     "freenovels": {},
@@ -822,6 +837,7 @@ SOURCE_ORDER = (
     "enwikiquote",
     "nasa",
     "freenovels",
+    "womenwriters",
     "tomorrows",
     "xkcd",
     "grisebouille",
@@ -910,6 +926,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "revoy": True,  # CC BY 4.0 / CC BY-SA 4.0
     "local": False,
     "fake": True,
+    "womenwriters": True,  # public domain (copyright expired)
     "positivenegatives": True,  # CC BY-NC-ND: an unaltered personal copy
     "freenovels": True,  # CC per book, the EPUB unaltered, household non-commercial use
 }

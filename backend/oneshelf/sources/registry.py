@@ -47,6 +47,7 @@ from oneshelf.sources.threeasq import ThreeAsqAdapter
 from oneshelf.sources.tomorrows import TomorrowsAdapter
 from oneshelf.sources.webtoon import WebtoonAdapter
 from oneshelf.sources.wikisource import WikisourceAdapter
+from oneshelf.sources.womenwriters import WomenWritersAdapter
 from oneshelf.sources.xkcd import XkcdAdapter
 
 
@@ -152,6 +153,10 @@ def build_registry(
         "blackjack": _bound(BlackJackAdapter(), "blackjack", config, defaults.BLACKJACK_HOSTS),
         "webtoon": _bound(WebtoonAdapter(), "webtoon", config, defaults.WEBTOON_HOSTS),
         "tapas": _bound(TapasAdapter(), "tapas", config, defaults.TAPAS_HOSTS),
+        "womenwriters": _bound(
+            WomenWritersAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "womenwriters")),
+            "womenwriters",
+            defaults.WOMENWRITERS_HOSTS,
         "positivenegatives": _bound(
             PositiveNegativesAdapter(), "positivenegatives", config, defaults.POSITIVENEGATIVES_HOSTS
         ),
