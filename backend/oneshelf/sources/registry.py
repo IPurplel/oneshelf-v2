@@ -129,7 +129,7 @@ def build_registry(
             DieselSweetiesAdapter(), "dieselsweeties", config, defaults.DIESELSWEETIES_HOSTS
         ),
         "nasa": _bound(NasaAdapter(), "nasa", config, defaults.NASA_HOSTS),
-        "scidev": _bound(ScidevAdapter(), "scidev", config, defaults.SCIDEV_HOSTS),
+        "scidev": _bound(ScidevAdapter(data_dir=config.sources_dir), "scidev", config, defaults.SCIDEV_HOSTS),
         "tomorrows": _bound(
             TomorrowsAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "tomorrows")),
             "tomorrows",

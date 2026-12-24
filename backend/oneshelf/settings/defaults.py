@@ -882,8 +882,11 @@ PGAU_LAST_DEATH_YEAR = 1975
 # (docs/source-ledger/scidev.md). robots.txt disallows only wp-admin, no Crawl-delay, no published rate limit.
 SCIDEV_HOSTS = ("www.scidev.net",)
 SCIDEV_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1}}
-# ten articles a feed page; the largest section (news) had under 120 pages on 2026-12-24
-SCIDEV_MAX_FEED_PAGES = 200
+# ten articles a feed page; a section is listed to the end of its feed (English news is over 200 pages). The cap
+# only guards against a feed that never ends.
+SCIDEV_MAX_FEED_PAGES = 2000
+SCIDEV_REFRESH_S = 86400  # how often page 1 is read again for newer articles
+SCIDEV_SAVE_EVERY_PAGES = 10  # the saved list is written this often while older pages are read
 # <<< P2k-7 scidev
 
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {

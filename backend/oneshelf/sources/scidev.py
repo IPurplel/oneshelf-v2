@@ -4,14 +4,21 @@ edition, written content under Creative Commons Attribution (docs/source-ledger/
 A work is one section of one edition (``source_key`` = ``mena/news``), a unit is one article
 (``mena/news/<slug>``), read as a small EPUB of the article's text. A section's units come from its RSS feed,
 ten articles a page. Pictures are not part of the licence and are left out, as are the advertisements.
+
+A long section has hundreds of feed pages, so each section's article list is saved under the source's data
+folder. Only a section with nothing saved makes its caller wait, for page 1; the older pages, and once a day the
+newer articles, are read by one background job per section at ``Priority.BACKGROUND``.
 """
 
 from __future__ import annotations
 
+import json
+import logging
 import re
+import threading
 import zipfile
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from html import escape
@@ -20,7 +27,9 @@ from typing import Any, Literal
 
 from defusedxml import ElementTree as SafeET  # type: ignore[import-untyped]  # no stubs; same as epub.py
 
+from oneshelf.core import clock
 from oneshelf.settings import defaults
+from oneshelf.sources import build_io
 from oneshelf.sources import html as h
 from oneshelf.sources.base import (
     CatalogResult,
@@ -39,6 +48,8 @@ from oneshelf.sources.base import (
     WorkMeta,
 )
 from oneshelf.sources.http import HttpStack
+
+log = logging.getLogger(__name__)
 
 _SITE = "https://www.scidev.net"
 _NAME = "SciDev.Net"
@@ -308,8 +319,50 @@ def _write_epub(dest: Path, article: _Article, *, url: str, key: str) -> None:
             z.writestr(name, data, compress_type=zipfile.ZIP_DEFLATED)
 
 
+# ---- a section's saved article list -----------------------------------------------------------
+@dataclass
+class _Saved:
+    units: dict[str, UnitMeta] = field(default_factory=dict)  # newest first, as the feed lists them
+    pages: int = 0  # the last older feed page read; a cut listing goes on after it
+    complete: bool = False
+    checked: str = ""  # when page 1 was last read up to a known article
+
+    def due(self) -> bool:
+        age = (clock.now() - clock.from_iso(self.checked)).total_seconds()
+        return age >= defaults.SCIDEV_REFRESH_S
+
+    def unfinished(self) -> bool:
+        return not self.complete and self.pages < defaults.SCIDEV_MAX_FEED_PAGES
+
+
+def _load(path: Path) -> _Saved | None:
+    try:
+        data = json.loads(path.read_text("utf-8"))
+        units = [UnitMeta(**{**u, "groups": tuple(u["groups"])}) for u in data["units"]]
+        clock.from_iso(data["checked"])
+        saved = _Saved(
+            {u.source_key: u for u in units}, int(data["pages"]), bool(data["complete"]), data["checked"]
+        )
+    except (OSError, ValueError, KeyError, TypeError):  # none yet, or unreadable: list the section again
+        return None
+    return saved if saved.units else None
+
+
+def _save(path: Path, saved: _Saved) -> None:
+    data = {
+        "units": [asdict(u) for u in saved.units.values()],
+        "pages": saved.pages,
+        "complete": saved.complete,
+        "checked": saved.checked,
+    }
+    part = path.with_name(path.name + ".part")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part.write_text(json.dumps(data, ensure_ascii=False), "utf-8")
+    build_io.install(part, path)
+
+
 class ScidevAdapter:
-    def __init__(self, *, http: HttpClientLike | None = None) -> None:
+    def __init__(self, *, data_dir: Path | None = None, http: HttpClientLike | None = None) -> None:
         self.host_classes: tuple[HostClass, ...] = h.build_host_classes(
             defaults.SCIDEV_HOSTS, defaults.SCIDEV_CLASSES
         )
@@ -328,6 +381,11 @@ class ScidevAdapter:
         )
         self._http = http
         self._stack: HttpStack | None = None
+        self._data_dir = data_dir
+        self._lists: dict[str, _Saved] = {}
+        self._jobs: dict[str, threading.Thread] = {}
+        self._changed = threading.Condition()  # guards the lists and jobs; told of every page read
+        self._closed = threading.Event()
 
     # ---- plumbing --------------------------------------------------------------------------
     def bind_http(self, http: HttpClientLike) -> None:
@@ -342,6 +400,8 @@ class ScidevAdapter:
             raise ValueError("SciDev.Net has no settings")
 
     def close(self) -> None:
+        self._closed.set()
+        self.wait_idle(2.0)
         if self._stack is not None:
             self._stack.close()
             self._stack = None
@@ -415,34 +475,144 @@ class ScidevAdapter:
         ticket: Ticket | None = None,
         progress: Callable[[Sequence[UnitMeta]], bool] | None = None,
     ) -> CatalogResult:
+        """What is saved of the section, at once. With ``progress``, what the background job then reads is
+        reported too, until it ends or the caller says stop."""
         key = _section(source_key)
         if language.lower().split("-")[0] != _EDITIONS[key.split("/")[0]].language:
             return CatalogResult((), complete=True)
-        feed = f"{_section_url(key)}feed/"
-        units: dict[str, UnitMeta] = {}  # newest first, as the feed lists them
-        complete = stopped = False
-        for number in range(1, defaults.SCIDEV_MAX_FEED_PAGES + 1):
-            url = feed if number == 1 else f"{feed}?paged={number}"
-            try:
-                body = self._client().get_text(
-                    url, priority=ticket or Priority.INTERACTIVE, accept="application/rss+xml"
-                )
-            except SourceError as e:
-                if e.code != "not_found" or number == 1:
-                    raise
-                complete = True  # past the last page
+        saved = self._saved(key) or self._first_page(key, ticket)
+        job = self._start(key, saved)
+        sent: set[str] = set()
+        stopped = False
+        while True:
+            with self._changed:
+                batch = [u for k, u in saved.units.items() if k not in sent]
+                if not batch and progress is not None and job is not None and self._jobs.get(key) is job:
+                    self._changed.wait()
+                    continue
+                units = tuple(reversed(saved.units.values()))
+                complete = saved.complete
+            if progress is None or not batch:
                 break
-            batch = [u for u in _feed_units(body) if u.source_key not in units]
-            if not batch:
-                if not units:
-                    raise SourceError("parse_error", "no articles in the SciDev.Net feed")
-                complete = True
-                break
-            units.update((u.source_key, u) for u in batch)
-            if progress is not None and not progress(batch):
+            sent.update(u.source_key for u in batch)
+            if not progress(batch):
                 stopped = True
                 break
-        return CatalogResult(tuple(reversed(units.values())), complete=complete, stopped_early=stopped)
+        # a list still being read is "stopped early": what it lacks is not gone from the site
+        return CatalogResult(units, complete=complete and not stopped, stopped_early=stopped or not complete)
+
+    def wait_idle(self, timeout: float) -> bool:
+        """True once no section is being listed."""
+        with self._changed:
+            return self._changed.wait_for(lambda: not self._jobs, timeout)
+
+    def _path(self, key: str) -> Path | None:
+        return None if self._data_dir is None else self._data_dir / f"scidev_{key.replace('/', '_')}.json"
+
+    def _saved(self, key: str) -> _Saved | None:
+        with self._changed:
+            if key not in self._lists:
+                path = self._path(key)
+                found = None if path is None else _load(path)
+                if found is not None:
+                    self._lists[key] = found
+            return self._lists.get(key)
+
+    def _store(self, key: str, saved: _Saved) -> None:
+        path = self._path(key)
+        if path is None:
+            return
+        with self._changed:
+            copy = _Saved(dict(saved.units), saved.pages, saved.complete, saved.checked)
+        try:
+            _save(path, copy)
+        except OSError:  # the list stays in memory; the next page tries again
+            log.warning("SciDev.Net: the list of %s was not saved", key, exc_info=True)
+
+    def _page(self, key: str, number: int, priority: Priority | Ticket) -> list[UnitMeta] | None:
+        """One feed page, or None past the last one."""
+        feed = f"{_section_url(key)}feed/"
+        url = feed if number == 1 else f"{feed}?paged={number}"
+        try:
+            body = self._client().get_text(url, priority=priority, accept="application/rss+xml")
+        except SourceError as e:
+            if e.code != "not_found" or number == 1:
+                raise
+            return None
+        return _feed_units(body) or None
+
+    def _first_page(self, key: str, ticket: Ticket | None) -> _Saved:
+        batch = self._page(key, 1, ticket or Priority.INTERACTIVE)
+        if batch is None:
+            raise SourceError("parse_error", "no articles in the SciDev.Net feed")
+        fresh = _Saved({u.source_key: u for u in batch}, pages=1, checked=clock.now_iso())
+        with self._changed:
+            saved = self._lists.setdefault(key, fresh)
+        self._store(key, saved)
+        return saved
+
+    def _start(self, key: str, saved: _Saved) -> threading.Thread | None:
+        """The section's one background job, started if there is something to read."""
+        with self._changed:
+            job = self._jobs.get(key)
+            if job is None and not self._closed.is_set() and (saved.due() or saved.unfinished()):
+                job = self._jobs[key] = threading.Thread(
+                    target=self._run, args=(key, saved), name=f"scidev-{key}", daemon=True
+                )
+                job.start()
+            return job
+
+    def _run(self, key: str, saved: _Saved) -> None:
+        try:
+            if saved.due():
+                self._read_newer(key, saved)
+            self._read_older(key, saved)
+        except SourceError as e:
+            log.info("SciDev.Net: listing %s stopped at page %d: %s", key, saved.pages, e.code)
+        except Exception:
+            log.exception("SciDev.Net: listing %s failed", key)
+        finally:
+            self._store(key, saved)
+            with self._changed:
+                self._jobs.pop(key, None)
+                self._changed.notify_all()
+
+    def _read_newer(self, key: str, saved: _Saved) -> None:
+        """Pages from 1 until one ends in a known article. Kept only then: half of it would leave a gap."""
+        new: dict[str, UnitMeta] = {}
+        for number in range(1, defaults.SCIDEV_MAX_FEED_PAGES + 1):
+            if self._closed.is_set():
+                return
+            batch = self._page(key, number, Ticket(Priority.BACKGROUND))
+            if batch is None:
+                break
+            new.update((u.source_key, u) for u in batch if u.source_key not in saved.units)
+            if batch[-1].source_key in saved.units:
+                break
+        with self._changed:
+            older = dict(saved.units)
+            saved.units.clear()
+            saved.units.update(new)
+            saved.units.update(older)
+            saved.checked = clock.now_iso()
+            self._changed.notify_all()
+
+    def _read_older(self, key: str, saved: _Saved) -> None:
+        previous: list[str] = []
+        while saved.unfinished() and not self._closed.is_set():
+            batch = self._page(key, saved.pages + 1, Ticket(Priority.BACKGROUND))
+            keys = [] if batch is None else [u.source_key for u in batch]
+            with self._changed:
+                if batch is None or keys == previous:  # past the end (a repeated page: the same)
+                    saved.complete = True
+                else:
+                    for u in batch:  # newer articles shift the pages, so known ones come round again
+                        saved.units.setdefault(u.source_key, u)
+                    saved.pages += 1
+                self._changed.notify_all()
+            previous = keys
+            if saved.pages % defaults.SCIDEV_SAVE_EVERY_PAGES == 0:
+                self._store(key, saved)
 
     # ---- book file -------------------------------------------------------------------------
     def book_file(self, unit_key: str, *, ticket: Ticket | None = None) -> FileRef:
