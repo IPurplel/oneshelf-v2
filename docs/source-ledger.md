@@ -156,3 +156,4 @@ fetched, in ISO form; a ledger older than the robots TTL policy of the owner is 
 - Owner decisions or checks still pending (ARCHITECTURE section 15 ids), each with who decides.
 ```
 | The World Factbook (archive) | `source-ledger/factbook.md` | allowed: codeload.github.com has no robots.txt (not re-read for this source) | 2026-12-23 |
+| NASA e-books | `source-ledger/nasa.md` | allowed: `User-agent: *` / `Allow: /` | 2026-12-24 |

@@ -831,6 +831,17 @@ FACTBOOK_TITLE_MAX_CHARS = 60  # a longer "short form" loses its parenthesis
 FACTBOOK_SEARCH_PAGE_SIZE = 20
 # <<< P2h-11 factbook
 
+# >>> P2i-2 nasa
+# NASA e-books (U.S. government works): the list on www.nasa.gov/ebooks/, EPUB or PDF from /wp-content/uploads/.
+# No published limit; robots.txt asks 1 s only of another crawler. We stay at that pace. Ledger: nasa.md.
+NASA_HOSTS = ("www.nasa.gov",)
+NASA_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 1.0, "burst": 4, "concurrency": 2},
+}
+NASA_CATALOG_TTL_S = 24 * 3600  # the one list page (~340 KiB) kept in memory
+NASA_COVER_WIDTH = 600
+# <<< P2i-2 nasa
+
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
     "gutenberg": {},
@@ -845,6 +856,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "peppercarrot": {},
     "openstax": {},
     "factbook": {},
+    "nasa": {},
     "dadd": {},
     "wikisource": {},
     "oapen": {},
@@ -895,6 +907,7 @@ SOURCE_ORDER = (
     "oapen",
     "openstax",
     "factbook",
+    "nasa",
     "letsread",
     "xkcd",
     "grisebouille",
@@ -977,6 +990,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "peppercarrot": True,  # CC BY 4.0
     "openstax": True,  # CC licences
     "factbook": True,  # public domain; repository CC0-1.0
+    "nasa": True,  # U.S. government works
     "dadd": True,  # CC BY-SA / BY-NC-SA, household non-commercial use
     "wikisource": True,  # CC BY-SA 4.0
     "oapen": True,  # open-access licences
