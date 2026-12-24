@@ -184,6 +184,21 @@ def test_book_state_and_single_flight_download(rig: Rig, make_unit: MakeUnit) ->
     assert [c[0] for c in fake.calls].count("fetch_book") == 1
 
 
+def test_a_book_download_carries_on_when_the_reader_moves_to_another_work(
+    rig: Rig, make_unit: MakeUnit
+) -> None:
+    fake, fetcher = rig.make()
+    book, other = make_unit("fp-1"), make_unit()
+    fetcher.opened("s1", book.unit_id)
+    fake.hold_download()
+    fetcher.start_book(book, Priority.VIEW)
+    assert fake.download_held.wait(5)
+    fetcher.opened("s1", other.unit_id)  # the reader was closed and something else opened
+    fake.release_download()
+    fetcher.wait_idle(10)
+    assert fetcher.book_state(book).kind == "cached"
+
+
 def test_failed_book_reports_once_then_retries(rig: Rig, make_unit: MakeUnit) -> None:
     fake, fetcher = rig.make()
     u = make_unit("fp-1")

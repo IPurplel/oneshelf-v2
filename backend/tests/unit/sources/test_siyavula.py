@@ -71,6 +71,10 @@ def test_search_matches_grade_and_subject() -> None:
     a, http = make()
     assert keys(a, "Mathematics grade 10", ["en"]) == [KEY, "mathematics-grade-10-teacher-en"]
     assert keys(a, "maths 1", ["en"]) == []
+    assert keys(a, "maths grade 10", ["en"]) == [
+        KEY,
+        "mathematics-grade-10-teacher-en",
+    ]  # as people say it there
     assert "natural-sciences-grade-7a-learner-en" in keys(a, "grade 7", ["en"])
     assert keys(a, "teacher mathematics afrikaans", ["af"]) == ["mathematics-grade-10-teacher-af"]
     assert len(http.calls) == 1

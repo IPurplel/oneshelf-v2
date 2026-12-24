@@ -25,6 +25,8 @@ export const en = {
     "This work's source was removed from OneShelf, and this part wasn't downloaded, so it can't be opened.",
   'reader.book.preparing': 'Preparing the book… {percent} ({received} of {total})',
   'reader.book.preparing.unknown': 'Preparing the book… {received} so far',
+  'reader.book.preparing.slow':
+    'The first open of a large book can take a while; after that it opens at once. You can leave, the download carries on.',
   'reader.book.progress': 'Book download progress',
   'reader.end.title': 'End of chapter {chapter}',
   'reader.end.titleBook': 'End of the book',
@@ -115,6 +117,8 @@ export const ar: { [K in keyof typeof en]: string } = {
   'reader.sourceRemoved': 'أُزيل مصدر هذا العمل من OneShelf، وهذا الجزء لم يُنزَّل، فلا يمكن فتحه.',
   'reader.book.preparing': 'نجهّز الكتاب… {percent} ({received} من {total})',
   'reader.book.preparing.unknown': 'نجهّز الكتاب… وصل {received} حتى الآن',
+  'reader.book.preparing.slow':
+    'قد يطول أول فتح لكتاب كبير، وبعده يفتح فورًا. يمكنك الخروج، والتنزيل يكمل وحده.',
   'reader.book.progress': 'تقدّم تنزيل الكتاب',
   'reader.end.title': 'انتهى الفصل {chapter}',
   'reader.end.titleBook': 'انتهى الكتاب',

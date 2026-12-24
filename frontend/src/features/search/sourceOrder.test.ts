@@ -15,6 +15,7 @@ const ARABIC_FIRST = [
   'peppercarrot',
   'dadd',
   'storybooks',
+  'positivenegatives',
   'gutenberg',
   'standardebooks',
   'fadedpage',
@@ -28,6 +29,7 @@ const ARABIC_FIRST = [
   'factbook',
   'nasa',
   'mitocw',
+  'greentea',
   'letsread',
   'tomorrows',
   'xkcd',
@@ -48,8 +50,6 @@ const ARABIC_FIRST = [
   'fawikisource',
   'trwikisource',
   'urwikisource',
-  'greentea',
-  'positivenegatives',
 ];
 
 const OTHER_FIRST = [
@@ -68,6 +68,7 @@ const OTHER_FIRST = [
   'factbook',
   'nasa',
   'mitocw',
+  'greentea',
   'letsread',
   'tomorrows',
   'arxiv',
@@ -78,6 +79,7 @@ const OTHER_FIRST = [
   'mimieunice',
   'sandraandwoo',
   'blackjack',
+  'positivenegatives',
   'aozora',
   'ebookslibres',
   'wolnelektury',
@@ -88,7 +90,6 @@ const OTHER_FIRST = [
   'fawikisource',
   'trwikisource',
   'urwikisource',
-  'greentea',
   '3asq',
   'noorbook',
   'safahat',
@@ -101,7 +102,6 @@ const OTHER_FIRST = [
   'peppercarrot',
   'dadd',
   'storybooks',
-  'positivenegatives',
 ];
 
 describe('sourceOrder', () => {

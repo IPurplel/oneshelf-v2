@@ -190,8 +190,8 @@ Status: **implemented offline; the three new exports were never downloaded or pa
   `override_author` name the author; `versions`, `translations`, `disambiguation` pages are skipped. Template names
   are as remembered and were not checked against real pages. Namespace numbers: `Page` is read from `<siteinfo>`
   (104 if absent); Wikijunior 110 is as remembered.
-- **Known limits**: everything else in braces is dropped, `<math>` is dropped, and code blocks in Wikibooks
-  programming books are read as wikitext, so they lose their layout.
+- **Known limits**: everything else in braces is dropped, except a formula or code inside it. `<math>` is shown as one
+  line of plain text, not drawn; code blocks keep their lines and indentation.
 
 ## 11. Open items for the family
 - Run `ONESHELF_LIVE=1 uv run pytest -m live tests/live/test_live_wikibooks.py -s` on the home server (~9 MB).

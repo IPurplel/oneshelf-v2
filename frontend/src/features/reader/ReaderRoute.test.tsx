@@ -569,6 +569,33 @@ describe('PDF', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Preparing the book…');
   });
 
+  it.each([
+    ['ar', 'قد يطول أول فتح لكتاب كبير، وبعده يفتح فورًا. يمكنك الخروج، والتنزيل يكمل وحده.'],
+    [
+      'en',
+      'The first open of a large book can take a while; after that it opens at once. You can leave, the download carries on.',
+    ],
+  ] as const)(
+    'after a few seconds of waiting a note says why and that leaving is fine (%s)',
+    async (lang, note) => {
+      mockApi([
+        ...readerRoutes({ ctx: pdfCtx() }),
+        {
+          method: 'GET',
+          path: '/api/reader/units/u1/pages',
+          status: 202,
+          body: { status: 'preparing', received_bytes: 5_000_000, total_bytes: 400_000_000 },
+        },
+      ]);
+      open(lang);
+      await screen.findByRole('progressbar');
+      expect(screen.queryByText(note)).toBeNull(); // a quick book never shows it
+      const el = await screen.findByText(note, {}, { timeout: 6000 });
+      expect(screen.getByRole('status')).not.toContainElement(el); // not read out again with every percent
+    },
+    10_000,
+  );
+
   it('fit defaults to the whole page, and with fit width the aspect box does not change when the image loads', async () => {
     mockApi(readerRoutes({ ctx: pdfCtx(), pages: pageList(12, 0.75) }));
     const first = open('en');
