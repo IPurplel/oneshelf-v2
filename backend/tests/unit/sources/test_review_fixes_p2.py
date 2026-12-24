@@ -162,7 +162,7 @@ def _list_url(lang: str, page: int) -> str:
 
 
 def test_wikisource_build_needs_free_disk_space(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    assert 28 * defaults.GiB == defaults.ENWIKISOURCE_MIN_FREE_BYTES
+    assert 24 * defaults.GiB == defaults.ENWIKISOURCE_MIN_FREE_BYTES
     assert 2 * defaults.GiB == defaults.WIKISOURCE_MIN_FREE_BYTES
     free = [0]
     monkeypatch.setattr(shutil, "disk_usage", lambda p: shutil._ntuple_diskusage(10**15, 0, free[0]))

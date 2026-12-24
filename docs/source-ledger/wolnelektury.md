@@ -24,8 +24,10 @@ page on the source and as a pasted URL the adapter reads locally.
 
 ## 3. Limits, licence and terms
 - No published rate limit found. Budgets (our own): `api` (everything but `/media/`) 1 req/s, burst 3,
-  concurrency 2; `media` (covers, EPUBs) 1 req/s, burst 4, concurrency 2. The book list is downloaded at most once
-  per 24 h (`WOLNELEKTURY_LIST_TTL_S`); after a failed refresh the old list is kept for 10 minutes. A book's record
+  concurrency 2; `media` (covers, EPUBs) 1 req/s, burst 4, concurrency 2. The book list is saved to
+  `<data>/sources/wolnelektury_books.json` and downloaded again only when older than 7 days
+  (`WOLNELEKTURY_LIST_MAX_AGE_S`), in the background; after a failed read the saved list is kept and the next
+  try waits 10 minutes (`WOLNELEKTURY_LIST_RETRY_S`). A book's record
   is kept 10 minutes (`WOLNELEKTURY_DETAIL_TTL_S`, at most 128) and serves the work, its unit and its file link.
 - Terms, https://wolnelektury.pl/info/zasady-wykorzystania/ (WebFetch, 2026-12-23): "Na Wolnych Lekturach
   udostępnione są utwory znajdujące się w domenie publicznej lub na wolnej licencji"; adaptations "musisz zachować
@@ -79,3 +81,13 @@ Reasoned from the code (the host is not reachable from the build machine); not y
 - The first search after a start still waits for the ~5 MB list (the list is memory only).
 - No `latest` list: the book list carries no date and no documented order. `full_sort_key` ends in `$<number>`,
   which looks like a record id, but that is a guess and is not used.
+
+## Home-server finding: first search after a restart took 37.4 s (2026-12-24; 13 s the day before)
+- Cause: the list was kept in memory only, so every start downloaded ~5 MB before the first search answered.
+- Now: the list is saved (atomic file) and a cold search answers from it with no request. With no saved list yet
+  (first run) the search answers `catalog_building` and the download runs in a background thread.
+- Request count, from the code: one `GET /api/books/` plus, on the host's first contact, `robots.txt`; both in
+  `api` (1 req/s, burst 3), so our governor adds no delay unless other API reads have just used the burst. The time
+  is therefore most likely the site's own answer and transfer; a request that times out (30 s without data) is
+  retried, up to 3 attempts, which could also explain 37 s. Neither was verified (the host is not reachable from
+  the build machine). The server log now records "N books read in T s".

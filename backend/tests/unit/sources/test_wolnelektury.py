@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import threading
 import zipfile
 from pathlib import Path
@@ -40,11 +41,25 @@ def routes() -> dict[tuple[str, str], FakeResponse]:
     }
 
 
-def make(clock: Any = None) -> tuple[WolneLekturyAdapter, FakeSourceHttp]:
-    a = WolneLekturyAdapter() if clock is None else WolneLekturyAdapter(clock=clock)
+def make(
+    clock: Any = None, data_dir: Path | None = None, *, build: bool = True
+) -> tuple[WolneLekturyAdapter, FakeSourceHttp]:
+    """An adapter over the fixtures; with ``build`` its book list is already read (that call is forgotten)."""
+    kwargs: dict[str, Any] = {} if clock is None else {"clock": clock, "monotonic": clock}
+    a = WolneLekturyAdapter(data_dir=data_dir, **kwargs)
     http = FakeSourceHttp(routes(), classes=a.host_classes)
     a.bind_http(http)
+    if build:
+        build_list(a)
+        http.calls.clear()
     return a, http
+
+
+def build_list(a: WolneLekturyAdapter) -> None:
+    with pytest.raises(SourceError) as e:
+        a.search("antygona", 1, languages=[])
+    assert e.value.code == "catalog_building" and e.value.retry_after
+    assert a.wait_for_index(5)
 
 
 def patched(http: FakeSourceHttp, **changes: Any) -> None:
@@ -62,7 +77,8 @@ def test_info_and_host_classes():
 
 
 def test_search_matches_title_and_author_without_diacritics():
-    a, http = make()
+    a, http = make(build=False)
+    build_list(a)
     res = a.search("zeromski", 1, languages=["pl"])
     assert res.items and {i.creator for i in res.items} == {"Stefan Żeromski"}
     one = a.search("antygona sofokles", 1, languages=[]).items
@@ -73,7 +89,7 @@ def test_search_matches_title_and_author_without_diacritics():
     # the list's cover_api_thumb links answer 404 on the site (server check 2026-12-23); its relative cover works
     assert one[0].cover_url == f"{BASE}/media/book/cover/antygona.jpg"
     assert [c.url for c in http.calls] == [LIST]  # one list call, then local
-    assert http.calls[0].priority == Priority.INTERACTIVE
+    assert http.calls[0].priority == Priority.BACKGROUND
 
 
 def test_search_pages(monkeypatch):
@@ -87,33 +103,110 @@ def test_search_pages(monkeypatch):
 
 
 def test_search_without_polish_or_query_requests_nothing():
-    a, http = make()
+    a, http = make(build=False)
     assert a.search("antygona", 1, languages=["ar", "en"]).items == ()
     assert a.search("  ", 1, languages=["pl"]).items == ()
     assert http.calls == []
 
 
-def test_list_is_refreshed_after_ttl_and_stale_list_survives_a_failure():
-    now = [0.0]
-    a, http = make(clock=lambda: now[0])
-    a.search("antygona", 1, languages=[])
-    now[0] = defaults.WOLNELEKTURY_LIST_TTL_S - 1
-    a.search("antygona", 1, languages=[])
-    assert len(http.calls) == 1
-    now[0] += 2
+def saved_list(tmp_path: Path, built_at: float) -> Path:
+    """A list saved by an earlier run of the server, as of ``built_at``."""
+    data = tmp_path / "data"
+    a, _ = make(clock=lambda: built_at, data_dir=data)
+    a.close()
+    return data
+
+
+def test_a_cold_start_with_a_saved_list_answers_without_any_request(tmp_path):
+    data = saved_list(tmp_path, 1000.0)
+    a, http = make(clock=lambda: 1000.0 + 3600, data_dir=data, build=False)
+    assert not a.catalog_building
+    res = a.search("antygona sofokles", 1, languages=["pl"])
+    assert [i.source_key for i in res.items] == ["antygona"]
+    assert res.items[0].creator == "Sofokles"
+    assert res.items[0].cover_url == f"{BASE}/media/book/cover/antygona.jpg"
+    assert a.wait_for_index(5)
+    assert http.calls == []
+
+
+def test_a_stale_saved_list_is_served_and_refreshed_in_the_background(tmp_path):
+    data = saved_list(tmp_path, 1000.0)
+    now = 1000.0 + defaults.WOLNELEKTURY_LIST_MAX_AGE_S + 1
+    a, http = make(clock=lambda: now, data_dir=data, build=False)
+    release = threading.Event()
+    get_json = http.get_json
+
+    def slow(url: str, *, priority: Any) -> Any:
+        assert release.wait(5)
+        return get_json(url, priority=priority)
+
+    http.get_json = slow  # type: ignore[method-assign]
+    assert a.search("antygona", 1, languages=[]).items  # served while the download is held
+    assert a.search("antygona", 1, languages=[]).items
+    assert not a.catalog_building
+    release.set()
+    assert a.wait_for_index(5)
+    assert [(c.url, c.priority) for c in http.calls] == [(LIST, Priority.BACKGROUND)]  # one refresh
+    a.close()
+    # the new list was saved: the next start finds it fresh
+    b, later = make(clock=lambda: now + 60, data_dir=data, build=False)
+    assert b.search("antygona", 1, languages=[]).items
+    assert b.wait_for_index(5) and later.calls == []
+
+
+def test_a_failed_refresh_keeps_the_saved_list_and_is_not_repeated_at_once(tmp_path):
+    data = saved_list(tmp_path, 1000.0)
+    now = [1000.0 + defaults.WOLNELEKTURY_LIST_MAX_AGE_S + 1]
+    a, http = make(clock=lambda: now[0], data_dir=data, build=False)
     http.fail(LIST, SourceError("unavailable", "HTTP 500"))
-    assert a.search("antygona", 1, languages=[]).items
-    assert a.search("antygona", 1, languages=[]).items
-    assert len(http.calls) == 2  # the failed refresh is not repeated at once
+    for _ in range(2):
+        assert a.search("antygona", 1, languages=[]).items
+        a.wait_for_index(5)
+    assert len(http.calls) == 1
+    assert a.status()[0] == "ok"  # a background read does not mark the source down for people reading
+    now[0] += defaults.WOLNELEKTURY_LIST_RETRY_S + 1
+    a.search("antygona", 1, languages=[])
+    a.wait_for_index(5)
+    assert len(http.calls) == 2
 
 
-def test_first_list_failure_is_reported():
-    a, http = make()
+def test_first_list_failure_is_reported_and_tried_again_later():
+    now = [0.0]
+    a, http = make(clock=lambda: now[0], build=False)
     http.fail(LIST, "connect")
+    with pytest.raises(SourceError):
+        a.search("antygona", 1, languages=[])
+    a.wait_for_index(5)
     with pytest.raises(SourceError) as e:
         a.search("antygona", 1, languages=[])
-    assert e.value.code == "unavailable"
-    assert a.status()[0] == "unavailable"
+    assert e.value.code == "unavailable" and e.value.retry_after
+    assert len(http.calls) == 1
+    http._failures.clear()  # noqa: SLF001
+    now[0] += defaults.WOLNELEKTURY_LIST_RETRY_S + 1
+    build_list(a)
+    assert a.search("antygona", 1, languages=[]).items
+
+
+@pytest.mark.parametrize("content", [b"{half", b"[]", b'[{"slug": "../x", "title": "t"}]', b'{"a": 1}'])
+def test_an_unusable_saved_list_is_built_again(tmp_path, content):
+    data = tmp_path / "data"
+    data.mkdir()
+    saved = data / "wolnelektury_books.json"
+    saved.write_bytes(content)
+    os.utime(saved, (1000.0, 1000.0))
+    a, http = make(clock=lambda: 1001.0, data_dir=data, build=False)
+    build_list(a)
+    assert a.search("antygona", 1, languages=[]).items
+    assert [c.url for c in http.calls] == [LIST]
+
+
+def test_the_list_is_written_in_the_work_dir_and_installed_whole(tmp_path):
+    data, work = tmp_path / "data", tmp_path / "cache" / "build" / "wolnelektury"
+    a = WolneLekturyAdapter(data_dir=data, work_dir=work)
+    a.bind_http(FakeSourceHttp(routes(), classes=a.host_classes))
+    build_list(a)
+    assert [p.name for p in data.iterdir()] == ["wolnelektury_books.json"]
+    assert list(work.iterdir()) == []
 
 
 def test_get_work():
