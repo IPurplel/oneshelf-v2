@@ -203,6 +203,29 @@ def test_cover_is_padded_and_only_from_the_image_folder():
         assert e.value.code == "forbidden_host"
 
 
+@pytest.mark.parametrize("failure", ["tls", "connect", "refused"])
+def test_status_names_the_transport_failure(failure):
+    a, http = make({})
+    http.fail(TAG, failure)
+    with pytest.raises(SourceError):
+        a.list_units(MFT, "en")
+    assert a.status() == ("unavailable", failure)
+
+
+def test_a_tall_strip_cover_is_its_top_in_the_shelf_shape():
+    strip = Image.new("RGB", (640, 3084), "white")
+    strip.paste((200, 0, 0), (0, 0, 640, 960))
+    strip.paste((0, 0, 200), (0, 960, 640, 3084))
+    out = io.BytesIO()
+    strip.save(out, format="PNG")
+    a, _ = make({("GET", IMG): FakeResponse(body=out.getvalue(), media_type="image/png")})
+    got = a.fetch_cover(IMG, ticket=view())
+    with Image.open(io.BytesIO(got.data)) as img:
+        assert img.size == (640, 960) and got.media_type == "image/png"
+        rgb = img.convert("RGB")
+        assert rgb.getpixel((320, 0)) == (200, 0, 0) and rgb.getpixel((320, 959)) == (200, 0, 0)
+
+
 def test_no_book_files():
     a, _ = make({})
     with pytest.raises(SourceError) as e:

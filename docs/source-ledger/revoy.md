@@ -18,7 +18,7 @@ short term."
 > I explicitly here prohibit AI generated derivations based on my art: stories, lore, fan-fiction, script, AI
 > generated image, renderings, and comics.
 
-It concerns derivatives made with AI; the reader shows the images and makes no derivative (covers are only framed
+It concerns derivatives made with AI; the reader shows the images and makes no derivative (covers are only framed or cut to their top
 to shelf shape). The statement is kept in the source's attribution line.
 
 SourceInfo.attribution: "Comics by David Revoy — CC BY 4.0 / CC BY-SA 4.0 (AI derivation prohibited)".

@@ -1,7 +1,6 @@
 """UNT Digital Library, Government Comics: U.S. government comics (public domain) read as page images.
 
-The comics offered are a checked list (``untcomics_works``): one work per pamphlet, and one work for PS Magazine
-whose units are its issues. Search and latest need no request. A unit's pages are the pictures its IIIF
+The comics offered are a checked list (``untcomics_works``): one work per pamphlet (no magazines). Search and latest need no request. A unit's pages are the pictures its IIIF
 Presentation manifest lists, fetched from the library's IIIF image server (docs/source-ledger/untcomics.md).
 """
 
@@ -35,7 +34,7 @@ from oneshelf.sources.base import (
     WorkMeta,
 )
 from oneshelf.sources.http import HttpStack
-from oneshelf.sources.untcomics_works import PS_ISSUES, PS_KEY, PS_PUBLISHER, PS_TITLE, WORKS, Work
+from oneshelf.sources.untcomics_works import WORKS, Work
 
 ORIGIN = "https://digital.library.unt.edu"
 _ARK = "ark:/67531"
@@ -49,10 +48,7 @@ _NOTE = (
     "A work of the U.S. government, public domain in the United States. Scanned by the UNT Digital Library."
 )
 
-_PS = Work(PS_KEY, PS_TITLE, PS_PUBLISHER, PS_ISSUES[-1].published[:4])
-_WORKS = {w.key: w for w in (*WORKS, _PS)}
-_ISSUES = {i.key: i for i in PS_ISSUES}
-_UNITS = {w.key for w in WORKS} | set(_ISSUES)
+_WORKS = {w.key: w for w in WORKS}
 
 
 def host_classes_from_defaults() -> tuple[HostClass, ...]:
@@ -67,13 +63,12 @@ def _work(key: str) -> Work:
 
 
 def _check_unit(unit_key: str) -> None:
-    if unit_key not in _UNITS:
+    if unit_key not in _WORKS:
         raise SourceError("not_found", "unknown UNT government comic")
 
 
 def _cover_url(key: str) -> str:
-    ark = PS_ISSUES[-1].key if key == PS_KEY else key
-    return f"{ORIGIN}/iiif/{_ARK}/{ark}/m1/1/full/{defaults.UNTCOMICS_COVER_WIDTH},/0/default.jpg"
+    return f"{ORIGIN}/iiif/{_ARK}/{key}/m1/1/full/{defaults.UNTCOMICS_COVER_WIDTH},/0/default.jpg"
 
 
 def _record_url(ark: str) -> str:
@@ -90,7 +85,7 @@ def _listing(work: Work) -> Listing:
         original_language="en",
         languages=("en",),
         cover_url=_cover_url(work.key),
-        source_url=f"{ORIGIN}/explore/collections/GOVCOM/" if work.key == PS_KEY else _record_url(work.key),
+        source_url=_record_url(work.key),
     )
 
 
@@ -139,7 +134,7 @@ class UntComicsAdapter:
         if self._http is None:
             return ("unavailable", "no HTTP client bound")
         err = self._http.last_transport_error()
-        if err in ("tls", "connect"):
+        if err in ("tls", "connect", "refused"):
             return ("unavailable", err)
         return ("ok", None)
 
@@ -195,28 +190,14 @@ class UntComicsAdapter:
         work = _work(source_key)
         if language != "en":
             return CatalogResult((), complete=True)
-        if work.key == PS_KEY:
-            units = tuple(
-                UnitMeta(
-                    source_key=i.key,
-                    title=f"Issue {i.number}",
-                    number=str(i.number),
-                    published_at=i.published,
-                    availability="available",
-                )
-                for i in PS_ISSUES
-            )
-        else:
-            units = (
-                UnitMeta(
-                    source_key=work.key,
-                    title=work.title,
-                    unit_type="one_shot",
-                    published_at=work.year,
-                    availability="available",
-                ),
-            )
-        return CatalogResult(units, complete=True)
+        unit = UnitMeta(
+            source_key=work.key,
+            title=work.title,
+            unit_type="one_shot",
+            published_at=work.year,
+            availability="available",
+        )
+        return CatalogResult((unit,), complete=True)
 
     def resolve_url(self, url: str) -> str | None:
         try:
@@ -229,9 +210,9 @@ class UntComicsAdapter:
         if (parts.hostname or "").lower() not in defaults.UNTCOMICS_HOSTS:
             return None
         m = _ARK_PATH.match(parts.path)
-        if m is None or m.group(1) not in _UNITS:
+        if m is None or m.group(1) not in _WORKS:
             return None
-        return PS_KEY if m.group(1) in _ISSUES else m.group(1)
+        return m.group(1)
 
     # ---- pages -----------------------------------------------------------------------------
     def page_descriptor(self, unit_key: str, *, ticket: Ticket) -> PageDescriptor:

@@ -81,6 +81,41 @@ def test_5xx_robots_is_unavailable_not_disallowed(tmp_path: Path, status: int) -
     assert code_of(r, "https://api.mangadex.org/anything") == "unavailable"
 
 
+@pytest.mark.parametrize(
+    "body",
+    [
+        "<html><title>Web Page Blocked!</title></html>",
+        "<!DOCTYPE html><p>The URL you requested has been blocked. Attack ID: 20000051</p>",
+        "<html><h1>ACCESS DENIED</h1></html>",
+    ],
+)
+def test_a_block_page_for_robots_is_a_refusal(tmp_path: Path, body: str) -> None:
+    r = rig(tmp_path, httpx.Response(500, text=body, headers={"content-type": "text/html"}))
+    with pytest.raises(SourceError) as e:
+        r.http.get_json("https://api.mangadex.org/x", priority=T)
+    assert e.value.code == "unavailable" and "refused" in str(e.value.detail)
+    assert r.http.last_transport_error() == "refused"
+    assert r.paths() == []  # nothing but robots.txt was asked
+    r.clock.t += defaults.ROBOTS_UNREACHABLE_RETRY_S + 1
+    assert code_of(r, "https://api.mangadex.org/x") == "unavailable"
+    assert len(r.requests) == 1  # a refusal is not asked again as soon as an outage is
+
+
+@pytest.mark.parametrize(
+    "resp",
+    [
+        httpx.Response(500),
+        httpx.Response(502, text="<html>Bad gateway</html>", headers={"content-type": "text/html"}),
+        httpx.Response(500, text="blocked", headers={"content-type": "text/plain"}),
+    ],
+)
+def test_a_plain_5xx_for_robots_stays_a_connect_failure(tmp_path: Path, resp: httpx.Response) -> None:
+    r = rig(tmp_path, resp)
+    with pytest.raises(SourceError):
+        r.http.get_json("https://api.mangadex.org/x", priority=T)
+    assert r.http.last_transport_error() == "connect"
+
+
 def test_network_failure_is_unavailable_not_disallowed(tmp_path: Path) -> None:
     def handler(req: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("no route", request=req)
