@@ -760,6 +760,17 @@ FREENOVELS_BOOKS: dict[str, dict[str, str]] = {
     },
 }
 # <<< P2j-15 freenovels
+# >>> P2j-13 revoy
+# David Revoy's comics other than Pepper&Carrot, CC BY / CC BY-SA 4.0. robots.txt disallows /tmp/, the thumbnail
+REVOY_HOSTS = ("www.davidrevoy.com",)
+REVOY_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"hosts": REVOY_HOSTS, "rate_per_s": 1.0, "burst": 3, "concurrency": 2},
+REVOY_INDEX_TTL_S = 6 * 3600  # how long the post list is reused
+REVOY_MAX_LIST_PAGES = 40  # /tag/webcomic had 11 pages on 2026-12-24
+REVOY_SKIP_TAGS = ("peppercarrot", "sketch")
+REVOY_MFT_COVER_URL = "https://www.davidrevoy.com/data/images/blog/2024/2024-04-21_morning-routine.jpg"
+REVOY_SHORT_COVER_URL = "https://www.davidrevoy.com/data/images/blog/2011/08/chat-etoile-vdm_davidrevoy.jpg"
+# <<< P2j-13 revoy
 
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
@@ -787,6 +798,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "tapas": {"access": "link"},
     "sandraandwoo": {},
     "dieselsweeties": {},
+    "revoy": {},
     "fake": {},
     "positivenegatives": {},
     "freenovels": {},
@@ -819,6 +831,7 @@ SOURCE_ORDER = (
     "blackjack",
     "webtoon",
     "tapas",
+    "revoy",
     "local",  # phase 3: imported files (ملفاتي · My files); no network, no host classes
 )
 
@@ -894,6 +907,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "sandraandwoo": True,  # CC BY-NC-ND 3.0: unaltered copies, household non-commercial use
     "dieselsweeties": True,  # CC BY-NC 2.5, household non-commercial use
     "blackjack": True,  # free reuse with credit (densho810.com terms)
+    "revoy": True,  # CC BY 4.0 / CC BY-SA 4.0
     "local": False,
     "fake": True,
     "positivenegatives": True,  # CC BY-NC-ND: an unaltered personal copy

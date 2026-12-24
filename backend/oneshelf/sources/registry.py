@@ -38,6 +38,7 @@ from oneshelf.sources.openiti import OpenItiAdapter
 from oneshelf.sources.peppercarrot import PepperCarrotAdapter
 from oneshelf.sources.positivenegatives import PositiveNegativesAdapter
 from oneshelf.sources.registry_core import SimpleRegistry
+from oneshelf.sources.revoy import RevoyAdapter
 from oneshelf.sources.safahat import SafahatAdapter
 from oneshelf.sources.sandraandwoo import SandraAndWooAdapter
 from oneshelf.sources.standardebooks import StandardEbooksAdapter
@@ -116,6 +117,7 @@ def build_registry(
             config,
             defaults.FADEDPAGE_HOSTS,
         ),
+        "revoy": _bound(RevoyAdapter(), "revoy", config, defaults.REVOY_HOSTS),
         "xkcd": _bound(XkcdAdapter(), "xkcd", config, defaults.XKCD_HOSTS),
         "sandraandwoo": _bound(SandraAndWooAdapter(), "sandraandwoo", config, defaults.SANDRAANDWOO_HOSTS),
         "dieselsweeties": _bound(

@@ -26,6 +26,7 @@ const ARABIC_FIRST = [
   'sandraandwoo',
   'dieselsweeties',
   'blackjack',
+  'revoy',
   'webtoon',
   'tapas',
 ];
@@ -49,6 +50,7 @@ const OTHER_FIRST = [
   'sandraandwoo',
   'dieselsweeties',
   'blackjack',
+  'revoy',
   'positivenegatives',
   '3asq',
   'noorbook',

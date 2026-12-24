@@ -53,6 +53,7 @@ as in CLAUDE.md.
 | Pepper&Carrot | `source-ledger/peppercarrot.md` | allowed: disallows only `/cache/`, `/extras/temp/`, `index-maintainance.html` | 2026-12-20 (cloud, Firecrawl) |
 | xkcd | `source-ledger/xkcd.md` | partial: `xkcd.com` allows all we use (only `/personal/` disallowed); `imgs.xkcd.com` robots status not determined | 2026-12-22 (cloud, Firecrawl) |
 | Sandra and Woo | `source-ledger/sandraandwoo.md` | allowed: robots.txt bars only `ia_archiver`; comic strips CC BY-NC-ND 3.0 | 2026-12-24 (cloud, curl) |
+| David Revoy's comics | `source-ledger/revoy.md` | allowed: the thumbnail script and `*/show` are disallowed and not fetched; only CC BY / BY-SA posts | 2026-12-24 (cloud, curl) |
 | Arabic Wikisource | `source-ledger/wikisource.md` | allowed: dumps.wikimedia.org/robots.txt 404; export layout and schema NOT verified | 2026-12-22 (cloud, Firecrawl) |
 | Wikisource (English) | `source-ledger/wikisource.md` section 10 | allowed: dumps.wikimedia.org/robots.txt 404; export files listed, content NOT verified | 2026-12-23 (cloud, Firecrawl) |
 | Arabic Wikiquote | `source-ledger/wikisource.md` section 12 | allowed: dumps.wikimedia.org/robots.txt 404; export NOT listed or verified | 2026-12-23 (offline) |

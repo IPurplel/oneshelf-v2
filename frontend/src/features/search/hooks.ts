@@ -49,6 +49,7 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'sandraandwoo',
         'dieselsweeties',
         'blackjack',
+        'revoy',
         'webtoon',
         'tapas',
       ]
@@ -71,6 +72,7 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'sandraandwoo',
         'dieselsweeties',
         'blackjack',
+        'revoy',
         'positivenegatives',
         '3asq',
         'noorbook',
