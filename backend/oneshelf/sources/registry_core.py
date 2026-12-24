@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from oneshelf.db.connection import transaction
+from oneshelf.settings import defaults
 from oneshelf.sources import sources_repo
 from oneshelf.sources.base import (
     CatalogResult,
@@ -26,6 +27,12 @@ from oneshelf.sources.base import (
 from oneshelf.sources.governor import check_caps
 from oneshelf.sources.http import HttpStack
 
+_POLICY_OFF = "_off_by_content_rule"
+
+
+def _public(settings: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in settings.items() if not k.startswith("_")}
+
 
 class SimpleRegistry:
     def __init__(self, adapters: Sequence[SourceAdapter]) -> None:
@@ -39,6 +46,7 @@ class SimpleRegistry:
         self._settings: dict[str, dict[str, Any]] = {
             i: dict(a.info.default_settings) for i, a in self._adapters.items()
         }
+        self._marks: dict[str, dict[str, Any]] = {i: {} for i in self._adapters}  # stored, never settings
 
     def ids(self) -> list[str]:
         return list(self._adapters)
@@ -65,14 +73,23 @@ class SimpleRegistry:
         stored = {r.id: r for r in sources_repo.list_sources(conn)}
         for sid, adapter in self._adapters.items():
             row = stored[sid]
-            merged = {**adapter.info.default_settings, **row.settings}
+            enabled = row.enabled
+            marks = {k: v for k, v in row.settings.items() if k.startswith("_")}
+            if sid in defaults.SOURCES_OFF_BY_POLICY and not marks.get(_POLICY_OFF):
+                # switched off once by the owner's content rule; switching it back on is the owner's to do
+                marks[_POLICY_OFF] = True
+                enabled = False
+                with transaction(conn):
+                    sources_repo.update_source(conn, sid, enabled=False, settings={**row.settings, **marks})
+            merged = {**adapter.info.default_settings, **_public(row.settings)}
             try:
                 adapter.configure(merged)
             except ValueError:  # a stored setting the adapter no longer accepts: fall back to defaults
                 merged = dict(adapter.info.default_settings)
                 adapter.configure(merged)
             self._settings[sid] = merged
-            self._enabled[sid] = row.enabled
+            self._marks[sid] = marks
+            self._enabled[sid] = enabled
 
     def apply(
         self,
@@ -89,7 +106,8 @@ class SimpleRegistry:
             adapter.configure(merged)  # ValueError on invalid settings, nothing persisted
         try:
             with transaction(conn):
-                sources_repo.update_source(conn, source_id, enabled=enabled, settings=merged)
+                stored = None if merged is None else {**merged, **self._marks[source_id]}
+                sources_repo.update_source(conn, source_id, enabled=enabled, settings=stored)
         except BaseException:
             if merged is not None:
                 adapter.configure(previous)

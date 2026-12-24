@@ -1,5 +1,7 @@
 # Open Hadith Data ledger (كتب الحديث التسعة)
 
+> **Off by the owner's content rule (2026-12-24):** wholly religious, so switched off once at startup (`defaults.SOURCES_OFF_BY_POLICY`; see `docs/source-ledger.md`, "What belongs"). The owner can switch it back on in Settings.
+
 Status: **implemented (2026-12-23).** Fixtures are trimmed real data. Live run pending on the home server
 (`tests/live/test_live_openhadith.py`).
 

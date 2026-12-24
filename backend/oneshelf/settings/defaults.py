@@ -864,6 +864,11 @@ FACTBOOK_PROFILE_MAX_BYTES = 1 * MiB  # one country's JSON (the largest is 84 KB
 FACTBOOK_TITLE_MAX_CHARS = 60  # a longer "short form" loses its parenthesis
 FACTBOOK_SEARCH_PAGE_SIZE = 20
 # <<< P2h-11 factbook
+# Owner rule, 2026-12-24 (docs/source-ledger.md "What belongs"): no Quran sites and no sites whose content is
+# wholly or mostly religious. Sources live before the rule that fail it are switched off once at startup; the
+# owner can switch them back on in Settings, and nothing in anyone's library is removed.
+SOURCES_OFF_BY_POLICY: tuple[str, ...] = ("islamhouse", "openhadith")
+
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
     "gutenberg": {},
