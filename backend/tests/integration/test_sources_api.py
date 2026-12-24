@@ -79,6 +79,7 @@ def test_rated_only_for_mangadex_and_fake(tmp_path: Path) -> None:
         "xkcd": False,
         "sandraandwoo": False,
         "freenovels": False,
+        "dieselsweeties": False,
         "positivenegatives": False,
         "local": False,
         "fake": True,

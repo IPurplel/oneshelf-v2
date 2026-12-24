@@ -60,6 +60,7 @@ def test_phase3_defaults_match_the_plan() -> None:
         "fadedpage": True,
         "xkcd": True,
         "sandraandwoo": True,
+        "dieselsweeties": True,
         "positivenegatives": True,
         "local": False,
         "fake": True,

@@ -19,6 +19,7 @@ from oneshelf.sources.archive import ArchiveAdapter
 from oneshelf.sources.arwikiquote import ArWikiquoteAdapter
 from oneshelf.sources.base import HostClass, SourceAdapter, SourceRegistry
 from oneshelf.sources.blackjack import BlackJackAdapter
+from oneshelf.sources.dieselsweeties import DieselSweetiesAdapter
 from oneshelf.sources.enwikiquote import EnWikiquoteAdapter
 from oneshelf.sources.enwikisource import EnWikisourceAdapter
 from oneshelf.sources.fadedpage import FadedPageAdapter
@@ -117,6 +118,8 @@ def build_registry(
         ),
         "xkcd": _bound(XkcdAdapter(), "xkcd", config, defaults.XKCD_HOSTS),
         "sandraandwoo": _bound(SandraAndWooAdapter(), "sandraandwoo", config, defaults.SANDRAANDWOO_HOSTS),
+        "dieselsweeties": _bound(
+            DieselSweetiesAdapter(), "dieselsweeties", config, defaults.DIESELSWEETIES_HOSTS
         "nasa": _bound(NasaAdapter(), "nasa", config, defaults.NASA_HOSTS),
         "tomorrows": _bound(
             TomorrowsAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "tomorrows")),
