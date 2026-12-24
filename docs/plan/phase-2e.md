@@ -14,7 +14,7 @@ phase 2d (`docs/plan/phase-2d.md` §0–§1: stubs, owned defaults blocks, file 
   PDF_MAX_BYTES). Licence per book from the catalogue; list only CC-licensed, live books. Small catalogue (~110):
   cache it in memory with a TTL constant; search by title/subject over it. Update `docs/source-ledger/openstax.md`
   (now built) and its index row.
-- **P2e-2 dadd** (`book`, PDF, Arabic first; English where the story has it). Catalogue from
+- **P2e-2 dadd** (taken out of the app on 2026-12-24, see `docs/source-ledger.md` "What belongs"; `book`, PDF, Arabic first; English where the story has it). Catalogue from
   `https://dadd-initiative.org/assets/js/stories1-data.js` and `stories2-data.js` (`window.DADD_STORIES_N = {…}`:
   parse the JSON after `=` as data, never execute). Work = a story; one unit per available language (ar, en)
   or one unit if only Arabic. PDFs and covers on `daddwebmedia.blob.core.windows.net`. Licence per story (CC BY-SA

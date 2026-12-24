@@ -36,11 +36,11 @@ As phase 2d §1. **P2f-1** also owns `sources/wikisource/**`, its tests and fixt
   (`/ar/ar/`), English (`/en/en/`). PDF from `d1.islamhouse.com`; skip items without a PDF. Terms (GitHub
   IslamHouse-API hub): reuse allowed if the text is unaltered and the source cited — show the attribution and the
   item's source URL. No published rate limit: keep the guessed budget.
-- **P2f-3 storybooks** (`book`, EPUB built from story text + images). Global Storybooks Arabic
+- **P2f-3 storybooks** (taken out of the app on 2026-12-24, see `docs/source-ledger.md` "What belongs"; `book`, EPUB built from story text + images). Global Storybooks Arabic
   (`global-asp.github.io/storybooks-arabic/`) and English. Prefer the project's own data in its public GitHub
   repositories (raw.githubusercontent.com) over HTML pages. Licence per story in the work metadata; vowelled text
   kept as is; RTL for Arabic.
-- **P2f-4 letsread** (`book`, EPUB). Public JSON on `letsreadasia.org/api/` (book preview with `epubUrl`,
+- **P2f-4 letsread** (taken out of the app on 2026-12-24, see `docs/source-ledger.md` "What belongs"; `book`, EPUB). Public JSON on `letsreadasia.org/api/` (book preview with `epubUrl`,
   `pdfUrl`, `license`); find the catalogue listing endpoint. English first, plus the other languages the API
   lists (map to ISO codes). Licence per book. If no listing endpoint is allowed and usable, stop and report.
 - **P2f-5 aozora** (`book`, server-built EPUB, Japanese). Official catalogue CSV (list_person_all_extended,

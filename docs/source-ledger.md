@@ -16,9 +16,13 @@ stories, science and other non-fiction, textbooks and reference, poetry, and man
 - **No:** Quran sites (the Qur'an is not added as a book source), and sites whose content is wholly or mostly
   religious: tafsir, hadith, fiqh or fatwa collections, da'wah libraries. "A library where every book is tafsir
   or fiqh" is not added.
+- **No:** children's stories (owner, 2026-12-24): a site that is wholly or mostly picture books and stories for
+  children. School and university textbooks (OpenStax, Siyavula) stay, and so do comics for all ages
+  (Pepper&Carrot) and general libraries that hold some children's books.
 - **Mixed collections** are judged by what they hold, not by one title.
-- IslamHouse and Open Hadith Data were live before the rule and fail it. They were taken out of the app on
-  2026-12-24; do not add them back. What people had saved from them stays: the shelf entry and the reading progress
+- IslamHouse and Open Hadith Data (religious), and حكايات ض (DADD), Global Storybooks and Let's Read (children's
+  stories) were live before these rules and fail them. They were taken out of the app on 2026-12-24; do not add them
+  back. What people had saved from them stays: the shelf entry and the reading progress
   show, downloaded books open, and the rest says that its source was removed.
 
 The other rules still apply on top: legal, official or openly licensed only; read in-app; robots and rate limits
@@ -61,12 +65,9 @@ as in CLAUDE.md.
 | Motion Mountain | `source-ledger/motionmountain.md` | robots allows all, but the licence bars use in any product or service without written consent → not added | 2026-12-24 (cloud, curl) |
 | OpenStax | `source-ledger/openstax.md` | allowed: openstax.org catalogue path allowed; assets.openstax.org robots 403 (no rules, RFC 9309); PDF download not verified live | 2026-12-22 (cloud, Firecrawl) |
 | OAPEN Library | `source-ledger/oapen.md` | allowed: `/oai/` and `/bitstream/` not disallowed, Crawl-delay 10; daily request limit 1000 | 2026-12-22 (cloud, Firecrawl) |
-| حكايات ض (DADD) | `source-ledger/dadd.md` | allowed: site disallows only `/docs/`, `/admin/`, `/qodwa/jury-review/`; the blob file host answers robots 401 (no rules published, RFC 9309) | 2026-12-22 (cloud, Firecrawl) |
 | Standard Ebooks | `source-ledger/standardebooks.md` | allowed for `*` (only `/honeypot` disallowed); OPDS feeds are members-only by policy, not by robots (O-14) | 2026-12-19 (cloud, WebFetch) |
 | Faded Page | `source-ledger/fadedpage.md` | allowed for every path used; `/csearc2.php` disallowed and never requested; EPUB download not verified live | 2026-12-22 (cloud, Firecrawl) |
-| Global Storybooks | `source-ledger/storybooks.md` | allowed: `raw.githubusercontent.com/robots.txt` answers 404 (allow all); the published site is not requested | 2026-12-23 (cloud, curl) |
 | Wolne Lektury | `source-ledger/wolnelektury.md` | allowed: `/api/` and `/media/` not disallowed; `/szukaj/`, `/katalog/custompdf/` never requested; EPUB download not verified live | 2026-12-23 (cloud, WebFetch) |
-| Let's Read | `source-ledger/letsread.md` | allowed: no robots file on `www.letsreadasia.org` (an HTML page) or `storage.googleapis.com` (404); the bare host is not used | 2026-12-23 (cloud, curl) |
 | 青空文庫 Aozora Bunko | `source-ledger/aozora.md` | allowed: robots has no group for us; only copyright-expired works | 2026-12-23 (cloud, curl) |
 | Ebooks libres et gratuits | `source-ledger/ebookslibres.md` | **not read**: the host reset every connection from the build machine; reported lines allow the paths used (`/newsendbook.php/` with a slash is disallowed, we use `/newsendbook.php?`); nothing verified live | 2026-12-23 (not reached) |
 | Ganjoor | `source-ledger/ganjoor.md` | allowed: `api.ganjoor.net` disallows only `/User/`, `/Admin/`, `/login`, `/SignUp`, `/ResetPassword`; only `/api/ganjoor/` is requested | 2026-12-23 (cloud, curl) |
