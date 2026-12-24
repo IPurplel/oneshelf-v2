@@ -837,6 +837,23 @@ WOMENWRITERS_SKIP_BOOKS = frozenset(
     }
 )
 # <<< P2j-9 womenwriters
+# >>> P2k-1 scp
+# SCP Foundation wiki, CC BY-SA 3.0, text only. robots.txt disallows only doubled "/p/" addresses (2026-12-24) and
+# names no Crawl-delay; the wiki is on shared hosting, so one request per 2 s. About 85 pages build the index.
+SCP_HOSTS = ("scp-wiki.wikidot.com",)
+SCP_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.5, "burst": 1, "concurrency": 1},
+}
+SCP_ENTRY_PAGES = ("scp-series", *(f"scp-series-{n}" for n in range(2, 11)), "scp-ex", "joke-scps")
+SCP_TALE_TAG = "tale"
+SCP_ADULT_TAG = "_adult"  # the wiki's own adult-content mark
+SCP_RATING = "suggestive"  # horror: hidden from a profile that sees only "safe"
+SCP_ADULT_RATING = "erotica"  # hidden by default
+SCP_MAX_TAG_PAGES = 150  # 100 pages of the list each; "tale" has 70
+SCP_INDEX_MAX_AGE_S = 30 * 24 * 3600
+SCP_SEARCH_PAGE_SIZE = 20
+SCP_MAX_PAGE_BYTES = 4 * 1024 * 1024
+# <<< P2k-1 scp
 
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
@@ -866,6 +883,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "dieselsweeties": {},
     "revoy": {},
     "womenwriters": {},
+    "scp": {},
     "fake": {},
     "positivenegatives": {},
     "freenovels": {},
@@ -890,6 +908,7 @@ SOURCE_ORDER = (
     "nasa",
     "freenovels",
     "womenwriters",
+    "scp",
     "tomorrows",
     "xkcd",
     "grisebouille",
@@ -979,6 +998,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "local": False,
     "fake": True,
     "womenwriters": True,  # public domain (copyright expired)
+    "scp": True,  # CC BY-SA 3.0
     "positivenegatives": True,  # CC BY-NC-ND: an unaltered personal copy
     "freenovels": True,  # CC per book, the EPUB unaltered, household non-commercial use
 }
