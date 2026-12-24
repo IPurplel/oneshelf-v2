@@ -72,6 +72,7 @@ def test_phase3_defaults_match_the_plan() -> None:
         "trwikisource": True,
         "urwikisource": True,
         "grisebouille": True,
+        "mimieunice": True,
         "wikisource": True,
         "oapen": True,
         "fadedpage": True,

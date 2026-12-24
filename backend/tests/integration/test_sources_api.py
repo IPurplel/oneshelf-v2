@@ -90,6 +90,7 @@ def test_rated_only_for_mangadex_and_fake(tmp_path: Path) -> None:
         "trwikisource": False,
         "urwikisource": False,
         "grisebouille": False,
+        "mimieunice": False,
         "wikisource": False,
         "oapen": False,
         "fadedpage": False,
