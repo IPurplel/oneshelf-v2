@@ -171,3 +171,4 @@ fetched, in ISO form; a ledger older than the robots TTL policy of the owner is 
 | SciDev.Net | `source-ledger/scidev.md` | allowed: only `wp-admin` disallowed; written content CC BY (Arabic 2.0, English 3.0), pictures not taken | 2026-12-24 (cloud, curl) |
 | US Government Comics (UNT) | `source-ledger/untcomics.md` | allowed: `User-agent: *` disallows only stats, feedback and `*/zoom/`; Crawl-delay 3; only U.S. government works | 2026-12-24 (cloud, curl) |
 | PS Magazine (VCU Scholars Compass) | `source-ledger/psmag.md` | robots allows the paths, but the PDF download answers a Cloudflare challenge (403) → not added | 2026-12-24 (cloud, curl) |
+| Duke CSPD comics (Bound by Law?, Theft!) | `source-ledger/boundbylaw.md` | `cspd.law.duke.edu` allows the pages; every comic file is on `law.duke.edu` (not allowed here, not read) → not added | 2026-12-24 (cloud, curl) |
