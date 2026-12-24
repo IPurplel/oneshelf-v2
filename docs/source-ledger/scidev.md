@@ -67,6 +67,13 @@ None. The shared honest User-Agent; Accept only. Cloudflare's cookie is not stor
   ones answer (there is no English analysis blog). Date filters (`?year=&monthnum=`) redirect, so there are no
   month works. `/wp-json/wp/v2/posts` is empty (articles are another post type); not used.
 - book_file: one Arabic news article and one English feature parsed.
+- the listing (2026-12-24, home server): the English news section holds more than 200 feed pages (the former cap
+  stopped at 1,987 articles while page 200 still answered 200), at about 5 s a page. So each section's list is
+  saved as `scidev_<edition>_<section>.json` in the source's data folder (written atomically). A section with
+  nothing saved makes the reader wait for page 1 only; one background job per section (`Priority.BACKGROUND`)
+  reads the older pages to the end of the feed (safety cap `SCIDEV_MAX_FEED_PAGES`), saving every
+  `SCIDEV_SAVE_EVERY_PAGES` pages and resuming after the last one saved; once a day (`SCIDEV_REFRESH_S`), when the
+  section is asked for, it reads page 1 onwards until a page ends in a known article.
 - search: matches the collections' names only; article titles are not searched. latest: the collections, no request.
   No covers.
 
@@ -86,7 +93,8 @@ Not measured (home server).
 
 ## 8. Open items
 
-- A long section's first listing takes many requests (news: about 110 pages at one request per 2 s, shown as it goes).
+- A long section takes many requests and many minutes to list in full (in the background; the work screen fills as
+  it goes, and the follow check sees a newer article one check after the daily re-read).
 
 ## 9. Downloads (phase 3)
 
