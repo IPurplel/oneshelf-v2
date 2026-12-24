@@ -16,4 +16,8 @@ export const LANGUAGES = [
   'ur',
   'pl',
   'af',
+  'ko',
+  'no',
+  'so',
+  'ny',
 ];

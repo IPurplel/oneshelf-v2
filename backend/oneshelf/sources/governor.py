@@ -342,6 +342,7 @@ _CAPS: dict[str, dict[str, dict[str, object]]] = {
     "xkcd": defaults.XKCD_CLASSES,
     "siyavula": defaults.SIYAVULA_CLASSES,
     "sandraandwoo": defaults.SANDRAANDWOO_CLASSES,
+    "positivenegatives": defaults.POSITIVENEGATIVES_CLASSES,
     "local": {},  # phase 3: imported files, no network, no host classes
 }
 

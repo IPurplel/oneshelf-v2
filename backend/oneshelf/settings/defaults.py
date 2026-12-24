@@ -933,6 +933,17 @@ BLACKJACK_PDF_BYTES: dict[str, tuple[int, ...]] = {
 MITOCW_HOSTS = ("ocw.mit.edu",)
 MITOCW_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 0.2, "burst": 2, "concurrency": 1}}
 # <<< P2i-16 mitocw
+# >>> P2i-19 positivenegatives
+# PositiveNegatives: non-fiction comics, CC BY-NC-ND 4.0. robots.txt disallows only /wp-admin/; no Crawl-delay or
+# published limit (ledger positivenegatives.md), so the budgets are our own modest choice.
+POSITIVENEGATIVES_HOSTS = ("positivenegatives.org",)
+POSITIVENEGATIVES_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 2, "exclude_prefixes": ("/wp-content/",)},
+    "images": {"rate_per_s": 1.0, "burst": 3, "concurrency": 2, "path_prefix": "/wp-content/"},
+}
+POSITIVENEGATIVES_LANGS = ("ar", "en", "fr", "es", "pt-br", "de", "ru", "ko", "no", "so", "ny")  # editions
+POSITIVENEGATIVES_PAGE_SIZE = 20
+# <<< P2i-19 positivenegatives
 
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
@@ -983,6 +994,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "sandraandwoo": {},
     "greentea": {},
     "fake": {},
+    "positivenegatives": {},
 }
 SOURCE_ORDER = (
     "mangadex",
@@ -1032,6 +1044,7 @@ SOURCE_ORDER = (
     "tapas",
     "sandraandwoo",
     "greentea",
+    "positivenegatives",
     "local",  # phase 3: imported files (ملفاتي · My files); no network, no host classes
 )
 
@@ -1132,6 +1145,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "fake": True,
     "siyavula": True,  # CC BY-ND, the PDF unaltered
     "greentea": True,  # CC BY-NC(-SA) / GNU FDL, household non-commercial use
+    "positivenegatives": True,  # CC BY-NC-ND: an unaltered personal copy
 }
 AUTO_DOWNLOAD_MAX_NEXT = 3  # O-20; profile setting auto_download.next_units 0..3, default 0
 # CBZ (written by downloads, read by the reader and the importer)

@@ -48,6 +48,7 @@ const ARABIC_FIRST = [
   'trwikisource',
   'urwikisource',
   'greentea',
+  'positivenegatives',
 ];
 
 const OTHER_FIRST = [
@@ -98,6 +99,7 @@ const OTHER_FIRST = [
   'peppercarrot',
   'dadd',
   'storybooks',
+  'positivenegatives',
 ];
 
 describe('sourceOrder', () => {
