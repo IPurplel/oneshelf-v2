@@ -959,6 +959,21 @@ TOMORROWS_SEARCH_PAGE_SIZE = 20
 TOMORROWS_NAMED_STORIES = 8  # story titles named in one search result
 # <<< P2i-6 tomorrows
 
+# >>> P2j-13 revoy
+# David Revoy's comics other than Pepper&Carrot, CC BY / CC BY-SA 4.0. robots.txt disallows /tmp/, the thumbnail
+# script and */show; no Crawl-delay or published rate limit, so one request a second.
+REVOY_HOSTS = ("www.davidrevoy.com",)
+REVOY_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"hosts": REVOY_HOSTS, "rate_per_s": 1.0, "burst": 3, "concurrency": 2},
+}
+REVOY_INDEX_TTL_S = 6 * 3600  # how long the post list is reused
+REVOY_MAX_LIST_PAGES = 40  # /tag/webcomic had 11 pages on 2026-12-24
+# the peppercarrot source has the former; sketches are not comics
+REVOY_SKIP_TAGS = ("peppercarrot", "sketch")
+REVOY_MFT_COVER_URL = "https://www.davidrevoy.com/data/images/blog/2024/2024-04-21_morning-routine.jpg"
+REVOY_SHORT_COVER_URL = "https://www.davidrevoy.com/data/images/blog/2011/08/chat-etoile-vdm_davidrevoy.jpg"
+# <<< P2j-13 revoy
+
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
     "blackjack": {},
@@ -1008,6 +1023,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "tapas": {"access": "link"},
     "sandraandwoo": {},
     "greentea": {},
+    "revoy": {},
     "fake": {},
     "positivenegatives": {},
 }
@@ -1061,6 +1077,7 @@ SOURCE_ORDER = (
     "arxiv",
     "webtoon",
     "tapas",
+    "revoy",
     "local",  # phase 3: imported files (ملفاتي · My files); no network, no host classes
 )
 
@@ -1158,6 +1175,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "mimieunice": True,  # CC BY-SA 3.0
     "sandraandwoo": True,  # CC BY-NC-ND 3.0: unaltered copies, household non-commercial use
     "blackjack": True,  # free reuse with credit (densho810.com terms)
+    "revoy": True,  # CC BY 4.0 / CC BY-SA 4.0
     "local": False,
     "fake": True,
     "siyavula": True,  # CC BY-ND, the PDF unaltered
