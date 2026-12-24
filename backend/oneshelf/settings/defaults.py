@@ -866,10 +866,15 @@ SCP_SEARCH_PAGE_SIZE = 20
 SCP_MAX_PAGE_BYTES = 4 * 1024 * 1024
 # <<< P2k-1 scp
 # >>> P2k-2 pgau
+# Project Gutenberg Australia: books public domain in Australia. robots.txt (2026-12-24) disallows only upload,
+# temp, mail, stats and one cemetery folder; no Crawl-delay. The index is the two author lists.
 PGAU_HOSTS = ("gutenberg.net.au",)
 PGAU_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.5, "burst": 1, "concurrency": 1},
+}
 PGAU_INDEX_MAX_AGE_S = 30 * 24 * 3600  # the site stopped adding books on 2024-12-31
 PGAU_SEARCH_PAGE_SIZE = 20
+# the household is in Saudi Arabia (life of the author + 50 years): an author who died later is not listed
 PGAU_LAST_DEATH_YEAR = 1975
 # <<< P2k-2 pgau
 # >>> P2k-7 scidev
@@ -877,6 +882,7 @@ PGAU_LAST_DEATH_YEAR = 1975
 # (docs/source-ledger/scidev.md). robots.txt disallows only wp-admin, no Crawl-delay, no published rate limit.
 SCIDEV_HOSTS = ("www.scidev.net",)
 SCIDEV_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1}}
+# ten articles a feed page; the largest section (news) had under 120 pages on 2026-12-24
 SCIDEV_MAX_FEED_PAGES = 200
 # <<< P2k-7 scidev
 
