@@ -865,7 +865,7 @@ separately and orders work by priority `[API-PROVIDER-004, PERF-API-001, ARCH-PE
    waiting on search/work/catalogue · `AHEAD(3)` rest of the open chapter · `PREFETCH(4)` next chapter's
    descriptor and first pages, warming the unit a work screen points at · `BACKGROUND(5)` catalogue builds,
    reports, sweeps, and the phase-4 follow checks (§8.8: grouped by source, one source's checks in sequence, never
-   above a declared budget). Rules: waiters are ordered by their ticket's *current* priority, then age; in each class
+   above a declared budget). Rules: waiters are ordered by their ticket's *current* priority, then age (covers last within their priority); in each class
    the last concurrency slot and the last token are **reserved for VIEW/NEAR/INTERACTIVE**, so AHEAD and
    below can never make the page on screen wait for a slot (INV-26, P-6); `429`/`503` put the class in
    cooldown for `Retry-After`, and a caller whose own wait limit is shorter is told so at once (or exponential backoff with full jitter, max 3 attempts for idempotent
@@ -1307,7 +1307,8 @@ the server itself needs 1–5 ms per answer. Three rules keep connections free `
 
 - **A request never waits long for a cover.** `library/cover_loader.py` fetches covers on background lanes, one lane
   per source, single flight per cover `[PERF-CACHE-004]`, newest listing first, at the priorities of §7.2 and inside
-  the governor's budgets. A search or latest list queues its first `COVER_WARM_PER_LISTING` covers as soon as it
+  the governor's budgets, after every other waiting request of the same priority (`Ticket.after_peers`): a book
+  opened right after a search goes before the covers that search queued. A search or latest list queues its first `COVER_WARM_PER_LISTING` covers as soon as it
   arrives. E28 joins the fetch for at most `COVER_WAIT_S`, then answers `202` and the `Cover` component asks again
   (the title stands in meanwhile). A failure is remembered for `COVER_FAILURE_TTL_S`. The `covers` rows are written by
   the lane, `COVER_TOUCH_BATCH` per commit, never on the request (P-7).
