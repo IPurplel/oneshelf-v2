@@ -792,7 +792,10 @@ WOLNELEKTURY_CLASSES: dict[str, dict[str, object]] = {
     "api": {"rate_per_s": 1.0, "burst": 3, "concurrency": 2, "exclude_prefixes": ("/media/",)},
     "media": {"rate_per_s": 1.0, "burst": 4, "concurrency": 2, "path_prefix": "/media/"},
 }
-WOLNELEKTURY_LIST_TTL_S = 24 * 3600  # the book list (~5 MB) is downloaded at most once a day
+WOLNELEKTURY_LIST_MAX_AGE_S = (
+    7 * 24 * 3600
+)  # the saved book list (~5 MB to download) is read again after this
+WOLNELEKTURY_LIST_RETRY_S = 600  # after a failed read of the list
 WOLNELEKTURY_SEARCH_PAGE_SIZE = 20
 WOLNELEKTURY_DETAIL_TTL_S = 600  # one book record serves the work page, the unit list and the file link
 WOLNELEKTURY_DETAIL_MAX = 128  # records kept in memory

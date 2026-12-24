@@ -232,7 +232,12 @@ def build_registry(
             config,
             defaults.EBOOKSLIBRES_HOSTS,
         ),
-        "wolnelektury": _bound(WolneLekturyAdapter(), "wolnelektury", config, defaults.WOLNELEKTURY_HOSTS),
+        "wolnelektury": _bound(
+            WolneLekturyAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "wolnelektury")),
+            "wolnelektury",
+            config,
+            defaults.WOLNELEKTURY_HOSTS,
+        ),
         "ganjoor": _bound(GanjoorAdapter(), "ganjoor", config, defaults.GANJOOR_HOSTS),
         "grisebouille": _bound(GriseBouilleAdapter(), "grisebouille", config, defaults.GRISEBOUILLE_HOSTS),
         "webtoon": _bound(WebtoonAdapter(), "webtoon", config, defaults.WEBTOON_HOSTS),

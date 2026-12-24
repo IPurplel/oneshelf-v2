@@ -1,8 +1,10 @@
 """Wolne Lektury: Polish literature and school reading, public domain or CC BY-SA 4.0, as EPUB files.
 
 Plain HTTP through the injected ``HttpClientLike``, using the site's public REST API (its terms recommend the
-API for reuse). The API has no search, so the one book list (``/api/books/``, ~5 MB) is kept in memory for
-``WOLNELEKTURY_LIST_TTL_S`` and searched locally; a work, its one unit and its EPUB link come from
+API for reuse). The API has no search, so the one book list (``/api/books/``, ~5 MB) is searched locally. It is
+saved under ``data_dir``, so a restart answers from the saved list at once; only a background thread downloads it,
+when there is none (search answers ``catalog_building`` meanwhile) or when it is older than
+``WOLNELEKTURY_LIST_MAX_AGE_S`` (the old list is served meanwhile). A work, its one unit and its EPUB link come from
 ``/api/books/<slug>/``, read once and reused for ``WOLNELEKTURY_DETAIL_TTL_S``; files and covers are under
 ``/media/`` (their own request budget, so covers never queue in front of a book's record). ``/szukaj/`` and ``/katalog/`` pages are never
 requested (the latter's URL is only the link shown to the reader). A book marked ``preview`` is restricted to
@@ -11,7 +13,11 @@ the site's supporters and is not fetched. See ``docs/source-ledger/wolnelektury.
 
 from __future__ import annotations
 
+import json
+import logging
+import os
 import re
+import tempfile
 import threading
 import time
 import unicodedata
@@ -25,6 +31,7 @@ from urllib.parse import urlsplit
 
 from oneshelf.core.text import normalize_key
 from oneshelf.settings import defaults
+from oneshelf.sources import build_io
 from oneshelf.sources import html as h
 from oneshelf.sources.base import (
     CatalogResult,
@@ -44,10 +51,13 @@ from oneshelf.sources.base import (
 )
 from oneshelf.sources.http import HttpStack
 
+log = logging.getLogger(__name__)
+
 ORIGIN = "https://wolnelektury.pl"
 _HOST = "wolnelektury.pl"
 _LIST_URL = f"{ORIGIN}/api/books/?format=json"
 _RECHECK_S = 600.0
+_BUILDING_RETRY_AFTER_S = 5.0
 _EPUB_MAGIC = b"PK\x03\x04"
 _SLUG = r"[a-z0-9][a-z0-9_-]{0,200}"
 _SLUG_RE = re.compile(rf"^{_SLUG}$")
@@ -130,22 +140,29 @@ def _names(value: Any) -> str:
     return ", ".join(n for i in items if isinstance(i, dict) and (n := _str(i.get("name"))))
 
 
+def _entry(slug: str, title: str, author: str, cover: str | None) -> _Row:
+    title_key = _fold(title)
+    return _Row(slug, title, author or None, cover, title_key, f"{title_key} {_fold(author)}")
+
+
 def _row(item: Any) -> _Row | None:
+    """One record of the API's list."""
     if not isinstance(item, dict):
         return None
     slug, title = _str(item.get("slug")), _str(item.get("title"))
     if not title or not _SLUG_RE.match(slug):
         return None
-    author = _str(item.get("author"))
-    title_key = _fold(title)
-    return _Row(
-        slug,
-        title,
-        author or None,
-        _list_cover(item.get("cover")),
-        title_key,
-        f"{title_key} {_fold(author)}",
-    )
+    return _entry(slug, title, _str(item.get("author")), _list_cover(item.get("cover")))
+
+
+def _saved_row(item: Any) -> _Row | None:
+    """``[slug, title, author, cover URL]`` of the saved list, checked again."""
+    if not isinstance(item, list) or len(item) != 4:
+        return None
+    slug, title = _str(item[0]), _str(item[1])
+    if not title or not _SLUG_RE.match(slug):
+        return None
+    return _entry(slug, title, _str(item[2]), _site_url(item[3], _COVER_PATH))
 
 
 def _listing(r: _Row) -> Listing:
@@ -163,7 +180,13 @@ def _listing(r: _Row) -> Listing:
 
 class WolneLekturyAdapter:
     def __init__(
-        self, http: HttpClientLike | None = None, *, clock: Callable[[], float] = time.monotonic
+        self,
+        http: HttpClientLike | None = None,
+        *,
+        data_dir: Path | None = None,
+        work_dir: Path | None = None,
+        clock: Callable[[], float] = time.time,
+        monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         self.host_classes: tuple[HostClass, ...] = h.build_host_classes(
             defaults.WOLNELEKTURY_HOSTS, defaults.WOLNELEKTURY_CLASSES
@@ -182,11 +205,17 @@ class WolneLekturyAdapter:
         )
         self._http = http
         self._stack: HttpStack | None = None
-        self._clock = clock
+        self._clock = clock  # wall time: the saved list's age survives a restart
+        self._mono = monotonic
         self._down: tuple[str, float] | None = None
-        self._lock = threading.Lock()  # one list download at a time
-        self._rows: tuple[_Row, ...] | None = None
-        self._next_load = 0.0
+        self._path = None if data_dir is None else data_dir / "wolnelektury_books.json"
+        self._work_dir = data_dir if work_dir is None else work_dir
+        self._lock = threading.Lock()  # guards the list and its thread, never held across a request
+        self._list: tuple[tuple[_Row, ...], float] | None = None  # (rows, read at), replaced whole
+        self._loaded = False
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._failed_at: float | None = None
         self._records_lock = threading.Lock()  # guards the two maps below, never held across a request
         self._records: OrderedDict[str, tuple[float, dict[str, Any]]] = (
             OrderedDict()
@@ -207,9 +236,12 @@ class WolneLekturyAdapter:
             raise ValueError("Wolne Lektury has no settings")
 
     def close(self) -> None:
+        self._stop.set()
         if self._stack is not None:
-            self._stack.close()
+            self._stack.close()  # first: it unblocks a list request in flight
             self._stack = None
+        if self._thread is not None:
+            self._thread.join(5.0)
 
     def status(self) -> tuple[Literal["ok", "unavailable"], str | None]:
         if self._http is None:
@@ -223,40 +255,115 @@ class WolneLekturyAdapter:
         http = self._http
         if http is None:
             raise SourceError("unavailable", "Wolne Lektury has no HTTP client bound")
-        if self._down is not None and self._clock() - self._down[1] < _RECHECK_S:
+        if self._down is not None and self._mono() - self._down[1] < _RECHECK_S:
             raise SourceError("unavailable", f"Wolne Lektury unreachable ({self._down[0]})")
         try:
             result = fn(http)
         except SourceError:
             err = http.last_transport_error()
             if err in ("tls", "connect"):
-                self._down = (err, self._clock())
+                self._down = (err, self._mono())
             raise
         self._down = None
         return result
 
     # ---- the book list ---------------------------------------------------------------------
+    @property
+    def catalog_building(self) -> bool:
+        t = self._thread
+        return self._list is None and t is not None and t.is_alive()
+
+    def wait_for_index(self, timeout: float) -> bool:
+        t = self._thread
+        if t is not None:
+            t.join(timeout)
+        return self._list is not None and (t is None or not t.is_alive())
+
+    def _load(self) -> None:
+        """The list an earlier run saved; read once."""
+        if self._loaded or self._path is None:
+            return
+        self._loaded = True
+        try:
+            built = self._path.stat().st_mtime
+            saved = json.loads(self._path.read_text(encoding="utf-8"))
+            rows = tuple(r for i in saved if (r := _saved_row(i))) if isinstance(saved, list) else ()
+        except FileNotFoundError:
+            return
+        except (OSError, ValueError):
+            rows = ()
+        if not rows:
+            log.warning("Wolne Lektury: the saved book list is unreadable; it will be read again")
+            return
+        self._list = (rows, built)
+
     def _books(self) -> tuple[_Row, ...]:
-        """The cached list, reloaded when older than the TTL. A failed reload keeps the old list."""
-        rows = self._rows
-        if rows is not None and self._clock() < self._next_load:
-            return rows
+        """The list, starting a background download when it is missing or stale; ``catalog_building`` /
+        ``unavailable`` when there is nothing to answer from yet. Never waits for the download."""
         with self._lock:
-            if self._rows is not None and self._clock() < self._next_load:
-                return self._rows
-            try:
-                data = self._call(lambda c: c.get_json(_LIST_URL, priority=Priority.INTERACTIVE))
-                loaded = tuple(r for i in data if (r := _row(i))) if isinstance(data, list) else ()
-                if not loaded:
-                    raise SourceError("parse_error", "the book list holds no books")
-            except SourceError:
-                if self._rows is None:
-                    raise
-                self._next_load = self._clock() + _RECHECK_S
-                return self._rows
-            self._rows = loaded
-            self._next_load = self._clock() + defaults.WOLNELEKTURY_LIST_TTL_S
-            return loaded
+            self._load()
+            saved = self._list
+            now = self._clock()
+            failed = (
+                self._failed_at is not None and now - self._failed_at < defaults.WOLNELEKTURY_LIST_RETRY_S
+            )
+            stale = saved is None or now - saved[1] > defaults.WOLNELEKTURY_LIST_MAX_AGE_S
+            running = self._thread is not None and self._thread.is_alive()
+            if stale and not running and not failed and not self._stop.is_set() and self._http is not None:
+                self._thread = threading.Thread(
+                    target=self._refresh_safely, name="wolnelektury-list", daemon=True
+                )
+                self._thread.start()
+                running = True
+        if saved is not None:
+            return saved[0]
+        if running:
+            raise SourceError(
+                "catalog_building", "reading the book list", retry_after=_BUILDING_RETRY_AFTER_S
+            )
+        raise SourceError(
+            "unavailable",
+            "the Wolne Lektury book list could not be read",
+            retry_after=defaults.WOLNELEKTURY_LIST_RETRY_S,
+        )
+
+    def _refresh_safely(self) -> None:
+        try:
+            self._refresh()
+            self._failed_at = None
+        except Exception as e:  # noqa: BLE001  (a failed read must not kill the server; reported via search)
+            self._failed_at = self._clock()
+            log.warning("Wolne Lektury book list not read: %s", e)
+
+    def _refresh(self) -> None:
+        http = self._http
+        if http is None:
+            raise SourceError("unavailable", "Wolne Lektury has no HTTP client bound")
+        started = self._mono()
+        # not through _call: a failed background read must not mark the source down for people reading
+        data = http.get_json(_LIST_URL, priority=Ticket(Priority.BACKGROUND))
+        rows = tuple(r for i in data if (r := _row(i))) if isinstance(data, list) else ()
+        if not rows:
+            raise SourceError("parse_error", "the book list holds no books")
+        now = self._clock()
+        self._list = (rows, now)
+        log.info("Wolne Lektury: %d books read in %.1f s", len(rows), self._mono() - started)
+        self._save(rows, now)
+
+    def _save(self, rows: tuple[_Row, ...], built: float) -> None:
+        """Written whole in the work dir, then put in place, so a reader never sees half a list."""
+        if self._path is None or self._work_dir is None or self._stop.is_set():
+            return
+        self._work_dir.mkdir(parents=True, exist_ok=True)
+        fd, name = tempfile.mkstemp(prefix="wolnelektury-books-", suffix=".json", dir=self._work_dir)
+        tmp = Path(name)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump([[r.slug, r.title, r.author, r.cover] for r in rows], f, ensure_ascii=False)
+            os.utime(tmp, (built, built))
+            build_io.install(tmp, self._path)
+        finally:
+            tmp.unlink(missing_ok=True)
 
     # ---- search ----------------------------------------------------------------------------
     def search(
@@ -301,7 +408,7 @@ class WolneLekturyAdapter:
         mine = Ticket.of(ticket)
         with self._records_lock:
             hit = self._records.get(slug)
-            if hit is not None and self._clock() - hit[0] < defaults.WOLNELEKTURY_DETAIL_TTL_S:
+            if hit is not None and self._mono() - hit[0] < defaults.WOLNELEKTURY_DETAIL_TTL_S:
                 self._records.move_to_end(slug)
                 return hit[1]
             running = self._reading.get(slug)
@@ -320,7 +427,7 @@ class WolneLekturyAdapter:
             raise
         else:
             with self._records_lock:
-                self._records[slug] = (self._clock(), data)
+                self._records[slug] = (self._mono(), data)
                 self._records.move_to_end(slug)
                 while len(self._records) > defaults.WOLNELEKTURY_DETAIL_MAX:
                     self._records.popitem(last=False)
