@@ -1,4 +1,4 @@
-"""Lessons on Wikiversity and Wikibooks hold formulas, code, boxes and tables: none of it may leave a hole in the
+"""Science books on Wikisource hold formulas, code and tables: none of it may leave a hole in the
 text or show its markup."""
 
 from __future__ import annotations
@@ -10,9 +10,9 @@ import pytest
 from oneshelf.sources.wikisource import wikitext
 from oneshelf.sources.wikisource.epub import _sections
 from oneshelf.sources.wikisource.mathtext import to_text
-from oneshelf.sources.wikisource.project import ARWIKIVERSITY, ENWIKIVERSITY
+from oneshelf.sources.wikisource.project import ARWIKISOURCE, ENWIKISOURCE
 
-AR, EN = ARWIKIVERSITY.dialect, ENWIKIVERSITY.dialect
+AR, EN = ARWIKISOURCE.dialect, ENWIKISOURCE.dialect
 
 
 def _plain(text: str, dialect: wikitext.Dialect = EN) -> list[tuple[str, str]]:
@@ -73,9 +73,7 @@ def test_a_formula_survives_tables_and_templates() -> None:
     assert _plain("{{تعريف|محتوى=لتكن <math>a=1</math>|عنوان=تعريف}}", AR) == [("p", "لتكن a=1")]
 
 
-def test_a_box_without_a_formula_shows_its_text() -> None:
-    assert _plain("{{خاصية|محتوى=تنتشر الموجة.|عرض=70%}}", AR) == [("p", "تنتشر الموجة.")]
-    assert _plain("* {{وإو|طب/الظهر|Anatomy|نص=الظهر}}", AR) == [("li", "الظهر")]
+def test_inline_templates_show_their_text() -> None:
     assert _plain("see {{math|1=''x'' = 2}} and {{w|Vector space|spaces}}") == [("p", "see x = 2 and spaces")]
 
 

@@ -1,4 +1,4 @@
-"""The wiki adapter (``project``): Arabic Wikisource here; English Wikisource and both Wikibooks are thin
+"""The wiki adapter (``project``): Arabic Wikisource here; English Wikisource and both Wikiquotes are thin
 subclasses. Text: CC BY-SA 4.0, read from the monthly content export on dumps.wikimedia.org;
 the live ``/w/`` API is never used.
 
@@ -108,10 +108,7 @@ class WikisourceAdapter:
         work_dir: Path | None = None,
     ) -> None:
         project = self.project
-        capabilities: frozenset[Capability] = frozenset({"search", "work", "catalog", "book_file"})
-        # no latest list in a wiki that would not start its download for one: no empty row on Discover
-        if project.language in defaults.WIKI_LATEST_BUILD_LANGUAGES:
-            capabilities |= {"latest"}
+        capabilities: frozenset[Capability] = frozenset({"search", "work", "catalog", "book_file", "latest"})
         self.host_classes: tuple[HostClass, ...] = h.build_host_classes(
             getattr(defaults, f"{project.prefix}_HOSTS"), getattr(defaults, f"{project.prefix}_CLASSES")
         )
@@ -274,10 +271,6 @@ class WikisourceAdapter:
         if not 1 <= page <= defaults.LATEST_MAX_PAGE:
             return SearchResult((), None)
         idx = self._idx()
-        if self.project.language not in defaults.WIKI_LATEST_BUILD_LANGUAGES and not idx.ready:
-            # Discover asks every source with a latest list; a wiki in a language the household's profiles do
-            # not read by default must not download its export for that. A search (or a built index) starts it.
-            return SearchResult((), None)
         idx.ensure()
         rows, more = idx.latest(page)
         more = more and page < defaults.LATEST_MAX_PAGE

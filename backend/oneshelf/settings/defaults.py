@@ -192,9 +192,6 @@ USER_AGENT = "OneShelf/2.0 (self-hosted personal reader; +https://github.com/IPu
 ROBOTS_OWNER_EXCEPTIONS: tuple[str, ...] = (
     "https://api.mangadex.org/at-home/server/",
     "https://api.mangadex.network/report",
-    # Owner, 2026-12-23 (decision card "Allow arXiv's official search API as a robots exception?"): arXiv's
-    # documented API for apps; export.arxiv.org/robots.txt says "Disallow: /" for all. Used at 1 request per 3 s.
-    "https://export.arxiv.org/api/query?",
 )
 ROBOTS_UA_TOKEN = "OneShelf"  # noqa: S105  (a robots.txt user-agent token, not a secret)
 
@@ -321,17 +318,6 @@ SAFAHAT_CLASSES: dict[str, dict[str, object]] = {
 SAFAHAT_BOOK_FILES_ENABLED = (
     False  # the lead sets True only after V-3 shows a cookie-less GET returns the EPUB (O-13)
 )
-
-# arXiv (ToU: <= 1 request / 3 s, one connection; arxiv.org Crawl-delay 15; O-15 + V-4)
-ARXIV_HOSTS = ("export.arxiv.org", "arxiv.org")
-ARXIV_CLASSES: dict[str, dict[str, object]] = {
-    "api": {"hosts": ("export.arxiv.org",), "rate_per_s": 1 / 3, "burst": 1, "concurrency": 1},
-    "site": {"hosts": ("arxiv.org",), "rate_per_s": 1 / 15, "burst": 1, "concurrency": 1},
-}
-ARXIV_SEARCH_PAGE = 20
-ARXIV_MAX_PAGE = 10
-ARXIV_REDUCED = False  # the lead sets True only if V-4 finds export.arxiv.org /api disallowed (O-15)
-ARXIV_LATEST_DAYS = 7  # latest = papers submitted in the last N days (UTC), newest first; absent when reduced
 
 # Standard Ebooks (public website, no credentials: O-14; V-5)
 # Books come from the CC0 source repositories on GitHub (codeload.github.com: no robots.txt, checked 2026-12-23);
@@ -476,35 +462,10 @@ WIKISOURCE_MIN_TEXT_CHARS = 100
 # a build commits its checkpoint every this many pages, and logs its step and time left every this often
 WIKISOURCE_BUILD_COMMIT_PAGES = 10_000
 WIKISOURCE_BUILD_LOG_S = 600
-# A latest list (Discover) may start a wiki's first index build only in these languages; others wait for a search
-WIKI_LATEST_BUILD_LANGUAGES = ("ar", "en")
 # a finished index copied from the cache disk to the data disk is flushed in steps of this size (build_io)
 BUILD_COPY_SYNC_BYTES = 8 * MiB
 BUILD_KEEP_FREE_BYTES = 1 * GiB  # left free on the data disk by that copy
 # <<< P2d-1 wikisource
-# >>> P2d-2 oapen
-# OAPEN: open-access academic books (PDF, licence per book). Metadata via OAI-PMH /oai/request, files via
-# /bitstream/. robots Crawl-delay 10 (2026-12-22), so the metadata is harvested into a local index. The site also
-# limits each address per day (its 429 page: "Daily request limit is 1000"), so the harvest keeps well below that
-# and leaves the rest for reading.
-OAPEN_HOSTS = ("library.oapen.org",)
-OAPEN_CLASSES: dict[str, dict[str, object]] = {
-    "site": {"rate_per_s": 0.1, "burst": 1, "concurrency": 1},
-}
-OAPEN_OAI_SET = "com_20.500.12657_5"  # "Books" (chapters are a separate community and are not listed)
-OAPEN_HIDDEN_SETS = ("com_20.500.12657_45647", "col_20.500.12657_45648")  # "Dark archive"
-OAPEN_OAI_MAX_BYTES = 16 * MiB  # one ListRecords page of 100 records is about 1 MiB
-OAPEN_CATALOG_MAX_AGE_S = 30 * 86400
-OAPEN_DAILY_HARVEST_REQUESTS = 700  # ~52,000 books / 100 per page = ~520 pages
-OAPEN_RETRY_S = 60.0
-OAPEN_MAX_FAILURES = 8
-OAPEN_FAILURE_RETRY_S = 600.0
-OAPEN_DESCRIPTION_MAX_CHARS = 1000
-OAPEN_PAGE_SIZE = 20
-OAPEN_DAILY_REQUEST_LIMIT = 1000  # the site's own, per address
-OAPEN_DAILY_READING_RESERVE = 200  # the harvest and covers stop this far below it
-OAPEN_DAILY_COVER_FETCHES = 50  # each is two requests (the link redirects)
-# <<< P2d-2 oapen
 # >>> P2d-4 fadedpage
 # Faded Page: DRM-free EPUBs of books public domain in Canada (life+50 at publication time, like Saudi law).
 # The full list is HTML (allbooks.php); /csearc2.php is disallowed, so search runs over a local index.
@@ -537,25 +498,15 @@ XKCD_COVER_URL = "https://imgs.xkcd.com/comics/barrel_cropped_(1).jpg"  # strip 
 # <<< P2d-5 xkcd
 
 # ---- phase 2e sources (docs/plan/phase-2e.md). Each block is owned by its package. Caps. ----
-# >>> P2e-1 openstax
-# OpenStax: CC-licensed textbooks; catalogue JSON on openstax.org/apps/cms/api, PDFs on assets.openstax.org
-# (its robots.txt answers 403 = no rules published, RFC 9309 2.3.1.3, as robots.py now treats it).
-# SVG covers (OpenStax) are rasterised in a limited one-shot process (core/svg_raster.py); only PNG leaves it.
+# >>> P2e-1 svg
+# SVG pictures in books are rasterised in a limited one-shot process (core/svg_raster.py); only PNG leaves it.
 SVG_MAX_BYTES = 2 * MiB
 SVG_RASTER_WIDTH = 640
 SVG_RASTER_MAX_WIDTH = 2_000
 SVG_RASTER_TIMEOUT_S = 15.0
 SVG_WORKER_MEM_BYTES = 512 * MiB
 SVG_WORKER_CPU_S = 10
-OPENSTAX_CATALOG_TTL_S = 24 * 3600  # the whole catalogue (~130 pages, ~1 MiB) kept in memory
-OPENSTAX_HOSTS = ("openstax.org", "assets.openstax.org")
-OPENSTAX_CLASSES: dict[str, dict[str, object]] = {
-    "site": {"hosts": ("openstax.org",), "rate_per_s": 0.5, "burst": 2, "concurrency": 1},
-    # assets.openstax.org is a CDN; no published limit. 1 req/s burst 4 lets the ~70 small SVG covers load in
-    # seconds; PDFs stay one at a time (concurrency 1).
-    "files": {"hosts": ("assets.openstax.org",), "rate_per_s": 1.0, "burst": 4, "concurrency": 1},
-}
-# <<< P2e-1 openstax
+# <<< P2e-1 svg
 # >>> P2f-1 enwikisource
 # Wikisource (English): CC BY-SA 4.0, the shared wiki adapter (sources/wikisource/). The 2026-12-01 export is two
 # files of 3,339,225,450 and 197,000,756 bytes. A limit not set here is Arabic Wikisource's (WIKISOURCE_*).
@@ -571,28 +522,6 @@ ENWIKISOURCE_XML_MAX_BYTES = 64 * GiB  # decompressed, per part (bomb limit)
 ENWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 24 * GiB  # transcluded copies over one build
 ENWIKISOURCE_INDEX_MAX_BYTES = 12 * GiB  # compressed text kept in the index; later works are left out
 # <<< P2f-1 enwikisource
-# >>> P2f-2 arwikibooks
-# ويكي الكتب · Arabic Wikibooks: CC BY-SA 4.0, the shared wiki adapter. The 2026-12-01 export is 8,759,904 bytes.
-ARWIKIBOOKS_HOSTS = ("dumps.wikimedia.org",)
-ARWIKIBOOKS_CLASSES: dict[str, dict[str, object]] = {
-    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
-}
-ARWIKIBOOKS_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/arwikibooks/"
-ARWIKIBOOKS_MIN_FREE_BYTES = 1 * GiB
-ARWIKIBOOKS_EXPORT_MAX_BYTES = 256 * MiB
-ARWIKIBOOKS_XML_MAX_BYTES = 2 * GiB
-# <<< P2f-2 arwikibooks
-# >>> P2f-3 enwikibooks
-# Wikibooks (English): CC BY-SA 4.0, the shared wiki adapter. The 2026-12-01 export is 261,448,999 bytes.
-ENWIKIBOOKS_HOSTS = ("dumps.wikimedia.org",)
-ENWIKIBOOKS_CLASSES: dict[str, dict[str, object]] = {
-    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
-}
-ENWIKIBOOKS_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/enwikibooks/"
-ENWIKIBOOKS_MIN_FREE_BYTES = 4 * GiB
-ENWIKIBOOKS_EXPORT_MAX_BYTES = 1 * GiB
-ENWIKIBOOKS_XML_MAX_BYTES = 8 * GiB
-# <<< P2f-3 enwikibooks
 # >>> P2h-1 arwikiquote
 # ويكي الاقتباس · Arabic Wikiquote: CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): 14.2 MB.
 ARWIKIQUOTE_HOSTS = ("dumps.wikimedia.org",)
@@ -615,160 +544,6 @@ ENWIKIQUOTE_MIN_FREE_BYTES = 3 * GiB
 ENWIKIQUOTE_EXPORT_MAX_BYTES = 1 * GiB
 ENWIKIQUOTE_XML_MAX_BYTES = 6 * GiB
 # <<< P2h-2 enwikiquote
-# >>> P2i-12 wikiversity
-# ويكي الجامعة · Arabic Wikiversity: CC BY-SA 4.0, the shared wiki adapter. The 2026-12-01 export is 6,054,569 bytes.
-ARWIKIVERSITY_HOSTS = ("dumps.wikimedia.org",)
-ARWIKIVERSITY_CLASSES: dict[str, dict[str, object]] = {
-    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
-}
-ARWIKIVERSITY_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/arwikiversity/"
-ARWIKIVERSITY_MIN_FREE_BYTES = 512 * MiB
-ARWIKIVERSITY_EXPORT_MAX_BYTES = 128 * MiB
-ARWIKIVERSITY_XML_MAX_BYTES = 1 * GiB
-# Wikiversity (English): CC BY-SA 4.0, the shared wiki adapter. The 2026-12-01 export is 196,392,341 bytes.
-ENWIKIVERSITY_HOSTS = ("dumps.wikimedia.org",)
-ENWIKIVERSITY_CLASSES: dict[str, dict[str, object]] = {
-    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
-}
-ENWIKIVERSITY_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/enwikiversity/"
-ENWIKIVERSITY_MIN_FREE_BYTES = 3 * GiB
-ENWIKIVERSITY_EXPORT_MAX_BYTES = 1 * GiB
-ENWIKIVERSITY_XML_MAX_BYTES = 8 * GiB
-# <<< P2i-12 wikiversity
-# >>> P2h-3 eswikisource
-# Wikisource (Español): CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): 262 MB.
-ESWIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
-ESWIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
-    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
-}
-ESWIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/eswikisource/"
-ESWIKISOURCE_MIN_FREE_BYTES = 4 * GiB
-ESWIKISOURCE_EXPORT_MAX_BYTES = 1 * GiB
-ESWIKISOURCE_XML_MAX_BYTES = 8 * GiB
-ESWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 4 * GiB
-# <<< P2h-3 eswikisource
-# >>> P2h-4 dewikisource
-# Wikisource (Deutsch): CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): 615 MB.
-DEWIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
-DEWIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
-    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
-}
-DEWIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/dewikisource/"
-DEWIKISOURCE_MIN_FREE_BYTES = 8 * GiB
-DEWIKISOURCE_EXPORT_MAX_BYTES = 2 * GiB
-DEWIKISOURCE_XML_MAX_BYTES = 16 * GiB
-DEWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 8 * GiB
-# <<< P2h-4 dewikisource
-# >>> P2h-5 itwikisource
-# Wikisource (Italiano): CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): 464 MB.
-ITWIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
-ITWIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
-    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
-}
-ITWIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/itwikisource/"
-ITWIKISOURCE_MIN_FREE_BYTES = 6 * GiB
-ITWIKISOURCE_EXPORT_MAX_BYTES = 2 * GiB
-ITWIKISOURCE_XML_MAX_BYTES = 12 * GiB
-ITWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 6 * GiB
-# <<< P2h-5 itwikisource
-# >>> P2h-6 fawikisource
-# ویکی‌نبشته · Persian Wikisource: CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): 49 MB.
-FAWIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
-FAWIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
-    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
-}
-FAWIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/fawikisource/"
-FAWIKISOURCE_MIN_FREE_BYTES = 1 * GiB
-FAWIKISOURCE_EXPORT_MAX_BYTES = 256 * MiB
-FAWIKISOURCE_XML_MAX_BYTES = 2 * GiB
-FAWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 1 * GiB
-# <<< P2h-6 fawikisource
-# >>> P2h-7 trwikisource
-# Wikisource (Türkçe): CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): 27 MB.
-TRWIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
-TRWIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
-    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
-}
-TRWIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/trwikisource/"
-TRWIKISOURCE_MIN_FREE_BYTES = 768 * MiB
-TRWIKISOURCE_EXPORT_MAX_BYTES = 128 * MiB
-TRWIKISOURCE_XML_MAX_BYTES = 1 * GiB
-TRWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 512 * MiB
-# <<< P2h-7 trwikisource
-# >>> P2h-8 urwikisource
-# ویکی ماخذ · Urdu Wikisource: CC BY-SA 4.0, the shared wiki adapter. Compressed export (2026-12): 11 MB.
-URWIKISOURCE_HOSTS = ("dumps.wikimedia.org",)
-URWIKISOURCE_CLASSES: dict[str, dict[str, object]] = {
-    "dumps": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1}
-}
-URWIKISOURCE_EXPORT_URL = "https://dumps.wikimedia.org/other/mediawiki_content_current/urwikisource/"
-URWIKISOURCE_MIN_FREE_BYTES = 512 * MiB
-URWIKISOURCE_EXPORT_MAX_BYTES = 64 * MiB
-URWIKISOURCE_XML_MAX_BYTES = 512 * MiB
-URWIKISOURCE_EXPANDED_TOTAL_MAX_BYTES = 256 * MiB
-# <<< P2h-8 urwikisource
-# >>> P2f-7 aozora
-# 青空文庫 · Aozora Bunko: only works whose copyright has expired (docs/source-ledger/aozora.md). No rate limit is
-# published and robots has no group for us, so the budget is our own polite one.
-AOZORA_HOSTS = ("www.aozora.gr.jp",)
-AOZORA_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 0.5, "burst": 1, "concurrency": 1}}
-AOZORA_CATALOG_MAX_AGE_S = 7 * 24 * 3600  # the catalogue CSV is re-read weekly
-AOZORA_CATALOG_RETRY_S = 600  # after a failed build
-AOZORA_CATALOG_MAX_BYTES = 16 * MiB  # the zipped CSV (2 MiB on 2026-12-23)
-AOZORA_CSV_MAX_BYTES = 128 * MiB  # the CSV unpacked (17 MiB on 2026-12-23)
-AOZORA_TEXT_MAX_BYTES = 8 * MiB  # one work's XHTML
-AOZORA_SEARCH_PAGE_SIZE = 20
-# <<< P2f-7 aozora
-# >>> P2f-8 ebookslibres
-# Ebooks libres et gratuits: free non-commercial use (docs/source-ledger/ebookslibres.md). robots Crawl-delay 10.
-# The site's usage notice (as reported) allows 50 books per person per day and warns that more than 5 a minute can
-# get an address banned; the whole household shares one address, so both are limits for the server.
-EBOOKSLIBRES_HOSTS = ("www.ebooksgratuits.com",)
-EBOOKSLIBRES_CLASSES: dict[str, dict[str, object]] = {
-    "site": {"rate_per_s": 0.1, "burst": 1, "concurrency": 1},
-    "download": {"path_prefix": "/newsendbook.php", "rate_per_s": 1 / 15, "burst": 1, "concurrency": 1},
-}
-EBOOKSLIBRES_DOWNLOADS_PER_DAY = 50  # different books in any 24 hours
-EBOOKSLIBRES_CATALOG_MAX_AGE_S = 7 * 24 * 3600  # walk the OPDS catalogue again at most weekly
-EBOOKSLIBRES_CATALOG_RETRY_S = 300  # after a failed walk, wait this long before resuming it
-# Waits before the walk asks for the same page again after a transport error (the site often resets TLS); the last
-# one repeats. A page that still answers an HTTP error after all of them is skipped (never the root
-# or a contemporary authors' page).
-EBOOKSLIBRES_WALK_BACKOFF_S: tuple[float, ...] = (30, 60, 120, 300, 900, 1800)
-EBOOKSLIBRES_CATALOG_MAX_PAGES = 5000  # catalogue pages in one walk (at 10 s each, about 14 hours)
-EBOOKSLIBRES_SEARCH_PAGE_SIZE = 20
-# <<< P2f-8 ebookslibres
-# >>> P2f-9 wolnelektury
-# Wolne Lektury: public domain / CC BY-SA 4.0 (docs/source-ledger/wolnelektury.md). The site publishes no rate limit
-# and its robots has no Crawl-delay, so the budget is our own polite one.
-WOLNELEKTURY_HOSTS = ("wolnelektury.pl",)
-# No published limit; our own polite budget. Covers and files (/media/) are counted apart from the API, so a page
-# of covers never delays a book's record.
-WOLNELEKTURY_CLASSES: dict[str, dict[str, object]] = {
-    "api": {"rate_per_s": 1.0, "burst": 3, "concurrency": 2, "exclude_prefixes": ("/media/",)},
-    "media": {"rate_per_s": 1.0, "burst": 4, "concurrency": 2, "path_prefix": "/media/"},
-}
-WOLNELEKTURY_LIST_MAX_AGE_S = (
-    7 * 24 * 3600
-)  # the saved book list (~5 MB to download) is read again after this
-WOLNELEKTURY_LIST_RETRY_S = 600  # after a failed read of the list
-WOLNELEKTURY_SEARCH_PAGE_SIZE = 20
-WOLNELEKTURY_DETAIL_TTL_S = 600  # one book record serves the work page, the unit list and the file link
-WOLNELEKTURY_DETAIL_MAX = 128  # records kept in memory
-# <<< P2f-9 wolnelektury
-# >>> P2f-10 ganjoor
-# گنجور · Ganjoor: CC BY-NC-SA 4.0, household non-commercial use (docs/source-ledger/ganjoor.md). No rate limit is
-# published and robots has no Crawl-delay, so the budget is our own polite one.
-GANJOOR_HOSTS = ("api.ganjoor.net",)
-GANJOOR_CLASSES: dict[str, dict[str, object]] = {"api": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1}}
-GANJOOR_LIST_TTL_S = 24 * 3600  # the poet and book lists are read at most once a day
-GANJOOR_SEARCH_PAGE_SIZE = 20
-GANJOOR_OPEN_MAX_REQUESTS = 40  # one reader open; a background download has the GANJOOR_BOOK_* caps
-GANJOOR_BULK_MIN_POEMS = 4  # from this many prose poems in a category, they are read through the poem search
-GANJOOR_BULK_PAGE_SIZE = 100  # poems per search answer (about 3 MB; the JSON cap is HTTP_MAX_JSON_BYTES)
-GANJOOR_BOOK_MAX_POEM_FETCHES = 800  # poems read one by one (about 27 minutes at this rate)
-GANJOOR_BOOK_MAX_TEXT_CHARS = 20_000_000  # text held in memory for one EPUB
-# <<< P2f-10 ganjoor
 # >>> P2f-11 grisebouille
 # Grise Bouille: CC BY-SA 4.0 (docs/source-ledger/grisebouille.md). The site publishes no rate limit and its robots
 # has no Crawl-delay; the budget is our own and also covers the page images, which sit on the same paths as the posts.
@@ -794,20 +569,6 @@ GRISEBOUILLE_SERIES: dict[str, str | None] = {
 # episodes (each opens on the source); read = also show free episodes' images in OneShelf.
 SOURCE_ACCESS_LEVELS = ("link", "catalog", "read")
 
-# >>> P2h-11 factbook
-# The World Factbook (frozen archive): github.com/factbook/factbook.json, CC0-1.0, profiles in the public domain
-# (docs/source-ledger/factbook.md). One request: the tarball of the pinned commit (2.7 MB). No published limit.
-FACTBOOK_HOSTS = ("codeload.github.com",)
-FACTBOOK_CLASSES: dict[str, dict[str, object]] = {
-    "codeload": {"rate_per_s": 0.2, "burst": 2, "concurrency": 2}
-}
-FACTBOOK_REF = "144d6977b2b01ac1cbd220de754c0a005616760b"
-FACTBOOK_TARBALL_MAX_BYTES = 32 * MiB
-FACTBOOK_UNPACKED_MAX_BYTES = 128 * MiB  # all files of the archive together (11 MB at the pinned commit)
-FACTBOOK_PROFILE_MAX_BYTES = 1 * MiB  # one country's JSON (the largest is 84 KB)
-FACTBOOK_TITLE_MAX_CHARS = 60  # a longer "short form" loses its parenthesis
-FACTBOOK_SEARCH_PAGE_SIZE = 20
-# <<< P2h-11 factbook
 # >>> P2i-8 mimieunice
 # Mimi & Eunice: CC BY-SA 3.0 (docs/source-ledger/mimieunice.md). No published rate limit, no Crawl-delay; the budget
 # is our own and covers the sitemap, the WordPress REST API and the images.
@@ -885,12 +646,6 @@ BLACKJACK_PDF_BYTES: dict[str, tuple[int, ...]] = {
     ),
 }
 # <<< P2i-1 blackjack
-# >>> P2i-16 mitocw
-# MIT OpenCourseWare textbooks (CC BY-NC-SA): a fixed list in the adapter, one PDF per book from ocw.mit.edu.
-# robots.txt: allow all, no Crawl-delay (docs/source-ledger/mitocw.md). No published limit.
-MITOCW_HOSTS = ("ocw.mit.edu",)
-MITOCW_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 0.2, "burst": 2, "concurrency": 1}}
-# <<< P2i-16 mitocw
 # >>> P2i-19 positivenegatives
 # PositiveNegatives: non-fiction comics, CC BY-NC-ND 4.0. robots.txt disallows only /wp-admin/; no Crawl-delay or
 # published limit (ledger positivenegatives.md), so the budgets are our own modest choice.
@@ -924,45 +679,24 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "3asq": {},
     "noorbook": {},
     "safahat": {},
-    "arxiv": {},
     "standardebooks": {},
     "archive": {},
     "openiti": {},
     "aco": {},
     "peppercarrot": {},
-    "openstax": {},
-    "factbook": {},
     "nasa": {},
-    "mitocw": {},
     "tomorrows": {},
     "wikisource": {},
-    "oapen": {},
     "fadedpage": {},
     "xkcd": {},
     "enwikisource": {},
-    "arwikibooks": {},
     "arwikiquote": {},
-    "enwikibooks": {},
     "enwikiquote": {},
-    "arwikiversity": {},
-    "enwikiversity": {},
-    "aozora": {},
-    "ebookslibres": {},
-    "wolnelektury": {},
-    "ganjoor": {},
-    "eswikisource": {},
-    "dewikisource": {},
-    "itwikisource": {},
-    "fawikisource": {},
-    "trwikisource": {},
-    "urwikisource": {},
-    "siyavula": {},
     "grisebouille": {},
     "mimieunice": {},
     "webtoon": {"access": "link"},
     "tapas": {"access": "link"},
     "sandraandwoo": {},
-    "greentea": {},
     "fake": {},
     "positivenegatives": {},
 }
@@ -974,9 +708,7 @@ SOURCE_ORDER = (
     "aco",
     "openiti",
     "wikisource",
-    "arwikibooks",
     "arwikiquote",
-    "arwikiversity",
     "archive",
     "peppercarrot",
     "positivenegatives",
@@ -984,33 +716,14 @@ SOURCE_ORDER = (
     "standardebooks",
     "fadedpage",
     "enwikisource",
-    "enwikibooks",
     "enwikiquote",
-    "enwikiversity",
-    "oapen",
-    "openstax",
-    "siyavula",
-    "factbook",
     "nasa",
-    "mitocw",
-    "greentea",
     "tomorrows",
     "xkcd",
     "grisebouille",
     "mimieunice",
     "sandraandwoo",
     "blackjack",
-    "aozora",
-    "ebookslibres",
-    "wolnelektury",
-    "ganjoor",
-    "eswikisource",
-    "dewikisource",
-    "itwikisource",
-    "fawikisource",
-    "trwikisource",
-    "urwikisource",
-    "arxiv",
     "webtoon",
     "tapas",
     "local",  # phase 3: imported files (ملفاتي · My files); no network, no host classes
@@ -1027,7 +740,6 @@ SOURCE_LIST_MAX = (
 TARGET_FIRST_PAGE_COLD_WEBCOMIC_S = 2.5  # S-1b (only at access "read")
 TARGET_BOOK_FILE_OVERHEAD_S = 1.0  # S-8: first EPUB spine item <= download time + 1 s
 TARGET_SEARCH_FIRST_ANSWER_S = 3.0  # S-9 medians, live
-TARGET_SEARCH_FIRST_ANSWER_ARXIV_S = 4.0
 
 PROFILE_CONTENT_LANGUAGES_BY_UI: dict[str, list[str]] = {"ar": ["ar", "en"], "en": ["en"]}
 PROFILE_CONTENT_LANGUAGES_MAX = 20  # more than Settings, Reading offers, so all of them can be chosen
@@ -1071,46 +783,25 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "3asq": True,
     "noorbook": False,  # O-16: v1 rights `reader_cache_only`; the owner may switch it on
     "safahat": True,
-    "arxiv": True,
     "standardebooks": True,
     "archive": True,  # open licence or public-domain mark only (ARCHIVE_LICENSE_PATTERNS)
     "openiti": True,  # CC BY-NC-SA 4.0, household non-commercial use
     "aco": True,  # public domain
     "peppercarrot": True,  # CC BY 4.0
-    "openstax": True,  # CC licences
-    "factbook": True,  # public domain; repository CC0-1.0
     "nasa": True,  # U.S. government works
-    "mitocw": True,  # CC BY-NC-SA, household non-commercial use
     "tomorrows": True,  # CC BY-NC-ND 3.0, household non-commercial use
     "wikisource": True,  # CC BY-SA 4.0
-    "oapen": True,  # open-access licences
     "fadedpage": True,  # public domain in Canada
     "xkcd": True,  # CC BY-NC 2.5, household non-commercial use
     "enwikisource": True,  # CC BY-SA 4.0
-    "arwikibooks": True,  # CC BY-SA 4.0
     "arwikiquote": True,  # CC BY-SA 4.0
-    "enwikibooks": True,  # CC BY-SA 4.0
     "enwikiquote": True,  # CC BY-SA 4.0
-    "arwikiversity": True,  # CC BY-SA 4.0
-    "enwikiversity": True,  # CC BY-SA 4.0
-    "aozora": True,  # public domain
-    "ebookslibres": True,  # free non-commercial use; robots Crawl-delay 10
-    "wolnelektury": True,  # public domain / CC BY-SA 4.0
-    "ganjoor": True,  # CC BY-NC-SA 4.0, household non-commercial use
-    "eswikisource": True,  # CC BY-SA 4.0
-    "dewikisource": True,  # CC BY-SA 4.0
-    "itwikisource": True,  # CC BY-SA 4.0
-    "fawikisource": True,  # CC BY-SA 4.0
-    "trwikisource": True,  # CC BY-SA 4.0
-    "urwikisource": True,  # CC BY-SA 4.0
     "grisebouille": True,  # CC BY-SA 4.0
     "mimieunice": True,  # CC BY-SA 3.0
     "sandraandwoo": True,  # CC BY-NC-ND 3.0: unaltered copies, household non-commercial use
     "blackjack": True,  # free reuse with credit (densho810.com terms)
     "local": False,
     "fake": True,
-    "siyavula": True,  # CC BY-ND, the PDF unaltered
-    "greentea": True,  # CC BY-NC(-SA) / GNU FDL, household non-commercial use
     "positivenegatives": True,  # CC BY-NC-ND: an unaltered personal copy
 }
 AUTO_DOWNLOAD_MAX_NEXT = 3  # O-20; profile setting auto_download.next_units 0..3, default 0
@@ -1168,7 +859,7 @@ FOLLOW_MAX_PER_PROFILE = 2000
 FOLLOW_REFRESH_RETRY_S = 60  # a user's refresh of the same track is running: look again after this
 FOLLOW_SCHEDULER_STOP_JOIN_S = 5.0  # stop() waits at most this long for the scheduler thread
 # one-shot book sources: a "new chapter" never comes, so their tracks are not followable (O-22)
-FOLLOW_EXCLUDED_SOURCES = ("gutenberg", "standardebooks", "arxiv", "safahat", "noorbook", "local")
+FOLLOW_EXCLUDED_SOURCES = ("gutenberg", "standardebooks", "safahat", "noorbook", "local")
 # incremental checks of these sources read only the first chapter-list page (newest first); full checks read all
 FOLLOW_FIRST_PAGE_ONLY_SOURCES = ("3asq",)
 # INV-1 suspicious catalogue (library/catalog_trust.py)
@@ -1241,118 +932,8 @@ MONITOR_UNLOCK_S = 900  # how long the PIN opens the page, however busy it is
 MONITOR_DELETE_BATCH = 20  # files deleted per request
 
 # >>> P2h-12 ipv4
-# A host with a dead IPv6 address (seen from the home server: wolnelektury.pl) cost HTTP_CONNECT_TIMEOUT_S per new
+# A host with a dead IPv6 address (seen from the home server) cost HTTP_CONNECT_TIMEOUT_S per new
 # connection. The first IPv6 attempt to a dual-stack host gets this short timeout, then IPv4 is used.
 HTTP_IPV6_CONNECT_TIMEOUT_S = 1.5
 HTTP_IPV4_PREFER_S = 6 * 3600  # how long that answer is remembered before IPv6 is tried again
 # <<< P2h-12 ipv4
-# >>> P2i-11 siyavula
-# Siyavula open textbooks: the /read page lists every book; PDFs (CC BY-ND) under /downloads/books on the same host.
-# No published limit and no Crawl-delay; a download has its own class, so it never holds up search or covers.
-SIYAVULA_CATALOG_TTL_S = 24 * 3600  # one ~250 KiB page, kept in memory
-SIYAVULA_HOSTS = ("www.siyavula.com",)
-SIYAVULA_CLASSES: dict[str, dict[str, object]] = {
-    "site": {"rate_per_s": 0.5, "burst": 4, "concurrency": 1, "exclude_prefixes": ("/downloads/",)},
-    "files": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1, "path_prefix": "/downloads/"},
-}
-# <<< P2i-11 siyavula
-
-# >>> P2i-18 greentea
-# Green Tea Press (Allen Downey): free textbooks as PDF, licence per book. A fixed list, so search needs no
-# request; only the PDF is downloaded. robots.txt Crawl-delay: 10 (2026-12-24). The licence is the one the PDF
-# itself states (docs/source-ledger/greentea.md). "page" is the book's page under /wp/.
-GREENTEA_HOSTS = ("greenteapress.com",)
-GREENTEA_CLASSES: dict[str, dict[str, object]] = {
-    "site": {"rate_per_s": 0.1, "burst": 1, "concurrency": 1},
-}
-GREENTEA_BOOKS: dict[str, dict[str, str]] = {
-    "think-python-2e": {
-        "title": "Think Python, 2nd edition",
-        "authors": "Allen B. Downey",
-        "page": "think-python-2e",
-        "file": "thinkpython2/thinkpython2.pdf",
-        "licence": "CC BY-NC 3.0",
-        "about": "programming in Python for beginners",
-    },
-    "think-stats-2e": {
-        "title": "Think Stats, 2nd edition",
-        "authors": "Allen B. Downey",
-        "page": "think-stats-2e",
-        "file": "thinkstats2/thinkstats2.pdf",
-        "licence": "CC BY-NC-SA 4.0",
-        "about": "probability and statistics, data analysis in Python",
-    },
-    "think-dsp": {
-        "title": "Think DSP",
-        "authors": "Allen B. Downey",
-        "page": "think-dsp",
-        "file": "thinkdsp/thinkdsp.pdf",
-        "licence": "CC BY-NC-SA 4.0",
-        "about": "digital signal processing in Python",
-    },
-    "think-complexity-2e": {
-        "title": "Think Complexity, 2nd edition",
-        "authors": "Allen B. Downey",
-        "page": "think-complexity-2e",
-        "file": "complexity2/thinkcomplexity2.pdf",
-        "licence": "CC BY-NC-SA 4.0",
-        "about": "complexity science, networks, automata, Python",
-    },
-    "think-java-2e": {
-        "title": "Think Java, 2nd edition",
-        "authors": "Allen B. Downey, Chris Mayfield",
-        "page": "think-java-2e",
-        "file": "thinkjava7/thinkjava2.pdf",
-        "licence": "CC BY-NC-SA 4.0",
-        "about": "computer science and programming in Java",
-    },
-    "think-data-structures": {
-        "title": "Think Data Structures",
-        "authors": "Allen B. Downey",
-        "page": "think-data-structures",
-        "file": "thinkdast/thinkdast.pdf",
-        "licence": "CC BY-NC-SA 3.0",
-        "about": "algorithms and information retrieval in Java",
-    },
-    "physical-modeling-in-matlab": {
-        "title": "Physical Modeling in MATLAB",
-        "authors": "Allen B. Downey",
-        "page": "physical-modeling-in-matlab",
-        "file": "matlab/PhysicalModelingInMatlab4.pdf",
-        "licence": "CC BY-NC 4.0",
-        "about": "modeling and simulation in MATLAB and GNU Octave",
-    },
-    "think-os": {
-        "title": "Think OS",
-        "authors": "Allen B. Downey",
-        "page": "think-os",
-        "file": "thinkos/thinkos.pdf",
-        "licence": "CC BY-NC-SA 4.0",
-        "about": "operating systems and C",
-    },
-    "think-cpp": {
-        "title": "Think C++",
-        "authors": "Allen B. Downey",
-        "page": "think-c",
-        "file": "thinkcpp/thinkCScpp.pdf",
-        "licence": "CC BY-NC-SA 4.0",
-        "about": "introduction to programming in C++",
-    },
-    "think-ocaml": {
-        "title": "Think OCaml",
-        "authors": "Allen Downey, Nicholas Monje",
-        "page": "think-ocaml",
-        "file": "thinkocaml/thinkocaml.pdf",
-        "licence": "GNU FDL 1.1 or later",
-        "about": "functional programming in OCaml",
-    },
-    "semaphores": {
-        "title": "The Little Book of Semaphores",
-        "authors": "Allen B. Downey",
-        "page": "semaphores",
-        "file": "semaphores/LittleBookOfSemaphores.pdf",
-        "licence": "CC BY-NC-SA 4.0",
-        "about": "synchronization and concurrent programming",
-    },
-}
-# <<< P2i-18 greentea

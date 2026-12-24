@@ -77,8 +77,8 @@ The insignia rules concern reuse of the marks, which OneShelf does not do. Downl
 ## 6. Fixture provenance
 `backend/tests/fixtures/sources/nasa/` (2026-12-24): `robots.txt` as served; `ebooks.html` five cards cut from
 `/ebooks/` (scripts, SVG and layout attributes removed); `x15.html`, `cave.html`, `governing.html`, `quieting.html`,
-`sonic-boom.html` the meta description and file or book links of each page; `tiny.pdf` copied from the OpenStax
-fixtures. US government works.
+`sonic-boom.html` the meta description and file or book links of each page; `tiny.pdf` a small sample PDF. The pages are US government
+works.
 
 ## 7. Live bench numbers
 Pending (home server).

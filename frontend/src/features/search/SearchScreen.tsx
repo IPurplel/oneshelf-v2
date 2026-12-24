@@ -321,7 +321,7 @@ function SourceIndex({ sources, answers }: { sources: SourceInfo[]; answers: Ans
   );
 }
 
-/** Sources that cannot search (WEBTOON, Tapas, arXiv in link-only mode): one line naming them and one way in. */
+/** Sources that cannot search (WEBTOON, Tapas): one line naming them and one way in. */
 function LinkOnlySources({ sources, onPaste }: { sources: SourceInfo[]; onPaste: () => void }) {
   const { t, tn, lang } = useT();
   const list = new Intl.ListFormat(lang, { style: 'long', type: 'conjunction' });

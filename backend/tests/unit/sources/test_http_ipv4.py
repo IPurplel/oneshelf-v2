@@ -1,4 +1,4 @@
-"""IPv6 that never answers (wolnelektury.pl's AAAA): detect it fast, remember it, use IPv4 (offline)."""
+"""IPv6 that never answers (a host whose AAAA is dead): detect it fast, remember it, use IPv4 (offline)."""
 
 from __future__ import annotations
 

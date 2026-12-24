@@ -26,7 +26,10 @@ Commons licence (BY 4.0 201, BY-NC 4.0 202, BY-NC-ND 79 across versions, others 
 Thoth also lists PDFs on `archive.org`, `zenodo.org`, `thoth-arch.lib.cam.ac.uk` and `repository.lboro.ac.uk`.
 These were not requested.
 
-## Overlap with `oapen`
+## Scholarly books
+Academic sites are ruled out since 2026-12-24 (`docs/source-ledger.md` "What belongs"), so this one stays out.
+
+## Overlap with OAPEN (removed on 2026-12-24)
 Thoth gives an OAPEN location for 499 of the 503 books, so their PDFs should already be reachable through the
 `oapen` source (not checked against a harvested index). What a separate source would add is the EPUBs (418 books),
 which are on `books.openbookpublishers.com`, and possibly titles not yet in OAPEN.

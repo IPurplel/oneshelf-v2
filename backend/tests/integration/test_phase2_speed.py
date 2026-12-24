@@ -1,5 +1,5 @@
 """Phase-2 opening-speed tests (plan section 5): S-2/S-6 over Tapas at access `read`, S-3 + S-8 over EPUB files
-(Safahat with the book-file flag, Standard Ebooks), S-7 over an arXiv-shaped text PDF with the real worker pool, and
+(Safahat with the book-file flag, Standard Ebooks), S-7 over a text PDF (Arabic Collections Online) with the real worker pool, and
 the repeat-from-cache half of S-9. Numbers are printed (run with -s) and asserted; same methods as
 ``tests/integration/reader/test_reader_speed.py``.
 
@@ -33,7 +33,7 @@ from oneshelf.settings import defaults
 from oneshelf.sources.registry_core import SimpleRegistry
 from oneshelf.sources.tapas import TapasAdapter
 from tests import factories
-from tests.integration import test_arxiv_api as arxiv_t
+from tests.integration import test_aco_api as aco_t
 from tests.integration import test_safahat_api as safahat_t
 from tests.integration import test_standardebooks_api as se_t
 from tests.integration import test_tapas_api as tapas_t
@@ -42,6 +42,7 @@ from tests.unit.sources._http_helpers import Rig
 
 RUNS = 20
 IMAGES = Path(__file__).parent.parent / "fixtures" / "images"
+TEXT_PDF = Path(__file__).parent.parent / "fixtures" / "pdf" / "text.pdf"
 TAPAS_NOW = 1789930000.0  # before the exp of the signed URLs in the recorded episode fixture
 
 
@@ -303,11 +304,12 @@ def test_s3_epub_ram_tier_offline(source: str, tmp_path: Path, monkeypatch: pyte
         assert p95(times) <= defaults.TARGET_CACHED_OPEN_MS and len(world.log) == before
 
 
-# ---- arXiv: S-7 over a text PDF through the real worker pool --------------------------------------------------
-def arxiv_client(
+# ---- Arabic Collections Online: S-7 over a text PDF through the real worker pool --------------------------------------------------
+def aco_client(
     tmp_path: Path, *, ram_bytes: int, renderer: PoolPdfRenderer
 ) -> Iterator[tuple[TestClient, Any]]:
-    world = arxiv_t.World(tmp_path, reduced=False)
+    world = aco_t.World(tmp_path)
+    world.pdf = TEXT_PDF.read_bytes()
     config = Config(data_dir=tmp_path / "data", ram_cache_bytes=ram_bytes)
     app = create_app(config, registry=SimpleRegistry([world.adapter]), pdf_renderer=renderer)
     with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000)) as c:
@@ -318,17 +320,17 @@ def arxiv_client(
         yield c, world
 
 
-def arxiv_unit(c: TestClient) -> str:
-    r = c.post("/api/works/resolve", json={"source_id": "arxiv", "source_key": "1109.2262", "language": "en"})
+def aco_unit(c: TestClient) -> str:
+    r = c.post("/api/works/resolve", json={"source_id": "aco", "source_key": aco_t.KEY, "language": "ar"})
     assert r.status_code == 201
     return str(c.get(f"/api/tracks/{r.json()['track_id']}/units").json()["units"][0]["id"])
 
 
-def test_s7_arxiv_cold_then_disk_then_ram(tmp_path: Path) -> None:
+def test_s7_aco_cold_then_disk_then_ram(tmp_path: Path) -> None:
     renderer = PoolPdfRenderer(workers=defaults.PDF_RENDER_WORKERS)
     try:
-        for c, world in arxiv_client(tmp_path, ram_bytes=64 * 2**20, renderer=renderer):
-            uid = arxiv_unit(c)
+        for c, world in aco_client(tmp_path, ram_bytes=64 * 2**20, renderer=renderer):
+            uid = aco_unit(c)
             t0 = (
                 time.perf_counter()
             )  # a brand-new pool: spawn + import pypdfium2 + info + render, download free
@@ -337,11 +339,11 @@ def test_s7_arxiv_cold_then_disk_then_ram(tmp_path: Path) -> None:
             assert c.get(f"/api/reader/units/{uid}/pages/0?hint=view").status_code == 200
             cold = time.perf_counter() - t0
             print(
-                f"\nS-7 arxiv cold (pool spawn included): {cold * 1000:.0f} ms, target {defaults.TARGET_PDF_RENDER_OVERHEAD_S} s over download"
+                f"\nS-7 aco cold (pool spawn included): {cold * 1000:.0f} ms, target {defaults.TARGET_PDF_RENDER_OVERHEAD_S} s over download"
             )
             assert cold <= defaults.TARGET_PDF_RENDER_OVERHEAD_S
             settle(c)
-            pdf_requests = len([u for _, u in world.log if "/pdf/" in u])
+            pdf_requests = len([u for u in world.log if u == aco_t.LO])
             totals, tiers = [], set()
             for _ in range(RUNS):
                 t0 = time.perf_counter()
@@ -350,18 +352,18 @@ def test_s7_arxiv_cold_then_disk_then_ram(tmp_path: Path) -> None:
                 r = c.get(f"/api/reader/units/{uid}/pages/0?hint=view")
                 totals.append((time.perf_counter() - t0) * 1000)
                 tiers.add(r.headers["x-oneshelf-cache"])
-            print(f"S-7 arxiv ram: E29+E30+E31 p95 {p95(totals):.1f} ms (median {median(totals):.1f})")
+            print(f"S-7 aco ram: E29+E30+E31 p95 {p95(totals):.1f} ms (median {median(totals):.1f})")
             assert tiers == {"ram"} and p95(totals) <= defaults.TARGET_PDF_RAM_OPEN_MS
-            assert len([u for _, u in world.log if "/pdf/" in u]) == pdf_requests  # no second download
+            assert len([u for u in world.log if u == aco_t.LO]) == pdf_requests  # no second download
     finally:
         renderer.close()
 
 
-def test_s7_arxiv_disk_tier(tmp_path: Path) -> None:
+def test_s7_aco_disk_tier(tmp_path: Path) -> None:
     renderer = PoolPdfRenderer(workers=defaults.PDF_RENDER_WORKERS)
     try:
-        for c, _world in arxiv_client(tmp_path, ram_bytes=0, renderer=renderer):
-            uid = arxiv_unit(c)
+        for c, _world in aco_client(tmp_path, ram_bytes=0, renderer=renderer):
+            uid = aco_unit(c)
             c.get(f"/api/reader/units/{uid}")
             until_ok(c, f"/api/reader/units/{uid}/pages")
             c.get(f"/api/reader/units/{uid}/pages/0?hint=view")
@@ -375,31 +377,25 @@ def test_s7_arxiv_disk_tier(tmp_path: Path) -> None:
                 r = c.get(f"/api/reader/units/{uid}/pages/0?hint=view")
                 totals.append((time.perf_counter() - t0) * 1000)
                 tiers.add(r.headers["x-oneshelf-cache"])
-            print(
-                f"\nS-7 arxiv local disk: E29+E30+E31 p95 {p95(totals):.1f} ms (median {median(totals):.1f})"
-            )
+            print(f"\nS-7 aco local disk: E29+E30+E31 p95 {p95(totals):.1f} ms (median {median(totals):.1f})")
             assert tiers == {"disk"} and p95(totals) <= defaults.TARGET_PDF_DISK_OPEN_MS
     finally:
         renderer.close()
 
 
 # ---- S-9 (local half): a repeated search is served from the 10-minute cache ------------------------------------
-def test_s9_arxiv_search_repeat_costs_no_upstream_request(tmp_path: Path) -> None:
-    renderer = PoolPdfRenderer(workers=1)
-    try:
-        for c, world in arxiv_client(tmp_path, ram_bytes=64 * 2**20, renderer=renderer):
+def test_s9_search_repeat_costs_no_upstream_request(tmp_path: Path) -> None:
+    for c, world in serve_se(tmp_path):
+        t0 = time.perf_counter()
+        first = c.get("/api/sources/standardebooks/search", params={"q": "sherlock"})
+        cold = (time.perf_counter() - t0) * 1000
+        assert first.status_code == 200 and first.json()["items"]
+        times = []
+        for _ in range(RUNS):
             t0 = time.perf_counter()
-            first = c.get("/api/sources/arxiv/search", params={"q": "diffusion"})
-            cold = (time.perf_counter() - t0) * 1000
-            api_calls = len([u for _, u in world.log if "/api/query" in u])
-            times = []
-            for _ in range(RUNS):
-                t0 = time.perf_counter()
-                again = c.get("/api/sources/arxiv/search", params={"q": "diffusion"})
-                times.append((time.perf_counter() - t0) * 1000)
-                assert again.json() == first.json()
-            print(f"\nS-9 local arxiv search: first {cold:.1f} ms, repeat p95 {p95(times):.1f} ms")
-            assert len([u for _, u in world.log if "/api/query" in u]) == api_calls == 1
-            assert p95(times) <= defaults.TARGET_CACHED_OPEN_MS
-    finally:
-        renderer.close()
+            again = c.get("/api/sources/standardebooks/search", params={"q": "sherlock"})
+            times.append((time.perf_counter() - t0) * 1000)
+            assert again.json() == first.json()
+        print(f"\nS-9 local search: first {cold:.1f} ms, repeat p95 {p95(times):.1f} ms")
+        assert len([u for _, u in world.log if "query=" in u]) == 1
+        assert p95(times) <= defaults.TARGET_CACHED_OPEN_MS

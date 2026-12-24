@@ -17,12 +17,12 @@ from oneshelf.sources.fake import FakeAdapter
 from oneshelf.sources.registry import build_registry
 from oneshelf.sources.registry_core import StubAdapter
 
-NEW = ("safahat", "standardebooks", "arxiv", "webtoon", "tapas")
+NEW = ("safahat", "standardebooks", "webtoon", "tapas")
 
 
 def test_source_order_has_the_remote_sources_then_local() -> None:
     assert defaults.SOURCE_ORDER == (
-        "mangadex", "3asq", "noorbook", "safahat", "aco", "openiti", "wikisource", "arwikibooks", "arwikiquote", "arwikiversity", "archive", "peppercarrot", "positivenegatives", "gutenberg", "standardebooks", "fadedpage", "enwikisource", "enwikibooks", "enwikiquote", "enwikiversity", "oapen", "openstax", "siyavula", "factbook", "nasa", "mitocw", "greentea", "tomorrows", "xkcd", "grisebouille", "mimieunice", "sandraandwoo", "blackjack", "aozora", "ebookslibres", "wolnelektury", "ganjoor", "eswikisource", "dewikisource", "itwikisource", "fawikisource", "trwikisource", "urwikisource", "arxiv", "webtoon", "tapas", "local",
+        "mangadex", "3asq", "noorbook", "safahat", "aco", "openiti", "wikisource", "arwikiquote", "archive", "peppercarrot", "positivenegatives", "gutenberg", "standardebooks", "fadedpage", "enwikisource", "enwikiquote", "nasa", "tomorrows", "xkcd", "grisebouille", "mimieunice", "sandraandwoo", "blackjack", "webtoon", "tapas", "local",
     )  # fmt: skip
 
 
@@ -43,9 +43,9 @@ def test_stub_infos(tmp_path: Path) -> None:
     reg = build_registry(Config(data_dir=tmp_path))
     assert reg.info("webtoon").access_levels == ("link", "catalog")  # `read` is not built (O-11/O-12)
     assert reg.info("tapas").access_levels == ("link", "catalog")
-    for sid in ("safahat", "arxiv", "standardebooks", "mangadex", "3asq"):
+    for sid in ("safahat", "standardebooks", "mangadex", "3asq"):
         assert reg.info(sid).access_levels == ()
-    assert reg.info("safahat").book_format == "epub" and reg.info("arxiv").book_format == "pdf"
+    assert reg.info("safahat").book_format == "epub"
     assert reg.info("standardebooks").book_format == "epub"
     assert "search" not in reg.info("webtoon").capabilities
     assert "search" not in reg.info("tapas").capabilities
@@ -61,7 +61,6 @@ def test_host_classes_come_from_defaults(tmp_path: Path) -> None:
     assert names["webtoon"] == {"site", "api", "m-site", "images"}
     assert names["tapas"] == {"site", "images"}
     assert names["safahat"] == {"site", "covers", "files", "files-other"}
-    assert names["arxiv"] == {"api", "site"}
     assert names["standardebooks"] == {"site", "images", "source"}
     reg.close()
 
@@ -152,7 +151,7 @@ def test_stub_access_setting_is_validated_and_changes_capabilities(tmp_path: Pat
     with pytest.raises(ValueError):
         a.configure({"other": 1})
     with pytest.raises(ValueError):
-        reg.get("arxiv").configure({"access": "read"})
+        reg.get("standardebooks").configure({"access": "read"})
     reg.close()
 
 
@@ -160,7 +159,6 @@ def test_stub_access_setting_is_validated_and_changes_capabilities(tmp_path: Pat
 PHASE2_TABLES = {
     "safahat": (defaults.SAFAHAT_HOSTS, defaults.SAFAHAT_CLASSES),
     "standardebooks": (defaults.STANDARDEBOOKS_HOSTS, defaults.STANDARDEBOOKS_CLASSES),
-    "arxiv": (defaults.ARXIV_HOSTS, defaults.ARXIV_CLASSES),
     "webtoon": (defaults.WEBTOON_HOSTS, defaults.WEBTOON_CLASSES),
     "tapas": (defaults.TAPAS_HOSTS, defaults.TAPAS_CLASSES),
 }

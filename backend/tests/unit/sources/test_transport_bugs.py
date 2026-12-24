@@ -199,20 +199,14 @@ def _ready(name: str, tmp_path: Path) -> tuple[Any, Any, FileRef]:
     if name == "openiti":
         ad, http = m.built(tmp_path)
         return ad, http, FileRef(m.MAJLIS_URL, "epub")
-    if name == "ebookslibres":
-        ad, http = m.built(tmp_path)
-        return ad, http, FileRef(m.EPUB, "epub")
     if name == "fadedpage":
         ad, http = m.make(tmp_path)
         return ad, http, FileRef(m.EPUB, "epub")
     if name == "aco":
         a, http = m.make({**m.id_routes()})
         return a, http, FileRef(m.LO, "pdf")
-    if name == "archive":
-        a, http = m.make({})
-        return a, http, FileRef(m.PDF_URL, "pdf")
-    a, http = m.make()
-    return a, http, FileRef(m.PDF, "pdf") if name == "openstax" else FileRef(m.EPUB, "epub")
+    a, http = m.make({})
+    return a, http, FileRef(m.PDF_URL, "pdf")
 
 
 @pytest.mark.parametrize(
@@ -220,13 +214,10 @@ def _ready(name: str, tmp_path: Path) -> tuple[Any, Any, FileRef]:
     [
         "aco",
         "archive",
-        "ebookslibres",
         "fadedpage",
         "noorbook",
         "openiti",
-        "openstax",
         "safahat",
-        "wolnelektury",
     ],
 )
 def test_a_dropped_download_keeps_its_partial_file_for_the_next_try(name: str, tmp_path: Path) -> None:

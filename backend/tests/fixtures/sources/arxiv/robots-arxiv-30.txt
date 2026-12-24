@@ -1,6 +1,0 @@
-# SYNTHETIC: robots-arxiv.txt with Crawl-delay 30, to prove the robots delay (not only the class budget) paces.
-User-agent: *
-Crawl-delay: 30
-Allow: /abs
-Allow: /pdf
-Disallow: /api

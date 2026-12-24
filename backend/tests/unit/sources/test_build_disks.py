@@ -14,7 +14,6 @@ import pytest
 from oneshelf.config import Config
 from oneshelf.settings import defaults
 from oneshelf.sources import build_io
-from oneshelf.sources.aozora import AozoraAdapter
 from oneshelf.sources.fadedpage import FadedPageAdapter
 from oneshelf.sources.gutenberg import GutenbergAdapter
 from oneshelf.sources.openiti import OpenItiAdapter
@@ -22,7 +21,7 @@ from oneshelf.sources.registry import build_registry
 from oneshelf.sources.wikisource import WikisourceAdapter
 from oneshelf.sources.wikisource import catalog_index as ci
 from tests.fakes.source_http import FakeResponse, FakeSourceHttp
-from tests.unit.sources import test_aozora, test_fadedpage, test_gutenberg, test_openiti
+from tests.unit.sources import test_fadedpage, test_gutenberg, test_openiti
 from tests.unit.sources.test_wikisource_resume import _build, _dump, _index
 
 PARTS = ["arwikisource-2026-12-01-p1p11.xml.bz2", "arwikisource-2026-12-01-p20p27.xml.bz2"]
@@ -161,11 +160,6 @@ def _fadedpage(data: Path, work: Path) -> Any:
     return FadedPageAdapter(data_dir=data, work_dir=work, http=http)
 
 
-def _aozora(data: Path, work: Path) -> Any:
-    _, http = test_aozora.make(data)
-    return AozoraAdapter(data_dir=data, work_dir=work, http=http)
-
-
 def _gutenberg(data: Path, work: Path) -> Any:
     http = FakeSourceHttp(
         {
@@ -182,7 +176,6 @@ def _gutenberg(data: Path, work: Path) -> Any:
     [
         (_openiti, "openiti_catalog.sqlite"),
         (_fadedpage, "fadedpage_catalog.sqlite"),
-        (_aozora, "aozora_catalog.sqlite"),
         (_gutenberg, "gutenberg_catalog.sqlite"),
     ],
 )
@@ -202,23 +195,11 @@ def test_the_registry_puts_build_scratch_under_the_cache_dir(tmp_path: Path) -> 
     config = Config(data_dir=tmp_path / "data", cache_dir_override=tmp_path / "cache")
     reg = build_registry(config)
     build = tmp_path / "cache" / "build"
-    ids = ("openiti", "fadedpage", "aozora", "gutenberg", "wikisource", "enwikisource",
-           "arwikibooks", "enwikibooks", "arwikiquote", "enwikiquote", "arwikiversity", "enwikiversity", "eswikisource", "dewikisource",
-           "itwikisource", "fawikisource", "trwikisource", "urwikisource")  # fmt: skip
+    ids = ("openiti", "fadedpage", "gutenberg", "wikisource", "enwikisource", "arwikiquote", "enwikiquote")
     for sid in ids:
         assert reg.get(sid)._work_dir == build / sid, sid  # type: ignore[attr-defined]  # noqa: SLF001
     for sid in ids:
         reg.get(sid).close()  # type: ignore[attr-defined]
-
-
-def test_only_wikis_in_the_default_languages_offer_a_latest_list(tmp_path: Path) -> None:
-    reg = build_registry(Config(data_dir=tmp_path))
-    wikis = [i for i in reg.ids() if "wiki" in i]
-    assert len(wikis) == 14
-    for sid in wikis:
-        info = reg.get(sid).info
-        wanted = info.languages[0] in defaults.WIKI_LATEST_BUILD_LANGUAGES  # type: ignore[index]
-        assert ("latest" in info.capabilities) is wanted, sid
 
 
 def test_a_copy_that_would_fill_the_data_disk_is_not_started(
@@ -384,7 +365,7 @@ def test_a_half_done_wiki_build_continues_at_startup(tmp_path: Path, monkeypatch
     assert not WikisourceAdapter(data_dir=data, work_dir=work, http=http).resume_interrupted_build()
 
 
-@pytest.mark.parametrize("make", [_openiti, _fadedpage, _aozora])
+@pytest.mark.parametrize("make", [_openiti, _fadedpage])
 def test_scratch_left_by_a_killed_build_is_removed_by_the_next(make: Any, tmp_path: Path) -> None:
     data, work = tmp_path / "data", tmp_path / "cache" / "build" / "x"
     ad = make(data, work)

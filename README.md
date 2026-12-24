@@ -4,12 +4,12 @@
 
 مكتبة قراءة منزلية تعمل على جهازك أنت: مانغا وكوميكس تُقرأ كصفحات صور، وكتب تُقرأ بصيغة EPUB أو PDF (تُحوَّل صفحاتها
 على الخادم). لكل فرد من العائلة ملفّه الشخصي (مثل نتفليكس) بلا كلمة مرور، إلا إذا شغّل المالك «حساب لكل شخص»؛ المالك وحده له رمز PIN، وهو الذي يحدد
-مرشّح المحتوى لكل ملف. المصادر تسعة: MangaDex، مشروع غوتنبرغ، 3asq (العاشق)، نور بوك، ثم (المرحلة الثانية) WEBTOON وTapas وصفحات (هنداوي) وarXiv وStandard Ebooks.
+مرشّح المحتوى لكل ملف. من المصادر: MangaDex، مشروع غوتنبرغ، 3asq (العاشق)، نور بوك، WEBTOON، Tapas، صفحات (هنداوي)، Standard Ebooks؛ والقائمة الكاملة في `docs/source-ledger.md`.
 
 A self-hosted reading library for one household on a home LAN. Netflix-style profiles without passwords; only the
 owner profile has a PIN, and the owner sets each profile's content filter. Optionally, an account per person: a
-username and password each, and a friend can add their own family without anyone else seeing them. Arabic first in the UI. Nine sources: MangaDex,
-Project Gutenberg, 3asq, Noor Book (phase 1) and WEBTOON, Tapas, Safahat (Hindawi), arXiv, Standard Ebooks (phase 2).
+username and password each, and a friend can add their own family without anyone else seeing them. Arabic first in the UI. Sources include MangaDex,
+Project Gutenberg, 3asq, Noor Book, WEBTOON, Tapas, Safahat (Hindawi) and Standard Ebooks; the full list is `docs/source-ledger.md`.
 
 > **للشبكة المنزلية أو Tailscale فقط. لا تفتحه على الإنترنت أبداً** · **LAN / Tailscale only. Never expose it to the internet.**
 > الخادم لا يقبل إلا الأجهزة في الشبكات الخاصة (`192.168.x.x`, `10.x.x.x`, `172.16-31.x.x`, الحلقة المحلية) ويردّ 403 على غيرها،
@@ -131,7 +131,6 @@ install's disks (unavailable). Always give it its own `ONESHELF_CONTENT_DIR` / `
 | WEBTOON | الصق رابط مسلسل؛ العنوان والغلاف؛ (حسب المستوى) قائمة الحلقات | **لا بحث** (robots يمنعه). الافتراضي «رابط فقط». شروط الموقع تقيّد الجلب الآلي، فقراءة الحلقات داخل OneShelf **غير مكتوبة** حتى يختارها المالك (O-11) |
 | Tapas | الصق رابط مسلسل؛ العنوان والغلاف؛ قائمة الحلقات؛ قراءة الحلقات المجانية | **لا بحث** و`/mature` ممنوعة في robots. الحلقات المدفوعة أو «انتظر لتصبح مجانية» تُفتح دائماً في Tapas ولا تُجلب أبداً. الافتراضي «رابط فقط» (O-12) |
 | صفحات (هنداوي) | بحث عربي، صفحة الكتاب، وقراءة EPUB فقط إن أثبت الفحص V-3 أن طلباً عادياً بلا كوكي يعيد الملف | حتى ذلك الحين زر «افتح في صفحات». علم التفعيل: `SAFAHAT_BOOK_FILES_ENABLED` |
-| arXiv | بحث (الواجهة الرسمية، طلب كل 3 ثوانٍ)، الصق رابط أو رقم، قراءة PDF كصفحات | تنزيل PDF واحد كل 15 ثانية (Crawl-delay): ورقة ثانية خلال 15 ث من الأولى تنتظر. إن منع robots واجهة `/api` فالمصدر «رابط أو رقم فقط» (علم `ARXIV_REDUCED`، O-15) |
 | Standard Ebooks | بحث، قراءة EPUB إنجليزي حر الملكية | موقع عام بلا حساب ولا بيانات اعتماد، وطلب واحد لكل إجراء من المستخدم (O-14). OPDS لأعضاء Patrons Circle فقط ولا نستعمله |
 
 التطبيق يحترم `robots.txt` لكل طلب ويلتزم بحدود المعدّل لكل مضيف؛ التفاصيل في `docs/source-ledger/` (والفهرس `docs/source-ledger.md`).
@@ -224,9 +223,8 @@ ONESHELF_LIVE=1 ONESHELF_LIVE_REPORT=/tmp/arabic-live.json uv run pytest -m live
 | S-6 القرص (HDD) | أعد تشغيل الخادم ثم `... --cached --cold-ram` | ≤ 400 مللي ث، وكل E31 `disk` |
 | S-7 PDF نور بوك | `... --source noorbook` | زمن التنزيل منفصل؛ ثم أول صفحة من القرص ≤ 400 م ث ومن RAM ≤ 150 م ث |
 | S-1b WEBTOON / Tapas بارد | `... --source tapas --url https://tapas.io/series/<id>/info` (يرفض إن كان المستوى ليس `read`) | الوسيط ≤ 2.5 ث (HTML الحلقة على `site` ثم أول صورة على `images`) |
-| S-7 arXiv | `... --source arxiv` | كنور بوك: زمن التنزيل (يشمل انتظار Crawl-delay) منفصل؛ الوسيط للزمن بعده ≤ 1 ث |
 | S-8 EPUB (صفحات، Standard Ebooks) | `... --source safahat` / `... --source standardebooks` | يطبع التنزيل والتحليل وأول عنصر spine منفصلة؛ الزمن بعد التنزيل ≤ 1 ث لكل تشغيل. `--cached [--cold-ram]` لـ S-3/S-6 |
-| S-9 أول إجابة بحث | `... --source arxiv --search-timing --search-query transformer --search-query diffusion` | الوسيط البارد ≤ 3 ث (arXiv ≤ 4 ث)؛ والتكرار من كاش 10 دقائق. WEBTOON وTapas بلا بحث |
+| S-9 أول إجابة بحث | `... --source standardebooks --search-timing --search-query sherlock` | الوسيط البارد ≤ 3 ث؛ والتكرار من كاش 10 دقائق. WEBTOON وTapas بلا بحث |
 
 لقياس القرص بلا كاش نظام التشغيل (اختياري، root على المضيف): `sync; echo 3 > /proc/sys/vm/drop_caches` ثم أعد التشغيل. لا يرفع أي
 ميزانية لتحقيق هدف؛ إن فُوِّت الهدف يُقاس (`Server-Timing`, `py-spy`, `iostat -x`) ويُسجَّل. · Never raise a budget to pass a target.
@@ -272,8 +270,6 @@ uv run pytest -m live tests/live/test_live_tapas.py -s
 # V-3 صفحات (§6c): الأول بلا ONESHELF_SAFAHAT_EPUB، ثم بعد موافقة المالك على طلب EPUB واحد:
 ONESHELF_LIVE_REPORT=/tmp/safahat-live.json uv run pytest -m live tests/live/test_live_safahat.py -s
 ONESHELF_SAFAHAT_EPUB=1 uv run pytest -m live tests/live/test_live_safahat.py -s
-# V-4 arXiv (§8)
-ONESHELF_LIVE_REPORT=/tmp/arxiv-live.json uv run pytest -m live tests/live/test_live_arxiv.py -s
 # V-5 Standard Ebooks (§6b)
 uv run pytest -m live tests/live/test_live_standardebooks.py -s
 # V-6 3asq latest + بقية بنود المرحلة الأولى (المقطع 7 أعلاه)
@@ -285,15 +281,13 @@ uv run pytest -m live tests/live/test_live_arabic_sources.py -s
 | V-1 | robots الفعلي لـ `www.`/`m.webtoons.com` ومضيفات الصور؛ حقل قفل الحلقات؛ شكل رابط العمل؛ بوابة العمر | يبقى المستوى كما اختاره المالك (الافتراضي `link`) | مسار ممنوع = القدرة غائبة وتُسجَّل في ledger |
 | V-2 | robots الفعلي لـ `tapas.io` والـ CDN؛ علامات القفل الأربع؛ مضيف صور آخر غير `us-a.tapas.io` | كما فوق | مضيف جديد يُضاف عبر المراجع إلى `TAPAS_HOSTS` |
 | V-3 | robots لـ `downloads.hindawi.org` وطلب GET عادي بلا كوكي لملف `.epub` يعيد بايتات تبدأ بـ `PK` | **اقلب `SAFAHAT_BOOK_FILES_ENABLED = True`** (انظر أدناه) | اترك العلم `False`: الوحدات «افتح في صفحات» |
-| V-4 | robots لـ `export.arxiv.org` و`arxiv.org`؛ استعلام API واحد؛ PDF واحد (`1706.03762`) | العلم `ARXIV_REDUCED` يبقى `False` | `/api` ممنوع: **اقلب `ARXIV_REDUCED = True`** (رابط أو رقم فقط، O-15) |
 | V-5 | شكل ترقيم صفحات البحث؛ رابط «Compatible epub»؛ هل GET عادي يعيد `PK`؟ | لا شيء | يحتاج سكربت/توكن/كوكي = الوحدات «افتح في Standard Ebooks» ويُبلَّغ المراجع |
 | V-6 | robots يسمح بـ `/manga/page/{n}/?m_orderby=latest` على 3asq | صف «جديد في 3asq» يظهر | الصف يختفي وتُسجَّل القدرة غائبة |
 
-**أعلام التفعيل** (ثابتان في `backend/oneshelf/settings/defaults.py`، يقلبهما المراجع بتغيير مُراجَع ثم إعادة بناء الصورة؛ ليسا متغيّر بيئة
-عمداً حتى لا يتغيّرا بلا أثر في Git):
+**أعلام التفعيل** (ثابت في `backend/oneshelf/settings/defaults.py`، يقلبه المراجع بتغيير مُراجَع ثم إعادة بناء الصورة؛ ليس متغيّر بيئة
+عمداً حتى لا يتغيّر بلا أثر في Git):
 
 - `SAFAHAT_BOOK_FILES_ENABLED` (الافتراضي `False`): `True` فقط بعد نجاح V-3.
-- `ARXIV_REDUCED` (الافتراضي `False`): `True` فقط إن منع robots واجهة `/api` (V-4).
 
 بعد الفحوص الحيّة، على الخادم نفسه (يحفظ كل أمر أرقامه في القسم 7 من ledger المصدر):
 
@@ -301,8 +295,6 @@ uv run pytest -m live tests/live/test_live_arabic_sources.py -s
 python scripts/bench_open.py --base http://server:8420 --source tapas --url https://tapas.io/series/<id>/info   # بعد أن يضبط المالك access=read
 python scripts/bench_open.py --base http://server:8420 --source standardebooks
 python scripts/bench_open.py --base http://server:8420 --source safahat          # فقط بعد قلب العلم
-python scripts/bench_open.py --base http://server:8420 --source arxiv
-python scripts/bench_open.py --base http://server:8420 --source arxiv --search-timing --search-query transformer --search-query diffusion
 python scripts/bench_open.py --base http://server:8420 --source standardebooks --search-timing --search-query sherlock
 ```
 

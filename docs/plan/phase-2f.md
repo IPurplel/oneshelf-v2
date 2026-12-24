@@ -21,7 +21,7 @@ As phase 2d §1. **P2f-1** also owns `sources/wikisource/**`, its tests and fixt
 `docs/source-ledger/wikisource.md`; the three new wiki ids are thin modules that build the shared adapter.
 
 ## 2. Packages
-- **P2f-1 wiki family** (`book`, server-built EPUB). Generalise `sources/wikisource/` to a `WikiProject`
+- **P2f-1 wiki family** (its Wikibooks were taken out of the app on 2026-12-24, see `docs/source-ledger.md` "What belongs"; `book`, server-built EPUB). Generalise `sources/wikisource/` to a `WikiProject`
   description (dump name such as `enwikisource`, language, direction, display site, licence credit, Page
   namespace names, hidden namespace prefixes, verse templates, which namespaces are works, index limits) and
   register `enwikisource`, `arwikibooks`, `enwikibooks` (same export family
@@ -43,14 +43,14 @@ As phase 2d §1. **P2f-1** also owns `sources/wikisource/**`, its tests and fixt
 - **P2f-4 letsread** (taken out of the app on 2026-12-24, see `docs/source-ledger.md` "What belongs"; `book`, EPUB). Public JSON on `letsreadasia.org/api/` (book preview with `epubUrl`,
   `pdfUrl`, `license`); find the catalogue listing endpoint. English first, plus the other languages the API
   lists (map to ISO codes). Licence per book. If no listing endpoint is allowed and usable, stop and report.
-- **P2f-5 aozora** (`book`, server-built EPUB, Japanese). Official catalogue CSV (list_person_all_extended,
+- **P2f-5 aozora** (taken out of the app on 2026-12-24, see `docs/source-ledger.md` "What belongs"; `book`, server-built EPUB, Japanese). Official catalogue CSV (list_person_all_extended,
   CC BY 4.0) into a local index; only works whose copyright has expired (the CSV flag). Text from the XHTML file
   (Shift_JIS or UTF-8), sanitized, ruby kept as `<ruby>`; horizontal text.
-- **P2f-6 ebookslibres** (`book`, EPUB). OPDS `/opds/index.php` into a local index (robots Crawl-delay 10:
+- **P2f-6 ebookslibres** (taken out of the app on 2026-12-24, see `docs/source-ledger.md` "What belongs"; `book`, EPUB). OPDS `/opds/index.php` into a local index (robots Crawl-delay 10:
   harvest slowly in the background). Leave out books marked "auteur contemporain" (private use only).
-- **P2f-7 wolnelektury** (`book`, EPUB). REST `/api/books/` (one list call; cache with a TTL), EPUB link per
+- **P2f-7 wolnelektury** (taken out of the app on 2026-12-24, see `docs/source-ledger.md` "What belongs"; `book`, EPUB). REST `/api/books/` (one list call; cache with a TTL), EPUB link per
   book. Never `/szukaj/` or `/katalog/` (robots).
-- **P2f-8 ganjoor** (`book`, server-built EPUB, Persian, RTL). REST `api.ganjoor.net` (check its robots and the
+- **P2f-8 ganjoor** (taken out of the app on 2026-12-24, see `docs/source-ledger.md` "What belongs"; `book`, server-built EPUB, Persian, RTL). REST `api.ganjoor.net` (check its robots and the
   endpoints for poets, books/categories and poems). Work = a poet's book (category); one EPUB of its poems with
   verse lines (hemistichs side by side as Wikisource verse is rendered).
 - **P2f-9 grisebouille** (`comic`, `pages`, LTR). Series from `/series` and `/serie/<name>`; units = posts of a

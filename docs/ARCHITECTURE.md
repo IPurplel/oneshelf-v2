@@ -30,8 +30,8 @@ invariants are carried over (§10), its code and file layout are not. Reference-
    HTML a browser would load where they do not (3asq, Noor Book — owner decision 2026-12-19: personal home-LAN
    use, the owner accepts the content risk); robots.txt obeyed for every host and path, per-host budgets kept
    conservative, no stealth of any kind. Fast because of priorities and caches, not because it pushes harder.
-   All nine v1 sources exist in v2: four in phase 1, WEBTOON, Tapas, Hindawi/Safahat, arXiv and Standard
-   Ebooks in phase 2 (ROADMAP).
+   The v1 sources exist in v2: four in phase 1, WEBTOON, Tapas, Hindawi/Safahat and Standard Ebooks in phase 2
+   (ROADMAP); arXiv was one until the owner ruled academic sites out (2026-12-24, `docs/source-ledger.md`).
 5. Small enough that a few agents can build it in parallel and one person can run it on a home server
    (i5-13500, 64 GB RAM, no GPU, **no SSD**: three HDDs, 2 × 500 GB + 1 × 1 TB — owner answer O-2,
    2026-12-19).
@@ -1071,7 +1071,6 @@ built but disabled (`_READ_BUILT = False`) until the owner chooses it. Neither a
 | WEBTOON (`webtoon`, comics, `www.`/`m.webtoons.com` + two image hosts) | `site` 1/3 req/s burst 2 conc 2 · `api` (`m.`, `/api/`) 0.5 req/s burst 2 conc 1 · `images` 2 req/s burst 4 conc 2 | search absent (robots); access levels; terms restrict scraping (O-11); ledger `webtoon.md` |
 | Tapas (`tapas`, comics, `tapas.io`, `us-a.tapas.io`) | `site` 1/3 req/s burst 2 conc 2 · `images` 2 req/s burst 4 conc 2 | search and `/mature` absent (robots); access levels; terms restrict automated readers (O-12); ledger `tapas.md` |
 | Safahat / Hindawi (`safahat`, Arabic books, `www.safahat.org`, `downloads.hindawi.org`) | `site` 0.5 req/s burst 2 conc 2 · `covers` 2 req/s burst 4 conc 2 · `files` 0.2 req/s burst 1 conc 1 | EPUB read in OneShelf only if a cookie-less GET returns it (O-13, V-3; `SAFAHAT_BOOK_FILES_ENABLED`), else "open on Safahat"; ledger `safahat.md` |
-| arXiv (`arxiv`, papers as PDF, `export.arxiv.org`, `arxiv.org`) | `api` 1 request / 3 s, one connection · `site` 1 request / 15 s (Crawl-delay) | search only if `export.arxiv.org` robots allows `/api` (O-15, V-4; `ARXIV_REDUCED`: paste link or id only); PDFs through the server-side renderer (§8.3a), pdf.js not adopted; ledger `arxiv.md` |
 | Standard Ebooks (`standardebooks`, English EPUB, `standardebooks.org`) | `site` 0.5 req/s burst 2 conc 2 · `images` 2 req/s burst 4 conc 2 | public website only, no stored credentials, one request per user action (O-14, V-5); OPDS is Patrons Circle; ledger `standardebooks.md` |
 
 **Latest (E43).** `SourceAdapter.latest(page, *, ticket=None) -> SearchResult`, capability `latest`; INTERACTIVE
@@ -1235,7 +1234,7 @@ the dependency review) `[PERF-FRONTEND-007, API-SEC-008, LIB-MANGA-006, LIB-EBOO
 - **While the file downloads.** E30 answers `202 {status:"preparing", received_bytes, total_bytes}` and the
   reader shows a determinate progress line ("جارٍ تنزيل الكتاب… 42%"); when the file is complete, page 0 is
   rendered at VIEW priority.
-- **Later (phase 2).** Text PDFs (arXiv) may want pdf.js for selectable text. If adopted: a version at or
+- **Later (phase 2).** Text PDFs may want pdf.js for selectable text. If adopted: a version at or
   above the one v1 moved to for the advisory, `isEvalSupported: false`, `enableScripting: false`, the worker
   build, and `npm audit` as a CI gate.
 
@@ -1467,7 +1466,7 @@ work page); `unit_label` stays for compatibility.
 
 Details: `docs/plan/phase-4.md`. A profile follows one **track** (work + source + language), with `notify` and an
 explicit `download_new` opt-in (INV-9). Sources that publish a work once (`FOLLOW_EXCLUDED_SOURCES`: Gutenberg,
-Standard Ebooks, arXiv, Safahat, Noor Book, local files) cannot be followed (O-22).
+Standard Ebooks, Safahat, Noor Book, local files) cannot be followed (O-22).
 
 - **Checks** run in the `FollowScheduler` thread, never on a request: every `FOLLOW_CHECK_INTERVAL_S` ± jitter per
   followed track (O-21), grouped by source, `FOLLOW_CHECK_PARALLEL_SOURCES` groups at a time, each source's checks in
@@ -1807,13 +1806,13 @@ Decided **2026-12-19**, delegated by the owner to the lead, **provisional: the o
 | O-12 | Tapas = link-out only (same shape) | §7.4; `SOURCE_DEFAULT_SETTINGS["tapas"]`; ledger `tapas.md` |
 | O-13 | Safahat: read the EPUB in OneShelf only if a plain GET with no cookie or account returns it (V-3); otherwise link-out | `SAFAHAT_BOOK_FILES_ENABLED` (False until V-3); ledger `safahat.md` |
 | O-14 | Standard Ebooks = the public website, no stored credentials, user-initiated requests only | ledger `standardebooks.md` |
-| O-15 | arXiv: if `export.arxiv.org/robots.txt` disallows `/api` for us, paste a link or id only (never call the API against robots) | `ARXIV_REDUCED` (False until V-4); ledger `arxiv.md` |
+| O-15 | arXiv search or paste only | closed: arXiv was taken out of the app on 2026-12-24 |
 | O-8 | Owner-set hidden sources per profile: yes | §4.5, E45 |
 
 Verification items (home server, step 0 of the named package; results go into the ledger with date and exact file):
 V-1 WEBTOON robots, image hosts, episode-API lock flags, age gate (P2-1) · V-2 Tapas robots, image CDN, lock flags
 (P2-2) · V-3 Safahat `downloads.hindawi.org` robots and a cookie-less EPUB GET (P2-3) · V-4 arXiv
-`export.arxiv.org` and `arxiv.org` robots, one API query, one PDF (P2-4) · V-5 Standard Ebooks search paging and
+(closed, source removed 2026-12-24) · V-5 Standard Ebooks search paging and
 the EPUB link form (P2-5) · V-6 3asq `/manga/page/{p}/?m_orderby=latest` allowed by robots (P2-6).
 
 ### 15.2 Phase-3 owner decisions (decided 2026-12-19 for the recommended defaults, provisional; the owner may change them)
@@ -1824,7 +1823,7 @@ E46–E56, a new §8.7 "Files") are written into this document by the plan's P3-
 
 | # | Question | Recommended default |
 |---|---|---|
-| O-16 | Which sources may be downloaded permanently | MangaDex, Gutenberg, 3asq, Safahat (when its book files are enabled), arXiv, Standard Ebooks: yes · Noor Book: no (v1 rights `reader_cache_only`; owner may enable) · WEBTOON, Tapas: never (terms, not a setting) |
+| O-16 | Which sources may be downloaded permanently | MangaDex, Gutenberg, 3asq, Safahat (when its book files are enabled), Standard Ebooks: yes · Noor Book: no (v1 rights `reader_cache_only`; owner may enable) · WEBTOON, Tapas: never (terms, not a setting) |
 | O-17 | Who may queue downloads | every profile, only for units it can already open; members see/cancel only their own jobs; only the owner deletes files |
 | O-18 | Who may import CBZ/EPUB/PDF files | owner only; imports appear under the source "ملفاتي · My files", hideable per profile (O-8) |
 | O-19 | Nightly backup location, time, retention | `/backup` on the 1 TB disk (default `/content/.oneshelf/backups`), 04:30 server time, 7 daily + 4 weekly, database only, sessions removed from the copy |
@@ -1837,7 +1836,7 @@ Details and the reasons: `docs/plan/phase-4.md` §2.
 | # | Question | Decision |
 |---|---|---|
 | O-21 | How often a followed track is checked | every 12 h ± 1 h jitter; a full check at least every 7 days; "check now" (E69) at most once per 10 min per track |
-| O-22 | Can one-shot book sources be followed | no: Gutenberg, Standard Ebooks, arXiv, Safahat, Noor Book and local imports have no follow button |
+| O-22 | Can one-shot book sources be followed | no: Gutenberg, Standard Ebooks, Safahat, Noor Book and local imports have no follow button |
 | O-23 | How long notifications are kept | 90 days or the newest 500 per profile, read or unread; the hourly sweep prunes |
 | O-24 | Where the inbox lives | a fifth destination «التحديثات» / "Updates" with an unread count; "Following" is reached from the Updates header and from Settings |
 | O-25 | When a shrunken or changed catalogue is believed | ≥ 5 and ≥ 50 % lost → suspicious (held, re-checked in 2 h); a second agreeing complete check ≥ 30 min later confirms it; re-keyed units are absorbed without notifications |

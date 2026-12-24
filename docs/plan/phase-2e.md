@@ -7,7 +7,7 @@ phase 2d (`docs/plan/phase-2d.md` §0–§1: stubs, owned defaults blocks, file 
 `docs/plan/phase-2b.md` §0. Model: `sources/aco.py` (PDF book, one unit).
 
 ## Packages
-- **P2e-1 openstax** (`book`, PDF, English). Catalogue JSON
+- **P2e-1 openstax** (taken out of the app on 2026-12-24, see `docs/source-ledger.md` "What belongs"; `book`, PDF, English). Catalogue JSON
   `https://openstax.org/apps/cms/api/v2/pages/?type=books.Book&fields=…&limit=250&format=json`
   (check robots for each path you use: `/apps/cms/api/spike` is disallowed). PDF from the
   `high_resolution_pdf_url`/`pdf_url` on `assets.openstax.org` (prefer the smaller normal PDF; respect
