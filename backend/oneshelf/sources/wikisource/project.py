@@ -179,7 +179,12 @@ ARWIKIVERSITY = WikiProject(
     credit="المصدر: ويكي الجامعة",
     truncated="تتمة النص على ويكي الجامعة: ",
     wiki_name="Arabic Wikiversity",
-    dialect=wikitext.ARABIC,
+    dialect=replace(
+        wikitext.ARABIC,
+        keep_last=wikitext.ARABIC.keep_last | {"لون"},
+        keep_first=frozenset({"ipa", "اقتباس", "تنصيص", "د", "وإو"}),
+        text_params=frozenset({"محتوى", "نص"}),  # definition and theorem boxes; links to another wiki
+    ),
 )
 ENWIKIVERSITY = WikiProject(
     source_id="enwikiversity",
@@ -194,7 +199,11 @@ ENWIKIVERSITY = WikiProject(
     credit="Source: Wikiversity",
     truncated="The rest of the text is on Wikiversity: ",
     wiki_name="Wikiversity",
-    dialect=wikitext.ENGLISH,
+    dialect=replace(
+        wikitext.ENGLISH,
+        keep_last=wikitext.ENGLISH.keep_last | {"red", "tip", "hangingindent"},
+        keep_first=wikitext.ENGLISH.keep_first | {"ic", "quote", "collapsetop", "cot"},
+    ),
     skip_suffixes=("/Sidebar", "/sidebar"),  # navigation boxes, not lessons
     roman_order=True,
 )

@@ -428,41 +428,19 @@ class SourceHttp:
         on_progress: Callable[[int, int | None], None] | None = None,
     ) -> int:
         ticket = Ticket.of(priority)
-        if not ticket.preemptible:
-            return self._download_plain(url, dest, ticket, max_bytes, on_progress)
-        return self._download_resumable(url, dest, ticket, max_bytes, on_progress)
-
-    def _download_plain(
-        self,
-        url: str,
-        dest: Path,
-        ticket: Ticket,
-        max_bytes: int,
-        on_progress: Callable[[int, int | None], None] | None,
-    ) -> int:
-        req = _Req("GET", _parse_url(url), self._headers(None, {}))
-
-        def sink(r: httpx.Response) -> int:
-            total = _declared_length(r)
-            if total is not None and total > max_bytes:
-                raise SourceError("too_large", "download exceeds the size cap")
-            written = 0
-            with dest.open("wb") as f:
-                for chunk in r.iter_bytes(_CHUNK):
-                    written += len(chunk)
-                    if written > max_bytes:
-                        raise SourceError("too_large", "download exceeds the size cap")
-                    f.write(chunk)
-                    if on_progress is not None:
-                        on_progress(written, total)
-            return written
-
+        if ticket.preemptible:
+            return self._download_resumable(url, dest, ticket, max_bytes, on_progress)
+        # a reader's download starts from nothing and leaves nothing behind when it fails, but a dropped connection
+        # carries on where it stopped: a 400 MB volume from a slow site takes many minutes
+        sidecar = _sidecar(dest)
+        dest.unlink(missing_ok=True)
+        sidecar.unlink(missing_ok=True)
         try:
-            n: int = self._execute(req, ticket, sink, retry=True)
+            return self._download_resumable(url, dest, ticket, max_bytes, on_progress)
         except BaseException:
             dest.unlink(missing_ok=True)
+            sidecar.unlink(missing_ok=True)
             raise
-        return n
 
     def _download_resumable(
         self,
@@ -472,10 +450,11 @@ class SourceHttp:
         max_bytes: int,
         on_progress: Callable[[int, int | None], None] | None,
     ) -> int:
-        """Preemptible BACKGROUND download (plan 4.4). A partial ``dest`` plus its ``.validator`` sidecar (a strong
-        ETag or Last-Modified) resumes with ``Range`` + ``If-Range``; ``206`` appends, ``200`` restarts, no
-        validator means no ``Range`` at all. Between chunks it yields to a better waiter on its host class."""
-        sidecar = dest.with_name(dest.name + ".validator")
+        """Preemptible BACKGROUND download (plan 4.4), and the retries inside a reader's download. A partial ``dest``
+        plus its ``.validator`` sidecar (a strong ETag or Last-Modified) resumes with ``Range`` + ``If-Range``; ``206``
+        appends, ``200`` restarts, no validator means no ``Range`` at all. Between chunks a preemptible download yields
+        to a better waiter on its host class."""
+        sidecar = _sidecar(dest)
         chunk = defaults.DOWNLOAD_CHUNK_BYTES
 
         def resume_point() -> tuple[int, str | None]:
@@ -564,6 +543,10 @@ class SourceHttp:
             raise
         sidecar.unlink(missing_ok=True)
         return n
+
+
+def _sidecar(dest: Path) -> Path:
+    return dest.with_name(dest.name + ".validator")
 
 
 def _strong_last_modified(r: httpx.Response) -> str | None:

@@ -363,3 +363,16 @@ def test_a_file_removed_from_disk_is_forgotten_so_it_is_fetched_again(tmp_path: 
     assert c.contains("k") is False
     assert c.contains_known("k") is False
     assert c.total_bytes() == before - len(PNG)
+
+
+def test_half_written_files_of_a_killed_run_are_removed_at_the_next_start(tmp_path: Path) -> None:
+    first = DiskCache(tmp_path / "books", 10_000)
+    left = first.path_for_new("killed in the middle")
+    left.write_bytes(b"%PDF-" + b"x" * 500)
+    os.utime(left, (time.time() - 3600, time.time() - 3600))
+    second = DiskCache(tmp_path / "books", 10_000)
+    running = second.path_for_new("being written now")
+    running.write_bytes(b"%PDF-")
+    second.start_index_scan().join(5)
+    assert not left.exists()
+    assert running.exists()

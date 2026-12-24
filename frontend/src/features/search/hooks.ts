@@ -38,6 +38,7 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'peppercarrot',
         'dadd',
         'storybooks',
+        'positivenegatives',
         'gutenberg',
         'standardebooks',
         'fadedpage',
@@ -51,6 +52,7 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'factbook',
         'nasa',
         'mitocw',
+        'greentea',
         'letsread',
         'tomorrows',
         'xkcd',
@@ -71,8 +73,6 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'fawikisource',
         'trwikisource',
         'urwikisource',
-        'greentea',
-        'positivenegatives',
       ]
     : [
         'mangadex',
@@ -90,6 +90,7 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'factbook',
         'nasa',
         'mitocw',
+        'greentea',
         'letsread',
         'tomorrows',
         'arxiv',
@@ -100,6 +101,7 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'mimieunice',
         'sandraandwoo',
         'blackjack',
+        'positivenegatives',
         'aozora',
         'ebookslibres',
         'wolnelektury',
@@ -110,7 +112,6 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'fawikisource',
         'trwikisource',
         'urwikisource',
-        'greentea',
         '3asq',
         'noorbook',
         'safahat',
@@ -123,7 +124,6 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'peppercarrot',
         'dadd',
         'storybooks',
-        'positivenegatives',
       ];
 }
 

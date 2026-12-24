@@ -115,6 +115,7 @@ class DiskCache:
         self._touched: set[str] = set()
         self._scanned = False
         self._disk_on = True
+        self._started = time.time()
         root.mkdir(parents=True, exist_ok=True)
         self._clear_offline_dir()  # leftovers of a previous run
 
@@ -194,7 +195,17 @@ class DiskCache:
         t.start()
         return t
 
+    def _clear_tmp(self) -> None:
+        """Remove what a killed run left half written (a book can be 512 MB): nothing else ever looks at it. A file
+        of this run is newer than the cache itself."""
+        with contextlib.suppress(OSError):
+            for entry in list(os.scandir(self._root / ".tmp")):
+                with contextlib.suppress(OSError):
+                    if entry.stat().st_mtime < self._started - 1:
+                        os.unlink(entry)
+
     def _scan(self) -> None:
+        self._clear_tmp()
         found: list[tuple[float, str, int]] = []
         for dirpath, dirnames, filenames in os.walk(self._root):
             if Path(dirpath) == self._root:

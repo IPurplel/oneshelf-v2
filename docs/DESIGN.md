@@ -600,6 +600,7 @@ standard Arabic with a light, friendly register, proofread by the owner (native 
 | `reader.external` | هذا الفصل منشور عند الناشر فقط. | This chapter is only on the publisher's site. |
 | `reader.external.open` | افتحه عند الناشر | Open on the publisher's site |
 | `reader.book.preparing` | نجهّز الكتاب… {percent}٪ ({received} من {total}) | Preparing the book… {percent}% ({received} of {total}) |
+| `reader.book.preparing.slow` (after 4 s) | قد يطول أول فتح لكتاب كبير، وبعده يفتح فورًا. يمكنك الخروج، والتنزيل يكمل وحده. | The first open of a large book can take a while; after that it opens at once. You can leave, the download carries on. |
 | `reader.book.invalid` | ملف الكتاب تالف أو محمي بكلمة مرور، فلا يمكن فتحه هنا. | The book file is damaged or password-protected, so it can't be opened here. |
 | `reader.book.tooLarge` | الكتاب أكبر من الحد المسموح ({size}). | This book is larger than the {size} limit. |
 | `reader.noor.unreachable` | لا يصل الخادم إلى نور بوك الآن. يمكنك فتح الكتاب على موقعهم. | The server can't reach Noor Book right now. You can open the book on their site. |

@@ -1,5 +1,5 @@
 import { ArrowLeft, CircleAlert } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import type { BookPreparing } from '../../api/types';
 import { ProgressLine } from '../../components/ProgressLine';
 import { Spinner } from '../../components/Spinner';
@@ -33,9 +33,17 @@ export function ReaderLoading() {
   );
 }
 
+/** How long a book is prepared before the note on slow first opens shows; most are ready sooner. */
+const SLOW_NOTE_MS = 4000;
+
 /** `reader.book.preparing` with a determinate line (indeterminate when the size is unknown), polite live region. */
 export function PreparingView({ preparing, backTo }: { preparing: BookPreparing; backTo: string }) {
   const { t, formatPercent, formatBytes } = useT();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setSlow(true), SLOW_NOTE_MS);
+    return () => window.clearTimeout(id);
+  }, []);
   const total = preparing.total_bytes;
   const fraction = total && total > 0 ? Math.min(1, preparing.received_bytes / total) : null;
   const text =
@@ -55,6 +63,9 @@ export function PreparingView({ preparing, backTo }: { preparing: BookPreparing;
         <div data-theme="dark">
           <ProgressLine value={fraction} label={t('reader.book.progress')} />
         </div>
+        {slow ? (
+          <p className="text-small text-reader-chrome-muted">{t('reader.book.preparing.slow')}</p>
+        ) : null}
       </div>
     </ReaderFrame>
   );

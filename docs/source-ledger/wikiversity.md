@@ -57,11 +57,11 @@ removed.
 Both real exports were indexed with the adapter (served from the downloaded files through `FakeSourceHttp`), and
 searches and EPUBs were tried. The adapter's own download over the network was not run
 (`tests/live/test_live_wikiversity.py`). Seen or expected from the family's rules:
-- `<math>` is dropped, so sentences in mathematics lessons have gaps.
+- `<math>` is shown as one line of plain text (`wikisource/mathtext.py`: x², √(a), a⁄b), not as a drawn formula. Large
+  matrices and diagrams are hard to read that way. Code blocks keep their lines and indentation.
 - Text that a lesson pulls in through templates or `{{:Page}}` is not expanded, so courses built that way (for
   example the Osnabrück mathematics courses, as far as their markup goes) are likely thin.
 - The attributes of `<inputbox>` show as text on some English course pages.
-- `__TOC__`-style words (for example `__فهرس__`) show as text.
 - Very large resources ("Motivation and emotion", about 3,000 EPUB sections, 15 MB) are cut at
   `WIKISOURCE_BOOK_MAX_SECTIONS` pages.
 

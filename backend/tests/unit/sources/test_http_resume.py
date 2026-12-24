@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import httpx
@@ -331,3 +331,53 @@ def test_a_request_after_shutdown_closed_the_client_is_unavailable(
         rig.http.get_bytes(URL, priority=Priority.VIEW, max_bytes=10**6)
     assert e.value.code == "unavailable"
     assert rig.http.last_transport_error() is None  # shutting down is not the site being down
+
+
+class DroppingServer(Server):
+    """The first ``drops`` answers break off after ``after`` chunks, as a long transfer from a slow site does."""
+
+    def __init__(self, *, drops: int, after: int, etag: str | None = ETAG) -> None:
+        super().__init__(etag=etag)
+        self.drops, self.after = drops, after
+
+    def __call__(self, req: httpx.Request) -> httpx.Response:
+        full = super().__call__(req)
+        if req.url.path == "/robots.txt" or len(self.requests) > self.drops:
+            return full
+        part = full.content[: self.after * CHUNK]
+
+        def broken() -> Iterator[bytes]:
+            yield part
+            raise httpx.ReadError("connection reset")
+
+        return httpx.Response(full.status_code, content=broken(), headers=full.headers)
+
+
+def test_a_reader_download_carries_on_after_a_dropped_connection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig = Rig(tmp_path, DroppingServer(drops=2, after=10), monkeypatch)
+    assert rig.http.download(URL, rig.dest, priority=Priority.VIEW, max_bytes=10**7) == len(BODY)
+    ranges = [r.headers.get("Range") for r in rig.server.downloads()]
+    assert ranges == [None, f"bytes={10 * CHUNK}-", f"bytes={20 * CHUNK}-"]
+    assert rig.dest.read_bytes() == BODY
+    assert not rig.sidecar.exists()
+
+
+def test_a_reader_download_without_a_validator_starts_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig = Rig(tmp_path, DroppingServer(drops=1, after=10, etag=None), monkeypatch)
+    assert rig.http.download(URL, rig.dest, priority=Priority.VIEW, max_bytes=10**7) == len(BODY)
+    assert [r.headers.get("Range") for r in rig.server.downloads()] == [None, None]
+    assert rig.dest.read_bytes() == BODY
+
+
+def test_a_reader_download_that_fails_for_good_leaves_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig = Rig(tmp_path, DroppingServer(drops=99, after=2), monkeypatch)
+    with pytest.raises(SourceError) as e:
+        rig.http.download(URL, rig.dest, priority=Priority.VIEW, max_bytes=10**7)
+    assert e.value.code == "unavailable"
+    assert not rig.dest.exists() and not rig.sidecar.exists()

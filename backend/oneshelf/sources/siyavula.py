@@ -125,6 +125,8 @@ def _matches(word: str, words: str) -> bool:
     """A number is a whole grade ("1" is not grade 10; "7" is also 7A and 7B), anything else a substring."""
     if word.isdigit():
         return re.search(rf"\b{word}[ab]?\b", words) is not None
+    if word == "maths":  # the everyday word there; the titles say "Mathematics" or "Mathematical Literacy"
+        word = "math"
     return word in words
 
 
