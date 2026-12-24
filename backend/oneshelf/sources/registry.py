@@ -47,6 +47,7 @@ from oneshelf.sources.local import LocalAdapter, LocalTitles
 from oneshelf.sources.mangadex import MangaDexAdapter
 from oneshelf.sources.nasa import NasaAdapter
 from oneshelf.sources.mimieunice import MimiEuniceAdapter
+from oneshelf.sources.mitocw import MitOcwAdapter
 from oneshelf.sources.noorbook import NoorBookAdapter
 from oneshelf.sources.oapen import OapenAdapter
 from oneshelf.sources.openiti import OpenItiAdapter
@@ -147,6 +148,7 @@ def build_registry(
             defaults.FACTBOOK_HOSTS,
         ),
         "nasa": _bound(NasaAdapter(), "nasa", config, defaults.NASA_HOSTS),
+        "mitocw": _bound(MitOcwAdapter(), "mitocw", config, defaults.MITOCW_HOSTS),
         "dadd": _bound(DaddAdapter(), "dadd", config, defaults.DADD_HOSTS),
         "enwikisource": _bound(
             EnWikisourceAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "enwikisource")),

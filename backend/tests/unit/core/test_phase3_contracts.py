@@ -53,6 +53,7 @@ def test_phase3_defaults_match_the_plan() -> None:
         "siyavula": True,
         "factbook": True,
         "nasa": True,
+        "mitocw": True,
         "dadd": True,
         "enwikisource": True,
         "arwikibooks": True,

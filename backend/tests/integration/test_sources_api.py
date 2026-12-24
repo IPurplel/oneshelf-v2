@@ -71,6 +71,7 @@ def test_rated_only_for_mangadex_and_fake(tmp_path: Path) -> None:
         "siyavula": False,
         "factbook": False,
         "nasa": False,
+        "mitocw": False,
         "dadd": False,
         "enwikisource": False,
         "arwikibooks": False,

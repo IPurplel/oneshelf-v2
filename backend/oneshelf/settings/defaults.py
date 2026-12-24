@@ -927,6 +927,12 @@ BLACKJACK_PDF_BYTES: dict[str, tuple[int, ...]] = {
     ),
 }
 # <<< P2i-1 blackjack
+# >>> P2i-16 mitocw
+# MIT OpenCourseWare textbooks (CC BY-NC-SA): a fixed list in the adapter, one PDF per book from ocw.mit.edu.
+# robots.txt: allow all, no Crawl-delay (docs/source-ledger/mitocw.md). No published limit.
+MITOCW_HOSTS = ("ocw.mit.edu",)
+MITOCW_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 0.2, "burst": 2, "concurrency": 1}}
+# <<< P2i-16 mitocw
 
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
@@ -944,6 +950,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "openstax": {},
     "factbook": {},
     "nasa": {},
+    "mitocw": {},
     "dadd": {},
     "wikisource": {},
     "oapen": {},
@@ -1003,6 +1010,7 @@ SOURCE_ORDER = (
     "openstax",
     "factbook",
     "nasa",
+    "mitocw",
     "letsread",
     "xkcd",
     "grisebouille",
@@ -1091,6 +1099,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "openstax": True,  # CC licences
     "factbook": True,  # public domain; repository CC0-1.0
     "nasa": True,  # U.S. government works
+    "mitocw": True,  # CC BY-NC-SA, household non-commercial use
     "dadd": True,  # CC BY-SA / BY-NC-SA, household non-commercial use
     "wikisource": True,  # CC BY-SA 4.0
     "oapen": True,  # open-access licences
