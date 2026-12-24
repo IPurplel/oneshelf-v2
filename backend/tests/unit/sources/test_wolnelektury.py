@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 import os
 import threading
 import zipfile
@@ -207,6 +208,35 @@ def test_the_list_is_written_in_the_work_dir_and_installed_whole(tmp_path):
     build_list(a)
     assert [p.name for p in data.iterdir()] == ["wolnelektury_books.json"]
     assert list(work.iterdir()) == []
+
+
+def test_a_list_left_half_written_by_a_killed_server_is_removed(tmp_path):
+    work = tmp_path / "cache" / "build" / "wolnelektury"
+    work.mkdir(parents=True)
+    (work / "wolnelektury-books-old.json").write_text("[")
+    a = WolneLekturyAdapter(data_dir=tmp_path / "data", work_dir=work)
+    a.bind_http(FakeSourceHttp(routes(), classes=a.host_classes))
+    build_list(a)
+    assert list(work.iterdir()) == []
+
+
+def test_a_read_cut_by_shutdown_is_not_a_failure(caplog):
+    a, http = make(build=False)
+    asked, closed = threading.Event(), threading.Event()
+
+    def cut(url: str, *, priority: Any) -> Any:
+        asked.set()
+        assert closed.wait(5)
+        raise SourceError("unavailable", "client closed")
+
+    http.get_json = cut  # type: ignore[method-assign]
+    with caplog.at_level(logging.INFO), pytest.raises(SourceError):
+        a.search("antygona", 1, languages=[])
+    assert asked.wait(5)
+    a._stop.set()  # noqa: SLF001  (what close() does first)
+    closed.set()
+    a.close()
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
 
 
 def test_get_work():
