@@ -670,6 +670,17 @@ POSITIVENEGATIVES_LANGS = ("ar", "en", "fr", "es", "pt-br", "de", "ru", "ko", "n
 POSITIVENEGATIVES_PAGE_SIZE = 20
 # <<< P2i-19 positivenegatives
 
+# >>> P2k-5 untcomics
+# UNT Digital Library, Government Comics (docs/source-ledger/untcomics.md). robots.txt: "Crawl-delay: 3" and
+# "Request-rate: 1/3": one request per 3 s, one at a time, for records, covers and pages alike.
+UNTCOMICS_HOSTS = ("digital.library.unt.edu",)
+UNTCOMICS_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 1 / 3, "burst": 1, "concurrency": 1}
+}
+UNTCOMICS_PAGE_SIZE = 10  # every cover costs one of those requests
+UNTCOMICS_COVER_WIDTH = 300
+# <<< P2k-5 untcomics
+
 # >>> P2i-6 tomorrows
 # 365tomorrows (365tomorrows.com): daily flash science fiction, CC BY-NC-ND 3.0 (docs/source-ledger/tomorrows.md).
 # robots.txt says "Crawl-delay: 10" above its group line, where a parser may not read it: the budget is one
@@ -837,6 +848,43 @@ WOMENWRITERS_SKIP_BOOKS = frozenset(
     }
 )
 # <<< P2j-9 womenwriters
+# >>> P2k-1 scp
+# SCP Foundation wiki, CC BY-SA 3.0, text only. robots.txt disallows only doubled "/p/" addresses (2026-12-24) and
+# names no Crawl-delay; the wiki is on shared hosting, so one request per 2 s. About 85 pages build the index.
+SCP_HOSTS = ("scp-wiki.wikidot.com",)
+SCP_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.5, "burst": 1, "concurrency": 1},
+}
+SCP_ENTRY_PAGES = ("scp-series", *(f"scp-series-{n}" for n in range(2, 11)), "scp-ex", "joke-scps")
+SCP_TALE_TAG = "tale"
+SCP_ADULT_TAG = "_adult"  # the wiki's own adult-content mark
+SCP_RATING = "suggestive"  # horror: hidden from a profile that sees only "safe"
+SCP_ADULT_RATING = "erotica"  # hidden by default
+SCP_MAX_TAG_PAGES = 150  # 100 pages of the list each; "tale" has 70
+SCP_INDEX_MAX_AGE_S = 30 * 24 * 3600
+SCP_SEARCH_PAGE_SIZE = 20
+SCP_MAX_PAGE_BYTES = 4 * 1024 * 1024
+# <<< P2k-1 scp
+# >>> P2k-2 pgau
+# Project Gutenberg Australia: books public domain in Australia. robots.txt (2026-12-24) disallows only upload,
+# temp, mail, stats and one cemetery folder; no Crawl-delay. The index is the two author lists.
+PGAU_HOSTS = ("gutenberg.net.au",)
+PGAU_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.5, "burst": 1, "concurrency": 1},
+}
+PGAU_INDEX_MAX_AGE_S = 30 * 24 * 3600  # the site stopped adding books on 2024-12-31
+PGAU_SEARCH_PAGE_SIZE = 20
+# the household is in Saudi Arabia (life of the author + 50 years): an author who died later is not listed
+PGAU_LAST_DEATH_YEAR = 1975
+# <<< P2k-2 pgau
+# >>> P2k-7 scidev
+# SciDev.Net (www.scidev.net): science journalism, Arabic MENA and English editions, written content CC BY
+# (docs/source-ledger/scidev.md). robots.txt disallows only wp-admin, no Crawl-delay, no published rate limit.
+SCIDEV_HOSTS = ("www.scidev.net",)
+SCIDEV_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1}}
+# ten articles a feed page; the largest section (news) had under 120 pages on 2026-12-24
+SCIDEV_MAX_FEED_PAGES = 200
+# <<< P2k-7 scidev
 
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
@@ -866,9 +914,13 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "dieselsweeties": {},
     "revoy": {},
     "womenwriters": {},
+    "scp": {},
+    "pgau": {},
     "fake": {},
     "positivenegatives": {},
+    "untcomics": {},
     "freenovels": {},
+    "scidev": {},
 }
 SOURCE_ORDER = (
     "mangadex",
@@ -890,6 +942,8 @@ SOURCE_ORDER = (
     "nasa",
     "freenovels",
     "womenwriters",
+    "scp",
+    "pgau",
     "tomorrows",
     "xkcd",
     "grisebouille",
@@ -900,6 +954,8 @@ SOURCE_ORDER = (
     "webtoon",
     "tapas",
     "revoy",
+    "scidev",
+    "untcomics",
     "local",  # phase 3: imported files (ملفاتي · My files); no network, no host classes
 )
 
@@ -979,8 +1035,12 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "local": False,
     "fake": True,
     "womenwriters": True,  # public domain (copyright expired)
+    "scp": True,  # CC BY-SA 3.0
+    "pgau": True,  # public domain in Australia; the site lets its books be copied unaltered
     "positivenegatives": True,  # CC BY-NC-ND: an unaltered personal copy
+    "untcomics": True,  # U.S. government works
     "freenovels": True,  # CC per book, the EPUB unaltered, household non-commercial use
+    "scidev": True,  # CC BY text, credit and link kept
 }
 AUTO_DOWNLOAD_MAX_NEXT = 3  # O-20; profile setting auto_download.next_units 0..3, default 0
 # CBZ (written by downloads, read by the reader and the importer)
