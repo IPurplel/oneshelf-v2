@@ -366,6 +366,18 @@ describe('Settings sections', () => {
     expect(a.calls.find((c) => c.method === 'PATCH')?.body).toEqual({ enabled: false });
   });
 
+  it.each([
+    ['en', 'The site turned down the connection from this server.'],
+    ['ar', 'رفض الموقع الاتصال من هذا الخادم.'],
+  ] as const)('says that the site refused the server (%s)', async (language, text) => {
+    const down = sources.map((s) =>
+      s.id === 'noorbook' ? { ...s, status: 'unavailable' as const, status_detail: 'refused' } : s,
+    );
+    mockApi([{ method: 'GET', path: '/api/sources', body: { items: down } }, ...common()]);
+    mount(owner, language, '/settings/sources');
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
   it('shows an unavailable source with its reason, MangaDex data saver, and rebuild for Gutenberg', async () => {
     const down = sources.map((s) =>
       s.id === 'noorbook' ? { ...s, status: 'unavailable' as const, status_detail: 'tls' } : s,
