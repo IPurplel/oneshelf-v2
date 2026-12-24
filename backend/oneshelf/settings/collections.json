@@ -1,0 +1,2982 @@
+{
+  "rwayati": {
+    "name": "رواياتي",
+    "mode": "text",
+    "hosts": [
+      "rwayati.com"
+    ],
+    "works": [
+      {
+        "key": "50784e7d52adbe3e",
+        "title": "الساعة 12",
+        "lang": "ar",
+        "url": "https://rwayati.com/novel/الساعة-12-bee622b8/chapter-1",
+        "author": "Eman Abdallah"
+      },
+      {
+        "key": "dbf34f8b62977c6c",
+        "title": "الغسق الأسود ( السلسلة الأولى)",
+        "lang": "ar",
+        "url": "https://rwayati.com/novel/الغسق-الاسود-السلسلة-الاولى-d6f8b57c/chapter-1",
+        "author": "عمر حجي"
+      },
+      {
+        "key": "02513ace64665cf0",
+        "title": "يعودات-التاريخ المحرم",
+        "lang": "ar",
+        "url": "https://rwayati.com/novel/يعودات-التاريخ-المحرم-d8af870b/chapter-1",
+        "author": "مصطفى مدين"
+      },
+      {
+        "key": "2cbd6dacf19438bd",
+        "title": "حين",
+        "lang": "ar",
+        "url": "https://rwayati.com/novel/حين-3e1af3d2/chapter-1",
+        "author": "Caroline eskander"
+      },
+      {
+        "key": "8812e6c8a3a6c69a",
+        "title": "نداء المجهول",
+        "lang": "ar",
+        "url": "https://rwayati.com/novel/نداء-المجهول-a3aa7306/chapter-1",
+        "author": "مصطفي طلعت"
+      },
+      {
+        "key": "e163aaa993f5b13d",
+        "title": "الابواب السبعة",
+        "lang": "ar",
+        "url": "https://rwayati.com/novel/الابواب-السبعة-f83c90a8/chapter-1",
+        "author": "مينا ايمن كامل"
+      },
+      {
+        "key": "1063e88b0ee6353a",
+        "title": "اوفتيكا",
+        "lang": "ar",
+        "url": "https://rwayati.com/novel/اوفتيكا-80d347b6/chapter-1",
+        "author": "محمود خليل"
+      },
+      {
+        "key": "f00652363b813803",
+        "title": "شق آرس",
+        "lang": "ar",
+        "url": "https://rwayati.com/novel/شق-ارس-41ad7bc3/chapter-1",
+        "author": "علاء الدين والي"
+      }
+    ]
+  },
+  "aldiwan": {
+    "name": "الديوان",
+    "mode": "text",
+    "hosts": [
+      "www.aldiwan.net"
+    ],
+    "works": [
+      {
+        "key": "af07b49a3ab8618e",
+        "title": "يا رب إن عظمت ذنوبي كثرة",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem27209.html",
+        "author": "ابو نواس"
+      },
+      {
+        "key": "834602012f70b07e",
+        "title": "النفس تبكي على الدنيا وقد علمت",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem30805.html",
+        "author": "علي بن أبي طالب"
+      },
+      {
+        "key": "f30db3e1dad8a02b",
+        "title": "أحتَضر",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem177164.html",
+        "author": "احمد بن رجب هويدي"
+      },
+      {
+        "key": "7ec47cc76c327687",
+        "title": "لمن يشكو من قد ألمَّ به السقمُ",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem177157.html",
+        "author": "علي الدخيل"
+      },
+      {
+        "key": "9279d5cbf5cbd522",
+        "title": "عُذراً..",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem177146.html",
+        "author": "فكري القباطي"
+      },
+      {
+        "key": "6ec62741db7e8d5a",
+        "title": "طَوى الشَّمسَ ليلٌ ومَدَّ الظِّلالا",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem177108.html",
+        "author": "علي العامري"
+      },
+      {
+        "key": "8eea8b263435db00",
+        "title": "مرثيةُ وحيدِ القرن..",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem177096.html",
+        "author": "فكري القباطي"
+      },
+      {
+        "key": "46f9eb5e42af5f9b",
+        "title": "حين تكشف الشدائد الوجوه",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem177087.html",
+        "author": "أنس المغربي"
+      },
+      {
+        "key": "06bb5e1aa0e4fec7",
+        "title": "غبار التساؤل",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176992.html",
+        "author": "حافظ انور الشرعبي"
+      },
+      {
+        "key": "2ded18e0ad81e53d",
+        "title": "لو كان لي قلبان لعشت بواحد",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem41541.html",
+        "author": "قيس بن الملوح"
+      },
+      {
+        "key": "66f41f712df1b7d6",
+        "title": "يا قدس",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176984.html",
+        "author": "محمود العكور"
+      },
+      {
+        "key": "86770050aa64c47f",
+        "title": "النيل البعيد",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176926.html",
+        "author": "أنس المغربي"
+      },
+      {
+        "key": "4237cad726f7568b",
+        "title": "مرارة الاكتشاف",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176893.html",
+        "author": "أنس المغربي"
+      },
+      {
+        "key": "cbac0779bf26eeb2",
+        "title": "العجز عن تحقيق الأماني",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176890.html",
+        "author": "أنس المغربي"
+      },
+      {
+        "key": "52d8f5663f099267",
+        "title": "زفرة مكروب",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176889.html",
+        "author": "أنس المغربي"
+      },
+      {
+        "key": "80813562e0bbe189",
+        "title": "القط الجائع",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176877.html",
+        "author": "ابن عنتر اليافعي"
+      },
+      {
+        "key": "b5bdca4d2cccda38",
+        "title": "زارتني كرب الدنيا",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176825.html",
+        "author": "عمار محمد الديربي"
+      },
+      {
+        "key": "57002701a40f75b3",
+        "title": "وَلَّى الْأَحِبَّةُ",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176777.html",
+        "author": "صائغ القوافي"
+      },
+      {
+        "key": "6b26e6454478e9f1",
+        "title": "الهجر صعبٌ",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176772.html",
+        "author": "أمينة مليكة"
+      },
+      {
+        "key": "a7ba84ffbe241412",
+        "title": "أبو قلابة الجرمي",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176762.html",
+        "author": "أحمد علي سليمان عبد الرحيم"
+      },
+      {
+        "key": "d8f6286897283913",
+        "title": "أبوذية فصحى",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176737.html",
+        "author": "علي بن نصّار الشيباني"
+      },
+      {
+        "key": "d685a0613322e293",
+        "title": "وَهْمٌ",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176712.html",
+        "author": "صائغ القوافي"
+      },
+      {
+        "key": "c54ffe8a00642131",
+        "title": "جذور في الهواء",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176702.html",
+        "author": "حافظ انور الشرعبي"
+      },
+      {
+        "key": "14f011fd73e1617a",
+        "title": "وَدّعتُ من أهوى",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176699.html",
+        "author": "أمينة مليكة"
+      },
+      {
+        "key": "bd3228629044fd57",
+        "title": "مضى الشباب وولى ما انتفعت به",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem42420.html",
+        "author": "بهاء الدين زهير"
+      },
+      {
+        "key": "106cb1324c31d7dd",
+        "title": "رومانسية آفلة",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176575.html",
+        "author": "ماهر باكير دلاش"
+      },
+      {
+        "key": "83453a9f82924fc1",
+        "title": "عبد السلام هارون",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176570.html",
+        "author": "أحمد علي سليمان عبد الرحيم"
+      },
+      {
+        "key": "7c246d3c419e1d3f",
+        "title": "تُسَائِلُنِي الأَطلالُ",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176555.html",
+        "author": "محمود العكور"
+      },
+      {
+        "key": "55eadbbf1d09b8f0",
+        "title": "دَعي المَلام",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176477.html",
+        "author": "بلقاسم خرشي"
+      },
+      {
+        "key": "b595cdefd9977df9",
+        "title": "لحا الله الخرف",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176463.html",
+        "author": "بلقاسم خرشي"
+      },
+      {
+        "key": "95dad436a8fc1d40",
+        "title": "القدس لا تبكي",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176458.html",
+        "author": "محمود العكور"
+      },
+      {
+        "key": "226a98209c3c8e1a",
+        "title": "سألقى الله منكسرا ذليلا",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176439.html",
+        "author": "عبد الله الأخرس"
+      },
+      {
+        "key": "0ab61ac24b665b98",
+        "title": "أين الملك ؟",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem177243.html",
+        "author": "عبداللطيف المطيري (الــــعـــمـــاد)"
+      },
+      {
+        "key": "9db2e954047a8f54",
+        "title": "شاب الغراب",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176435.html",
+        "author": "نسرين عزوز"
+      },
+      {
+        "key": "e40a38dd2e790010",
+        "title": "​كُنْتُ؟",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176395.html",
+        "author": "ماهر باكير دلاش"
+      },
+      {
+        "key": "7ecc2feef1d7bb4a",
+        "title": "في غزة",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem176349.html",
+        "author": "نسرين عزوز"
+      },
+      {
+        "key": "4aaa063cfd7f3f36",
+        "title": "فلسفة",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem177234.html",
+        "author": "ماهر باكير دلاش"
+      },
+      {
+        "key": "255d2ec6c9b1a127",
+        "title": "اغتراب",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem177191.html",
+        "author": "احمد عز العرب"
+      },
+      {
+        "key": "f61bc00390200117",
+        "title": "قصيدة صفعات النهاية",
+        "lang": "ar",
+        "url": "https://www.aldiwan.net/poem177190.html",
+        "author": "عادل بن صالح الطياش"
+      }
+    ]
+  },
+  "adab": {
+    "name": "أدب",
+    "mode": "text",
+    "hosts": [
+      "www.adab.com"
+    ],
+    "works": [
+      {
+        "key": "bca1deb0fb755d6e",
+        "title": "الليل",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/39123/%D8%A7%D9%84%D9%84%D9%8A%D9%84",
+        "author": "نزار قباني"
+      },
+      {
+        "key": "aa34a135e1058e47",
+        "title": "الليل",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/6094/%D8%A7%D9%84%D9%84%D9%8A%D9%84",
+        "author": "سوزان عليوان"
+      },
+      {
+        "key": "473388d10dbc559d",
+        "title": "الليل",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/61145/%D8%A7%D9%84%D9%84%D9%8A%D9%84",
+        "author": "جابر الثبيتي"
+      },
+      {
+        "key": "e909350db0ec4c88",
+        "title": "الليل",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/384665/%D8%A7%D9%84%D9%84%D9%8A%D9%84",
+        "author": "هيلاير بيلوك Hilaire Belloc"
+      },
+      {
+        "key": "8600d1f63617aa8f",
+        "title": "الليل",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/383224/%D8%A7%D9%84%D9%84%D9%8A%D9%84",
+        "author": "همبرت وولف Humbert Wolfe"
+      },
+      {
+        "key": "cbde4d67d83d52dc",
+        "title": "الليل",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/370328/%D8%A7%D9%84%D9%84%D9%8A%D9%84",
+        "author": "وليم بليك William Blake"
+      },
+      {
+        "key": "8b8a66526459fa25",
+        "title": "الليل",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/370248/%D8%A7%D9%84%D9%84%D9%8A%D9%84",
+        "author": "يوجين لي هاميلتون Eugene Lee-Hamilton"
+      },
+      {
+        "key": "ef7d69b6306afc5f",
+        "title": "الليل",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/369332/%D8%A7%D9%84%D9%84%D9%8A%D9%84",
+        "author": "وليام ماكاي ماكيركر William Mackay MacKeracher"
+      },
+      {
+        "key": "3e258266542cde4e",
+        "title": "الليل",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/368641/%D8%A7%D9%84%D9%84%D9%8A%D9%84",
+        "author": "جوليا كارتر ألدريش Julia Carter Aldrich"
+      },
+      {
+        "key": "2437020d33f86f44",
+        "title": "الليل",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/364839/%D8%A7%D9%84%D9%84%D9%8A%D9%84",
+        "author": "إليزابيث باريت براونينغ Elizabeth Barrett Browning"
+      },
+      {
+        "key": "6e8b871f76855910",
+        "title": "الليل",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/359915/%D8%A7%D9%84%D9%84%D9%8A%D9%84",
+        "author": "فيكتور دالي Victor Daley"
+      },
+      {
+        "key": "9cb93c76c03f1d8a",
+        "title": "الليل",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/356796/%D8%A7%D9%84%D9%84%D9%8A%D9%84",
+        "author": "باول لورنس دانبار Paul Laurence Dunbar"
+      },
+      {
+        "key": "9d3ac319686d8c46",
+        "title": "الليل",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/59986/%D8%A7%D9%84%D9%84%D9%8A%D9%84",
+        "author": "بدر بن عبدالمحسن"
+      },
+      {
+        "key": "70d845a5a2b2fefa",
+        "title": "أرَاكَ عَصِيَّ الدّمعِ شِيمَتُكَ الصّبرُ",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/16557/%D8%A3%D8%B1%D8%A7%D9%83-%D8%B9%D8%B5%D9%8A-%D8%A7%D9%84%D8%AF%D9%85%D8%B9-%D8%B4%D9%8A%D9%85%D8%AA%D9%83-%D8%A7%D9%84%D8%B5%D8%A8%D8%B1",
+        "author": "أبو فراس الحمداني"
+      },
+      {
+        "key": "e701d62a0387cedf",
+        "title": "على قدر أهل العزم تأتي العزائم",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/5105/%D8%B9%D9%84%D9%89-%D9%82%D8%AF%D8%B1-%D8%A3%D9%87%D9%84-%D8%A7%D9%84%D8%B9%D8%B2%D9%85-%D8%AA%D8%A3%D8%AA%D9%8A-%D8%A7%D9%84%D8%B9%D8%B2%D8%A7%D8%A6%D9%85",
+        "author": "المتنبي"
+      },
+      {
+        "key": "c9c21e2d2cf88bcc",
+        "title": "قفا نبك من ذِكرى حبيب ومنزل ( معلقة )",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/12966/%D9%82%D9%81%D8%A7-%D9%86%D8%A8%D9%83-%D9%85%D9%86-%D8%B0%D9%83%D8%B1%D9%89-%D8%AD%D8%A8%D9%8A%D8%A8-%D9%88%D9%85%D9%86%D8%B2%D9%84-%D9%85%D8%B9%D9%84%D9%82%D8%A9",
+        "author": "امرؤ القيس"
+      },
+      {
+        "key": "c4e7a27834b48d3a",
+        "title": "أرقتُ كأني بتُّ ليلي على الجمرِ",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/196425/%D8%A3%D8%B1%D9%82%D8%AA-%D9%83%D8%A3%D9%86%D9%8A-%D8%A8%D8%AA-%D9%84%D9%8A%D9%84%D9%8A-%D8%B9%D9%84%D9%89-%D8%A7%D9%84%D8%AC%D9%85%D8%B1",
+        "author": "ابن الرومي"
+      },
+      {
+        "key": "e15875773422d937",
+        "title": "أضْحَى التّنائي بَديلاً عنْ تَدانِينَا",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/12293/%D8%A3%D8%B6%D8%AD%D9%89-%D8%A7%D9%84%D8%AA%D9%86%D8%A7%D8%A6%D9%8A-%D8%A8%D8%AF%D9%8A%D9%84%D8%A7-%D8%B9%D9%86-%D8%AA%D8%AF%D8%A7%D9%86%D9%8A%D9%86%D8%A7",
+        "author": "ابن زيدون"
+      },
+      {
+        "key": "5c760aa52ddde9ec",
+        "title": "لكل شيء اذا ماتمّ ( رثاء الأندلس )",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/659/%D9%84%D9%83%D9%84-%D8%B4%D9%8A%D8%A1-%D8%A7%D8%B0%D8%A7-%D9%85%D8%A7%D8%AA%D9%85-%D8%B1%D8%AB%D8%A7%D8%A1-%D8%A7%D9%84%D8%A3%D9%86%D8%AF%D9%84%D8%B3",
+        "author": "أبو البقاء الرندي"
+      },
+      {
+        "key": "8c6ca312206136a8",
+        "title": "بانت سعادُ فقلبي اليومَ متبولُ ( البردة )",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/9870/%D8%A8%D8%A7%D9%86%D8%AA-%D8%B3%D8%B9%D8%A7%D8%AF-%D9%81%D9%82%D9%84%D8%A8%D9%8A-%D8%A7%D9%84%D9%8A%D9%88%D9%85-%D9%85%D8%AA%D8%A8%D9%88%D9%84-%D8%A7%D9%84%D8%A8%D8%B1%D8%AF%D8%A9",
+        "author": "كعب بن زهير"
+      },
+      {
+        "key": "4bf175ee19d55bff",
+        "title": "مضناك جفاهُ مرقده",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/8614/%D9%85%D8%B6%D9%86%D8%A7%D9%83-%D8%AC%D9%81%D8%A7%D9%87-%D9%85%D8%B1%D9%82%D8%AF%D9%87",
+        "author": "أحمد شوقي"
+      },
+      {
+        "key": "0e39305dc9e0c642",
+        "title": "قال السماء كئيبة وتجهما",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/195/%D9%82%D8%A7%D9%84-%D8%A7%D9%84%D8%B3%D9%85%D8%A7%D8%A1-%D9%83%D8%A6%D9%8A%D8%A8%D8%A9-%D9%88%D8%AA%D8%AC%D9%87%D9%85%D8%A7",
+        "author": "إيليا أبو ماضي"
+      },
+      {
+        "key": "40ffd0cf9e6a6a9a",
+        "title": "فلسفة الحياة",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/40008/%D9%81%D9%84%D8%B3%D9%81%D8%A9-%D8%A7%D9%84%D8%AD%D9%8A%D8%A7%D8%A9",
+        "author": "إيليا أبو ماضي"
+      },
+      {
+        "key": "732a215af1a88520",
+        "title": "الليل",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/61669/%D8%A7%D9%84%D9%84%D9%8A%D9%84",
+        "author": "فهد عافت"
+      },
+      {
+        "key": "c9ede903f3a3ea88",
+        "title": "أنشودة المطر",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/11/%D8%A3%D9%86%D8%B4%D9%88%D8%AF%D8%A9-%D8%A7%D9%84%D9%85%D8%B7%D8%B1",
+        "author": "بدر شاكر السياب"
+      },
+      {
+        "key": "213111d8ca27cff8",
+        "title": "جدارية",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/41424/%D8%AC%D8%AF%D8%A7%D8%B1%D9%8A%D8%A9",
+        "author": "محمود درويش"
+      },
+      {
+        "key": "923a894117158592",
+        "title": "حب بلا حدود",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/136/%D8%AD%D8%A8-%D8%A8%D9%84%D8%A7-%D8%AD%D8%AF%D9%88%D8%AF",
+        "author": "نزار قباني"
+      },
+      {
+        "key": "aad07ff7598416e0",
+        "title": "أحبك جداً",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/319/%D8%A3%D8%AD%D8%A8%D9%83-%D8%AC%D8%AF%D8%A7",
+        "author": "نزار قباني"
+      },
+      {
+        "key": "6db693e8ac3ddfac",
+        "title": "قصيدة الحزن",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/143/%D9%82%D8%B5%D9%8A%D8%AF%D8%A9-%D8%A7%D9%84%D8%AD%D8%B2%D9%86",
+        "author": "نزار قباني"
+      },
+      {
+        "key": "4d0af2c9837be6d3",
+        "title": "واحر قلباه ممن قلبه شبم",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/5102/%D9%88%D8%A7%D8%AD%D8%B1-%D9%82%D9%84%D8%A8%D8%A7%D9%87-%D9%85%D9%85%D9%86-%D9%82%D9%84%D8%A8%D9%87-%D8%B4%D8%A8%D9%85",
+        "author": "المتنبي"
+      },
+      {
+        "key": "13e2f439b84439bf",
+        "title": "عيد بأية حال عدت يا عيد",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/4965/%D8%B9%D9%8A%D8%AF-%D8%A8%D8%A3%D9%8A%D8%A9-%D8%AD%D8%A7%D9%84-%D8%B9%D8%AF%D8%AA-%D9%8A%D8%A7-%D8%B9%D9%8A%D8%AF",
+        "author": "المتنبي"
+      },
+      {
+        "key": "a93c1564327b092d",
+        "title": "من شعر الشافعي",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/72857/%D9%85%D9%86-%D8%B4%D8%B9%D8%B1-%D8%A7%D9%84%D8%B4%D8%A7%D9%81%D8%B9%D9%8A",
+        "author": "الإمام الشافعي"
+      },
+      {
+        "key": "0b4526ce1578a008",
+        "title": "إذا المرءُ لا يرعاكَ إلا تكلُّفاً",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/12913/%D8%A5%D8%B0%D8%A7-%D8%A7%D9%84%D9%85%D8%B1%D8%A1-%D9%84%D8%A7-%D9%8A%D8%B1%D8%B9%D8%A7%D9%83-%D8%A5%D9%84%D8%A7-%D8%AA%D9%83%D9%84%D9%81%D8%A7",
+        "author": "الإمام الشافعي"
+      },
+      {
+        "key": "c8b87ea1e659f09a",
+        "title": "صوت صفير البلبل",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/72990/%D8%B5%D9%88%D8%AA-%D8%B5%D9%81%D9%8A%D8%B1-%D8%A7%D9%84%D8%A8%D9%84%D8%A8%D9%84",
+        "author": "الأصمعي"
+      },
+      {
+        "key": "4de232ef48da3fe9",
+        "title": "الليل",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/43568/%D8%A7%D9%84%D9%84%D9%8A%D9%84",
+        "author": "أسعد الجبوري"
+      },
+      {
+        "key": "b7f2ab539b0e3e96",
+        "title": "الليل",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/56889/%D8%A7%D9%84%D9%84%D9%8A%D9%84",
+        "author": "الصوارمي خالد سعد"
+      },
+      {
+        "key": "3aeb9b5c9c49a926",
+        "title": "الليل",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/53657/%D8%A7%D9%84%D9%84%D9%8A%D9%84",
+        "author": "عبد السلام بركات زريق"
+      },
+      {
+        "key": "f142decaf7ec6fec",
+        "title": "الليل",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/65507/%D8%A7%D9%84%D9%84%D9%8A%D9%84",
+        "author": "علي مساعد"
+      },
+      {
+        "key": "22238d6d2612c6a2",
+        "title": "الليل",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/66023/%D8%A7%D9%84%D9%84%D9%8A%D9%84",
+        "author": "عبدالعزيز العبدالله السناني"
+      },
+      {
+        "key": "63b422cddaca7780",
+        "title": "الليل",
+        "lang": "ar",
+        "url": "https://www.adab.com/works/72556/%D8%A7%D9%84%D9%84%D9%8A%D9%84",
+        "author": "شو جي مو Xu Zhi Mo"
+      }
+    ]
+  },
+  "nashiri": {
+    "name": "ناشري",
+    "mode": "pdf",
+    "hosts": [
+      "www.nashiri.net"
+    ],
+    "works": [
+      {
+        "key": "4d9e5e0403fc6725",
+        "title": "آيات \"قُل\" في القرآن الكريم المعنى والدلالة (دراسة تداولية)",
+        "lang": "ar",
+        "url": "https://www.nashiri.net/index.php/ebooks/547-2021-06-07-04-06-58/file",
+        "author": "د. جاسم الفارس"
+      },
+      {
+        "key": "41f969712497b619",
+        "title": "قلوب محبة",
+        "lang": "ar",
+        "url": "https://www.nashiri.net/index.php/ebooks/512-2017-09-11-20-29-48/file",
+        "author": "أمل الرفاعي"
+      },
+      {
+        "key": "bbee82023c21fe42",
+        "title": "الأسلوب الأخلاقي في التعامل",
+        "lang": "ar",
+        "url": "https://www.nashiri.net/index.php/ebooks/511-2017-08-30-18-26-15/file",
+        "author": "أمل الرفاعي"
+      },
+      {
+        "key": "0e70fef73a6fd3be",
+        "title": "دراسات يسيرة في رحاب السيرة",
+        "lang": "ar",
+        "url": "https://www.nashiri.net/index.php/ebooks/510-2017-08-04-20-36-48/file",
+        "author": "السيد إبراهيم"
+      },
+      {
+        "key": "3448062cef16bbbb",
+        "title": "دور أوبك بقيادة السعودية في استقرار أسواق النفط العالمية",
+        "lang": "ar",
+        "url": "https://www.nashiri.net/index.php/ebooks/506-2017-03-14-21-51-25/file",
+        "author": "د. عبد الحفيظ عبد الرحيم محبوب"
+      },
+      {
+        "key": "8807e0af30692d41",
+        "title": "حراء: غار النور",
+        "lang": "ar",
+        "url": "https://www.nashiri.net/index.php/ebooks/505-2017-03-14-20-02-07/file",
+        "author": "السيد إبراهيم"
+      },
+      {
+        "key": "1ae036cd61df1fb6",
+        "title": "عفار \"رواية\"",
+        "lang": "ar",
+        "url": "https://www.nashiri.net/index.php/ebooks/503-2017-01-05-11-27-13-afar-hayat-alyaqout/file",
+        "author": "حياة الياقوت"
+      },
+      {
+        "key": "9599a46771127ef7",
+        "title": "برق بين الغمام: أحاديث في النقد",
+        "lang": "ar",
+        "url": "https://www.nashiri.net/index.php/ebooks/500-2021-11-05-19-26-15/file",
+        "author": "د. حسن أبو الرُّب"
+      },
+      {
+        "key": "e21e79e2d029a6c4",
+        "title": "منير: الأبيض لا يليق بكم",
+        "lang": "ar",
+        "url": "https://www.nashiri.net/index.php/ebooks/498-2017-02-21-16-30-15/file",
+        "author": "د. طارق البكري"
+      },
+      {
+        "key": "6e1c718367c73e6c",
+        "title": "إمارة المؤمنين: التاريخ السياسي والثقافة الدستورية",
+        "lang": "ar",
+        "url": "https://www.nashiri.net/index.php/ebooks/497-2021-11-05-19-25-34/file",
+        "author": "د.عبدالعزيز غوردو"
+      },
+      {
+        "key": "995419c2a8a14ae9",
+        "title": "خواطر في السياسة والمجتمع",
+        "lang": "ar",
+        "url": "https://www.nashiri.net/index.php/ebooks/543-2021-03-21-16-41-53/file",
+        "author": "يوسف السيد هاشم الرفاعي"
+      },
+      {
+        "key": "eb937daa68fa90bc",
+        "title": "الأزمة الدستورية الأولى في حياة مجلس الأمة الكويتي",
+        "lang": "ar",
+        "url": "https://www.nashiri.net/index.php/ebooks/542-2021-03-21-16-37-15/file",
+        "author": "يوسف هاشم الرفاعي"
+      },
+      {
+        "key": "03d2cd59400ad19e",
+        "title": "بقلم مختلف",
+        "lang": "ar",
+        "url": "https://www.nashiri.net/index.php/ebooks/539-2020-12-30-19-53-21/file",
+        "author": "د. عروب الرفاعي"
+      },
+      {
+        "key": "58b289cf6fd5a440",
+        "title": "حكايات الكورونا: مجموعة قصصية",
+        "lang": "ar",
+        "url": "https://www.nashiri.net/index.php/ebooks/537-2020-12-11-17-14-00/file"
+      },
+      {
+        "key": "c92cdc2489746511",
+        "title": "قراءة حقوقية في رواية منير",
+        "lang": "ar",
+        "url": "https://www.nashiri.net/index.php/ebooks/528-2020-01-02-18-32-00/file",
+        "author": "د. طارق البكري"
+      },
+      {
+        "key": "84d672a0d6a886d8",
+        "title": "بغية الناصحين",
+        "lang": "ar",
+        "url": "https://www.nashiri.net/index.php/ebooks/519-2018-04-16-21-33-13/file",
+        "author": "توفيق رضا محيي الدين"
+      },
+      {
+        "key": "8481057f10c96f24",
+        "title": "نماذج النمو الاقتصادي",
+        "lang": "ar",
+        "url": "https://www.nashiri.net/index.php/ebooks/517-2021-11-05-19-27-43/file",
+        "author": "د. عبد الحفيظ عبد الرحيم محبوب"
+      },
+      {
+        "key": "c644007ee8b89893",
+        "title": "أوراق الياسمين",
+        "lang": "ar",
+        "url": "https://www.nashiri.net/index.php/ebooks/516-2018-02-09-17-31-29/file",
+        "author": "لطيفة خالد"
+      }
+    ]
+  },
+  "bibalex": {
+    "name": "إصدارات مكتبة الإسكندرية",
+    "mode": "pdf",
+    "hosts": [
+      "www.bibalex.org"
+    ],
+    "works": [
+      {
+        "key": "0072bacbc6e438db",
+        "title": "أمن الطاقة في منطقة الشرق الأوسط وشمال إفريقيا: بين تحديات الواقع وخيارات المستقبل",
+        "lang": "ar",
+        "url": "https://www.bibalex.org/Attachments/Publications/Files/2026112209541584129_FINALweb.pdf"
+      },
+      {
+        "key": "2e8d6b3e3ad494c7",
+        "title": "المشروع القومي لتوثيق التراث المسرحي من مكتبة الفنان علي الكسار: رواية سوء تفاهم، 1924م",
+        "lang": "ar",
+        "url": "https://www.bibalex.org/Attachments/Publications/Files/2026111714273169829_NewPlayNovember.pdf"
+      },
+      {
+        "key": "61e2f09288666f63",
+        "title": "المشروع القومي لتوثيق التراث المسرحي من مكتبة الفنان علي الكسار: رواية بشاير السعد، 1921م",
+        "lang": "ar",
+        "url": "https://www.bibalex.org/Attachments/Publications/Files/2026021214435410766_022bashayerelsaadWeb2026021222.pdf"
+      },
+      {
+        "key": "ad7bdbf7ee01ada8",
+        "title": "المشروع القومي لتوثيق التراث المسرحي من مكتبة الفنان علي الكسار: رواية القضية نمرة 14، 1919م",
+        "lang": "ar",
+        "url": "https://www.bibalex.org/Attachments/Publications/Files/2026021214403593954_019Kadia14Web20260212.pdf"
+      },
+      {
+        "key": "94b328469f345fa4",
+        "title": "هيباتيا .. مجلة المرأة العربية في العلوم والتكنولوجيا - العدد الثامن",
+        "lang": "ar",
+        "url": "https://www.bibalex.org/Attachments/Publications/Files/2026011812100260522_HepatiaMagazine8thISSUEforwebsite.pdf"
+      },
+      {
+        "key": "ca3e1d2964f43778",
+        "title": "هيباتيا .. مجلة المرأة العربية في العلوم والتكنولوجيا - العدد السابع",
+        "lang": "ar",
+        "url": "https://www.bibalex.org/Attachments/Publications/Files/2025072708571879736_Hypatia.pdf"
+      },
+      {
+        "key": "810a31c97e691d5d",
+        "title": "المشروع القومي لتوثيق التراث المسرحي من مكتبة الفنان علي الكسار: رواية اديني عقلك، 1924م",
+        "lang": "ar",
+        "url": "https://www.bibalex.org/Attachments/Publications/Files/2025070814380739493_015EdiniAqlak20250618online.pdf"
+      },
+      {
+        "key": "135a2e6c6f3a8a3b",
+        "title": "هيباتيا .. مجلة المرأة العربية في العلوم والتكنولوجيا - العدد السادس",
+        "lang": "ar",
+        "url": "https://www.bibalex.org/Attachments/Publications/Files/2025061015033987231_Magazine6thISSUE2025final.pdf"
+      },
+      {
+        "key": "ef2840ae051d12d5",
+        "title": "هيباتيا .. مجلة المرأة العربية في العلوم والتكنولوجيا - العدد العاشر",
+        "lang": "ar",
+        "url": "https://www.bibalex.org/Attachments/Publications/Files/2026100712382568515_HEPATIAMagazinelowrez.pdf"
+      },
+      {
+        "key": "93109a4de368d2e5",
+        "title": "المشروع القومي لتوثيق التراث المسرحي من مكتبة الفنان علي الكسار: رواية كان زمان، 1920م",
+        "lang": "ar",
+        "url": "https://www.bibalex.org/Attachments/Publications/Files/2026060308301942317_web.pdf"
+      },
+      {
+        "key": "ddf67979641131e6",
+        "title": "هيباتيا .. مجلة المرأة العربية في العلوم والتكنولوجيا - العدد التاسع",
+        "lang": "ar",
+        "url": "https://www.bibalex.org/Attachments/Publications/Files/2026031510130125560_HEPATIA923.pdf"
+      }
+    ]
+  },
+  "samandal": {
+    "name": "السمندل · Samandal",
+    "mode": "pdf",
+    "hosts": [
+      "samandal-comics.org"
+    ],
+    "works": [
+      {
+        "key": "a5fea3395ab37730",
+        "title": "Samandal Comics - السمندل - Issue#01",
+        "lang": "ar",
+        "url": "https://samandal-comics.org/downloads/open-calls/Samandal_Comics_Open_Call_PDF_Issue01_2008.pdf"
+      },
+      {
+        "key": "f4adc89c83e8cca2",
+        "title": "Samandal Comics - السمندل - Issue#02",
+        "lang": "ar",
+        "url": "https://samandal-comics.org/downloads/open-calls/Samandal_Comics_Open_Call_PDF_Issue02_2008.pdf"
+      },
+      {
+        "key": "c9a944500aae7b4c",
+        "title": "Samandal Comics - السمندل - Issue#13",
+        "lang": "ar",
+        "url": "https://samandal-comics.org/downloads/open-calls/Samandal_Comics_Open_Call_PDF_Issue13_2012.pdf"
+      },
+      {
+        "key": "940498d8106c16d3",
+        "title": "Samandal Comics - Zines - Terdad - 2021",
+        "lang": "ar",
+        "url": "https://samandal-comics.org/downloads/zines/Samandal_Comics_Zines_PDF_Terdad_2021.pdf"
+      },
+      {
+        "key": "0f4f8d8ca3ea7b1f",
+        "title": "Samandal Comics - السمندل - Issue#03",
+        "lang": "ar",
+        "url": "https://samandal-comics.org/downloads/open-calls/Samandal_Comics_Open_Call_PDF_Issue03_2008.pdf"
+      },
+      {
+        "key": "c7239de63e7e2d7f",
+        "title": "Samandal Comics - السمندل - Issue#04",
+        "lang": "ar",
+        "url": "https://samandal-comics.org/downloads/open-calls/Samandal_Comics_Open_Call_PDF_Issue04_2009.pdf"
+      },
+      {
+        "key": "e1c8c9318e86f21a",
+        "title": "Samandal Comics - السمندل - Issue#05",
+        "lang": "ar",
+        "url": "https://samandal-comics.org/downloads/open-calls/Samandal_Comics_Open_Call_PDF_Issue05_2009.pdf"
+      },
+      {
+        "key": "046fd11114d7f0ff",
+        "title": "Samandal Comics - السمندل - Issue#06",
+        "lang": "ar",
+        "url": "https://samandal-comics.org/downloads/open-calls/Samandal_Comics_Open_Call_PDF_Issue06_2009.pdf"
+      },
+      {
+        "key": "332a9a525dc822a6",
+        "title": "Samandal Comics - السمندل - Issue#09",
+        "lang": "ar",
+        "url": "https://samandal-comics.org/downloads/open-calls/Samandal_Comics_Open_Call_PDF_Issue09_2010.pdf"
+      },
+      {
+        "key": "d7f68bc6ccf09a89",
+        "title": "Samandal Comics - السمندل - Issue#10",
+        "lang": "ar",
+        "url": "https://samandal-comics.org/downloads/open-calls/Samandal_Comics_Open_Call_PDF_Issue10_2010.pdf"
+      }
+    ]
+  },
+  "wipocomics": {
+    "name": "كوميكس الويبو · WIPO Comics",
+    "mode": "pdf",
+    "hosts": [
+      "www.wipo.int"
+    ],
+    "works": [
+      {
+        "key": "61d0d6b63bc11979",
+        "title": "Patents Comic Book",
+        "lang": "en",
+        "url": "https://www.wipo.int/edocs/pubdocs/en/patents/485/wipo_pub_485.pdf"
+      },
+      {
+        "key": "4a91cc20f83289cb",
+        "title": "قصة مصورة عن البراءات",
+        "lang": "ar",
+        "url": "https://www.wipo.int/edocs/pubdocs/ar/patents/485/wipo_pub_485.pdf"
+      }
+    ]
+  },
+  "starzmanga": {
+    "name": "مانجا ستار",
+    "mode": "images",
+    "hosts": [
+      "lekmanhwa.starzmanga.org",
+      "s2manhwa.starzmanga.org",
+      "s3manhwa.starzmanga.org",
+      "s7manhwa.starzmanga.org",
+      "starzmanga.org",
+      "tempmanhwa.starzmanga.org"
+    ],
+    "works": [
+      {
+        "key": "dfdc2de5c30feca9",
+        "title": "Lord Of The Truth Fan Webtoon",
+        "lang": "ar",
+        "url": "https://starzmanga.org/manga/lord-of-the-truth-fan-webtoon/"
+      },
+      {
+        "key": "0eb095c3fecfe1a8",
+        "title": "The Return of the Scorned Genius",
+        "lang": "ar",
+        "url": "https://starzmanga.org/manga/the-return-of-the-scorned-genius/"
+      },
+      {
+        "key": "94e5ae5be7288b19",
+        "title": "Contract Admissions",
+        "lang": "ar",
+        "url": "https://starzmanga.org/manga/contract-admissions/"
+      },
+      {
+        "key": "08c956c57f369289",
+        "title": "My husband hide the child",
+        "lang": "ar",
+        "url": "https://starzmanga.org/manga/my-husband-hide-the-child/"
+      },
+      {
+        "key": "9b5519b1570b18da",
+        "title": "The Reincarnated Assassin is a Genius Swordsman",
+        "lang": "ar",
+        "url": "https://starzmanga.org/manga/the-reincarnated-assassin-is-a-genius-swordsman/"
+      },
+      {
+        "key": "debf60ef31589511",
+        "title": "King of Acting",
+        "lang": "ar",
+        "url": "https://starzmanga.org/manga/king-of-acting/"
+      },
+      {
+        "key": "4de67307c2d1ea4b",
+        "title": "The Misfit of the Martial World",
+        "lang": "ar",
+        "url": "https://starzmanga.org/manga/the-misfit-of-the-martial-world/"
+      },
+      {
+        "key": "97b251b0f58b42b8",
+        "title": "Fog Land",
+        "lang": "ar",
+        "url": "https://starzmanga.org/manga/fog-land/"
+      },
+      {
+        "key": "7446c67d6a2b1ba8",
+        "title": "High Martial Arts: My Cells Can Evolve Without Limit",
+        "lang": "ar",
+        "url": "https://starzmanga.org/manga/high-martial-arts-my-cells-can-evolve-without-limit/"
+      },
+      {
+        "key": "7dd7a561a98b7f4d",
+        "title": "وقع في حبي اخطر رجل اعمال في كوريا",
+        "lang": "ar",
+        "url": "https://starzmanga.org/manga/%d9%88%d9%82%d8%b9-%d9%81%d9%8a-%d8%ad%d8%a8%d9%8a-%d8%a7%d8%ae%d8%b7%d8%b1-%d8%b1%d8%ac%d9%84-%d8%a7%d8%b9%d9%85%d8%a7%d9%84-%d9%81%d9%8a-%d9%83%d9%88%d8%b1%d9%8a%d8%a7/"
+      }
+    ]
+  },
+  "mangapark": {
+    "name": "MangaPark",
+    "mode": "images",
+    "hosts": [
+      "cdnx.snapvip2.xyz",
+      "mangapark1.com"
+    ],
+    "works": [
+      {
+        "key": "9059f6e54773bda0",
+        "title": "Wúmiǎn zhī Yā",
+        "lang": "en",
+        "url": "https://mangapark1.com/manga/wumian-zhi-ya"
+      }
+    ]
+  },
+  "wuxiabox": {
+    "name": "WuxiaBox",
+    "mode": "text",
+    "hosts": [
+      "www.wuxiabox.com"
+    ],
+    "works": [
+      {
+        "key": "e0239b13e963b6ae",
+        "title": "My Profession Can Be Infinitely Upgraded",
+        "lang": "en",
+        "url": "https://www.wuxiabox.com/novel/my-profession-can-be-infinitely-upgraded.html",
+        "count": 363
+      },
+      {
+        "key": "13c402f3c3f57d79",
+        "title": "THE VILLAIN'S POV",
+        "lang": "en",
+        "url": "https://www.wuxiabox.com/novel/the-villains-pov.html",
+        "count": 948
+      },
+      {
+        "key": "ec04a8ba1220b814",
+        "title": "10,000x Rebate System: Every Return Makes Me Stronger",
+        "lang": "en",
+        "url": "https://www.wuxiabox.com/novel/10000x-rebate-system-every-return-makes-me-stronger.html",
+        "count": 316
+      }
+    ]
+  },
+  "wuxiaspot": {
+    "name": "WuxiaSpot",
+    "mode": "text",
+    "hosts": [
+      "www.wuxiaspot.com"
+    ],
+    "works": [
+      {
+        "key": "ebcc23caa1fbe15b",
+        "title": "In the universe online game, I can specify the drop",
+        "lang": "en",
+        "url": "https://www.wuxiaspot.com/novel/in-the-universe-online-game-i-can-specify-the-drop.html",
+        "count": 863
+      },
+      {
+        "key": "fb9fb931f0afa1bc",
+        "title": "My understanding defies heaven: I create laws and preach in the heavens",
+        "lang": "en",
+        "url": "https://www.wuxiaspot.com/novel/my-understanding-defies-heaven-i-create-laws-and-preach-in-the-heavens.html",
+        "count": 799
+      },
+      {
+        "key": "5633abb87ed9429e",
+        "title": "My Profession Can Be Infinitely Upgraded",
+        "lang": "en",
+        "url": "https://www.wuxiaspot.com/novel/my-profession-can-be-infinitely-upgraded.html",
+        "count": 363
+      },
+      {
+        "key": "0da0ffff5dd6f658",
+        "title": "You Promised to Be an Idle Son-in-Law, How Could You Become a Land Immortal?",
+        "lang": "en",
+        "url": "https://www.wuxiaspot.com/novel/you-promised-to-be-an-idle-son-in-law-how-could-you-become-a-land-immortal.html",
+        "count": 767
+      },
+      {
+        "key": "488676481d6b72e6",
+        "title": "10,000x Rebate System: Every Return Makes Me Stronger",
+        "lang": "en",
+        "url": "https://www.wuxiaspot.com/novel/10000x-rebate-system-every-return-makes-me-stronger.html",
+        "count": 316
+      }
+    ]
+  },
+  "americanlit": {
+    "name": "American Literature",
+    "mode": "text",
+    "hosts": [
+      "americanliterature.com"
+    ],
+    "works": [
+      {
+        "key": "96cf78d7be168569",
+        "title": "The Monkey's Paw",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/w-w-jacobs/short-story/the-monkeys-paw",
+        "author": "W. W. Jacobs"
+      },
+      {
+        "key": "d2441cb725c87c90",
+        "title": "The Gift of the Magi",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/o-henry/short-story/the-gift-of-the-magi",
+        "author": "O. Henry"
+      },
+      {
+        "key": "ea8a6e3c97ab2b0a",
+        "title": "Thank You, M'am",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/langston-hughes/short-story/thank-you-mam",
+        "author": "Langston Hughes"
+      },
+      {
+        "key": "fbb80c0e0a549cd3",
+        "title": "The Hanging Stranger",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/philip-k-dick/short-story/the-hanging-stranger",
+        "author": "Philip K. Dick"
+      },
+      {
+        "key": "e86d6f0e8a0057f9",
+        "title": "The Boy Who Cried Wolf",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/aesop/short-story/the-boy-who-cried-wolf",
+        "author": "Aesop"
+      },
+      {
+        "key": "0fd195e4eed48e85",
+        "title": "The Little Engine That Could",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/watty-piper/short-story/the-little-engine-that-could",
+        "author": "Watty Piper"
+      },
+      {
+        "key": "560f211ab3eb0de3",
+        "title": "The Cat Who Went to Heaven",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/elizabeth-coatsworth/short-story/the-cat-who-went-to-heaven",
+        "author": "Elizabeth Coatsworth"
+      },
+      {
+        "key": "47b56536324e0162",
+        "title": "A Letter from Santa Claus",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/mark-twain/short-story/a-letter-from-santa-claus",
+        "author": "Mark Twain"
+      },
+      {
+        "key": "c0ad42856c8d43c0",
+        "title": "To Build a Fire",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/jack-london/short-story/to-build-a-fire",
+        "author": "Jack London"
+      },
+      {
+        "key": "6cf7c98dddd016f9",
+        "title": "The Lottery",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/shirley-jackson/short-story/the-lottery",
+        "author": "Shirley Jackson"
+      },
+      {
+        "key": "736383d14fe9f0ce",
+        "title": "The Selfish Giant",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/oscar-wilde/short-story/the-selfish-giant",
+        "author": "Oscar Wilde"
+      },
+      {
+        "key": "f865e97c768e77c5",
+        "title": "The Velveteen Rabbit",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/margery-williams/short-story/the-velveteen-rabbit",
+        "author": "Margery Williams"
+      },
+      {
+        "key": "40cadbbd6be8660f",
+        "title": "The Little Match Girl",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/hans-christian-andersen/short-story/the-little-match-girl",
+        "author": "Hans Christian Andersen"
+      },
+      {
+        "key": "73fc7d84b386e93e",
+        "title": "The Tale of Peter Rabbit",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/beatrix-potter/short-story/the-tale-of-peter-rabbit",
+        "author": "Beatrix Potter"
+      },
+      {
+        "key": "6ea25ace35280d20",
+        "title": "The Ugly Duckling",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/hans-christian-andersen/short-story/the-ugly-duckling",
+        "author": "Hans Christian Andersen"
+      },
+      {
+        "key": "288151c507e50d09",
+        "title": "The Little Mermaid",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/hans-christian-andersen/short-story/the-little-mermaid",
+        "author": "Hans Christian Andersen"
+      },
+      {
+        "key": "326215bb82ac7238",
+        "title": "The Aged Mother",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/matsuo-basho/short-story/the-aged-mother",
+        "author": "Matsuo Basho"
+      },
+      {
+        "key": "7f35e6ce67f8a10b",
+        "title": "Ali Baba and the Forty Thieves",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/arabian-nights/short-story/ali-baba-and-the-forty-thieves",
+        "author": "Arabian Nights"
+      },
+      {
+        "key": "0cad625ecbcefa9b",
+        "title": "Rikki-Tikki-Tavi",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/rudyard-kipling/short-story/rikki-tikki-tavi",
+        "author": "Rudyard Kipling"
+      },
+      {
+        "key": "313aeb6695be9815",
+        "title": "The Last Leaf",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/o-henry/short-story/the-last-leaf",
+        "author": "O. Henry"
+      },
+      {
+        "key": "7c81443140bd2932",
+        "title": "The Sniper",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/liam-oflaherty/short-story/the-sniper",
+        "author": "Liam O'Flaherty"
+      },
+      {
+        "key": "25a923271eb12f43",
+        "title": "A Dark Brown Dog",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/stephen-crane/short-story/a-dark-brown-dog",
+        "author": "Stephen Crane"
+      },
+      {
+        "key": "0c6fc3cc0722dca2",
+        "title": "The Coup de Grace",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/ambrose-bierce/short-story/the-coup-de-grace",
+        "author": "Ambrose Bierce"
+      },
+      {
+        "key": "d337ba681fda838d",
+        "title": "Papa Panov's Special Christmas",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/leo-tolstoy/short-story/papa-panovs-special-christmas",
+        "author": "Leo Tolstoy"
+      },
+      {
+        "key": "d6bf01945a571fa4",
+        "title": "Regret",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/kate-chopin/short-story/regret",
+        "author": "Kate Chopin"
+      },
+      {
+        "key": "494ee4cac87e3bb4",
+        "title": "The Storm",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/kate-chopin/short-story/the-storm",
+        "author": "Kate Chopin"
+      },
+      {
+        "key": "733e7a63f08e1975",
+        "title": "The Cask of Amontillado",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/edgar-allan-poe/short-story/the-cask-of-amontillado",
+        "author": "Edgar Allan Poe"
+      },
+      {
+        "key": "34fd5e510decf1f9",
+        "title": "The Pit and the Pendulum",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/edgar-allan-poe/short-story/the-pit-and-the-pendulum",
+        "author": "Edgar Allan Poe"
+      },
+      {
+        "key": "84078093e3bdefa2",
+        "title": "The Snows of Kilimanjaro",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/ernest-hemingway/short-story/the-snows-of-kilimanjaro",
+        "author": "Ernest Hemingway"
+      },
+      {
+        "key": "2030f5243954f079",
+        "title": "The Skylight Room",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/o-henry/short-story/the-skylight-room",
+        "author": "O. Henry"
+      },
+      {
+        "key": "1f12bc723957d874",
+        "title": "Eve's Diary",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/mark-twain/short-story/eves-diary",
+        "author": "Mark Twain"
+      },
+      {
+        "key": "209b19c9a3eae01d",
+        "title": "The Lady, or the Tiger?",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/frank-stockton/short-story/the-lady-or-the-tiger",
+        "author": "Frank Stockton"
+      },
+      {
+        "key": "7c66b9b86e591f1b",
+        "title": "A Jury of Her Peers",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/susan-glaspell/short-story/a-jury-of-her-peers",
+        "author": "Susan Glaspell"
+      },
+      {
+        "key": "9adac39b78a695a2",
+        "title": "Hearts and Hands",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/o-henry/short-story/hearts-and-hands",
+        "author": "O. Henry"
+      },
+      {
+        "key": "6f4afb0efd0ed665",
+        "title": "The Necklace",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/guy-de-maupassant/short-story/the-necklace",
+        "author": "Guy de Maupassant"
+      },
+      {
+        "key": "5afa63f2f83e64cf",
+        "title": "The Split Cherry Tree",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/jesse-stuart/short-story/the-split-cherry-tree",
+        "author": "Jesse Stuart"
+      },
+      {
+        "key": "1acd5b5556072de7",
+        "title": "The Tell-Tale Heart",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/edgar-allan-poe/short-story/the-tell-tale-heart",
+        "author": "Edgar Allan Poe"
+      },
+      {
+        "key": "a83ec44f0bfa431a",
+        "title": "The Most Dangerous Game",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/richard-connell/short-story/the-most-dangerous-game",
+        "author": "Richard Connell"
+      },
+      {
+        "key": "73b29867a1b7c5fc",
+        "title": "The Story of An Hour",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/kate-chopin/short-story/the-story-of-an-hour",
+        "author": "Kate Chopin"
+      },
+      {
+        "key": "808b273c48f86d81",
+        "title": "The Open Window",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/hh-munro-saki/short-story/the-open-window",
+        "author": "H.H. Munro (SAKI)"
+      },
+      {
+        "key": "5694854bff7c76fd",
+        "title": "An Occurrence at Owl Creek Bridge",
+        "lang": "en",
+        "url": "https://americanliterature.com/author/ambrose-bierce/short-story/an-occurrence-at-owl-creek-bridge",
+        "author": "Ambrose Bierce"
+      }
+    ]
+  },
+  "hpmor": {
+    "name": "Harry Potter and the Methods of Rationality",
+    "mode": "text",
+    "hosts": [
+      "hpmor.com"
+    ],
+    "works": [
+      {
+        "key": "1f30f7fced4344e6",
+        "title": "Harry Potter and the Methods of Rationality",
+        "lang": "en",
+        "url": "https://hpmor.com/",
+        "author": "Eliezer Yudkowsky"
+      }
+    ]
+  },
+  "wanderinginn": {
+    "name": "The Wandering Inn",
+    "mode": "text",
+    "hosts": [
+      "wanderinginn.com"
+    ],
+    "works": [
+      {
+        "key": "7c6a8ead4880c90f",
+        "title": "The Wandering Inn",
+        "lang": "en",
+        "url": "https://wanderinginn.com/table-of-contents/",
+        "author": "pirateaba"
+      }
+    ]
+  },
+  "worm": {
+    "name": "Worm · Parahumans",
+    "mode": "text",
+    "hosts": [
+      "parahumans.wordpress.com"
+    ],
+    "works": [
+      {
+        "key": "8dfdbe09e1edf707",
+        "title": "Worm",
+        "lang": "en",
+        "url": "https://parahumans.wordpress.com/table-of-contents/",
+        "author": "Wildbow"
+      }
+    ]
+  },
+  "scribblehub": {
+    "name": "Scribble Hub",
+    "mode": "text",
+    "hosts": [
+      "www.scribblehub.com"
+    ],
+    "works": [
+      {
+        "key": "79a1c2f9b4c2a0cc",
+        "title": "The Deep Breath",
+        "lang": "en",
+        "url": "https://www.scribblehub.com/series/2763903/the-deep-breath/"
+      },
+      {
+        "key": "71951294e422e43e",
+        "title": "The Bridge of Seven Nights — A Novel of the Cowherd and the Weaver Girl",
+        "lang": "en",
+        "url": "https://www.scribblehub.com/series/2763921/the-bridge-of-seven-nights--a-novel-of-the-cowherd-and-the-weaver-girl/"
+      },
+      {
+        "key": "25959ab95f254a64",
+        "title": "Honkai: Star Rail: Kal’tsit, the Astral Express Doctor",
+        "lang": "en",
+        "url": "https://www.scribblehub.com/series/2739905/honkai-star-rail-kaltsit-the-astral-express-doctor/"
+      },
+      {
+        "key": "32bb4255a7ea7384",
+        "title": "So I’m a Demon Lord, So What?",
+        "lang": "en",
+        "url": "https://www.scribblehub.com/series/2764082/so-im-a-demon-lord-so-what/"
+      }
+    ]
+  },
+  "honeyfeed": {
+    "name": "Honeyfeed",
+    "mode": "text",
+    "hosts": [
+      "www.honeyfeed.fm"
+    ],
+    "works": [
+      {
+        "key": "0abc850fb6fa6ae2",
+        "title": "My Sister's Royal Ending: Volume 1",
+        "lang": "en",
+        "url": "https://www.honeyfeed.fm/novels/32900/chapters"
+      },
+      {
+        "key": "d62f0ecf3eefae30",
+        "title": "Exiled — Rekindling the Flame",
+        "lang": "en",
+        "url": "https://www.honeyfeed.fm/novels/32035/chapters"
+      },
+      {
+        "key": "b8bd6ef2d58a3547",
+        "title": "MULE",
+        "lang": "en",
+        "url": "https://www.honeyfeed.fm/novels/31661/chapters"
+      },
+      {
+        "key": "b02d1789b45f4f6e",
+        "title": "Of Sun and Sand",
+        "lang": "en",
+        "url": "https://www.honeyfeed.fm/novels/31853/chapters"
+      },
+      {
+        "key": "17baa1d4b8b5ce41",
+        "title": "Flowers on the Battlefield",
+        "lang": "en",
+        "url": "https://www.honeyfeed.fm/novels/33198/chapters"
+      },
+      {
+        "key": "10f0a4fe4b050996",
+        "title": "The Eyes of the Basilisk King",
+        "lang": "en",
+        "url": "https://www.honeyfeed.fm/novels/31857/chapters"
+      },
+      {
+        "key": "721ed83abf179031",
+        "title": "Everyone Remembers the Hero Except Me",
+        "lang": "en",
+        "url": "https://www.honeyfeed.fm/novels/31660/chapters"
+      },
+      {
+        "key": "9e3b1710a8ab2e4b",
+        "title": "The Mythic-Level Saint Just Wants to Run Her Orphanage",
+        "lang": "en",
+        "url": "https://www.honeyfeed.fm/novels/32847/chapters"
+      },
+      {
+        "key": "2e4c14824b3d29e6",
+        "title": "Joyous Ruination: Please hold my beautiful soul in your gentle hands",
+        "lang": "en",
+        "url": "https://www.honeyfeed.fm/novels/33344/chapters"
+      },
+      {
+        "key": "615396df7903492e",
+        "title": "The Stubborn Princess: Her Eight Magical Colors, and One Unsolved Murder",
+        "lang": "en",
+        "url": "https://www.honeyfeed.fm/novels/33418/chapters"
+      },
+      {
+        "key": "b2fdb72b6b10c212",
+        "title": "A Place to Call Home",
+        "lang": "en",
+        "url": "https://www.honeyfeed.fm/novels/31729/chapters"
+      }
+    ]
+  },
+  "planetebook": {
+    "name": "Planet eBook",
+    "mode": "epub",
+    "hosts": [
+      "www.planetebook.com"
+    ],
+    "works": [
+      {
+        "key": "5aed48f3758318e7",
+        "title": "Adventures of Huckleberry Finn, The",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/the-adventures-of-huckleberry-finn.epub",
+        "author": "Mark Twain"
+      },
+      {
+        "key": "208043f117c4c607",
+        "title": "Adventures of Tom Sawyer, The",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/the-adventures-of-tom-sawyer.epub",
+        "author": "Mark Twain"
+      },
+      {
+        "key": "0f569cbf9857da3b",
+        "title": "Bleak House",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/bleak-house.epub",
+        "author": "Charles Dickens"
+      },
+      {
+        "key": "b7c0530cb0b15c69",
+        "title": "Brothers Karamazov, The",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/the-brothers-karamazov.epub",
+        "author": "Fyodor Dostoevsky"
+      },
+      {
+        "key": "266fcbf64e244d3a",
+        "title": "Christmas Carol, A",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/a-christmas-carol.epub",
+        "author": "Charles Dickens"
+      },
+      {
+        "key": "eede0d1e2cbab315",
+        "title": "Crime and Punishment",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/crime-and-punishment.epub",
+        "author": "Fyodor Dostoevsky"
+      },
+      {
+        "key": "beab460c388d10f6",
+        "title": "David Copperfield",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/david-copperfield.epub",
+        "author": "Charles Dickens"
+      },
+      {
+        "key": "ad37883c7d2939a7",
+        "title": "Down and Out in Paris and London",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/down-and-out-in-paris-and-london.epub",
+        "author": "George Orwell"
+      },
+      {
+        "key": "a1cca24db3c0b432",
+        "title": "Dracula",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/dracula.epub",
+        "author": "Bram Stoker"
+      },
+      {
+        "key": "3516d49c9b45cd40",
+        "title": "Dubliners",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/dubliners.epub",
+        "author": "James Joyce"
+      },
+      {
+        "key": "2d4f91cae6f7f39a",
+        "title": "Emma",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/emma.epub",
+        "author": "Jane Austen"
+      },
+      {
+        "key": "bcc1a1f3764caee8",
+        "title": "Erewhon",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/erewhon.epub",
+        "author": "Samuel Butler"
+      },
+      {
+        "key": "bc61e0f831b60b32",
+        "title": "Aesop’s Fables",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/aesops-fables.epub",
+        "author": "Aesop"
+      },
+      {
+        "key": "887828c3a19112a8",
+        "title": "For the Term of His Natural Life",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/for-the-term-of-his-natural-life.epub",
+        "author": "Marcus Clarke"
+      },
+      {
+        "key": "ead7bc3dbeb48862",
+        "title": "Frankenstein",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/frankenstein.epub",
+        "author": "Mary Shelley"
+      },
+      {
+        "key": "66bd1662c5663208",
+        "title": "Great Expectations",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/great-expectations.epub",
+        "author": "Charles Dickens"
+      },
+      {
+        "key": "3d8c4ba05b514c72",
+        "title": "Great Gatsby, The",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/the-great-gatsby.epub",
+        "author": "F. Scott Fitzgerald"
+      },
+      {
+        "key": "1e145b3faa96b558",
+        "title": "Grimms Fairy Tales",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/grimms-fairy-tales.epub",
+        "author": "The Brothers Grimm"
+      },
+      {
+        "key": "79b03c2d2b3832a0",
+        "title": "Gulliver’s Travels",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/gullivers-travels.epub",
+        "author": "Jonathan Swift"
+      },
+      {
+        "key": "9a903fc64f9120bd",
+        "title": "Heart of Darkness",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/heart-of-darkness.epub",
+        "author": "Joseph Conrad"
+      },
+      {
+        "key": "8c3ec2138f413f40",
+        "title": "Hound of the Baskervilles, The",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/the-hound-of-the-baskervilles.epub",
+        "author": "Arthur Conan Doyle"
+      },
+      {
+        "key": "6934165c061028e0",
+        "title": "Idiot, The",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/the-idiot.epub",
+        "author": "Fyodor Dostoevsky"
+      },
+      {
+        "key": "f460dff46d903665",
+        "title": "Iliad, The",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/the-iliad.epub",
+        "author": "Homer"
+      },
+      {
+        "key": "fe7835acb6f1f26a",
+        "title": "Agnes Grey",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/agnes-grey.epub",
+        "author": "Anne Brontë"
+      },
+      {
+        "key": "8012c7bc29b09995",
+        "title": "Island of Doctor Moreau, The",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/the-island-of-doctor-moreau.epub",
+        "author": "H. G. Wells"
+      },
+      {
+        "key": "6f60e59a97299114",
+        "title": "Jane Eyre",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/jane-eyre.epub",
+        "author": "Charlotte Brontë"
+      },
+      {
+        "key": "fb2dab999a17f9b2",
+        "title": "Jungle Book, The",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/the-jungle-book.epub",
+        "author": "Rudyard Kipling"
+      },
+      {
+        "key": "d13116d2f5fcbd63",
+        "title": "Kidnapped",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/kidnapped.epub",
+        "author": "Robert Louis Stevenson"
+      },
+      {
+        "key": "00957e02ac296336",
+        "title": "Lady Chatterly’s Lover",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/lady-chatterlys-lover.epub",
+        "author": "D. H. Lawrence"
+      },
+      {
+        "key": "3547c7f85f87c66d",
+        "title": "Last of the Mohicans, The",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/the-last-of-the-mohicans.epub",
+        "author": "James Fenimore Cooper"
+      },
+      {
+        "key": "64dfdcc1b3bb84bf",
+        "title": "Legend of Sleepy Hollow, The",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/the-legend-of-sleepy-hollow.epub",
+        "author": "Washington Irving"
+      },
+      {
+        "key": "53e34bfb2a501834",
+        "title": "Les Miserables",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/les-miserables.epub",
+        "author": "Victor Hugo"
+      },
+      {
+        "key": "142f9a2eba945423",
+        "title": "Little Women",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/little-women.epub",
+        "author": "Louisa May Alcott"
+      },
+      {
+        "key": "54924b5fbbd39e4c",
+        "title": "Madame Bovary",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/madame-bovary.epub",
+        "author": "Gustave Flaubert"
+      },
+      {
+        "key": "1b1d69c7bbef269d",
+        "title": "Alice’s Adventures in Wonderland",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/alices-adventures-in-wonderland.epub",
+        "author": "Lewis Caroll"
+      },
+      {
+        "key": "37f2c54ae23ce185",
+        "title": "Merry Adventures of Robin Hood, The",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/the-merry-adventures-of-robin-hood.epub",
+        "author": "Howard Pyle"
+      },
+      {
+        "key": "cbb6cd987bfbea43",
+        "title": "Metamorphosis, The",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/the-metamorphosis.epub",
+        "author": "Franz Kafka"
+      },
+      {
+        "key": "3717d229038936fd",
+        "title": "Middlemarch",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/middlemarch.epub",
+        "author": "George Eliot"
+      },
+      {
+        "key": "cbc886107857ad92",
+        "title": "Moby Dick",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/moby-dick.epub",
+        "author": "Herman Melville"
+      },
+      {
+        "key": "f0a3e9d99d872596",
+        "title": "1984",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/1984.epub",
+        "author": "George Orwell"
+      },
+      {
+        "key": "0454e93b23bd2ddb",
+        "title": "Northanger Abbey",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/northanger-abbey.epub",
+        "author": "Jane Austen"
+      },
+      {
+        "key": "900cd0a32a3fab04",
+        "title": "Nostromo: A Tale of the Seaboard",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/nostromo-a-tale-of-the-seaboard.epub",
+        "author": "Joseph Conrad"
+      },
+      {
+        "key": "88f522bc3bea8f40",
+        "title": "Notes from the Underground",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/notes-from-the-underground.epub",
+        "author": "Fyodor Dostoevsky"
+      },
+      {
+        "key": "795b0898b61f22d5",
+        "title": "Odyssey, The",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/the-odyssey.epub",
+        "author": "Homer"
+      },
+      {
+        "key": "7fe363cd4e3ab45a",
+        "title": "Of Human Bondage",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/of-human-bondage.epub",
+        "author": "W. Somerset Maugham"
+      },
+      {
+        "key": "eb7d7e548b231768",
+        "title": "Andersen’s Fairy Tales",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/andersens-fairy-tales.epub",
+        "author": "Hans Christian Andersen"
+      },
+      {
+        "key": "f7236836cd011f8a",
+        "title": "Oliver Twist",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/oliver-twist.epub",
+        "author": "Charles Dickens"
+      },
+      {
+        "key": "663dec8ef14a2d60",
+        "title": "Paradise Lost",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/paradise-lost.epub",
+        "author": "John Milton"
+      },
+      {
+        "key": "e325811d4c712882",
+        "title": "Persuasion",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/persuasion.epub",
+        "author": "Jane Austen"
+      },
+      {
+        "key": "730486714eaa1d6f",
+        "title": "Picture of Dorian Gray, The",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/the-picture-of-dorian-gray.epub",
+        "author": "Oscar Wilde"
+      },
+      {
+        "key": "36d0352de5a08227",
+        "title": "Pollyanna",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/pollyanna.epub",
+        "author": "Eleanor H. Porter"
+      },
+      {
+        "key": "4f451dabc7ab6f4d",
+        "title": "Portrait of a Lady, The",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/the-portrait-of-a-lady.epub",
+        "author": "Henry James"
+      },
+      {
+        "key": "9f1f0478f74330a8",
+        "title": "Portrait of the Artist as a Young Man, A",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/a-portrait-of-the-artist-as-a-young-man.epub",
+        "author": "James Joyce"
+      },
+      {
+        "key": "bb9383013951f7f9",
+        "title": "Pride and Prejudice",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/pride-and-prejudice.epub",
+        "author": "Jane Austen"
+      },
+      {
+        "key": "5df2a672389c3cc9",
+        "title": "Prince, The",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/the-prince.epub",
+        "author": "Nicolo Machiavelli"
+      },
+      {
+        "key": "74dc9a2f44791309",
+        "title": "Robinson Crusoe",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/robinson-crusoe.epub",
+        "author": "Daniel Defoe"
+      },
+      {
+        "key": "f56a0e949047357b",
+        "title": "Anna Karenina",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/anna-karenina.epub",
+        "author": "Leo Tolstoy"
+      },
+      {
+        "key": "fdef210c23123edb",
+        "title": "Scarlet Pimpernel, The",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/the-scarlet-pimpernel.epub",
+        "author": "Baroness Orczy"
+      },
+      {
+        "key": "f12c3e8269db85c2",
+        "title": "Sense and Sensibility",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/sense-and-sensibility.epub",
+        "author": "Jane Austen"
+      },
+      {
+        "key": "0c4d96401b5ab947",
+        "title": "Sons and Lovers",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/sons-and-lovers.epub",
+        "author": "D. H. Lawrence"
+      },
+      {
+        "key": "cfeceb5b1f195487",
+        "title": "Strange Case of Dr Jekyll and Mr Hyde, The",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/the-strange-case-of-dr-jekyll.epub",
+        "author": "Robert Louis Stevenson"
+      },
+      {
+        "key": "dab68553a58f9e05",
+        "title": "Swanns Way",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/swanns-way.epub",
+        "author": "Marcel Proust"
+      },
+      {
+        "key": "827638959cb407c8",
+        "title": "Tale of Two Cities, A",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/a-tale-of-two-cities.epub",
+        "author": "Charles Dickens"
+      },
+      {
+        "key": "08a8b262febf70de",
+        "title": "Tarzan of the Apes",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/tarzan-of-the-apes.epub",
+        "author": "Edgar Rice Burroughs"
+      },
+      {
+        "key": "9de1156728c6a88b",
+        "title": "Tender is the Night",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/tender-is-the-night.epub",
+        "author": "F. Scott Fitzgerald"
+      },
+      {
+        "key": "62f19b96f8875c99",
+        "title": "Tess of the d’Urbervilles",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/tess-of-the-durbervilles.epub",
+        "author": "Thomas Hardy"
+      },
+      {
+        "key": "011a246bbc65435d",
+        "title": "Anne of Green Gables",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/anne-of-green-gables.epub",
+        "author": "Lucy Maud Montgomery"
+      },
+      {
+        "key": "64c2ea94067f7040",
+        "title": "Thirty Nine Steps, The",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/the-thirty-nine-steps.epub",
+        "author": "John Buchan"
+      },
+      {
+        "key": "bcb168787652dbee",
+        "title": "Three Musketeers, The",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/the-three-musketeers.epub",
+        "author": "Alexandre Duma"
+      },
+      {
+        "key": "e3b9ec0a32126214",
+        "title": "Time Machine, The",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/the-time-machine.epub",
+        "author": "H. G. Wells"
+      },
+      {
+        "key": "eda8e6b6d519e969",
+        "title": "Treasure Island",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/treasure-island.epub",
+        "author": "Robert Louis Stevenson"
+      },
+      {
+        "key": "02cab1bf2532b249",
+        "title": "Trial, The",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/the-trial.epub",
+        "author": "Franz Kafka"
+      },
+      {
+        "key": "becd20d150ac34ca",
+        "title": "Ulysses",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/ulysses.epub",
+        "author": "James Joyce"
+      },
+      {
+        "key": "a61a977ace7d91d0",
+        "title": "Utopia",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/utopia.epub",
+        "author": "Sir Thomas More"
+      },
+      {
+        "key": "d2bb6206484dcd8b",
+        "title": "Vanity Fair",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/vanity-fair.epub",
+        "author": "William Makepeace Thackeray"
+      },
+      {
+        "key": "c5f6d02fed41b1f7",
+        "title": "War and Peace",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/war-and-peace.epub",
+        "author": "Leo Tolstoy"
+      },
+      {
+        "key": "1e1c7e957180e324",
+        "title": "Within A Budding Grove",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/within-a-budding-grove.epub",
+        "author": "Marcel Proust"
+      },
+      {
+        "key": "eef7338186ed6f3e",
+        "title": "Around the World in 80 Days",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/around-the-world-in-80-days.epub",
+        "author": "Jules Verne"
+      },
+      {
+        "key": "4b157e4c1f3fb986",
+        "title": "Women In Love",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/women-in-love.epub",
+        "author": "D. H. Lawrence"
+      },
+      {
+        "key": "fdbde036129be39e",
+        "title": "Wuthering Heights",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/wuthering-heights.epub",
+        "author": "Emily Brontë"
+      },
+      {
+        "key": "1d6417e3440c43e6",
+        "title": "Beyond Good and Evil",
+        "lang": "en",
+        "url": "https://www.planetebook.com/free-ebooks/beyond-good-and-evil.epub",
+        "author": "Friedrich Nietzsche"
+      }
+    ]
+  },
+  "paperrepublic": {
+    "name": "Read Paper Republic",
+    "mode": "text",
+    "hosts": [
+      "paper-republic.org"
+    ],
+    "works": [
+      {
+        "key": "11d1320d0540c64c",
+        "title": "Four Poems by 玉珍 Yu Zhen",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/four-poems-by-yu-zhen/",
+        "author": "Yu Zhen"
+      },
+      {
+        "key": "2a2c7d88f826050a",
+        "title": "Selected poems from Following Huang Gongwang through the Fuchun Mountains",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/selected-poems-from-following-huang-gongwang-through-the-fuchun-mountains/",
+        "author": "Zhai Yongming"
+      },
+      {
+        "key": "0dfa4cf639b6d37a",
+        "title": "Wu Ang – Four Poems",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/wu-ang-four-poems/",
+        "author": "Wu Ang"
+      },
+      {
+        "key": "1aba93564cda4689",
+        "title": "Three Poems by Zheng Xiaoqiong",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/three-poems-by-zheng-xiaoqiong/",
+        "author": "Zheng Xiaoqiong"
+      },
+      {
+        "key": "fd9aab1d3921a0b4",
+        "title": "Winter is Coming",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/winter-is-coming1/",
+        "author": "Wu Ang"
+      },
+      {
+        "key": "12d7f8ab3101eb43",
+        "title": "Lunch for Two",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/lunch-for-two0/",
+        "author": "Zheng Zhi"
+      },
+      {
+        "key": "c015b28b9314f947",
+        "title": "Food and Memory",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/food-and-memory0/",
+        "author": "Hong Ying"
+      },
+      {
+        "key": "b2cbd87c83bc94b1",
+        "title": "The Bug Princess",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/the-bug-princess0/",
+        "author": "Yang Shuangzi"
+      },
+      {
+        "key": "b7c0ed9871b89d3b",
+        "title": "Taste Test",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/taste-test/",
+        "author": "Sabrina Huang"
+      },
+      {
+        "key": "c87abe8661954374",
+        "title": "The Cure-all",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/the-cure-all0/",
+        "author": "Xu Xiaobin"
+      },
+      {
+        "key": "1068faaab5cec195",
+        "title": "Night Flight",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/night-flight/",
+        "author": "Si Fen"
+      },
+      {
+        "key": "b6e3c0b927797192",
+        "title": "Worth Their Salt (Mainbody II)",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/worth-their-salt-mainbody-ii0/",
+        "author": "Liu Zhenyun"
+      },
+      {
+        "key": "5969e966cfae45d7",
+        "title": "Dragon",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/dragon/",
+        "author": "Cao Kou"
+      },
+      {
+        "key": "05acb0fba52b7dbd",
+        "title": "What's There to Do on a Friday Night?",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/whats-there-to-do-on-a-friday-night/",
+        "author": "Li Qiang"
+      },
+      {
+        "key": "9dcd2b51f38a7106",
+        "title": "One Night on the Wharf",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/one-night-on-the-wharf/",
+        "author": "Han Dong"
+      },
+      {
+        "key": "94639f6b07d13adf",
+        "title": "Mother",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/mother/",
+        "author": "Cao Kou"
+      },
+      {
+        "key": "5486087855be1f09",
+        "title": "The West Window",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/the-west-window/",
+        "author": "Su Tong"
+      },
+      {
+        "key": "cd3c8285d73a23b1",
+        "title": "Going to Tang Village to Build a Coffin",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/going-to-tang-village-to-have-a-coffin-made/",
+        "author": "Cao Kou"
+      },
+      {
+        "key": "cfee092437a240dc",
+        "title": "The Home of a Spare Child",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/the-home-of-a-spare-child/",
+        "author": "Shen Yang"
+      },
+      {
+        "key": "a6b262de1d092c9e",
+        "title": "At Night I Rise to Mop the Floor",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/at-night-i-rise-to-mop-the-floor/",
+        "author": "Yu Xinqiao"
+      },
+      {
+        "key": "977df603621d2cd7",
+        "title": "One Who Loves Doors Will Always Be Loved",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/one-who-loves-doors-will-always-be-loved/",
+        "author": "Huang Xianzhi"
+      },
+      {
+        "key": "902f17cc674d86b8",
+        "title": "Something Cruel About Woolf",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/something-cruel-about-woolf/",
+        "author": "Wang Yiting"
+      },
+      {
+        "key": "2494bf2243ca6836",
+        "title": "At Home",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/at-home/",
+        "author": "Zuo You"
+      },
+      {
+        "key": "39736af547a44092",
+        "title": "The Lost Deer",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/the-lost-deer/",
+        "author": "Li Tang"
+      },
+      {
+        "key": "f3e3a37b38ba7d9b",
+        "title": "Notes from the Consulting Room",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/notes-from-the-consulting-room/",
+        "author": "Zuo Fei"
+      },
+      {
+        "key": "6c0b7a4fcc8c485c",
+        "title": "Light and its shoes",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/light-and-its-shoes/",
+        "author": "Lei Mo"
+      },
+      {
+        "key": "e0e4a8bfa9913491",
+        "title": "The Other",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/the-other/",
+        "author": "Zou Shengnian"
+      },
+      {
+        "key": "1809ab397e7f1fb9",
+        "title": "My Fathers",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/my-fathers/",
+        "author": "Yu Bang"
+      },
+      {
+        "key": "4a14cb788df1f2f9",
+        "title": "Primitive Child",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/primitive-child/",
+        "author": "Sun Dong"
+      },
+      {
+        "key": "73ffe9c5d2d429bb",
+        "title": "Love Poem",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/love-poem/",
+        "author": "Yang Mu"
+      },
+      {
+        "key": "fa061219b2d55702",
+        "title": "Spring Song No. 4",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/spring-song-no-4/",
+        "author": "Chen Li"
+      },
+      {
+        "key": "9a49735ddf7e093d",
+        "title": "If Someone Were to Give Me a Mountain",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/if-someone-were-to-give-me-a-mountain/",
+        "author": "Wu Ming-Yi"
+      },
+      {
+        "key": "bd1b2067b122362c",
+        "title": "Forty Days: Growing Closer to My Parents during Quarantine",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/growing-closer-to-my-parents-during-quarantine/",
+        "author": "Deng Anqing"
+      },
+      {
+        "key": "942e4c14b5028388",
+        "title": "Su Volunteers Diary",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/su-volunteers-diary/",
+        "author": "Wu Ang"
+      },
+      {
+        "key": "9883f731d8f9f157",
+        "title": "Split Spring",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/split-spring/",
+        "author": "Lin Bai"
+      },
+      {
+        "key": "7b035c649a47de22",
+        "title": "A Message Held to the Flame",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/a-message-held-to-the-flame/",
+        "author": "A Yi"
+      },
+      {
+        "key": "297090cd9966d16b",
+        "title": "View from a Window",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/view-from-a-window/",
+        "author": "Han Dong"
+      },
+      {
+        "key": "e0c6ae6dd7b66a09",
+        "title": "Hide! Hide! Hide!",
+        "lang": "en",
+        "url": "https://paper-republic.org/pubs/read/hide-hide-hide/",
+        "author": "Yan Geling"
+      }
+    ]
+  },
+  "eastweb": {
+    "name": "East of the Web",
+    "mode": "text",
+    "hosts": [
+      "www.eastoftheweb.com"
+    ],
+    "works": [
+      {
+        "key": "1b2beddae1eda179",
+        "title": "Wild Weeds",
+        "lang": "en",
+        "url": "https://www.eastoftheweb.com/short-stories/UBooks/WildWeed1379.shtml",
+        "author": "Douglas Young"
+      },
+      {
+        "key": "f609c6938ba4338d",
+        "title": "Looking Back",
+        "lang": "en",
+        "url": "https://www.eastoftheweb.com/short-stories/UBooks/LookBack1411.shtml",
+        "author": "Matt Yost"
+      },
+      {
+        "key": "5f3c59200f8c0c06",
+        "title": "Cousin Teresa",
+        "lang": "en",
+        "url": "https://www.eastoftheweb.com/short-stories/UBooks/CousTere809.shtml",
+        "author": "Saki"
+      },
+      {
+        "key": "4629c971e1b81bcc",
+        "title": "Once An Ice Maiden",
+        "lang": "en",
+        "url": "https://www.eastoftheweb.com/short-stories/UBooks/OnceIce.shtml",
+        "author": "Penny Feeny"
+      },
+      {
+        "key": "63fba22c4077ffe4",
+        "title": "The Adventure Of The Missing Three Quarter",
+        "lang": "en",
+        "url": "https://www.eastoftheweb.com/short-stories/UBooks/AdveMiss.shtml",
+        "author": "Arthur Conan Doyle"
+      },
+      {
+        "key": "ec69b9d7baf97f84",
+        "title": "The Lady Or The Tiger?",
+        "lang": "en",
+        "url": "https://www.eastoftheweb.com/short-stories/UBooks/LadyTige.shtml",
+        "author": "Frank Stockton"
+      },
+      {
+        "key": "5f9b97c842967e70",
+        "title": "Finding the Right Fit",
+        "lang": "en",
+        "url": "https://www.eastoftheweb.com/short-stories/UBooks/FindRigh1413.shtml",
+        "author": "David Dumouriez"
+      },
+      {
+        "key": "a5c834eae34367d2",
+        "title": "One Small Fix For Mankind",
+        "lang": "en",
+        "url": "https://www.eastoftheweb.com/short-stories/UBooks/OneSmal1414.shtml",
+        "author": "Richard F. Walker"
+      },
+      {
+        "key": "fd94d2425d5590d6",
+        "title": "Black Aura",
+        "lang": "en",
+        "url": "https://www.eastoftheweb.com/short-stories/UBooks/BlacAura1210.shtml",
+        "author": "Monika R. Martyn"
+      },
+      {
+        "key": "1633114d7799bd72",
+        "title": "The Charity Shop Basement",
+        "lang": "en",
+        "url": "https://www.eastoftheweb.com/short-stories/UBooks/CharShop1415.shtml",
+        "author": "David Mortimer"
+      },
+      {
+        "key": "09b20b818174cb91",
+        "title": "Siren Call",
+        "lang": "en",
+        "url": "https://www.eastoftheweb.com/short-stories/UBooks/SireCall1416.shtml",
+        "author": "Pauline Moss"
+      },
+      {
+        "key": "92cf8354e18b8fc4",
+        "title": "The Silenced Witness",
+        "lang": "en",
+        "url": "https://www.eastoftheweb.com/short-stories/UBooks/SileWitn1417.shtml",
+        "author": "Sam Cunningham"
+      },
+      {
+        "key": "43e016808b5bbe97",
+        "title": "A Psychological Shipwreck",
+        "lang": "en",
+        "url": "https://www.eastoftheweb.com/short-stories/UBooks/PsycShip.shtml",
+        "author": "Ambrose Bierce"
+      },
+      {
+        "key": "1aff45044b745efa",
+        "title": "Instruments",
+        "lang": "en",
+        "url": "https://www.eastoftheweb.com/short-stories/UBooks/Inst1149.shtml",
+        "author": "Fred Melden"
+      }
+    ]
+  },
+  "bhwell": {
+    "name": "بي إتش ويل · BH WELL",
+    "mode": "pdf",
+    "hosts": [
+      "bhwell.uky.edu"
+    ],
+    "works": [
+      {
+        "key": "cbacfa1c4a95821c",
+        "title": "[Issue 1] When Nicotine Attacks: Fight the Crave",
+        "lang": "en",
+        "url": "https://bhwell.uky.edu/sites/default/files/2024-06/comic-1_062424_compressed.pdf"
+      },
+      {
+        "key": "d3a00b5ae3eaf2a4",
+        "title": "[Issue 4] When Memory Misfires: Boost the Brain",
+        "lang": "en",
+        "url": "https://bhwell.uky.edu/sites/default/files/2024-06/comic-4_062424_compressed.pdf"
+      },
+      {
+        "key": "b2a540bdc6030979",
+        "title": "[Issue 4] When Memory Misfires: Boost the Brain · عربي",
+        "lang": "ar",
+        "url": "https://bhwell.uky.edu/sites/default/files/2025-10/comic-4_arabic_compressed.pdf"
+      },
+      {
+        "key": "a11519fefa590739",
+        "title": "[Issue 5] The Neuro Trip: Path to Recovery",
+        "lang": "en",
+        "url": "https://bhwell.uky.edu/sites/default/files/2024-05/comic-5_050824_compressed.pdf"
+      },
+      {
+        "key": "5bdcf1fa8a5ec6fe",
+        "title": "[Issue 5] The Neuro Trip: Path to Recovery · عربي",
+        "lang": "ar",
+        "url": "https://bhwell.uky.edu/sites/default/files/2025-12/arabic-comic-5.pdf"
+      },
+      {
+        "key": "32354f126e7b90e4",
+        "title": "[Issue 6] Life Feels Heavy: Lighten the Load",
+        "lang": "en",
+        "url": "https://bhwell.uky.edu/sites/default/files/2024-06/comic-6_062424_compressed.pdf"
+      },
+      {
+        "key": "1b7624b86759bf2c",
+        "title": "[Issue 6] Life Feels Heavy: Lighten the Load · عربي",
+        "lang": "ar",
+        "url": "https://bhwell.uky.edu/sites/default/files/2025-12/comic-6_arabic.pdf"
+      },
+      {
+        "key": "15c8d43f2d76cd45",
+        "title": "[Issue 7] Agitated by Angst: Self Care Overcomes",
+        "lang": "en",
+        "url": "https://bhwell.uky.edu/sites/default/files/2025-10/comic-7_101425_compressed.pdf"
+      },
+      {
+        "key": "14909ecb708e7c79",
+        "title": "[Issue 1] When Nicotine Attacks: Fight the Crave · عربي",
+        "lang": "ar",
+        "url": "https://bhwell.uky.edu/sites/default/files/2023-09/Comic%201%20ARABIC_092723_compressed.pdf"
+      },
+      {
+        "key": "49d82225b2f8b06b",
+        "title": "[Issue 7] Agitated by Angst: Self Care Overcomes · عربي",
+        "lang": "ar",
+        "url": "https://bhwell.uky.edu/sites/default/files/2025-12/arabic-comic-7.pdf"
+      },
+      {
+        "key": "dab99950e860e2da",
+        "title": "[Issue 8] Disrupted by Despair: Shifting to Support",
+        "lang": "en",
+        "url": "https://bhwell.uky.edu/sites/default/files/2025-06/english-comic-8_compressed.pdf"
+      },
+      {
+        "key": "51199c769a2ae4df",
+        "title": "[Issue 8] Disrupted by Despair: Shifting to Support · عربي",
+        "lang": "ar",
+        "url": "https://bhwell.uky.edu/sites/default/files/2026-01/arabic-comic-8_compressed.pdf"
+      },
+      {
+        "key": "c46f58fff543182f",
+        "title": "[Issue 2] When Things Fall Apart: Rise Above",
+        "lang": "en",
+        "url": "https://bhwell.uky.edu/sites/default/files/2025-06/english-comic-2_compressed.pdf"
+      },
+      {
+        "key": "66ac1291ec05d6bf",
+        "title": "[Issue 2] When Things Fall Apart: Rise Above · عربي",
+        "lang": "ar",
+        "url": "https://bhwell.uky.edu/sites/default/files/2025-08/comic-2_arabic-2025.pdf"
+      },
+      {
+        "key": "8f73089078cc7937",
+        "title": "[Issue 3] Through the Portal: Journey to Health",
+        "lang": "en",
+        "url": "https://bhwell.uky.edu/sites/default/files/2024-05/comic-3_050124_compressed.pdf"
+      },
+      {
+        "key": "7eef8aeac6b1d68a",
+        "title": "[Issue 3] Through the Portal: Journey to Health · عربي",
+        "lang": "ar",
+        "url": "https://bhwell.uky.edu/sites/default/files/2025-09/comic-3-arabic_0.pdf"
+      }
+    ]
+  },
+  "humanosphere": {
+    "name": "What is Humanosphere?",
+    "mode": "pdf",
+    "hosts": [
+      "www.rish.kyoto-u.ac.jp"
+    ],
+    "works": [
+      {
+        "key": "05f83f905763e36f",
+        "title": "What is Humanosphere? – Vol. 1",
+        "lang": "en",
+        "url": "https://www.rish.kyoto-u.ac.jp/Manga/Manga_Vol.1_en.pdf"
+      },
+      {
+        "key": "c44595bf6b3a4c81",
+        "title": "What is Humanosphere? – Vol. 2",
+        "lang": "en",
+        "url": "https://www.rish.kyoto-u.ac.jp/Manga/Manga_Vol.2_en.pdf"
+      }
+    ]
+  },
+  "ieeewie": {
+    "name": "مانجا IEEE Women in Engineering",
+    "mode": "pdf",
+    "hosts": [
+      "wie.ieee.org"
+    ],
+    "works": [
+      {
+        "key": "2976d156c434215e",
+        "title": "Riko-chan and Bruno: Barking Up The STEM Tree",
+        "lang": "en",
+        "url": "https://wie.ieee.org/wp-content/uploads/Riko-chan-and-Bruno-Barking-Up-the-STEM-Tree.pdf"
+      },
+      {
+        "key": "e03fac2709846daa",
+        "title": "Riko-chan and Bruno: Barking Up The STEM Tree · عربي",
+        "lang": "ar",
+        "url": "https://wie.ieee.org/wp-content/uploads/Riko-chan-and-Bruno-Barking-Up-the-STEM-Tree-in-Arabic-last.pdf"
+      },
+      {
+        "key": "cf1edd9edf871232",
+        "title": "Riko-chan - Aeronautical Engineer",
+        "lang": "en",
+        "url": "https://wie.ieee.org/wp-content/uploads/Riko-chan-Aeronautical-Engineer.pdf"
+      },
+      {
+        "key": "54142712346a5972",
+        "title": "Riko-chan - Aeronautical Engineer · عربي",
+        "lang": "ar",
+        "url": "https://wie.ieee.org/wp-content/uploads/Riko-chan-Aeronautical-Engineer-in-Arabic-last-.pdf"
+      },
+      {
+        "key": "d0396df98b53b96a",
+        "title": "Riko-chan - Cybersecurity Engineer",
+        "lang": "en",
+        "url": "https://wie.ieee.org/wp-content/uploads/Riko-chan-Cybersecurity-Engineer.pdf"
+      },
+      {
+        "key": "3bf3e0948cbece80",
+        "title": "Riko-chan - Cybersecurity Engineer · عربي",
+        "lang": "ar",
+        "url": "https://wie.ieee.org/wp-content/uploads/Cybersecurity-Engineer-in-Arabic-last.pdf"
+      },
+      {
+        "key": "29e1162a789315d6",
+        "title": "Riko-chan: Life of our Beautiful Earth",
+        "lang": "en",
+        "url": "https://wie.ieee.org/wp-content/uploads/Riko-chan-Life-of-Our-Beautiful-Earth.pdf"
+      },
+      {
+        "key": "3836fdf45e5ace46",
+        "title": "Riko-chan: Life of our Beautiful Earth · عربي",
+        "lang": "ar",
+        "url": "https://wie.ieee.org/wp-content/uploads/Riko-chan-Life-of-Our-Beautiful-Earth-in-Arabic-last-.pdf"
+      },
+      {
+        "key": "c5c3d9fd661ef518",
+        "title": "Riko-chan: Motion Detected",
+        "lang": "en",
+        "url": "https://wie.ieee.org/wp-content/uploads/Riko-chan-Motion-Detected.pdf"
+      },
+      {
+        "key": "4f6c02ba73792ede",
+        "title": "Riko-chan: Motion Detected · عربي",
+        "lang": "ar",
+        "url": "https://wie.ieee.org/wp-content/uploads/Riko-chan-Motion-Detected-in-Arabic-last-.pdf"
+      },
+      {
+        "key": "4c3733afdad122d1",
+        "title": "Riko-chan: The Science Solver",
+        "lang": "en",
+        "url": "https://wie.ieee.org/wp-content/uploads/Riko-chan-The-Science-Solver.pdf"
+      },
+      {
+        "key": "6fd299e9b4f22907",
+        "title": "Riko-chan: The Science Solver · عربي",
+        "lang": "ar",
+        "url": "https://wie.ieee.org/wp-content/uploads/Riko-chan-The-Science-Solver-Arabic-last-.pdf"
+      },
+      {
+        "key": "4f2c2319174967bb",
+        "title": "Riko-chan and The Perfect Circuit",
+        "lang": "en",
+        "url": "https://wie.ieee.org/wp-content/uploads/Riko-chan-and-the-Perfect-Circuit.pdf"
+      },
+      {
+        "key": "c74e5ca854a89f49",
+        "title": "Riko-chan and The Perfect Circuit · عربي",
+        "lang": "ar",
+        "url": "https://wie.ieee.org/wp-content/uploads/Riko-chan-and-the-Perfect-Circuit-in-Arabic-last.pdf"
+      }
+    ]
+  },
+  "globalgrey": {
+    "name": "Global Grey",
+    "mode": "epub",
+    "hosts": [
+      "www.globalgreyebooks.com"
+    ],
+    "works": [
+      {
+        "key": "a5edd012caa8e3c3",
+        "title": "Christmas in Ritual and Tradition",
+        "lang": "en",
+        "url": "https://www.globalgreyebooks.com/ebooks/clement-a-miles_christmas-in-ritual-and-tradition.epub",
+        "author": "Clement A Miles"
+      },
+      {
+        "key": "056f4fd9508f855a",
+        "title": "The Great Secret",
+        "lang": "en",
+        "url": "https://www.globalgreyebooks.com/ebooks-2/maurice-maeterlinck_great-secret.epub",
+        "author": "Maurice Maeterlinck"
+      },
+      {
+        "key": "8e1b93d13585d546",
+        "title": "The Art of Thinking",
+        "lang": "en",
+        "url": "https://www.globalgreyebooks.com/ebooks-2/ernest-dimnet_art-of-thinking.epub",
+        "author": "Ernest Dimnet"
+      },
+      {
+        "key": "a499a0093075b408",
+        "title": "Man and the Supernatural",
+        "lang": "en",
+        "url": "https://www.globalgreyebooks.com/ebooks-2/evelyn-underhill_man-and-the-supernatural.epub",
+        "author": "Evelyn Underhill"
+      },
+      {
+        "key": "67ce3030386befed",
+        "title": "A Book of Ghosts",
+        "lang": "en",
+        "url": "https://www.globalgreyebooks.com/ebooks-2/sabine-baring-gould_book-of-ghosts.epub",
+        "author": "Sabine Baring Gould"
+      },
+      {
+        "key": "c3e85f39c5115986",
+        "title": "Witchcraft",
+        "lang": "en",
+        "url": "https://www.globalgreyebooks.com/ebooks-2/charles-williams_witchcraft.epub",
+        "author": "Charles Williams"
+      },
+      {
+        "key": "32dcb03d3d0726f7",
+        "title": "Fundamentals of the Esoteric Philosophy",
+        "lang": "en",
+        "url": "https://www.globalgreyebooks.com/ebooks-2/gottfried-de-purucker_fundamentals-of-the-esoteric-philosophy.epub",
+        "author": "Gottfried De Purucker"
+      },
+      {
+        "key": "28f2793708ad81aa",
+        "title": "The Common Life",
+        "lang": "en",
+        "url": "https://www.globalgreyebooks.com/ebooks-2/jonathan-brierley_common-life.epub",
+        "author": "Jonathan Brierley"
+      },
+      {
+        "key": "22abdb2e7c2c18d1",
+        "title": "Ancient Egyptian Legends",
+        "lang": "en",
+        "url": "https://www.globalgreyebooks.com/ebooks-2/margaret-alice-murray_ancient-egyptian-legends.epub",
+        "author": "Margaret Alice Murray"
+      },
+      {
+        "key": "687f137e4201a5d4",
+        "title": "On Union with God",
+        "lang": "en",
+        "url": "https://www.globalgreyebooks.com/ebooks-2/albertus-magnus_on-union-with-god.epub",
+        "author": "Albertus Magnus"
+      },
+      {
+        "key": "de99cd5d66a1dcff",
+        "title": "Self-Control, Its Kingship and Majesty",
+        "lang": "en",
+        "url": "https://www.globalgreyebooks.com/ebooks-2/william-george-jordan_self-control-its-kingship-and-majesty.epub",
+        "author": "William George Jordan"
+      },
+      {
+        "key": "2f5f41cce53a28bf",
+        "title": "The Essays or Counsels, Civil and Moral",
+        "lang": "en",
+        "url": "https://www.globalgreyebooks.com/ebooks-2/francis-bacon_essays-or-counsels-civil-and-moral.epub",
+        "author": "Francis Bacon"
+      },
+      {
+        "key": "ee9459ed2a1bcf69",
+        "title": "Sixty Folk-Tales from Slavonic Sources",
+        "lang": "en",
+        "url": "https://www.globalgreyebooks.com/ebooks/a-h-wratislaw_sixty-folk-tales-from-exclusively-slavonic-sources.epub",
+        "author": "A H Wratislaw"
+      },
+      {
+        "key": "a501e909e3b7310a",
+        "title": "The History of Reynard the Fox",
+        "lang": "en",
+        "url": "https://www.globalgreyebooks.com/ebooks-2/willem-die-madoc-maecte_history-of-reynard-the-fox.epub",
+        "author": "Willem Die Madoc Maecte"
+      },
+      {
+        "key": "b537c9073ddaf591",
+        "title": "Memoirs of the Court of Queen Elizabeth",
+        "lang": "en",
+        "url": "https://www.globalgreyebooks.com/ebooks-2/lucy-aikin_memoirs-of-the-court-of-queen-elizabeth.epub",
+        "author": "Lucy Aikin"
+      },
+      {
+        "key": "bed841cd613651c5",
+        "title": "A Guide to Stoicism",
+        "lang": "en",
+        "url": "https://www.globalgreyebooks.com/ebooks-2/st-george-william-joseph-stock_guide-to-stoicism.epub",
+        "author": "St George William Joseph Stock"
+      },
+      {
+        "key": "593252824c0843ed",
+        "title": "The Treasure of the Humble",
+        "lang": "en",
+        "url": "https://www.globalgreyebooks.com/ebooks-2/maurice-maeterlinck_treasure-of-the-humble.epub",
+        "author": "Maurice Maeterlinck"
+      },
+      {
+        "key": "10b850d6226c7bc8",
+        "title": "The Antisocial Conspiracy",
+        "lang": "en",
+        "url": "https://www.globalgreyebooks.com/ebooks/abbe-barreul_antisocial-conspiracy.epub",
+        "author": "Abbe Barreul"
+      },
+      {
+        "key": "8f92aae30941280f",
+        "title": "Essays and Addresses on the Philosophy of Religion",
+        "lang": "en",
+        "url": "https://www.globalgreyebooks.com/ebooks-2/friedrich-von-hugel_essays-and-addresses-on-the-philosophy-of-religion.epub",
+        "author": "Friedrich Von Hugel"
+      },
+      {
+        "key": "0e4c434073926996",
+        "title": "The Splendour of Asia",
+        "lang": "en",
+        "url": "https://www.globalgreyebooks.com/ebooks/lily-adams-beck_splendour-of-asia.epub",
+        "author": "Lily Adams Beck"
+      },
+      {
+        "key": "b89a374317eff17d",
+        "title": "Theosophical Articles, Volume I",
+        "lang": "en",
+        "url": "https://www.globalgreyebooks.com/ebooks-2/helena-blavatsky_theosophical-articles-volume-I.epub",
+        "author": "Helena Blavatsky"
+      },
+      {
+        "key": "d6f2cea0d9089c6b",
+        "title": "Life After Death",
+        "lang": "en",
+        "url": "https://www.globalgreyebooks.com/ebooks-2/charles-webster-leadbeater_life-after-death.epub",
+        "author": "Charles Webster Leadbeater"
+      },
+      {
+        "key": "056041ffeae33319",
+        "title": "Christ and Man",
+        "lang": "en",
+        "url": "https://www.globalgreyebooks.com/ebooks-2/marcus-dods_christ-and-man.epub",
+        "author": "Marcus Dods"
+      }
+    ]
+  },
+  "charles": {
+    "name": "The Abominable Charles Christopher",
+    "mode": "images",
+    "hosts": [
+      "karlkerschl.com"
+    ],
+    "works": [
+      {
+        "key": "ce5530d8760a231e",
+        "title": "The Abominable Charles Christopher",
+        "lang": "en",
+        "url": "https://karlkerschl.com/wp-sitemap-posts-comic-1.xml",
+        "author": "Karl Kerschl"
+      }
+    ]
+  },
+  "jica": {
+    "name": "JICA Manga",
+    "mode": "pdf",
+    "hosts": [
+      "www.jica.go.jp"
+    ],
+    "works": [
+      {
+        "key": "4be22603a3a9619a",
+        "title": "South Sudan – Sports",
+        "lang": "en",
+        "url": "https://www.jica.go.jp/english/information/publication/manga/__icsFiles/afieldfile/2026/04/03/south_sudan_sports_en.pdf"
+      },
+      {
+        "key": "c302713f64a09f54",
+        "title": "Uganda – Refugees",
+        "lang": "en",
+        "url": "https://www.jica.go.jp/english/information/publication/manga/__icsFiles/afieldfile/2026/04/03/uganda_refugee_en.pdf"
+      },
+      {
+        "key": "99527bf4eb069784",
+        "title": "Pakistan – Non-formal Education",
+        "lang": "en",
+        "url": "https://www.jica.go.jp/english/information/publication/manga/__icsFiles/afieldfile/2026/04/03/pakistan_NFE_en.pdf"
+      },
+      {
+        "key": "cdd9e4b5bbcf8cd5",
+        "title": "India – Metro",
+        "lang": "en",
+        "url": "https://www.jica.go.jp/english/information/publication/manga/__icsFiles/afieldfile/2026/04/03/india_metro_en.pdf"
+      },
+      {
+        "key": "09670f1a3988f9e4",
+        "title": "Bangladesh – IT",
+        "lang": "en",
+        "url": "https://www.jica.go.jp/english/information/publication/manga/__icsFiles/afieldfile/2026/04/03/bangladesh_it_en_1.pdf"
+      }
+    ]
+  },
+  "yanmar": {
+    "name": "Yanmar History Comics",
+    "mode": "images",
+    "hosts": [
+      "www.yanmar.com"
+    ],
+    "works": [
+      {
+        "key": "61a8b515602ae207",
+        "title": "Chapter 1 Magokichi Yamaoka and the Beginning of Yanmar.",
+        "lang": "en",
+        "url": "https://www.yanmar.com/co/about/history/comics/vol01/"
+      },
+      {
+        "key": "8b35780d12b8466e",
+        "title": "Chapter 2 Breakthroughs and Failure The diesel engine that was to hold the company's fate.",
+        "lang": "en",
+        "url": "https://www.yanmar.com/co/about/history/comics/vol02/"
+      },
+      {
+        "key": "0c815e654961292b",
+        "title": "Chapter 3 Magokichi's Achievements and the Yanmar of Today the Legacy of Magokichi's aspirations.",
+        "lang": "en",
+        "url": "https://www.yanmar.com/co/about/history/comics/vol03/"
+      }
+    ]
+  }
+}

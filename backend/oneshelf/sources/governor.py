@@ -324,6 +324,7 @@ _CAPS: dict[str, dict[str, dict[str, object]]] = {
     "dieselsweeties": defaults.DIESELSWEETIES_CLASSES,
     "positivenegatives": defaults.POSITIVENEGATIVES_CLASSES,
     "revoy": defaults.REVOY_CLASSES,
+    **dict.fromkeys(defaults.COLLECTIONS, defaults.COLLECTION_CLASSES),
     "local": {},  # phase 3: imported files, no network, no host classes
 }
 

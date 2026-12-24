@@ -19,6 +19,7 @@ from oneshelf.sources.archive import ArchiveAdapter
 from oneshelf.sources.arwikiquote import ArWikiquoteAdapter
 from oneshelf.sources.base import HostClass, SourceAdapter, SourceRegistry
 from oneshelf.sources.blackjack import BlackJackAdapter
+from oneshelf.sources.collections import CollectionAdapter
 from oneshelf.sources.dieselsweeties import DieselSweetiesAdapter
 from oneshelf.sources.enwikiquote import EnWikiquoteAdapter
 from oneshelf.sources.enwikisource import EnWikisourceAdapter
@@ -170,6 +171,8 @@ def build_registry(
         "gutenberg": GutenbergAdapter(config),
         "local": LocalAdapter(local_index or LocalIndex(), local_titles or LocalTitles()),
     }
+    for sid, collection in defaults.COLLECTIONS.items():
+        by_id[sid] = _bound(CollectionAdapter(sid), sid, config, tuple(collection["hosts"]))
     adapters = [by_id[i] for i in defaults.SOURCE_ORDER]
     if config.fake_sources:
         adapters.append(FakeAdapter())

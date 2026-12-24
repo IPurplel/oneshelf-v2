@@ -123,7 +123,7 @@ class ClientPool:
                         address = str(ipaddress.ip_address(answer["data"]))
                         infos.append((family, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", (address, port)))
         except (httpx.HTTPError, ValueError, TypeError, KeyError) as exc:
-            raise SourceError("unavailable", "Noor Book WARP DNS lookup failed") from exc
+            raise SourceError("unavailable", "WARP DNS lookup failed") from exc
         return infos
 
     def close(self) -> None:
@@ -632,7 +632,7 @@ def build_http(
     """The standard stack for one adapter (policy -> robots -> governor -> pooled client), built from its
     ``host_classes``. Adapters call this once; ``HttpStack.close()`` releases the connections."""
     # The same pool serves robots, covers, pages and explicitly allowed PDF hosts. Never fall back to direct.
-    warp = source_id == "noorbook" and config.noorbook_warp
+    warp = (source_id == "noorbook" and config.noorbook_warp) or source_id in config.warp_sources
     pool = ClientPool(config, transport=transport, warp=warp)
     policy = EgressPolicy(allowed_hosts, resolver=pool.warp_resolver) if warp else EgressPolicy(allowed_hosts)
     governor = Governor(host_classes)

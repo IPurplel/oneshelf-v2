@@ -38,6 +38,11 @@ as in CLAUDE.md.
 
 ## Index
 
+The [collection ledger](collections.md) lists the additional sources, selected title counts, reader modes,
+sample queries, verification scope and network policy. The host and file inventory is in
+`backend/oneshelf/settings/collections.json`. One shared adapter handles these collections.
+
+
 | Source | Ledger file | Robots verdict | Verified on |
 |---|---|---|---|
 | MangaDex | `source-ledger/mangadex.md` | not yet verified (O-5) | not yet verified |
@@ -46,7 +51,7 @@ as in CLAUDE.md.
 | Noor Book (نور بوك) | `source-ledger/noorbook.md` | not yet verified (checklist in ledger section 8) | not yet verified |
 | WEBTOON | `source-ledger/webtoon.md` | partial (cloud reading): search disallowed; work, episode API and viewer allowed for `*`; image CDN not verified; terms restrict scraping (O-11) | 2026-12-19 (cloud, WebFetch; exact file pending V-1) |
 | Tapas | `source-ledger/tapas.md` | partial (cloud reading): `/search` and `/mature` disallowed; series info, episode list and episodes allowed; CDN not verified; terms restrict automated readers (O-12) | 2026-12-19 (cloud, WebFetch; exact file pending V-2) |
-| Safahat (صفحات, Hindawi) | `source-ledger/safahat.md` | allowed for search and book pages (cloud reading); `downloads.hindawi.org` not verified (V-3, O-13) | 2026-12-19 (cloud, WebFetch) |
+| Safahat (صفحات, Hindawi) | `source-ledger/safahat.md` | search, work and cookie-less EPUB through SourceHttp | cloud, see collection ledger |
 | Internet Archive | `source-ledger/archive.md` | allowed: archive.org disallows only `/control/`, `/report/`; data node `ia800407.us.archive.org` robots 404 (allow) | 2026-12-20 (cloud, curl + Firecrawl) |
 | OpenITI | `source-ledger/openiti.md` | allowed: `raw.githubusercontent.com/robots.txt` answers 404 (allow all) | 2026-12-20 (cloud, curl) |
 | Arabic Collections Online | `source-ledger/aco.md` | allowed: aco.dlib.nyu.edu empty Disallow; mc.dlib.nyu.edu disallows only `/files/nyupress/pdfs/*.pdf` | 2026-12-20 (cloud, Firecrawl) |

@@ -1,8 +1,8 @@
 # Safahat (صفحات, Hindawi Foundation) ledger
 
-Status: **adapter implemented offline (P2-3, 2026-12-19); home-server checks V-3 pending.** Robots, FAQ and one book page read from the
-cloud with WebFetch (summaries and short quotes). P2-3 step 0 (V-3) re-fetches on the home server.
-Owner decision **O-13** (book file) depends on V-3.
+Status: internal EPUB enabled. Cloud checks via SourceHttp opened cookie-less downloads for
+13808161, 68693928, 70959593 and 13692027. The live reader check for 13808161 parsed 18 spine entries.
+Home network results are independent. Repeat with the [collection diagnostic](../collections.md).
 
 ## 1. Identity and hosts
 - Source id `safahat` (v1 id `oneshelf.hindawi`), module `backend/oneshelf/sources/safahat.py`, homepage
@@ -52,7 +52,7 @@ No published rate limit. v1 used 30/min, concurrency 1. One book = one page requ
   to start the download). v1's fixture (2026-09) had no such text.
 - Decision rule (plan §2 O-13): OneShelf never signs in. If a cookie-less GET of the `.epub` link returns the
   EPUB (`PK` magic), the owner decides whether to read it in OneShelf (recommended yes, on the FAQ's terms);
-  otherwise the unit is `external` ("open on Safahat"). OneShelf uses EPUB only (PDF and KFX ignored).
+  unreadable units stay unavailable in internal mode. OneShelf uses EPUB only (PDF and KFX ignored).
 - The `https://v2.hindawi.org/en/terms` page describes Hindawi's organisational services (Booktime etc.), not
   Safahat's public library; not applied here.
 
@@ -79,11 +79,11 @@ cover), both EPUB and PDF links, a 2.3 MB EPUB opened.
 - Work: `article.book .details h2`, `.author a`, `.content p` paragraphs, `og:image` (host `downloads.hindawi.org`,
   raster only; an `.svg` cover is dropped).
 - Unit: one `one_shot`, key = book id. `available` only when `SAFAHAT_BOOK_FILES_ENABLED` and the page links
-  `https://downloads.hindawi.org/books/{id}.epub`; otherwise `external` (the book page).
+  `https://downloads.hindawi.org/books/{id}.epub`; otherwise unavailable in internal mode.
 - `fetch_book`: governed GET on class `files`, body must start `PK`, else `unavailable "not an EPUB"`, file removed,
   no retry; the unit offers no file until the next catalogue refresh. No cookie, no sign-in, no other headers.
 
-## 6c. Home-server checklist (V-3, run before flipping `SAFAHAT_BOOK_FILES_ENABLED`)
+## 6c. Home-server checklist (V-3, repeat for the local connection)
 1. `curl -sI -A "OneShelf/..." https://downloads.hindawi.org/robots.txt` and the safahat.org one: record exact
    text and date here (replace the reconstructed `robots.txt` fixture). `/covers/` and `/books/` must be allowed.
 2. `ONESHELF_LIVE=1 uv run pytest -m live tests/live/test_live_safahat.py -s` (robots verdicts, one search, one

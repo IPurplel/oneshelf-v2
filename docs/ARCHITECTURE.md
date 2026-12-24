@@ -1670,7 +1670,7 @@ browser receives only sanitized XHTML or validated images.
 - **Config** (`ONESHELF_*`): `DATA_DIR`, `CACHE_DIR` (default `{DATA_DIR}/cache`), `RAM_CACHE_MIB`
   (default 2048; `0` disables the RAM tier), `BIND`, `PORT`, `TRUSTED_NETWORKS`, `ALLOWED_HOSTS`,
   `FAKE_SOURCES`, `WEB_DIR`, `LOG_LEVEL`, `HTTP_TRUST_ENV` (proxy from environment; default off),
-  `NOORBOOK_WARP` (off unless the optional Compose overlay enables it). Only the Noor Book pool uses
+  `NOORBOOK_WARP` (off unless the optional Compose overlay enables it). `WARP_SOURCES` optionally adds specific collection ids or safahat. Only selected pools use
   SOCKS5h at loopback port 41080, with no direct fallback. Its public-address preflight queries A and AAAA
   over Cloudflare DNS-over-HTTPS via that pool, preserving the DNS verdict cache. The WARP container owns
   its registration and runs in proxy mode on a separate bridge. No host routes change.

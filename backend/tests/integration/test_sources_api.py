@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from oneshelf.app import create_app
 from oneshelf.config import Config
 from oneshelf.profiles.models import ProfileRow
+from oneshelf.settings import defaults
 from oneshelf.sources.fake import FakeAdapter
 from oneshelf.sources.gutenberg import GutenbergAdapter
 from oneshelf.sources.registry_core import SimpleRegistry
@@ -54,6 +55,7 @@ def test_rated_only_for_mangadex_and_fake(tmp_path: Path) -> None:
     from oneshelf.api.sources import source_info
 
     assert {i: source_info(reg, i).rated for i in reg.ids()} == {
+        **dict.fromkeys(defaults.COLLECTIONS, False),
         "mangadex": True,
         "3asq": False,
         "noorbook": False,

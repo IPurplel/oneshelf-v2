@@ -36,6 +36,7 @@ class Config:
     log_level: str = "INFO"
     pdf_render_workers: int = defaults.PDF_RENDER_WORKERS
     noorbook_warp: bool = False
+    warp_sources: tuple[str, ...] = ()
     noorbook_file_hosts: tuple[
         str, ...
     ] = ()  # O-10: the PDF host found on the home server; empty = link only
@@ -72,6 +73,11 @@ class Config:
         if (v := get("PDF_RENDER_WORKERS")) is not None:
             kwargs["pdf_render_workers"] = max(1, int(v))
         kwargs["noorbook_warp"] = _flag(env, "ONESHELF_NOORBOOK_WARP")
+        if (v := get("WARP_SOURCES")) is not None:
+            selected = tuple(dict.fromkeys(s.strip().lower() for s in v.split(",") if s.strip()))
+            if set(selected) - {*defaults.COLLECTIONS, "safahat"}:
+                raise ValueError("ONESHELF_WARP_SOURCES expects collection ids or safahat")
+            kwargs["warp_sources"] = selected
         if (v := get("NOORBOOK_FILE_HOSTS")) is not None:
             kwargs["noorbook_file_hosts"] = tuple(p.strip().lower() for p in v.split(",") if p.strip())
         return cls(**kwargs)  # type: ignore[arg-type]

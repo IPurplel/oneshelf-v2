@@ -20,6 +20,38 @@ export function useMeSettings(enabled = true) {
   });
 }
 
+const arabicCollections = [
+  'rwayati',
+  'aldiwan',
+  'adab',
+  'nashiri',
+  'bibalex',
+  'samandal',
+  'wipocomics',
+  'bhwell',
+  'ieeewie',
+  'starzmanga',
+];
+const englishCollections = [
+  'mangapark',
+  'wuxiabox',
+  'wuxiaspot',
+  'americanlit',
+  'hpmor',
+  'wanderinginn',
+  'worm',
+  'scribblehub',
+  'honeyfeed',
+  'planetebook',
+  'paperrepublic',
+  'eastweb',
+  'humanosphere',
+  'globalgrey',
+  'charles',
+  'jica',
+  'yanmar',
+];
+
 /** Display order of the sources (DESIGN §7): the profile's first content language decides. */
 export function sourceOrder(firstLanguage: string | undefined): string[] {
   return firstLanguage?.toLowerCase().startsWith('ar')
@@ -28,6 +60,7 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'mangadex',
         'noorbook',
         'safahat',
+        ...arabicCollections,
         'aco',
         'openiti',
         'wikisource',
@@ -43,6 +76,7 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'nasa',
         'freenovels',
         'womenwriters',
+        ...englishCollections,
         'tomorrows',
         'xkcd',
         'grisebouille',
@@ -65,6 +99,7 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'nasa',
         'freenovels',
         'womenwriters',
+        ...englishCollections,
         'tomorrows',
         'xkcd',
         'webtoon',
@@ -79,6 +114,7 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         '3asq',
         'noorbook',
         'safahat',
+        ...arabicCollections,
         'aco',
         'openiti',
         'wikisource',
