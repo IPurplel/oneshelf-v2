@@ -414,6 +414,28 @@ describe('Settings sections', () => {
     await vi.waitFor(() => expect(a.calls.some((c) => c.path.endsWith('/catalog/rebuild'))).toBe(true));
   });
 
+  it('rebuilds the catalogue of another source that keeps one, and only offers it there', async () => {
+    const scp = sources.filter((s) => s.id === 'gutenberg').map((s) => ({ ...s, id: 'scp', name: 'SCP' }));
+    const a = mockApi([
+      { method: 'GET', path: '/api/sources', body: { items: [...sources, ...scp] } },
+      ...common(),
+      {
+        method: 'POST',
+        path: '/api/sources/scp/catalog/rebuild',
+        status: 202,
+        body: { status: 'building' },
+      },
+    ]);
+    mount(owner, 'en', '/settings/sources');
+    await openSource('MangaDex');
+    expect(screen.queryByRole('button', { name: 'Rebuild the catalogue' })).not.toBeInTheDocument();
+    await openSource('SCP');
+    await userEvent.click(await screen.findByRole('button', { name: 'Rebuild the catalogue' }));
+    await vi.waitFor(() =>
+      expect(a.calls.some((c) => c.path === '/api/sources/scp/catalog/rebuild')).toBe(true),
+    );
+  });
+
   it('opens the hidden-sources picker from a profile row (E45)', async () => {
     mockApi([
       ...ownerRoutes,

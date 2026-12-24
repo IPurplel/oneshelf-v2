@@ -180,3 +180,18 @@ def test_an_address_outside_the_book_folders_is_refused(tmp_path: Path) -> None:
             ticket=Ticket(Priority.VIEW),
         )
     assert e.value.code == "forbidden_host"
+
+
+def test_a_whole_word_comes_before_one_inside_another_word(tmp_path: Path) -> None:
+    http = _http()
+    http.routes[("GET", f"{SITE}/plusfifty-a-m.html")] = FakeResponse(
+        body=(
+            b"<p><b>A ADAMS (1859-1935)</b></p>"
+            b'<ul><li>The Sheep (1903)--<a href="/ebooks01/0100001h.html">HTML</a></li></ul>'
+            b"<p><b>H HAGGARD (1856-1925)</b></p>"
+            b'<ul><li>She (1887)--<a href="/ebooks01/0100002h.html">HTML</a></li></ul>'
+        ),
+        media_type="text/html",
+    )
+    a = _built(tmp_path, http)
+    assert [x.title for x in a.search("she", 1, languages=["en"]).items][:2] == ["She", "The Sheep"]

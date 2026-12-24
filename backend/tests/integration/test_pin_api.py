@@ -211,6 +211,7 @@ OWNER_ROUTES = [
     ("delete", "/api/profiles/{m}", None),
     ("patch", "/api/sources/mangadex", {"enabled": True}),
     ("post", "/api/sources/gutenberg/catalog/rebuild", None),
+    ("post", "/api/sources/scp/catalog/rebuild", None),
     ("put", "/api/me/pin", {"current_pin": factories.random_pin(8), "new_pin": factories.random_pin(8)}),
     ("get", "/api/profiles/{m}/content-filter", None),
     ("put", "/api/profiles/{m}/content-filter", {"mangadex": ["safe"]}),

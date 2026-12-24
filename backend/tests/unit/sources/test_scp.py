@@ -221,3 +221,15 @@ def test_the_proposals_of_scp_001_can_be_found_and_opened(tmp_path: Path) -> Non
     assert "qntm-s-proposal" in found and "scp-series" not in found
     (unit,) = a.list_units("qntm-s-proposal", "en").units
     assert a.book_file(unit.source_key).url == f"{SITE}/qntm-s-proposal"
+
+
+def test_a_whole_match_comes_before_one_inside_a_longer_number(tmp_path: Path) -> None:
+    http = _http()
+    rows = "".join(f'<li><a href="/scp-{n}">SCP-{n}</a> - Number {n}</li>' for n in (1001, 2001))
+    http.routes[("GET", f"{SITE}/scp-series")] = FakeResponse(
+        body=f'<div id="page-content"><ul>{rows}</ul></div>'.encode(), media_type="text/html"
+    )
+    a = _built(tmp_path, http)
+    keys = [x.source_key for x in a.search("scp-001", 1, languages=["en"]).items]
+    assert keys[-2:] == ["scp-1001", "scp-2001"]
+    assert "dr-gears-s-proposal" in keys[:-2]

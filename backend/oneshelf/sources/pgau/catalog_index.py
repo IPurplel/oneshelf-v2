@@ -290,12 +290,14 @@ class CatalogIndex:
         return Book(r[0], r[1], r[2], r[3], r[4], tuple((k, label) for k, label in json.loads(r[5])))
 
     def matching(self, words: list[str]) -> list[Book]:
-        """The books whose title and author contain all of ``words``, in the site's (author) order."""
+        """The books whose title and author contain all of ``words``: those holding them as a whole
+        ("she" before "sheep") first, then the site's (author) order."""
         where = " AND ".join(["instr(search, ?) > 0"] * len(words))
         with self._reader() as db:
             found = db.execute(
-                f"SELECT key, title, author, year, epub, volumes FROM books WHERE {where} ORDER BY rowid",  # noqa: S608
-                words,
+                f"SELECT key, title, author, year, epub, volumes FROM books WHERE {where} "  # noqa: S608
+                "ORDER BY instr(' ' || search || ' ', ?) = 0, rowid",
+                [*words, f" {' '.join(words)} "],
             )
             return [self._row(r) for r in found]
 
