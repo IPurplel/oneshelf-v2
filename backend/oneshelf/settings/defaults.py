@@ -670,6 +670,17 @@ POSITIVENEGATIVES_LANGS = ("ar", "en", "fr", "es", "pt-br", "de", "ru", "ko", "n
 POSITIVENEGATIVES_PAGE_SIZE = 20
 # <<< P2i-19 positivenegatives
 
+# >>> P2k-5 untcomics
+# UNT Digital Library, Government Comics (docs/source-ledger/untcomics.md). robots.txt: "Crawl-delay: 3" and
+# "Request-rate: 1/3": one request per 3 s, one at a time, for records, covers and pages alike.
+UNTCOMICS_HOSTS = ("digital.library.unt.edu",)
+UNTCOMICS_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 1 / 3, "burst": 1, "concurrency": 1}
+}
+UNTCOMICS_PAGE_SIZE = 10  # every cover costs one of those requests
+UNTCOMICS_COVER_WIDTH = 300
+# <<< P2k-5 untcomics
+
 # >>> P2i-6 tomorrows
 # 365tomorrows (365tomorrows.com): daily flash science fiction, CC BY-NC-ND 3.0 (docs/source-ledger/tomorrows.md).
 # robots.txt says "Crawl-delay: 10" above its group line, where a parser may not read it: the budget is one
@@ -868,6 +879,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "womenwriters": {},
     "fake": {},
     "positivenegatives": {},
+    "untcomics": {},
     "freenovels": {},
 }
 SOURCE_ORDER = (
@@ -900,6 +912,7 @@ SOURCE_ORDER = (
     "webtoon",
     "tapas",
     "revoy",
+    "untcomics",
     "local",  # phase 3: imported files (ملفاتي · My files); no network, no host classes
 )
 
@@ -980,6 +993,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "fake": True,
     "womenwriters": True,  # public domain (copyright expired)
     "positivenegatives": True,  # CC BY-NC-ND: an unaltered personal copy
+    "untcomics": True,  # U.S. government works
     "freenovels": True,  # CC per book, the EPUB unaltered, household non-commercial use
 }
 AUTO_DOWNLOAD_MAX_NEXT = 3  # O-20; profile setting auto_download.next_units 0..3, default 0

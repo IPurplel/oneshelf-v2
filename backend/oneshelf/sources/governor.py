@@ -323,6 +323,7 @@ _CAPS: dict[str, dict[str, dict[str, object]]] = {
     "sandraandwoo": defaults.SANDRAANDWOO_CLASSES,
     "dieselsweeties": defaults.DIESELSWEETIES_CLASSES,
     "positivenegatives": defaults.POSITIVENEGATIVES_CLASSES,
+    "untcomics": defaults.UNTCOMICS_CLASSES,
     "revoy": defaults.REVOY_CLASSES,
     "local": {},  # phase 3: imported files, no network, no host classes
 }

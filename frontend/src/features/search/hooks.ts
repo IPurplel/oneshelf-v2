@@ -51,6 +51,7 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'dieselsweeties',
         'blackjack',
         'revoy',
+        'untcomics',
         'webtoon',
         'tapas',
       ]
@@ -75,6 +76,7 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'dieselsweeties',
         'blackjack',
         'revoy',
+        'untcomics',
         'positivenegatives',
         '3asq',
         'noorbook',
