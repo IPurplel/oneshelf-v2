@@ -68,7 +68,6 @@ def test_phase3_defaults_match_the_plan() -> None:
         "local": False,
         "fake": True,
         "freenovels": True,
-        "womenwriters": True,
         "scp": True,
         "pgau": True,
     }

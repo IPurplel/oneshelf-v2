@@ -119,7 +119,7 @@ class DieselSweetiesAdapter:
         if self._http is None:
             return ("unavailable", "no HTTP client bound")
         err = self._http.last_transport_error()
-        if err in ("tls", "connect"):
+        if err in ("tls", "connect", "refused"):
             return ("unavailable", err)
         return ("ok", None)
 

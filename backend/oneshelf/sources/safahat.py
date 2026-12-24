@@ -149,7 +149,7 @@ class SafahatAdapter:
             result = fn(http)
         except SourceError as e:
             err = http.last_transport_error()
-            if err in ("tls", "connect"):
+            if err in ("tls", "connect", "refused"):
                 self._down = (err, self._clock())
             elif e.code == "unavailable" and e.detail in ("HTTP 401", "HTTP 403"):
                 self._down = (

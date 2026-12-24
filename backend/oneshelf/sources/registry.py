@@ -51,7 +51,6 @@ from oneshelf.sources.tomorrows import TomorrowsAdapter
 from oneshelf.sources.untcomics import UntComicsAdapter
 from oneshelf.sources.webtoon import WebtoonAdapter
 from oneshelf.sources.wikisource import WikisourceAdapter
-from oneshelf.sources.womenwriters import WomenWritersAdapter
 from oneshelf.sources.xkcd import XkcdAdapter
 
 
@@ -164,12 +163,6 @@ def build_registry(
             "scp",
             config,
             defaults.SCP_HOSTS,
-        ),
-        "womenwriters": _bound(
-            WomenWritersAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "womenwriters")),
-            "womenwriters",
-            config,
-            defaults.WOMENWRITERS_HOSTS,
         ),
         "pgau": _bound(
             PgauAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "pgau")),

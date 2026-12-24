@@ -10,9 +10,7 @@ from pathlib import Path
 
 from oneshelf.sources import html as h
 from oneshelf.sources.base import SourceError
-
-# the same cleaning rules as the other HTML-to-EPUB source
-from oneshelf.sources.womenwriters.epub import _CONTAINER, Page, _blocks, _chapters, _xhtml, _xml
+from oneshelf.sources.htmlbook import _CONTAINER, Page, _blocks, _chapters, _xhtml, _xml
 
 _BANNER = re.compile(
     r"<!--\s*ebook header include\s*-->.*?<!--\s*END ebook header include\s*-->", re.I | re.S
@@ -33,7 +31,7 @@ def parse_page(data: bytes) -> Page:
     blocks = [] if doc.body is None else _blocks(doc.body)
     if not any(b.size for b in blocks):
         raise SourceError("parse_error", "no book on the page")
-    return Page(tuple(blocks), ())
+    return Page(tuple(blocks))
 
 
 def write_epub(dest: Path, page: Page, *, title: str, author: str | None, url: str, key: str) -> None:

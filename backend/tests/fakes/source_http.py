@@ -79,7 +79,7 @@ class FakeSourceHttp:
         self.routes[(method.upper(), url)] = response
 
     def fail(self, url: str, error: SourceError | str) -> None:
-        """Every method on ``url`` fails. "tls" (or "connect"/"timeout") sets last_transport_error() and raises
+        """Every method on ``url`` fails. "tls" (or "connect"/"timeout"/"refused") sets last_transport_error() and raises
         SourceError("unavailable"), like a real transport failure."""
         self._failures[url] = error
 
