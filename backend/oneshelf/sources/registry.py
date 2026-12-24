@@ -35,6 +35,7 @@ from oneshelf.sources.factbook import FactbookAdapter
 from oneshelf.sources.fadedpage import FadedPageAdapter
 from oneshelf.sources.fake import FakeAdapter
 from oneshelf.sources.fawikisource import FaWikisourceAdapter
+from oneshelf.sources.freenovels import FreeNovelsAdapter
 from oneshelf.sources.ganjoor import GanjoorAdapter
 from oneshelf.sources.governor import ungoverned_probes
 from oneshelf.sources.greentea import GreenTeaAdapter
@@ -267,6 +268,7 @@ def build_registry(
         "positivenegatives": _bound(
             PositiveNegativesAdapter(), "positivenegatives", config, defaults.POSITIVENEGATIVES_HOSTS
         ),
+        "freenovels": _bound(FreeNovelsAdapter(), "freenovels", config, defaults.FREENOVELS_HOSTS),
         "mangadex": MangaDexAdapter(config, report_images=True),  # docs: report volunteer-node image loads
         "3asq": threeasq,
         "noorbook": noorbook,

@@ -959,6 +959,83 @@ TOMORROWS_SEARCH_PAGE_SIZE = 20
 TOMORROWS_NAMED_STORIES = 8  # story titles named in one search result
 # <<< P2i-6 tomorrows
 
+# >>> P2j-15 freenovels
+# Novels their authors released under Creative Commons, each from the author's own site
+# (docs/source-ledger/freenovels.md). A fixed list; only the EPUB is downloaded. Neither host has a Crawl-delay or a
+# published limit (2026-12-24): the budgets are our own modest choice. "page" is the author's download page.
+FREENOVELS_HOSTS = ("craphound.com", "www.rudyrucker.com")
+FREENOVELS_CLASSES: dict[str, dict[str, object]] = {
+    "doctorow": {"hosts": ("craphound.com",), "rate_per_s": 0.2, "burst": 2, "concurrency": 1},
+    "rucker": {"hosts": ("www.rudyrucker.com",), "rate_per_s": 0.2, "burst": 2, "concurrency": 1},
+}
+FREENOVELS_BOOKS: dict[str, dict[str, str]] = {
+    "little-brother": {
+        "title": "Little Brother",
+        "authors": "Cory Doctorow",
+        "page": "https://craphound.com/littlebrother/download/",
+        "file": "https://craphound.com/littlebrother/Cory_Doctorow_-_Little_Brother.epub",
+        "licence": "CC BY-NC-SA 3.0",
+        "about": "a young hacker against a surveillance state (young adult)",
+    },
+    "down-and-out": {
+        "title": "Down and Out in the Magic Kingdom",
+        "authors": "Cory Doctorow",
+        "page": "https://craphound.com/down/download/",
+        "file": "https://craphound.com/down/Cory_Doctorow_-_Down_and_Out_in_the_Magic_Kingdom.epub",
+        "licence": "CC BY-NC-ND 1.0",
+        "about": "science fiction: a reputation economy at Walt Disney World",
+    },
+    "eastern-standard-tribe": {
+        "title": "Eastern Standard Tribe",
+        "authors": "Cory Doctorow",
+        "page": "https://craphound.com/est/download/",
+        "file": "https://craphound.com/est/Cory_Doctorow_-_Eastern_Standard_Tribe.epub",
+        "licence": "CC BY-NC-ND 1.0",
+        "about": "science fiction: online tribes divided by time zone",
+    },
+    "someone-comes-to-town": {
+        "title": "Someone Comes to Town, Someone Leaves Town",
+        "authors": "Cory Doctorow",
+        "page": "https://craphound.com/someone/download/",
+        "file": "https://craphound.com/someone/Cory_Doctorow_-_Someone_Comes_to_Town_Someone_Leaves_Town.epub",
+        "licence": "CC BY-NC-ND 2.0",
+        "about": "contemporary fantasy set in Toronto",
+    },
+    "makers": {
+        "title": "Makers",
+        "authors": "Cory Doctorow",
+        "page": "https://craphound.com/makers/download/",
+        "file": "https://craphound.com/makers/Cory_Doctorow_-_Makers.epub",
+        "licence": "CC BY-NC-SA 3.0",
+        "about": "science fiction about inventors and a new economy",
+    },
+    "great-big-beautiful-tomorrow": {
+        "title": "The Great Big Beautiful Tomorrow",
+        "authors": "Cory Doctorow",
+        "page": "https://craphound.com/gbbt/download/",
+        "file": "https://craphound.com/gbbt/Cory_Doctorow_-_Great_Big_Beautiful_Tomorrow.epub",
+        "licence": "CC BY-NC-SA 3.0",
+        "about": "a post-human science fiction novella",
+    },
+    "rapture-of-the-nerds": {
+        "title": "The Rapture of the Nerds",
+        "authors": "Cory Doctorow, Charles Stross",
+        "page": "https://craphound.com/rotn/download/",
+        "file": "https://craphound.com/rotn/Cory_Doctorow_and_Charles_Stross_-_Rapture_of_the_Nerds.epub",
+        "licence": "CC BY-NC-ND 3.0",
+        "about": "comic science fiction after the singularity",
+    },
+    "postsingular": {
+        "title": "Postsingular",
+        "authors": "Rudy Rucker",
+        "page": "https://www.rudyrucker.com/postsingular/cc_downloads/",
+        "file": "https://www.rudyrucker.com/postsingular/cc_downloads/postsingular_rudy_rucker_2021.epub",
+        "licence": "CC BY-NC-ND",
+        "about": "science fiction: nanomachines and the singularity",
+    },
+}
+# <<< P2j-15 freenovels
+
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
     "blackjack": {},
@@ -1010,6 +1087,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "greentea": {},
     "fake": {},
     "positivenegatives": {},
+    "freenovels": {},
 }
 SOURCE_ORDER = (
     "mangadex",
@@ -1041,6 +1119,7 @@ SOURCE_ORDER = (
     "nasa",
     "mitocw",
     "greentea",
+    "freenovels",
     "letsread",
     "tomorrows",
     "xkcd",
@@ -1163,6 +1242,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "siyavula": True,  # CC BY-ND, the PDF unaltered
     "greentea": True,  # CC BY-NC(-SA) / GNU FDL, household non-commercial use
     "positivenegatives": True,  # CC BY-NC-ND: an unaltered personal copy
+    "freenovels": True,  # CC per book, the EPUB unaltered, household non-commercial use
 }
 AUTO_DOWNLOAD_MAX_NEXT = 3  # O-20; profile setting auto_download.next_units 0..3, default 0
 # CBZ (written by downloads, read by the reader and the importer)

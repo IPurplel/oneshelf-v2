@@ -310,6 +310,7 @@ _CAPS: dict[str, dict[str, dict[str, object]]] = {
     "peppercarrot": defaults.PEPPERCARROT_CLASSES,
     "openstax": defaults.OPENSTAX_CLASSES,
     "greentea": defaults.GREENTEA_CLASSES,
+    "freenovels": defaults.FREENOVELS_CLASSES,
     "factbook": defaults.FACTBOOK_CLASSES,
     "nasa": defaults.NASA_CLASSES,
     "mitocw": defaults.MITOCW_CLASSES,
