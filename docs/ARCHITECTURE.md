@@ -1670,6 +1670,10 @@ browser receives only sanitized XHTML or validated images.
 - **Config** (`ONESHELF_*`): `DATA_DIR`, `CACHE_DIR` (default `{DATA_DIR}/cache`), `RAM_CACHE_MIB`
   (default 2048; `0` disables the RAM tier), `BIND`, `PORT`, `TRUSTED_NETWORKS`, `ALLOWED_HOSTS`,
   `FAKE_SOURCES`, `WEB_DIR`, `LOG_LEVEL`, `HTTP_TRUST_ENV` (proxy from environment; default off),
+  `NOORBOOK_WARP` (off unless the optional Compose overlay enables it). Only the Noor Book pool uses
+  SOCKS5h at loopback port 41080, with no direct fallback. Its public-address preflight queries A and AAAA
+  over Cloudflare DNS-over-HTTPS via that pool, preserving the DNS verdict cache. The WARP container owns
+  its registration and runs in proxy mode on a separate bridge. No host routes change.
   `PDF_RENDER_WORKERS` (default 2), `CONTENT_DIR` (default `{DATA_DIR}/content`), `BACKUP_DIR` (default
   `{CONTENT_DIR}/.oneshelf/backups`). `NOORBOOK_TRANSPORT` exists only if O-7 is decided in favour of the
   ECH-only transport (values `plain` default, `ech`); there is no setting that enables impersonation or a

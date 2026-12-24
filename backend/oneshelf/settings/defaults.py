@@ -230,6 +230,7 @@ THREEASQ_CLASSES: dict[str, dict[str, object]] = {
 THREEASQ_CHAPTERS_PER_PAGE = 50
 THREEASQ_MAX_LIST_PAGES = 100
 
+NOORBOOK_WARP_PROXY = "socks5h://127.0.0.1:41080"  # deploy/compose.noorbook.yaml
 NOORBOOK_HOSTS = ("www.noor-book.com",)
 NOORBOOK_CLASSES: dict[str, dict[str, object]] = {
     "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 2, "exclude_prefixes": ("/publice/",)},

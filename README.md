@@ -39,6 +39,34 @@ podman logs -f oneshelf
 - ملاحظة: لم يُبنَ الـ image في بيئة التطوير التي كُتبت فيها هذه الملفات (لا يوجد daemon)؛ تحقّق من البناء على الخادم أول مرة.
   · The image was not built in the authoring environment (no container daemon): build once on the server and watch for errors.
 
+### اتصال نور بوك عبر WARP فقط · Noor Book only
+
+إذا كان اتصالك المباشر بمكتبة نور يتعطل، يمكنك تشغيل [Cloudflare WARP](https://developers.cloudflare.com/warp-client/warp-modes/)
+المجاني في حاوية منفصلة. من **نفس مجلد المشروع الذي يشغّل مكتبتك** داخل جهاز لينكس الذي عليه Docker، بعد تحديث الكود،
+نفّذ الأمر التالي. في Proxmox افتح Console للـ LXC أو الجهاز الافتراضي الذي يشغّل Docker. لا يلزم تغيير شبكة Proxmox.
+
+```sh
+bash deploy/noorbook-warp.sh enable
+```
+
+- يحتاج Docker Compose v2 مع `--wait` والمنفذ المحلي `41080` متاحاً. اقرأ [شروط Cloudflare](https://www.cloudflare.com/application/terms/)
+  قبل كتابة `yes`. يسجّل الأمر عميل WARP ويحفظ تسجيله في وحدة تخزين Docker، ويتحقق من النفق قبل إضافة سطرين إلى
+  `deploy/.env` وإعادة بناء OneShelf. يعمل تلقائياً عند إعادة تشغيل Docker. لا تفتح المنفذ على الراوتر.
+- للتأكد لاحقاً نفّذ `bash deploy/noorbook-warp.sh check`. ظهور `warp=on` ثم عدد نتائج «الليالي البيضاء» وعنوان أول كتاب
+  يؤكد الاتصال والبحث وفتح صفحة الكتاب. إذا فشل، راجع `cd deploy && docker compose logs --tail 50 noorbook-warp`.
+  يحتاج وضع البروكسي إلى اتصال UDP بخدمة Cloudflare. لا يتيح WARP اختيار بلد ولا يضمن إتاحة الموقع من عنوان الخروج.
+- يشمل التوجيه بحث الخادم وصفحات الكتب والأغلفة وملفات PDF العامة المسموح بها وفحص DNS الخاص بنور بوك.
+  إذا انقطع النفق لا يعود نور بوك إلى الاتصال المباشر. تبقى بقية المصادر على إعداداتها. الروابط الخارجية التي تفتحها
+  في متصفحك تستخدم اتصال جهازك، وقد يبقى الكتاب خارجياً إذا لم يتوفر رابط PDF عام.
+- للإلغاء من `deploy/` نفّذ `docker compose stop noorbook-warp` ثم احذف سطري `COMPOSE_FILE` و`WARP_ACCEPT_TOS` اللذين
+  أضافهما الأمر من `.env` وشغّل `docker compose up -d oneshelf`. تبقى بيانات المكتبة والتسجيل محفوظة.
+
+With the standard Linux Docker Compose deployment, run `bash deploy/noorbook-warp.sh enable` once from the
+existing checkout and review Cloudflare's terms. Use `check` to verify the tunnel and a real search. Only the
+Noor Book client and its DNS checks use the loopback SOCKS proxy. Other sources and browser links keep their
+normal routes. If you already use Compose overrides, keep them and append `compose.noorbook.yaml` last in your
+Compose file list. Set `WARP_ACCEPT_TOS=yes` only after accepting the terms. Rebuild both services with that list.
+
 ### فتحه من الهاتف أو من خارج البيت · Phone and remote use
 
 داخل البيت: العنوان `http://192.168.x.x:8420` يكفي (أضفه للشاشة الرئيسية). من خارج البيت استعمل **Tailscale** (لا

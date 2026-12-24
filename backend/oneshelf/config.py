@@ -35,6 +35,7 @@ class Config:
     http_trust_env: bool = False
     log_level: str = "INFO"
     pdf_render_workers: int = defaults.PDF_RENDER_WORKERS
+    noorbook_warp: bool = False
     noorbook_file_hosts: tuple[
         str, ...
     ] = ()  # O-10: the PDF host found on the home server; empty = link only
@@ -70,6 +71,7 @@ class Config:
             kwargs["log_level"] = v.upper()
         if (v := get("PDF_RENDER_WORKERS")) is not None:
             kwargs["pdf_render_workers"] = max(1, int(v))
+        kwargs["noorbook_warp"] = _flag(env, "ONESHELF_NOORBOOK_WARP")
         if (v := get("NOORBOOK_FILE_HOSTS")) is not None:
             kwargs["noorbook_file_hosts"] = tuple(p.strip().lower() for p in v.split(",") if p.strip())
         return cls(**kwargs)  # type: ignore[arg-type]

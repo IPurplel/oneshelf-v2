@@ -1,8 +1,10 @@
 # Noor Book (نور بوك) ledger
 
-Status: **implemented against ported/rebuilt fixtures; home-server verification (step 0) NOT yet run.** The cloud
-build environment cannot reach `www.noor-book.com`. Open owner items: O-7 (transport), O-9 (robots), O-10 (PDF
-path).
+Status as of 2026-12-23. The development environment's HTTPS proxy reached the site with the standard
+OneShelf client. A live search for الليالي البيضاء returned 15 listings, the first work resolved to
+الليالي البيضاء by فيودور دوستويفسكي, and the unit was external. Home-server WARP connectivity and a public
+PDF host still need separate verification (O-7, O-10). Use `bash deploy/noorbook-warp.sh check` on the Docker
+host to check the tunnel and search. An external link opens in the user's browser outside the server tunnel.
 
 ## 1. Identity and hosts
 - Source id `noorbook`, module `backend/oneshelf/sources/noorbook.py`, homepage `https://www.noor-book.com/`.
@@ -15,16 +17,16 @@ path).
   (`/publice/`; 2 req/s, burst 4, concurrency 2), `files` (the file host only, 1 req / 5 s, concurrency 1).
 
 ## 2. robots.txt per path
-**Not yet fetched** (blocked from the cloud environment, 2026-12-19).
+2026-12-23 via the development proxy, HTTP 200, text/plain. The runtime always reads current rules.
 
 | path pattern we request | capability | verdict |
 |---|---|---|
-| `/?search_for={q}` (and `&page={n}`, unverified) | search | not verified |
-| `/كتاب-…-pdf`, `/en/ebook-…-pdf` | work, catalog | not verified |
-| `/publice/…` | covers | not verified |
+| `/?search_for={q}` (and `&page={n}`, unverified) | search | allowed |
+| `/كتاب-…-pdf`, `/en/ebook-…-pdf` | work, catalog | allowed |
+| `/publice/…` | covers | allowed |
 | the PDF link on a book page, and its host's robots | book_file | not verified |
 
-Crawl-delay: not verified. Fixtures: `tests/fixtures/sources/noorbook/robots-{allow-all,disallow-search,crawl-delay}.txt`
+No Crawl-delay observed. The site disallows paths including `/pdfs/`, `/download/` and `/book/internal_download/`. Fixtures: `tests/fixtures/sources/noorbook/robots-{allow-all,disallow-search,crawl-delay}.txt`
 (synthetic). A robots.txt that is unreadable (challenge page, 403) disallows the whole host: stop and report.
 
 ## 3. Limits and budgets
@@ -36,7 +38,7 @@ csrf/crypto token. v1's `impersonate="chrome"`, ECH transport, Playwright reader
 `read_book` / `read_modal_load_pages_from_to` flow are **not ported** (P-10).
 
 ## 5. Capabilities verified
-Fixture-only (`tests/unit/sources/test_noorbook.py`); live: **not verified**.
+Fixtures in `tests/unit/sources/test_noorbook.py`. See the live observations above.
 - search: `div.book-restult` cards, `a.img-a@href` (percent-decoded path = `source_key`), `h3[itemprop=name]`,
   `[itemprop=author] [itemprop=name]`, `img[itemprop=image]@src` (`/publice/…`). A card whose link is
   `/book/review/{id}` (withdrawn for copyright, "غير متاح") is skipped. v1 read only one page; `next_page` is
