@@ -34,6 +34,7 @@ from oneshelf.sources.fake import FakeAdapter
 from oneshelf.sources.fawikisource import FaWikisourceAdapter
 from oneshelf.sources.ganjoor import GanjoorAdapter
 from oneshelf.sources.governor import ungoverned_probes
+from oneshelf.sources.greentea import GreenTeaAdapter
 from oneshelf.sources.grisebouille import GriseBouilleAdapter
 from oneshelf.sources.gutenberg import GutenbergAdapter
 from oneshelf.sources.http import HttpStack, build_http
@@ -228,6 +229,7 @@ def build_registry(
         "grisebouille": _bound(GriseBouilleAdapter(), "grisebouille", config, defaults.GRISEBOUILLE_HOSTS),
         "webtoon": _bound(WebtoonAdapter(), "webtoon", config, defaults.WEBTOON_HOSTS),
         "tapas": _bound(TapasAdapter(), "tapas", config, defaults.TAPAS_HOSTS),
+        "greentea": _bound(GreenTeaAdapter(), "greentea", config, defaults.GREENTEA_HOSTS),
         "mangadex": MangaDexAdapter(config, report_images=True),  # docs: report volunteer-node image loads
         "3asq": threeasq,
         "noorbook": noorbook,

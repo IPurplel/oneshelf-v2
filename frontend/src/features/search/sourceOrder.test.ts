@@ -39,6 +39,7 @@ const ARABIC_FIRST = [
   'fawikisource',
   'trwikisource',
   'urwikisource',
+  'greentea',
 ];
 
 const OTHER_FIRST = [
@@ -69,6 +70,7 @@ const OTHER_FIRST = [
   'fawikisource',
   'trwikisource',
   'urwikisource',
+  'greentea',
   '3asq',
   'noorbook',
   'safahat',

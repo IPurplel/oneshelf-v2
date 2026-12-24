@@ -870,6 +870,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "grisebouille": {},
     "webtoon": {"access": "link"},
     "tapas": {"access": "link"},
+    "greentea": {},
     "fake": {},
 }
 SOURCE_ORDER = (
@@ -911,6 +912,7 @@ SOURCE_ORDER = (
     "arxiv",
     "webtoon",
     "tapas",
+    "greentea",
     "local",  # phase 3: imported files (ملفاتي · My files); no network, no host classes
 )
 
@@ -1002,6 +1004,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "grisebouille": True,  # CC BY-SA 4.0
     "local": False,
     "fake": True,
+    "greentea": True,  # CC BY-NC(-SA) / GNU FDL, household non-commercial use
 }
 AUTO_DOWNLOAD_MAX_NEXT = 3  # O-20; profile setting auto_download.next_units 0..3, default 0
 # CBZ (written by downloads, read by the reader and the importer)
@@ -1135,3 +1138,103 @@ MONITOR_DELETE_BATCH = 20  # files deleted per request
 HTTP_IPV6_CONNECT_TIMEOUT_S = 1.5
 HTTP_IPV4_PREFER_S = 6 * 3600  # how long that answer is remembered before IPv6 is tried again
 # <<< P2h-12 ipv4
+
+# >>> P2i-18 greentea
+# Green Tea Press (Allen Downey): free textbooks as PDF, licence per book. A fixed list, so search needs no
+# request; only the PDF is downloaded. robots.txt Crawl-delay: 10 (2026-12-24). The licence is the one the PDF
+# itself states (docs/source-ledger/greentea.md). "page" is the book's page under /wp/.
+GREENTEA_HOSTS = ("greenteapress.com",)
+GREENTEA_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.1, "burst": 1, "concurrency": 1},
+}
+GREENTEA_BOOKS: dict[str, dict[str, str]] = {
+    "think-python-2e": {
+        "title": "Think Python, 2nd edition",
+        "authors": "Allen B. Downey",
+        "page": "think-python-2e",
+        "file": "thinkpython2/thinkpython2.pdf",
+        "licence": "CC BY-NC 3.0",
+        "about": "programming in Python for beginners",
+    },
+    "think-stats-2e": {
+        "title": "Think Stats, 2nd edition",
+        "authors": "Allen B. Downey",
+        "page": "think-stats-2e",
+        "file": "thinkstats2/thinkstats2.pdf",
+        "licence": "CC BY-NC-SA 4.0",
+        "about": "probability and statistics, data analysis in Python",
+    },
+    "think-dsp": {
+        "title": "Think DSP",
+        "authors": "Allen B. Downey",
+        "page": "think-dsp",
+        "file": "thinkdsp/thinkdsp.pdf",
+        "licence": "CC BY-NC-SA 4.0",
+        "about": "digital signal processing in Python",
+    },
+    "think-complexity-2e": {
+        "title": "Think Complexity, 2nd edition",
+        "authors": "Allen B. Downey",
+        "page": "think-complexity-2e",
+        "file": "complexity2/thinkcomplexity2.pdf",
+        "licence": "CC BY-NC-SA 4.0",
+        "about": "complexity science, networks, automata, Python",
+    },
+    "think-java-2e": {
+        "title": "Think Java, 2nd edition",
+        "authors": "Allen B. Downey, Chris Mayfield",
+        "page": "think-java-2e",
+        "file": "thinkjava7/thinkjava2.pdf",
+        "licence": "CC BY-NC-SA 4.0",
+        "about": "computer science and programming in Java",
+    },
+    "think-data-structures": {
+        "title": "Think Data Structures",
+        "authors": "Allen B. Downey",
+        "page": "think-data-structures",
+        "file": "thinkdast/thinkdast.pdf",
+        "licence": "CC BY-NC-SA 3.0",
+        "about": "algorithms and information retrieval in Java",
+    },
+    "physical-modeling-in-matlab": {
+        "title": "Physical Modeling in MATLAB",
+        "authors": "Allen B. Downey",
+        "page": "physical-modeling-in-matlab",
+        "file": "matlab/PhysicalModelingInMatlab4.pdf",
+        "licence": "CC BY-NC 4.0",
+        "about": "modeling and simulation in MATLAB and GNU Octave",
+    },
+    "think-os": {
+        "title": "Think OS",
+        "authors": "Allen B. Downey",
+        "page": "think-os",
+        "file": "thinkos/thinkos.pdf",
+        "licence": "CC BY-NC-SA 4.0",
+        "about": "operating systems and C",
+    },
+    "think-cpp": {
+        "title": "Think C++",
+        "authors": "Allen B. Downey",
+        "page": "think-c",
+        "file": "thinkcpp/thinkCScpp.pdf",
+        "licence": "CC BY-NC-SA 4.0",
+        "about": "introduction to programming in C++",
+    },
+    "think-ocaml": {
+        "title": "Think OCaml",
+        "authors": "Allen Downey, Nicholas Monje",
+        "page": "think-ocaml",
+        "file": "thinkocaml/thinkocaml.pdf",
+        "licence": "GNU FDL 1.1 or later",
+        "about": "functional programming in OCaml",
+    },
+    "semaphores": {
+        "title": "The Little Book of Semaphores",
+        "authors": "Allen B. Downey",
+        "page": "semaphores",
+        "file": "semaphores/LittleBookOfSemaphores.pdf",
+        "licence": "CC BY-NC-SA 4.0",
+        "about": "synchronization and concurrent programming",
+    },
+}
+# <<< P2i-18 greentea
