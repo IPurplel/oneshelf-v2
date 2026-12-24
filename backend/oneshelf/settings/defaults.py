@@ -854,6 +854,13 @@ SCP_INDEX_MAX_AGE_S = 30 * 24 * 3600
 SCP_SEARCH_PAGE_SIZE = 20
 SCP_MAX_PAGE_BYTES = 4 * 1024 * 1024
 # <<< P2k-1 scp
+# >>> P2k-2 pgau
+PGAU_HOSTS = ("gutenberg.net.au",)
+PGAU_CLASSES: dict[str, dict[str, object]] = {
+PGAU_INDEX_MAX_AGE_S = 30 * 24 * 3600  # the site stopped adding books on 2024-12-31
+PGAU_SEARCH_PAGE_SIZE = 20
+PGAU_LAST_DEATH_YEAR = 1975
+# <<< P2k-2 pgau
 
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
@@ -884,6 +891,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "revoy": {},
     "womenwriters": {},
     "scp": {},
+    "pgau": {},
     "fake": {},
     "positivenegatives": {},
     "freenovels": {},
@@ -909,6 +917,7 @@ SOURCE_ORDER = (
     "freenovels",
     "womenwriters",
     "scp",
+    "pgau",
     "tomorrows",
     "xkcd",
     "grisebouille",
@@ -999,6 +1008,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "fake": True,
     "womenwriters": True,  # public domain (copyright expired)
     "scp": True,  # CC BY-SA 3.0
+    "pgau": True,  # public domain in Australia; the site lets its books be copied unaltered
     "positivenegatives": True,  # CC BY-NC-ND: an unaltered personal copy
     "freenovels": True,  # CC per book, the EPUB unaltered, household non-commercial use
 }

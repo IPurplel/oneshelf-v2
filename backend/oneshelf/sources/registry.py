@@ -36,6 +36,7 @@ from oneshelf.sources.nasa import NasaAdapter
 from oneshelf.sources.noorbook import NoorBookAdapter
 from oneshelf.sources.openiti import OpenItiAdapter
 from oneshelf.sources.peppercarrot import PepperCarrotAdapter
+from oneshelf.sources.pgau import PgauAdapter
 from oneshelf.sources.positivenegatives import PositiveNegativesAdapter
 from oneshelf.sources.registry_core import SimpleRegistry
 from oneshelf.sources.revoy import RevoyAdapter
@@ -166,6 +167,12 @@ def build_registry(
             "womenwriters",
             config,
             defaults.WOMENWRITERS_HOSTS,
+        ),
+        "pgau": _bound(
+            PgauAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "pgau")),
+            "pgau",
+            config,
+            defaults.PGAU_HOSTS,
         ),
         "positivenegatives": _bound(
             PositiveNegativesAdapter(), "positivenegatives", config, defaults.POSITIVENEGATIVES_HOSTS

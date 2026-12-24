@@ -68,6 +68,7 @@ def test_phase3_defaults_match_the_plan() -> None:
         "freenovels": True,
         "womenwriters": True,
         "scp": True,
+        "pgau": True,
     }
     assert d.AUTO_DOWNLOAD_MAX_NEXT == 3
     assert (2 * GiB, 2000, 4000, 100) == (
