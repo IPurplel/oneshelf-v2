@@ -74,6 +74,7 @@ def test_phase3_defaults_match_the_plan() -> None:
         "oapen": True,
         "fadedpage": True,
         "xkcd": True,
+        "positivenegatives": True,
         "local": False,
         "fake": True,
     }

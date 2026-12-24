@@ -830,6 +830,17 @@ FACTBOOK_PROFILE_MAX_BYTES = 1 * MiB  # one country's JSON (the largest is 84 KB
 FACTBOOK_TITLE_MAX_CHARS = 60  # a longer "short form" loses its parenthesis
 FACTBOOK_SEARCH_PAGE_SIZE = 20
 # <<< P2h-11 factbook
+# >>> P2i-19 positivenegatives
+# PositiveNegatives: non-fiction comics, CC BY-NC-ND 4.0. robots.txt disallows only /wp-admin/; no Crawl-delay or
+# published limit (ledger positivenegatives.md), so the budgets are our own modest choice.
+POSITIVENEGATIVES_HOSTS = ("positivenegatives.org",)
+POSITIVENEGATIVES_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 2, "exclude_prefixes": ("/wp-content/",)},
+    "images": {"rate_per_s": 1.0, "burst": 3, "concurrency": 2, "path_prefix": "/wp-content/"},
+}
+POSITIVENEGATIVES_LANGS = ("ar", "en", "fr", "es", "pt-br", "de", "ru", "ko", "no", "so", "ny")  # editions
+POSITIVENEGATIVES_PAGE_SIZE = 20
+# <<< P2i-19 positivenegatives
 
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
@@ -871,6 +882,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "webtoon": {"access": "link"},
     "tapas": {"access": "link"},
     "fake": {},
+    "positivenegatives": {},
 }
 SOURCE_ORDER = (
     "mangadex",
@@ -911,6 +923,7 @@ SOURCE_ORDER = (
     "arxiv",
     "webtoon",
     "tapas",
+    "positivenegatives",
     "local",  # phase 3: imported files (ملفاتي · My files); no network, no host classes
 )
 
@@ -1002,6 +1015,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "grisebouille": True,  # CC BY-SA 4.0
     "local": False,
     "fake": True,
+    "positivenegatives": True,  # CC BY-NC-ND: an unaltered personal copy
 }
 AUTO_DOWNLOAD_MAX_NEXT = 3  # O-20; profile setting auto_download.next_units 0..3, default 0
 # CBZ (written by downloads, read by the reader and the importer)
