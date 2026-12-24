@@ -81,6 +81,7 @@ def test_rated_only_for_mangadex_and_fake(tmp_path: Path) -> None:
         "freenovels": False,
         "dieselsweeties": False,
         "womenwriters": False,
+        "pgau": False,
         "positivenegatives": False,
         "revoy": False,
         "local": False,

@@ -837,6 +837,18 @@ WOMENWRITERS_SKIP_BOOKS = frozenset(
     }
 )
 # <<< P2j-9 womenwriters
+# >>> P2k-2 pgau
+# Project Gutenberg Australia: books public domain in Australia. robots.txt (2026-12-24) disallows only upload,
+# temp, mail, stats and one cemetery folder; no Crawl-delay. The index is the two author lists.
+PGAU_HOSTS = ("gutenberg.net.au",)
+PGAU_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.5, "burst": 1, "concurrency": 1},
+}
+PGAU_INDEX_MAX_AGE_S = 30 * 24 * 3600  # the site stopped adding books on 2024-12-31
+PGAU_SEARCH_PAGE_SIZE = 20
+# the household is in Saudi Arabia (life of the author + 50 years): an author who died later is not listed
+PGAU_LAST_DEATH_YEAR = 1975
+# <<< P2k-2 pgau
 
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
@@ -866,6 +878,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "dieselsweeties": {},
     "revoy": {},
     "womenwriters": {},
+    "pgau": {},
     "fake": {},
     "positivenegatives": {},
     "freenovels": {},
@@ -890,6 +903,7 @@ SOURCE_ORDER = (
     "nasa",
     "freenovels",
     "womenwriters",
+    "pgau",
     "tomorrows",
     "xkcd",
     "grisebouille",
@@ -979,6 +993,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "local": False,
     "fake": True,
     "womenwriters": True,  # public domain (copyright expired)
+    "pgau": True,  # public domain in Australia; the site lets its books be copied unaltered
     "positivenegatives": True,  # CC BY-NC-ND: an unaltered personal copy
     "freenovels": True,  # CC per book, the EPUB unaltered, household non-commercial use
 }

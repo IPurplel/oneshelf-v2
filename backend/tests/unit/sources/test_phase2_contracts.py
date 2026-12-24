@@ -22,7 +22,7 @@ NEW = ("safahat", "standardebooks", "webtoon", "tapas")
 
 def test_source_order_has_the_remote_sources_then_local() -> None:
     assert defaults.SOURCE_ORDER == (
-        "mangadex", "3asq", "noorbook", "safahat", "aco", "openiti", "wikisource", "arwikiquote", "archive", "peppercarrot", "positivenegatives", "gutenberg", "standardebooks", "fadedpage", "enwikisource", "enwikiquote", "nasa", "freenovels", "womenwriters", "tomorrows", "xkcd", "grisebouille", "mimieunice", "sandraandwoo", "dieselsweeties", "blackjack", "webtoon", "tapas", "revoy", "local",
+        "mangadex", "3asq", "noorbook", "safahat", "aco", "openiti", "wikisource", "arwikiquote", "archive", "peppercarrot", "positivenegatives", "gutenberg", "standardebooks", "fadedpage", "enwikisource", "enwikiquote", "nasa", "freenovels", "womenwriters", "pgau", "tomorrows", "xkcd", "grisebouille", "mimieunice", "sandraandwoo", "dieselsweeties", "blackjack", "webtoon", "tapas", "revoy", "local",
     )  # fmt: skip
 
 
