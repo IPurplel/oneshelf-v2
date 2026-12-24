@@ -28,7 +28,9 @@ RESERVED_FOR = Priority.INTERACTIVE  # priorities <= this may use the reserved l
 
 
 class Ticket:
-    """Thread-safe holder of a request's current priority; may only be raised (lower value), never lowered."""
+    """Thread-safe holder of a request's current priority; may only be raised (lower value), never lowered.
+    ``after_peers``: among waiters of the same priority it goes last, however early it came (a cover, so that
+    opening a book never waits behind the pictures of the list it was in)."""
 
     def __init__(
         self,
@@ -36,11 +38,13 @@ class Ticket:
         *,
         preemptible: bool = False,
         should_abort: Callable[[], bool] | None = None,
+        after_peers: bool = False,
     ) -> None:
         if preemptible and priority != Priority.BACKGROUND:
             raise AssertionError("only BACKGROUND tickets may be preemptible")
         self._priority = Priority(priority)
         self._preemptible = preemptible
+        self.after_peers = after_peers
         self._should_abort = should_abort
         self._lock = threading.Lock()
         self._listeners: list[Callable[[], None]] = []

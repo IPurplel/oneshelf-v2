@@ -6,6 +6,7 @@ is a task on its source's own lane: ``warm`` queues the covers of a listing as s
 ``wait`` joins the task for at most ``COVER_WAIT_S`` and then gives the connection back (the browser asks again).
 
 - single-flight per cover; a request raises its task's ticket in place, never duplicates it (PERF-CACHE-004);
+- a cover goes after every other request of its priority (``Ticket.after_peers``): opening a book first;
 - one lane per source, so a slow site only delays its own covers; budgets stay the governor's;
 - a failure is remembered for ``COVER_FAILURE_TTL_S``: asking again costs the source nothing;
 - a cover over ``COVER_SHRINK_OVER_BYTES`` is stored at display size (``core/coverthumb.py``); one cached before
@@ -142,7 +143,7 @@ class CoverLoader:
         if task is not None:
             task.ticket.raise_to(priority)
             return task
-        task = _Task(cover_id, url, Ticket(priority), order)
+        task = _Task(cover_id, url, Ticket(priority, after_peers=True), order)
         if self._closed:
             self._finish(task, None, SourceError("unavailable", "shutting down"))
             return task
