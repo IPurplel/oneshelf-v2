@@ -37,6 +37,8 @@ export const en = {
   'work.unit.external': "On the publisher's site",
   'work.unit.missing': 'No longer listed by the source',
   'work.unit.unavailable': 'Unavailable',
+  'work.sourceRemoved':
+    "This work's source was removed from OneShelf. What was downloaded still opens; the rest can't be opened.",
   'work.unit.menu': 'Options for {title}',
   'work.unit.markRead': 'Mark as read',
   'work.unit.markUnread': 'Mark as unread',
@@ -148,6 +150,7 @@ export const ar: { [K in keyof typeof en]: string } = {
   'work.unit.external': 'عند الناشر',
   'work.unit.missing': 'لم يعد المصدر يعرضه',
   'work.unit.unavailable': 'غير متاح',
+  'work.sourceRemoved': 'أُزيل مصدر هذا العمل من OneShelf. ما نُزّل منه يُفتح كالمعتاد، والباقي لا يمكن فتحه.',
   'work.unit.menu': 'خيارات {title}',
   'work.unit.markRead': 'علّمه مقروءًا',
   'work.unit.markUnread': 'علّمه غير مقروء',

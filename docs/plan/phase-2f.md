@@ -31,7 +31,7 @@ As phase 2d §1. **P2f-1** also owns `sources/wikisource/**`, its tests and fixt
   compressed: stream it, keep memory bounded, set its own limits (transclusion copy total, index size) in the
   defaults block, and build in the background at low priority. Wikimedia allows 3 connections per address: all
   wiki ids together download one file at a time (a shared lock). EPUB `lang`/`dir` per project.
-- **P2f-2 islamhouse** (`book`, PDF). Official API `https://api3.islamhouse.com/v3/<key>/main/books/...`
+- **P2f-2 islamhouse** (taken out of the app on 2026-12-24, see `docs/source-ledger.md` "What belongs"; `book`, PDF). Official API `https://api3.islamhouse.com/v3/<key>/main/books/...`
   (public key from the project's own docs; it is not a secret, keep it in the defaults block). Arabic books first
   (`/ar/ar/`), English (`/en/en/`). PDF from `d1.islamhouse.com`; skip items without a PDF. Terms (GitHub
   IslamHouse-API hub): reuse allowed if the text is unaltered and the source cited — show the attribution and the

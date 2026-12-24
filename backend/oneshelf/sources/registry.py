@@ -37,14 +37,12 @@ from oneshelf.sources.governor import ungoverned_probes
 from oneshelf.sources.grisebouille import GriseBouilleAdapter
 from oneshelf.sources.gutenberg import GutenbergAdapter
 from oneshelf.sources.http import HttpStack, build_http
-from oneshelf.sources.islamhouse import IslamHouseAdapter
 from oneshelf.sources.itwikisource import ItWikisourceAdapter
 from oneshelf.sources.letsread import LetsReadAdapter
 from oneshelf.sources.local import LocalAdapter, LocalTitles
 from oneshelf.sources.mangadex import MangaDexAdapter
 from oneshelf.sources.noorbook import NoorBookAdapter
 from oneshelf.sources.oapen import OapenAdapter
-from oneshelf.sources.openhadith import OpenHadithAdapter
 from oneshelf.sources.openiti import OpenItiAdapter
 from oneshelf.sources.openstax import OpenStaxAdapter
 from oneshelf.sources.peppercarrot import PepperCarrotAdapter
@@ -115,12 +113,6 @@ def build_registry(
             "openiti",
             config,
             defaults.OPENITI_HOSTS,
-        ),
-        "openhadith": _bound(
-            OpenHadithAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "openhadith")),
-            "openhadith",
-            config,
-            defaults.OPENHADITH_HOSTS,
         ),
         "aco": _bound(AcoAdapter(), "aco", config, defaults.ACO_HOSTS),
         "peppercarrot": _bound(PepperCarrotAdapter(), "peppercarrot", config, defaults.PEPPERCARROT_HOSTS),
@@ -211,12 +203,6 @@ def build_registry(
             "urwikisource",
             config,
             defaults.URWIKISOURCE_HOSTS,
-        ),
-        "islamhouse": _bound(
-            IslamHouseAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "islamhouse")),
-            "islamhouse",
-            config,
-            defaults.ISLAMHOUSE_HOSTS,
         ),
         "storybooks": _bound(StorybooksAdapter(), "storybooks", config, defaults.STORYBOOKS_HOSTS),
         "letsread": _bound(LetsReadAdapter(), "letsread", config, defaults.LETSREAD_HOSTS),

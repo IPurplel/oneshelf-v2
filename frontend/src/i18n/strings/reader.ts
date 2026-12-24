@@ -21,6 +21,8 @@ export const en = {
   'reader.external': 'This chapter is only on the publisher’s site.',
   'reader.external.open': 'Open on the publisher’s site',
   'reader.unavailable': "This chapter isn't available from the source right now.",
+  'reader.sourceRemoved':
+    "This work's source was removed from OneShelf, and this part wasn't downloaded, so it can't be opened.",
   'reader.book.preparing': 'Preparing the book… {percent} ({received} of {total})',
   'reader.book.preparing.unknown': 'Preparing the book… {received} so far',
   'reader.book.progress': 'Book download progress',
@@ -110,6 +112,7 @@ export const ar: { [K in keyof typeof en]: string } = {
   'reader.external': 'هذا الفصل منشور عند الناشر فقط.',
   'reader.external.open': 'افتحه عند الناشر',
   'reader.unavailable': 'هذا الفصل غير متاح من المصدر الآن.',
+  'reader.sourceRemoved': 'أُزيل مصدر هذا العمل من OneShelf، وهذا الجزء لم يُنزَّل، فلا يمكن فتحه.',
   'reader.book.preparing': 'نجهّز الكتاب… {percent} ({received} من {total})',
   'reader.book.preparing.unknown': 'نجهّز الكتاب… وصل {received} حتى الآن',
   'reader.book.progress': 'تقدّم تنزيل الكتاب',

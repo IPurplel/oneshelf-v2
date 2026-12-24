@@ -22,6 +22,10 @@ router = APIRouter()
 def _with_local(out: schemas.UnitList, index: LocalIndex) -> schemas.UnitList:
     for u in out.units:
         u.local = local_state(index, u.id)
+        if u.local == "ready":
+            u.availability = (
+                "available"  # it opens from the server's own file, whatever the source says (INV-11)
+            )
     return out
 
 

@@ -17,8 +17,9 @@ stories, science and other non-fiction, textbooks and reference, poetry, and man
   religious: tafsir, hadith, fiqh or fatwa collections, da'wah libraries. "A library where every book is tafsir
   or fiqh" is not added.
 - **Mixed collections** are judged by what they hold, not by one title.
-- Sources live before the rule that fail it are listed in `defaults.SOURCES_OFF_BY_POLICY`: switched off once at
-  startup, reversibly (the owner can switch one back on in Settings; library items and reading progress stay).
+- IslamHouse and Open Hadith Data were live before the rule and fail it. They were taken out of the app on
+  2026-12-24; do not add them back. What people had saved from them stays: the shelf entry and the reading progress
+  show, downloaded books open, and the rest says that its source was removed.
 
 The other rules still apply on top: legal, official or openly licensed only; read in-app; robots and rate limits
 as in CLAUDE.md.
@@ -60,13 +61,11 @@ as in CLAUDE.md.
 | Faded Page | `source-ledger/fadedpage.md` | allowed for every path used; `/csearc2.php` disallowed and never requested; EPUB download not verified live | 2026-12-22 (cloud, Firecrawl) |
 | Global Storybooks | `source-ledger/storybooks.md` | allowed: `raw.githubusercontent.com/robots.txt` answers 404 (allow all); the published site is not requested | 2026-12-23 (cloud, curl) |
 | Wolne Lektury | `source-ledger/wolnelektury.md` | allowed: `/api/` and `/media/` not disallowed; `/szukaj/`, `/katalog/custompdf/` never requested; EPUB download not verified live | 2026-12-23 (cloud, WebFetch) |
-| دار الإسلام (IslamHouse) | `source-ledger/islamhouse.md` | allowed: `api3` `Disallow:` empty, `d1` disallows only `/tasks/`; public API, reuse allowed with the source cited and the text unaltered | 2026-12-23 (cloud, curl) |
 | Let's Read | `source-ledger/letsread.md` | allowed: no robots file on `www.letsreadasia.org` (an HTML page) or `storage.googleapis.com` (404); the bare host is not used | 2026-12-23 (cloud, curl) |
 | 青空文庫 Aozora Bunko | `source-ledger/aozora.md` | allowed: robots has no group for us; only copyright-expired works | 2026-12-23 (cloud, curl) |
 | Ebooks libres et gratuits | `source-ledger/ebookslibres.md` | **not read**: the host reset every connection from the build machine; reported lines allow the paths used (`/newsendbook.php/` with a slash is disallowed, we use `/newsendbook.php?`); nothing verified live | 2026-12-23 (not reached) |
 | Ganjoor | `source-ledger/ganjoor.md` | allowed: `api.ganjoor.net` disallows only `/User/`, `/Admin/`, `/login`, `/SignUp`, `/ResetPassword`; only `/api/ganjoor/` is requested | 2026-12-23 (cloud, curl) |
 | Grise Bouille | `source-ledger/grisebouille.md` | allowed: `User-agent: *` with an empty `Disallow:`; live test not run (no DNS in the build sandbox) | 2026-12-23 (cloud, curl) |
-| Open Hadith Data (كتب الحديث التسعة) | `source-ledger/openhadith.md` | allowed: `codeload.github.com` publishes no robots.txt | 2026-12-23 (cloud) |
 
 Phase-2 owner decisions (2026-12-19, delegated to the lead, provisional, the owner may change them; ARCHITECTURE
 §15.1): WEBTOON and Tapas = link-out only (access `link`; O-11, O-12); Safahat EPUB only if a cookie-less GET returns

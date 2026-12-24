@@ -238,8 +238,8 @@ def _track_units(
     work = catalog_read.get_work(conn, track.work_id)
     try:
         scheme = registry.info(track.source_id).rating_scheme
-    except KeyError:
-        raise _not_found() from None
+    except KeyError:  # a source taken out of the app: each unit is skipped as not readable
+        scheme = None
     if work is None or not catalog_read.rating_allowed(
         work.content_rating, settings_repo.allowed_ratings(conn, me.id, scheme)
     ):

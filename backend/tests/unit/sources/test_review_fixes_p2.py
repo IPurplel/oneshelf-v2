@@ -24,7 +24,6 @@ from oneshelf.sources.wikisource import adapter as wikisource
 from tests.fakes.source_http import FakeResponse, FakeSourceHttp
 from tests.unit.sources import test_ebookslibres as el
 from tests.unit.sources import test_ganjoor as gj
-from tests.unit.sources import test_islamhouse as ih
 from tests.unit.sources import test_wikisource_family as wf
 
 
@@ -144,21 +143,6 @@ def test_aozora_text_loses_control_characters() -> None:
     text = "".join(b.html + b.text for b in blocks)
     assert "abc" in text and "de" in text
     assert not any(ord(c) < 32 and c not in "\t\n\r" for c in text)
-
-
-def test_islamhouse_walk_failure_does_not_mark_the_source_down() -> None:
-    ad, http = ih.make()
-    http.fail(_list_url("ar", 1), "connect")
-    with pytest.raises(SourceError):
-        ad.search("الله", 1, languages=("ar",))
-    ad.wait_for_index(10)
-    assert ad.status() == ("ok", None)
-
-
-def _list_url(lang: str, page: int) -> str:
-    from oneshelf.sources.islamhouse import _list_url as url
-
-    return url(lang, page)
 
 
 def test_wikisource_build_needs_free_disk_space(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

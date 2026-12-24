@@ -19,7 +19,7 @@ import time
 from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from concurrent.futures import Future
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 from typing import Any
 
@@ -173,8 +173,8 @@ class CatalogService:
             raise not_found("unknown source") from None
         return adapter, self.registry.info(source_id)
 
-    def _allowed(self, conn: Any, profile_id: str, info: SourceInfo) -> frozenset[str] | None:
-        return settings_repo.allowed_ratings(conn, profile_id, info.rating_scheme)
+    def _allowed(self, conn: Any, profile_id: str, info: SourceInfo | None) -> frozenset[str] | None:
+        return settings_repo.allowed_ratings(conn, profile_id, info.rating_scheme if info else None)
 
     def _work_for_profile(self, conn: Any, profile_id: str, work_id: str) -> WorkRow:
         work = catalog_read.get_work(conn, work_id)
@@ -190,11 +190,12 @@ class CatalogService:
                 raise not_found()
         return work
 
-    def _info_or_none(self, source_id: str) -> SourceInfo:
+    def _info_or_none(self, source_id: str) -> SourceInfo | None:
+        """None for a source that was taken out of the app: what it left in the catalogue stays readable (INV-10)."""
         try:
             return self.registry.info(source_id)
         except KeyError:
-            raise not_found("unknown source") from None
+            return None
 
     def _track_for_profile(self, conn: Any, profile_id: str, track_id: str) -> tuple[TrackRow, WorkRow]:
         track = catalog_read.get_track(conn, track_id)
@@ -545,6 +546,8 @@ class CatalogService:
                     if e.code == "disabled":
                         continue
                     raise
+                except ApiError:  # the source was taken out of the app: it offers nothing any more
+                    continue
                 meta = adapter.get_work(t.source_key)
                 self._remember_languages(t.source_id, t.source_key, meta)
                 langs = tuple(meta.languages)
@@ -563,15 +566,16 @@ class CatalogService:
     def units(self, conn: Any, profile_id: str, track_id: str, *, force: bool = False) -> schemas.UnitList:
         track, work = self._track_for_profile(conn, profile_id, track_id)
         info = self._info_or_none(track.source_id)
-        try:
-            adapter: SourceAdapter | None = self.registry.get(track.source_id)
-        except SourceError as e:
-            if e.code != "disabled":
-                raise
-            adapter = None  # stored units stay readable; nothing is refreshed
+        adapter: SourceAdapter | None = None
+        if info is not None:
+            try:
+                adapter = self.registry.get(track.source_id)
+            except SourceError as e:
+                if e.code != "disabled":
+                    raise  # disabled: stored units stay readable; nothing is refreshed
         stored = catalog_read.count_units(conn, track_id)
         error: SourceError | None = None
-        if adapter is not None and (force or self._stale(track)):
+        if adapter is not None and info is not None and (force or self._stale(track)):
             rf, failure = self._ensure_refresh(track, adapter, info, force=force)
             error = failure
             if rf is not None:
@@ -601,7 +605,8 @@ class CatalogService:
         status = schemas.track_schema(fresh, work.content_type, len(rows)).catalog
         return schemas.UnitList(
             track_id=track_id,
-            units=[schemas.unit_schema(r) for r in rows],
+            # of a source taken out of the app only downloaded units open (``works._with_local`` marks those)
+            units=[schemas.unit_schema(r if info else replace(r, availability="unavailable")) for r in rows],
             catalog=status.model_copy(update={"refreshing": refreshing}),
             refresh_error=(
                 schemas.RefreshError(code=_api_code(error), retry_after=error.retry_after) if error else None
