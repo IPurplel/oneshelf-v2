@@ -45,9 +45,9 @@ from oneshelf.sources.itwikisource import ItWikisourceAdapter
 from oneshelf.sources.letsread import LetsReadAdapter
 from oneshelf.sources.local import LocalAdapter, LocalTitles
 from oneshelf.sources.mangadex import MangaDexAdapter
-from oneshelf.sources.nasa import NasaAdapter
 from oneshelf.sources.mimieunice import MimiEuniceAdapter
 from oneshelf.sources.mitocw import MitOcwAdapter
+from oneshelf.sources.nasa import NasaAdapter
 from oneshelf.sources.noorbook import NoorBookAdapter
 from oneshelf.sources.oapen import OapenAdapter
 from oneshelf.sources.openiti import OpenItiAdapter
@@ -56,8 +56,8 @@ from oneshelf.sources.peppercarrot import PepperCarrotAdapter
 from oneshelf.sources.positivenegatives import PositiveNegativesAdapter
 from oneshelf.sources.registry_core import SimpleRegistry
 from oneshelf.sources.safahat import SafahatAdapter
-from oneshelf.sources.siyavula import SiyavulaAdapter
 from oneshelf.sources.sandraandwoo import SandraAndWooAdapter
+from oneshelf.sources.siyavula import SiyavulaAdapter
 from oneshelf.sources.standardebooks import StandardEbooksAdapter
 from oneshelf.sources.storybooks import StorybooksAdapter
 from oneshelf.sources.tapas import TapasAdapter
