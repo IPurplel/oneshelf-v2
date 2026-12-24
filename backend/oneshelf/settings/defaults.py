@@ -831,6 +831,20 @@ FACTBOOK_TITLE_MAX_CHARS = 60  # a longer "short form" loses its parenthesis
 FACTBOOK_SEARCH_PAGE_SIZE = 20
 # <<< P2h-11 factbook
 
+# >>> P2i-6 tomorrows
+# 365tomorrows (365tomorrows.com): daily flash science fiction, CC BY-NC-ND 3.0 (docs/source-ledger/tomorrows.md).
+# robots.txt says "Crawl-delay: 10" above its group line, where a parser may not read it: the budget is one
+# request per 10 s by declaration.
+TOMORROWS_HOSTS = ("365tomorrows.com",)
+TOMORROWS_CLASSES: dict[str, dict[str, object]] = {"site": {"rate_per_s": 0.1, "burst": 1, "concurrency": 1}}
+TOMORROWS_FIRST_MONTH = "2005-08"
+TOMORROWS_INDEX_MAX_AGE_S = 7 * 86400  # title index of the post sitemaps
+TOMORROWS_MAX_SITEMAPS = 40  # post sitemaps (8 on 2026-12-24, about 1000 stories each)
+TOMORROWS_MONTH_MAX_PAGES = 12  # listing pages of one month (5 stories a page)
+TOMORROWS_SEARCH_PAGE_SIZE = 20
+TOMORROWS_NAMED_STORIES = 8  # story titles named in one search result
+# <<< P2i-6 tomorrows
+
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
     "gutenberg": {},
@@ -845,6 +859,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "peppercarrot": {},
     "openstax": {},
     "factbook": {},
+    "tomorrows": {},
     "dadd": {},
     "wikisource": {},
     "oapen": {},
@@ -896,6 +911,7 @@ SOURCE_ORDER = (
     "openstax",
     "factbook",
     "letsread",
+    "tomorrows",
     "xkcd",
     "grisebouille",
     "aozora",
@@ -977,6 +993,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "peppercarrot": True,  # CC BY 4.0
     "openstax": True,  # CC licences
     "factbook": True,  # public domain; repository CC0-1.0
+    "tomorrows": True,  # CC BY-NC-ND 3.0, household non-commercial use
     "dadd": True,  # CC BY-SA / BY-NC-SA, household non-commercial use
     "wikisource": True,  # CC BY-SA 4.0
     "oapen": True,  # open-access licences

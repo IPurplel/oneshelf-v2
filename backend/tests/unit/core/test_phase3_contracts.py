@@ -51,6 +51,7 @@ def test_phase3_defaults_match_the_plan() -> None:
         "peppercarrot": True,
         "openstax": True,
         "factbook": True,
+        "tomorrows": True,
         "dadd": True,
         "enwikisource": True,
         "arwikibooks": True,

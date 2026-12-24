@@ -52,6 +52,7 @@ from oneshelf.sources.standardebooks import StandardEbooksAdapter
 from oneshelf.sources.storybooks import StorybooksAdapter
 from oneshelf.sources.tapas import TapasAdapter
 from oneshelf.sources.threeasq import ThreeAsqAdapter
+from oneshelf.sources.tomorrows import TomorrowsAdapter
 from oneshelf.sources.trwikisource import TrWikisourceAdapter
 from oneshelf.sources.urwikisource import UrWikisourceAdapter
 from oneshelf.sources.webtoon import WebtoonAdapter
@@ -136,6 +137,12 @@ def build_registry(
             "factbook",
             config,
             defaults.FACTBOOK_HOSTS,
+        ),
+        "tomorrows": _bound(
+            TomorrowsAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "tomorrows")),
+            "tomorrows",
+            config,
+            defaults.TOMORROWS_HOSTS,
         ),
         "dadd": _bound(DaddAdapter(), "dadd", config, defaults.DADD_HOSTS),
         "enwikisource": _bound(
