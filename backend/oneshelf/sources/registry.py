@@ -23,6 +23,7 @@ from oneshelf.sources.enwikiquote import EnWikiquoteAdapter
 from oneshelf.sources.enwikisource import EnWikisourceAdapter
 from oneshelf.sources.fadedpage import FadedPageAdapter
 from oneshelf.sources.fake import FakeAdapter
+from oneshelf.sources.freenovels import FreeNovelsAdapter
 from oneshelf.sources.governor import ungoverned_probes
 from oneshelf.sources.grisebouille import GriseBouilleAdapter
 from oneshelf.sources.gutenberg import GutenbergAdapter
@@ -149,6 +150,7 @@ def build_registry(
         "positivenegatives": _bound(
             PositiveNegativesAdapter(), "positivenegatives", config, defaults.POSITIVENEGATIVES_HOSTS
         ),
+        "freenovels": _bound(FreeNovelsAdapter(), "freenovels", config, defaults.FREENOVELS_HOSTS),
         "mangadex": MangaDexAdapter(config, report_images=True),  # docs: report volunteer-node image loads
         "3asq": threeasq,
         "noorbook": noorbook,
