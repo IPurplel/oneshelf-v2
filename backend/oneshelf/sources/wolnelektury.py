@@ -209,7 +209,7 @@ class WolneLekturyAdapter:
         self._mono = monotonic
         self._down: tuple[str, float] | None = None
         self._path = None if data_dir is None else data_dir / "wolnelektury_books.json"
-        self._work_dir = data_dir if work_dir is None else work_dir
+        self._work_dir = work_dir
         self._lock = threading.Lock()  # guards the list and its thread, never held across a request
         self._list: tuple[tuple[_Row, ...], float] | None = None  # (rows, read at), replaced whole
         self._loaded = False
@@ -302,13 +302,14 @@ class WolneLekturyAdapter:
         ``unavailable`` when there is nothing to answer from yet. Never waits for the download."""
         with self._lock:
             self._load()
+            # before the two results: a thread that ends in between has already left one of them
+            running = self._thread is not None and self._thread.is_alive()
             saved = self._list
             now = self._clock()
             failed = (
                 self._failed_at is not None and now - self._failed_at < defaults.WOLNELEKTURY_LIST_RETRY_S
             )
             stale = saved is None or now - saved[1] > defaults.WOLNELEKTURY_LIST_MAX_AGE_S
-            running = self._thread is not None and self._thread.is_alive()
             if stale and not running and not failed and not self._stop.is_set() and self._http is not None:
                 self._thread = threading.Thread(
                     target=self._refresh_safely, name="wolnelektury-list", daemon=True
@@ -332,6 +333,9 @@ class WolneLekturyAdapter:
             self._refresh()
             self._failed_at = None
         except Exception as e:  # noqa: BLE001  (a failed read must not kill the server; reported via search)
+            if self._stop.is_set():  # the HTTP client closed under the request
+                log.debug("Wolne Lektury book list read stopped: %s", e)
+                return
             self._failed_at = self._clock()
             log.warning("Wolne Lektury book list not read: %s", e)
 
@@ -352,10 +356,10 @@ class WolneLekturyAdapter:
 
     def _save(self, rows: tuple[_Row, ...], built: float) -> None:
         """Written whole in the work dir, then put in place, so a reader never sees half a list."""
-        if self._path is None or self._work_dir is None or self._stop.is_set():
+        if self._path is None or self._stop.is_set():
             return
-        self._work_dir.mkdir(parents=True, exist_ok=True)
-        fd, name = tempfile.mkstemp(prefix="wolnelektury-books-", suffix=".json", dir=self._work_dir)
+        folder = build_io.empty_dir(self._work_dir, self._path.parent)
+        fd, name = tempfile.mkstemp(prefix="wolnelektury-books-", suffix=".json", dir=folder)
         tmp = Path(name)
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as f:
