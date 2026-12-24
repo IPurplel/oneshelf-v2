@@ -296,3 +296,21 @@ def test_an_article_over_the_size_cap_leaves_nothing(tmp_path: Path) -> None:
 def test_units_type() -> None:
     (first, _) = _list(_adapter(), _all).units
     assert isinstance(first, UnitMeta) and first.availability == "available"
+
+
+def test_characters_xml_does_not_allow_are_dropped_before_parsing(tmp_path: Path) -> None:
+    # live, 2026-12-24: English News page 351 holds NUL characters from pasted Word markup
+    http = _pages(("c",), ("b",), ("a",))
+    body = http.routes[("GET", _page(2))].body.replace(b"<title>b</title>", b"<title>b\x00\x0b</title>")
+    http.routes[("GET", _page(2))] = FakeResponse(body=body, media_type="application/rss+xml")
+    out = _list(_saved(tmp_path, http), _all)
+    assert out.complete and _keys(out.units) == ["a", "b", "c"]
+
+
+def test_an_unreadable_later_page_is_skipped_not_the_end(tmp_path: Path) -> None:
+    http = _pages(("c",), ("b",), ("a",))
+    http.routes[("GET", _page(2))] = FakeResponse(
+        body=b"<rss><channel><item>", media_type="application/rss+xml"
+    )
+    out = _list(_saved(tmp_path, http), _all)
+    assert out.complete and _keys(out.units) == ["a", "c"]

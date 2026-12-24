@@ -539,7 +539,13 @@ class ScidevAdapter:
             if e.code != "not_found" or number == 1:
                 raise
             return None
-        return _feed_units(body) or None
+        try:
+            return _feed_units(body) or None
+        except SourceError as e:
+            if e.code != "parse_error" or number == 1:
+                raise
+            log.warning("SciDev.Net: feed page %d of %s is not readable and is skipped", number, key)
+            return []  # not the end: the pages after it are still read
 
     def _first_page(self, key: str, ticket: Ticket | None) -> _Saved:
         batch = self._page(key, 1, ticket or Priority.INTERACTIVE)
@@ -568,7 +574,7 @@ class ScidevAdapter:
                 self._read_newer(key, saved)
             self._read_older(key, saved)
         except SourceError as e:
-            log.info("SciDev.Net: listing %s stopped at page %d: %s", key, saved.pages, e.code)
+            log.warning("SciDev.Net: listing %s stopped at page %d: %s", key, saved.pages, e.code)
         except Exception:
             log.exception("SciDev.Net: listing %s failed", key)
         finally:
@@ -586,6 +592,8 @@ class ScidevAdapter:
             batch = self._page(key, number, Ticket(Priority.BACKGROUND))
             if batch is None:
                 break
+            if not batch:
+                continue
             new.update((u.source_key, u) for u in batch if u.source_key not in saved.units)
             if batch[-1].source_key in saved.units:
                 break
@@ -603,7 +611,7 @@ class ScidevAdapter:
             batch = self._page(key, saved.pages + 1, Ticket(Priority.BACKGROUND))
             keys = [] if batch is None else [u.source_key for u in batch]
             with self._changed:
-                if batch is None or keys == previous:  # past the end (a repeated page: the same)
+                if batch is None or (keys and keys == previous):  # past the end (a repeated page: the same)
                     saved.complete = True
                 else:
                     for u in batch:  # newer articles shift the pages, so known ones come round again
@@ -650,7 +658,7 @@ class ScidevAdapter:
 
 def _feed_units(body: str) -> list[UnitMeta]:
     try:
-        posts = SafeET.fromstring(body.encode()).findall("./channel/item")
+        posts = SafeET.fromstring(_XML_BAD.sub("", body).encode()).findall("./channel/item")
     except (SafeET.ParseError, ValueError) as e:  # defusedxml's errors subclass ValueError
         raise SourceError("parse_error", "a SciDev.Net feed is not readable XML") from e
     out = []
