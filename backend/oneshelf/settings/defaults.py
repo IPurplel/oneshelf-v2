@@ -852,6 +852,17 @@ NASA_CATALOG_TTL_S = 24 * 3600  # the one list page (~340 KiB) kept in memory
 NASA_COVER_WIDTH = 600
 # <<< P2i-2 nasa
 
+# >>> P2i-7 sandraandwoo
+# Sandra and Woo: webcomic by Oliver Knörzer & Puri Andini, CC BY-NC-ND 3.0 (strips shown unaltered). robots.txt
+# bars only ia_archiver; no published rate limit, so one request a second.
+SANDRAANDWOO_HOSTS = ("www.sandraandwoo.com",)
+SANDRAANDWOO_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"hosts": SANDRAANDWOO_HOSTS, "rate_per_s": 1.0, "burst": 3, "concurrency": 2},
+}
+SANDRAANDWOO_INDEX_TTL_S = 6 * 3600  # how long the /archive/ strip list is reused
+SANDRAANDWOO_COVER_URL = "https://www.sandraandwoo.com/comics/2008-10-19-a-sly-raccoon.png"  # strip 1
+# <<< P2i-7 sandraandwoo
+
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
     "gutenberg": {},
@@ -894,6 +905,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mimieunice": {},
     "webtoon": {"access": "link"},
     "tapas": {"access": "link"},
+    "sandraandwoo": {},
     "fake": {},
 }
 SOURCE_ORDER = (
@@ -938,6 +950,7 @@ SOURCE_ORDER = (
     "arxiv",
     "webtoon",
     "tapas",
+    "sandraandwoo",
     "local",  # phase 3: imported files (ملفاتي · My files); no network, no host classes
 )
 
@@ -1029,6 +1042,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "urwikisource": True,  # CC BY-SA 4.0
     "grisebouille": True,  # CC BY-SA 4.0
     "mimieunice": True,  # CC BY-SA 3.0
+    "sandraandwoo": True,  # CC BY-NC-ND 3.0: unaltered copies, household non-commercial use
     "local": False,
     "fake": True,
     "siyavula": True,  # CC BY-ND, the PDF unaltered

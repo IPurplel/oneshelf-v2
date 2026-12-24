@@ -95,6 +95,7 @@ def test_rated_only_for_mangadex_and_fake(tmp_path: Path) -> None:
         "oapen": False,
         "fadedpage": False,
         "xkcd": False,
+        "sandraandwoo": False,
         "local": False,
         "fake": True,
     }
