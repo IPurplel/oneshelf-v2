@@ -176,3 +176,4 @@ fetched, in ISO form; a ledger older than the robots TTL policy of the owner is 
 | NASA e-books | `source-ledger/nasa.md` | allowed: `User-agent: *` / `Allow: /` | 2026-12-24 |
 | PositiveNegatives | `source-ledger/positivenegatives.md` | allowed: only `/wp-admin/` disallowed | 2026-12-24 |
 | 365tomorrows | `source-ledger/tomorrows.md` | allowed: empty Disallow, Crawl-delay 10; the site redirects every query-string address, so its search and REST API are not used | 2026-12-24 (cloud, curl) |
+| NPS park history books | `source-ledger/npshistory.md` | `www.nps.gov` allows the pages, but the online books were removed; files are on `irma.nps.gov` (not verified) → not added | 2026-12-24 (cloud, curl) |
