@@ -53,6 +53,7 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'revoy',
         'webtoon',
         'tapas',
+        'scidev',
       ]
     : [
         'mangadex',
@@ -84,6 +85,7 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'wikisource',
         'arwikiquote',
         'peppercarrot',
+        'scidev',
       ];
 }
 

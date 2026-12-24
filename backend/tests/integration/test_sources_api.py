@@ -68,6 +68,7 @@ def test_rated_only_for_mangadex_and_fake(tmp_path: Path) -> None:
         "peppercarrot": False,
         "nasa": False,
         "tomorrows": False,
+        "scidev": False,
         "enwikisource": False,
         "arwikiquote": False,
         "enwikiquote": False,

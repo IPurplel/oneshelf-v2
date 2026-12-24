@@ -50,6 +50,7 @@ def test_phase3_defaults_match_the_plan() -> None:
         "peppercarrot": True,
         "nasa": True,
         "tomorrows": True,
+        "scidev": True,
         "enwikisource": True,
         "arwikiquote": True,
         "enwikiquote": True,

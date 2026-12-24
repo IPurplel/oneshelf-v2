@@ -30,6 +30,7 @@ const ARABIC_FIRST = [
   'revoy',
   'webtoon',
   'tapas',
+  'scidev',
 ];
 
 const OTHER_FIRST = [
@@ -62,6 +63,7 @@ const OTHER_FIRST = [
   'wikisource',
   'arwikiquote',
   'peppercarrot',
+  'scidev',
 ];
 
 describe('sourceOrder', () => {
