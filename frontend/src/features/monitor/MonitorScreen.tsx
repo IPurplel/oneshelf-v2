@@ -79,7 +79,7 @@ function Figure({ label, children, note }: { label: string; children: ReactNode;
 }
 
 function Opened({ data }: { data: Monitor }) {
-  const { t, tn, formatBytes, formatNumber } = useT();
+  const { t, tn, formatBytes } = useT();
   const [managing, setManaging] = useState<string | null>(null);
   /** an account id, or null for the files of accounts removed since */
   const [deleting, setDeleting] = useState<{ accountId: string | null } | null>(null);
@@ -151,9 +151,6 @@ function Opened({ data }: { data: Monitor }) {
         <SettingGroup title={t('monitor.defaults')} description={t('monitor.defaults.hint')}>
           <SettingRow label={t('monitor.defaults.space')}>
             <bdi className="tabular-nums">{formatBytes(defaults.storage_gib * GIB)}</bdi>
-          </SettingRow>
-          <SettingRow label={t('monitor.defaults.daily')}>
-            <bdi className="tabular-nums">{formatNumber(defaults.downloads_per_day)}</bdi>
           </SettingRow>
           <SettingRow label={t('monitor.defaults.total')}>
             <bdi className="tabular-nums">{formatBytes(total)}</bdi>

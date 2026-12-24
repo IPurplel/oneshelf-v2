@@ -24,7 +24,6 @@ export function AccountSheet({
 }) {
   const { t, tn, formatBytes, formatNumber } = useT();
   const [space, setSpace] = useState(text(account.storage_gib));
-  const [daily, setDaily] = useState(text(account.downloads_per_day));
   const [blocked, setBlocked] = useState(account.downloads_blocked);
   const [suspended, setSuspended] = useState(account.suspended);
   const [checked, setChecked] = useState(false);
@@ -36,12 +35,8 @@ export function AccountSheet({
     if (save.isPending) return;
     setChecked(true);
     const storage_gib = parseLimit(space);
-    const downloads_per_day = parseLimit(daily);
-    if (storage_gib === undefined || downloads_per_day === undefined) return;
-    save.mutate(
-      { storage_gib, downloads_per_day, downloads_blocked: blocked, suspended },
-      { onSuccess: onDone },
-    );
+    if (storage_gib === undefined) return;
+    save.mutate({ storage_gib, downloads_blocked: blocked, suspended }, { onSuccess: onDone });
   };
 
   return (
@@ -63,13 +58,6 @@ export function AccountSheet({
         value={space}
         onChange={setSpace}
         fallback={formatNumber(defaults.storage_gib)}
-        checked={checked}
-      />
-      <LimitField
-        label={t('monitor.limit.daily')}
-        value={daily}
-        onChange={setDaily}
-        fallback={formatNumber(defaults.downloads_per_day)}
         checked={checked}
       />
       {save.isError ? <ErrorState error={save.error} /> : null}
@@ -124,22 +112,20 @@ export function DefaultsForm({
 }) {
   const { t } = useT();
   const [space, setSpace] = useState(String(defaults.storage_gib));
-  const [daily, setDaily] = useState(String(defaults.downloads_per_day));
   const [total, setTotal] = useState(String(defaults.others_total_gib));
   const [checked, setChecked] = useState(false);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setChecked(true);
-    const [storage_gib, downloads_per_day, others_total_gib] = [space, daily, total].map(parseLimit);
-    if (storage_gib == null || downloads_per_day == null || others_total_gib == null) return;
-    onSave({ storage_gib, downloads_per_day, others_total_gib });
+    const [storage_gib, others_total_gib] = [space, total].map(parseLimit);
+    if (storage_gib == null || others_total_gib == null) return;
+    onSave({ storage_gib, others_total_gib });
   };
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       <LimitField label={t('monitor.limit.space')} value={space} onChange={setSpace} checked={checked} />
-      <LimitField label={t('monitor.limit.daily')} value={daily} onChange={setDaily} checked={checked} />
       <LimitField
         label={t('monitor.defaults.totalField')}
         value={total}

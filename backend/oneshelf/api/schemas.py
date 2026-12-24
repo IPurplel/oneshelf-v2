@@ -81,7 +81,6 @@ ErrorCode = Literal[
     "STORAGE_FULL",
     "NOT_DOWNLOADABLE",
     "DOWNLOADS_BLOCKED",
-    "DAILY_LIMIT",
     "STORAGE_LIMIT",
     "ACCOUNT_SUSPENDED",
     "MONITOR_LOCKED",
@@ -778,7 +777,7 @@ def unit_schema(row: UnitRow) -> Unit:
 JobKind = Literal["download", "import"]
 JobState = Literal["queued", "running", "waiting", "done", "failed", "cancelled"]
 WaitReason = Literal["backoff", "preempted", "storage", "space", "paused", "source_disabled"]
-SkipReason = Literal["already_local", "queued", "not_readable", "source_policy", "limit"]
+SkipReason = Literal["already_local", "queued", "not_readable", "source_policy"]
 RootKind = Literal["data", "cache", "content", "backup"]
 RootState = Literal["ok", "unavailable", "unadopted"]
 
@@ -1543,13 +1542,11 @@ class MonitorUnlock(_Strict):
 
 class MonitorDefaults(_Strict):
     storage_gib: LimitValue
-    downloads_per_day: LimitValue
     others_total_gib: LimitValue
 
 
 class MonitorLimits(_Strict):
     storage_gib: LimitValue | None = None  # None = the default
-    downloads_per_day: LimitValue | None = None
     downloads_blocked: bool
     suspended: bool
 
@@ -1572,7 +1569,6 @@ class MonitorAccount(_Model):
     downloads_24h: int  # saved in the last 24 hours, and still waiting
     active_downloads: int
     storage_gib: int | None = None
-    downloads_per_day: int | None = None
     downloads_blocked: bool
     suspended: bool
 

@@ -51,7 +51,6 @@ def test_a_file_larger_than_what_is_left_is_not_saved(rig: Rig, monkeypatch: pyt
 
 def test_auto_download_and_followed_releases_stop_at_the_limit(rig: Rig) -> None:
     units = _units(rig)
-    _limit(rig, downloads_per_day=1)
     rig.db.execute(
         "INSERT INTO profile_settings(profile_id, key, value_json, updated_at)"
         " VALUES (?, 'auto_download', '{\"next_units\": 3}', ?)",
@@ -59,7 +58,11 @@ def test_auto_download_and_followed_releases_stop_at_the_limit(rig: Rig) -> None
     )
     rig.engine.on_progress(rig.profile.id, units[0])
     rig.engine.drain_auto()
-    assert limits_repo.active_jobs(rig.db, rig.profile.id) == 1
+    assert len(limits_repo.active_job_ids(rig.db, rig.profile.id)) == 3
+    _limit(rig, storage_gib=0)
+    rig.engine.on_progress(rig.profile.id, units[6])
+    rig.engine.drain_auto()
+    assert len(limits_repo.active_job_ids(rig.db, rig.profile.id)) == 3
     track = rig.db.execute("SELECT track_id FROM units WHERE id = ?", (units[0],)).fetchone()[0]
     work = rig.db.execute("SELECT work_id FROM tracks WHERE id = ?", (track,)).fetchone()[0]
     sink = DownloadReleaseSink(rig.db_path, rig.registry, rig.index, rig.engine, rig.caches)
@@ -77,4 +80,4 @@ def test_auto_download_and_followed_releases_stop_at_the_limit(rig: Rig) -> None
 
 def test_the_owner_has_no_limit(db: sqlite3.Connection) -> None:
     owner, _ = factories.make_owner(db)
-    assert limits.allowance(db, owner.id) == limits.Allowance(None, None, None)
+    assert limits.allowance(db, owner.id) == limits.Allowance(None, None)

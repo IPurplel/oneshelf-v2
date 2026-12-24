@@ -43,7 +43,7 @@ def unlock(c: TestClient, pin: str) -> None:
 
 
 def put_limits(c: TestClient, account_id: str, **change: Any) -> Any:
-    body = {"storage_gib": None, "downloads_per_day": None, "downloads_blocked": False, "suspended": False}
+    body = {"storage_gib": None, "downloads_blocked": False, "suspended": False}
     return c.put(f"/api/monitor/accounts/{account_id}", json={**body, **change})
 
 
@@ -70,7 +70,7 @@ def download(c: TestClient, *unit_ids: str) -> Any:
 # ---- who may open it --------------------------------------------------------------------------------
 ROUTES = [
     ("GET", "/api/monitor", None),
-    ("PUT", "/api/monitor/defaults", {"storage_gib": 1, "downloads_per_day": 1, "others_total_gib": 1}),
+    ("PUT", "/api/monitor/defaults", {"storage_gib": 1, "others_total_gib": 1}),
     ("PUT", "/api/monitor/accounts/x", {"downloads_blocked": False, "suspended": False}),
     ("POST", "/api/monitor/accounts/x/cancel-downloads", None),
     ("POST", "/api/monitor/accounts/x/delete-files", None),
@@ -158,48 +158,51 @@ def test_the_summary_counts_the_disk_and_everyone_else(world: World, conn: Any, 
     assert body["saved_bytes"] == 8 * GIB and body["others_bytes"] == 3 * GIB
     assert body["deleted_accounts"] == {"files": 1, "bytes": GIB}
     assert body["disk_total_bytes"] > 0 and body["disk_free_bytes"] > 0
+    assert defaults.ACCOUNT_STORAGE_GIB_DEFAULT == 10  # the owner, 2026-12-24
     assert body["defaults"] == {
         "storage_gib": defaults.ACCOUNT_STORAGE_GIB_DEFAULT,
-        "downloads_per_day": defaults.ACCOUNT_DOWNLOADS_PER_DAY_DEFAULT,
         "others_total_gib": defaults.OTHERS_TOTAL_GIB_DEFAULT,
     }
 
 
 # ---- limits ---------------------------------------------------------------------------------------------
-def test_the_daily_limit_covers_a_new_account_from_the_first_minute(
+def test_the_whole_space_may_be_used_at_once_whatever_was_saved_today(
     world: World,  # noqa: F811
     browser: Browser,  # noqa: F811
+    conn: Any,
     manga: list[str],
 ) -> None:
-    unlock(world.owner_browser, world.owner_pin)
-    r = world.owner_browser.put(
-        "/api/monitor/defaults", json={"storage_gib": 5, "downloads_per_day": 2, "others_total_gib": 50}
+    """No limit on the number of downloads or on time, even where an older version stored one."""
+    conn.execute(
+        "INSERT INTO household_settings(key, value_json, updated_at) VALUES ('account_limits', ?, ?)",
+        ('{"storage_gib": 10, "downloads_per_day": 1, "others_total_gib": 200}', clock.now_iso()),
     )
-    assert r.status_code == 200, r.text
+    conn.execute(
+        "INSERT INTO account_limits(profile_id, downloads_per_day, updated_at) VALUES (?, 1, ?)",
+        (world.brother.id, clock.now_iso()),
+    )
+    saved(conn, manga[0], world.brother.id, 9 * GIB)
     b = browser()
     sign_in(b, world.brother)
-    body = download(b, *manga[:3]).json()
-    assert len(body["created"]) == 2
-    assert body["skipped"] == [{"unit_id": manga[2], "reason": "limit"}]
-    r = download(b, manga[2])
-    assert r.status_code == 409 and r.json()["code"] == "DAILY_LIMIT"
+    body = download(b, *manga[1:60]).json()
+    assert len(body["created"]) == 59 and body["skipped"] == []
 
 
-def test_a_family_shares_one_limit_and_yesterday_does_not_count(
+def test_a_new_account_and_its_family_share_the_general_space(
     world: World,  # noqa: F811
     browser: Browser,  # noqa: F811
     conn: Any,
     manga: list[str],
 ) -> None:
     unlock(world.owner_browser, world.owner_pin)
-    assert put_limits(world.owner_browser, world.friend.id, downloads_per_day=2).status_code == 200
-    saved(conn, manga[0], world.friend.id, 1, at=clock.to_iso(clock.now() - timedelta(hours=25)))
-    saved(conn, manga[1], world.friend.id, 1)
+    r = world.owner_browser.put("/api/monitor/defaults", json={"storage_gib": 5, "others_total_gib": 50})
+    assert r.status_code == 200, r.text
+    saved(conn, manga[0], world.friend.id, 5 * GIB, at=clock.to_iso(clock.now() - timedelta(days=40)))
     kid = browser()
     sign_in(kid, world.child)
-    assert len(download(kid, manga[2]).json()["created"]) == 1
-    r = download(world.friend_browser, manga[3])
-    assert r.status_code == 409 and r.json()["code"] == "DAILY_LIMIT"
+    for b in (kid, world.friend_browser):
+        r = download(b, manga[1])
+        assert r.status_code == 409 and r.json()["code"] == "STORAGE_LIMIT"
 
 
 def test_a_full_account_cannot_download_and_the_owner_always_can(
@@ -226,9 +229,7 @@ def test_the_shared_ceiling_stops_many_small_accounts(
     manga: list[str],
 ) -> None:
     unlock(world.owner_browser, world.owner_pin)
-    world.owner_browser.put(
-        "/api/monitor/defaults", json={"storage_gib": 5, "downloads_per_day": 9, "others_total_gib": 4}
-    )
+    world.owner_browser.put("/api/monitor/defaults", json={"storage_gib": 5, "others_total_gib": 4})
     saved(conn, manga[0], None, 4 * GIB)  # filled by accounts that were deleted since
     b = browser()
     sign_in(b, world.brother)
@@ -299,7 +300,7 @@ def test_the_owner_and_people_others_added_cannot_be_limited(world: World) -> No
         assert world.owner_browser.post(f"/api/monitor/accounts/{target}/cancel-downloads").status_code == 404
 
 
-@pytest.mark.parametrize("bad", [{"storage_gib": -1}, {"downloads_per_day": 10**7}, {"extra": 1}])
+@pytest.mark.parametrize("bad", [{"storage_gib": -1}, {"storage_gib": 10**7}, {"extra": 1}])
 def test_limits_are_validated(world: World, bad: dict[str, Any]) -> None:  # noqa: F811
     unlock(world.owner_browser, world.owner_pin)
     assert put_limits(world.owner_browser, world.brother.id, **bad).status_code == 422
