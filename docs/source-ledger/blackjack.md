@@ -4,9 +4,6 @@ Adapter: `backend/oneshelf/sources/blackjack.py`. Kind `manga`, capabilities `se
 (PDF), right to left in Japanese and English. Phase 2i (P2i-1). Read 2026-12-24 with curl from the cloud, User-Agent
 `OneShelf/2 (self-hosted reader; https://github.com/IPurplel/oneshelf-v2)`.
 
-> **Blocked until the PDF cap is raised.** Every volume PDF is 329-501 MB; `defaults.PDF_MAX_BYTES` is 300 MiB,
-> so a volume answers `too_large`. See section 8.
-
 ## 1. Identity, hosts, content
 - ブラックジャックによろしく / Give My Regards to Black Jack, Shuho Sato (佐藤秀峰), 13 volumes. Published for free
   reuse by the author's company, 有限会社佐藤漫画製作所 (Sato Manga Works), https://densho810.com.
@@ -150,7 +147,7 @@ Referer, Cookie or browser UA.
 Home server, not yet run.
 
 ## 8. Open items
-- **PDF cap (lead / owner):** `PDF_MAX_BYTES` (300 MiB, also the worker's limit) must be at least 478 MiB.
+- `PDF_MAX_BYTES` is 512 MiB for these volumes (329-501 MB each).
 - A first open downloads the whole volume (317-481 MB) before page 1, and the files disk needs zip plus PDF
   (about 1 GB) for a moment.
 
