@@ -3,7 +3,8 @@
 Every call passes, in order: egress policy -> DNS check (cached) -> robots (cached) -> governor slot -> pooled
 client, with ``follow_redirects=False`` and manual redirects (every hop re-checked). Retries (network errors and
 5xx, idempotent requests only) use full-jitter backoff and re-acquire a governor slot [API-REL-002, PERF-API-002].
-One long-lived client per host [PERF-BACKEND-010, PERF-NET-003], HTTP/2 when the server offers it [API-PERF-006].
+One long-lived client per host [PERF-BACKEND-010, PERF-NET-003], HTTP/2 when the server offers it [API-PERF-006]. A host whose IPv6 address does not connect is reached over
+IPv4 (``sources.ipfallback``).
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
+from urllib.request import getproxies
 
 import httpx
 
@@ -26,6 +28,7 @@ from oneshelf.config import Config
 from oneshelf.settings import defaults
 from oneshelf.sources.base import FetchResult, Priority, SourceError, Ticket
 from oneshelf.sources.governor import Governor
+from oneshelf.sources.ipfallback import DualStackTransport
 from oneshelf.sources.policy import EgressPolicy
 from oneshelf.sources.robots import RobotsGate
 
@@ -65,6 +68,10 @@ class ClientPool:
                         keepalive_expiry=defaults.HTTP_KEEPALIVE_EXPIRY_S,
                     )
                     kw["trust_env"] = self._trust_env
+                    # behind an environment proxy the address family is the proxy's business, and an explicit
+                    # transport would stop httpx from using it
+                    if not (self._trust_env and set(getproxies()) - {"no"}):
+                        kw = {"transport": DualStackTransport(**kw), "trust_env": self._trust_env}
                 c = httpx.Client(
                     headers={"User-Agent": defaults.USER_AGENT},
                     timeout=httpx.Timeout(

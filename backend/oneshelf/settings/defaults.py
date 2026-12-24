@@ -1167,3 +1167,10 @@ OTHERS_TOTAL_GIB_DEFAULT = 200  # everyone but the owner, together: many new acc
 ACCOUNT_LIMIT_MAX = 100_000
 MONITOR_UNLOCK_S = 900  # how long the PIN opens the page, however busy it is
 MONITOR_DELETE_BATCH = 20  # files deleted per request
+
+# >>> P2h-12 ipv4
+# A host with a dead IPv6 address (seen from the home server: wolnelektury.pl) cost HTTP_CONNECT_TIMEOUT_S per new
+# connection. The first IPv6 attempt to a dual-stack host gets this short timeout, then IPv4 is used.
+HTTP_IPV6_CONNECT_TIMEOUT_S = 1.5
+HTTP_IPV4_PREFER_S = 6 * 3600  # how long that answer is remembered before IPv6 is tried again
+# <<< P2h-12 ipv4
