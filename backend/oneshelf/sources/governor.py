@@ -333,6 +333,7 @@ _CAPS: dict[str, dict[str, dict[str, object]]] = {
     "oapen": defaults.OAPEN_CLASSES,
     "fadedpage": defaults.FADEDPAGE_CLASSES,
     "xkcd": defaults.XKCD_CLASSES,
+    "siyavula": defaults.SIYAVULA_CLASSES,
     "local": {},  # phase 3: imported files, no network, no host classes
 }
 

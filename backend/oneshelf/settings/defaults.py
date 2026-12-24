@@ -867,6 +867,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "fawikisource": {},
     "trwikisource": {},
     "urwikisource": {},
+    "siyavula": {},
     "grisebouille": {},
     "webtoon": {"access": "link"},
     "tapas": {"access": "link"},
@@ -908,6 +909,7 @@ SOURCE_ORDER = (
     "fawikisource",
     "trwikisource",
     "urwikisource",
+    "siyavula",
     "arxiv",
     "webtoon",
     "tapas",
@@ -1002,6 +1004,7 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "grisebouille": True,  # CC BY-SA 4.0
     "local": False,
     "fake": True,
+    "siyavula": True,  # CC BY-ND, the PDF unaltered
 }
 AUTO_DOWNLOAD_MAX_NEXT = 3  # O-20; profile setting auto_download.next_units 0..3, default 0
 # CBZ (written by downloads, read by the reader and the importer)
@@ -1135,3 +1138,13 @@ MONITOR_DELETE_BATCH = 20  # files deleted per request
 HTTP_IPV6_CONNECT_TIMEOUT_S = 1.5
 HTTP_IPV4_PREFER_S = 6 * 3600  # how long that answer is remembered before IPv6 is tried again
 # <<< P2h-12 ipv4
+# >>> P2i-11 siyavula
+# Siyavula open textbooks: the /read page lists every book; PDFs (CC BY-ND) under /downloads/books on the same host.
+# No published limit and no Crawl-delay; a download has its own class, so it never holds up search or covers.
+SIYAVULA_CATALOG_TTL_S = 24 * 3600  # one ~250 KiB page, kept in memory
+SIYAVULA_HOSTS = ("www.siyavula.com",)
+SIYAVULA_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.5, "burst": 4, "concurrency": 1, "exclude_prefixes": ("/downloads/",)},
+    "files": {"rate_per_s": 0.5, "burst": 2, "concurrency": 1, "path_prefix": "/downloads/"},
+}
+# <<< P2i-11 siyavula
