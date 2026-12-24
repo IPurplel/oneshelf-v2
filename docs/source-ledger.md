@@ -74,6 +74,7 @@ as in CLAUDE.md.
 | Biodiversity Heritage Library | `source-ledger/bhl.md` | blocked: `/oai` and `/data/` allowed, but every page-image, PDF, scan and text path is disallowed for `*` → not added | 2026-12-24 (cloud, curl) |
 | MetPublications (the Met) | `source-ledger/metpub.md` | blocked: a bot challenge (HTTP 429) answers every request, robots.txt included → not added | 2026-12-24 (cloud, curl) |
 | UNODC E4J comics | `source-ledger/unodc.md` | robots allows `/e4j/`, but every E4J page tried answers 404 → not added | 2026-12-24 (cloud, curl) |
+| Siyavula | `source-ledger/siyavula.md` | allowed: `/read`, `/static/common/files/books/` and `/downloads/` not disallowed; no Crawl-delay; only the CC BY-ND books are listed | 2026-12-24 (cloud, curl) |
 
 Phase-2 owner decisions (2026-12-19, delegated to the lead, provisional, the owner may change them; ARCHITECTURE
 §15.1): WEBTOON and Tapas = link-out only (access `link`; O-11, O-12); Safahat EPUB only if a cookie-less GET returns

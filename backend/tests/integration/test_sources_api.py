@@ -68,6 +68,7 @@ def test_rated_only_for_mangadex_and_fake(tmp_path: Path) -> None:
         "aco": False,
         "peppercarrot": False,
         "openstax": False,
+        "siyavula": False,
         "factbook": False,
         "nasa": False,
         "dadd": False,
