@@ -258,4 +258,4 @@ def test_a_build_skipped_for_space_keeps_its_staging_and_resumes(
 def test_enwikisource_room_fits_its_measured_peak() -> None:
     # home server 2026-12-23: export 3.5 GB + staging 6.8 GB so far. What a build already holds counts
     # towards this, so it is the whole build's room (plus the new index and a margin), not free space on top
-    assert 28 * defaults.GiB == defaults.ENWIKISOURCE_MIN_FREE_BYTES
+    assert 24 * defaults.GiB == defaults.ENWIKISOURCE_MIN_FREE_BYTES
