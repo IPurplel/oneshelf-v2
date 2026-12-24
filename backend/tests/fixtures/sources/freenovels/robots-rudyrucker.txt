@@ -1,0 +1,6 @@
+#Hide the folder wwww.rudyrucker.com/kickers
+#You can hide more folders with more Disallow lines
+#Hide the "page" archives of my blog
+User-agent: *
+Disallow: /kickers
+Disallow: /blog/page

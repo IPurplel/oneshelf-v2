@@ -53,6 +53,7 @@ as in CLAUDE.md.
 | Pepper&Carrot | `source-ledger/peppercarrot.md` | allowed: disallows only `/cache/`, `/extras/temp/`, `index-maintainance.html` | 2026-12-20 (cloud, Firecrawl) |
 | xkcd | `source-ledger/xkcd.md` | partial: `xkcd.com` allows all we use (only `/personal/` disallowed); `imgs.xkcd.com` robots status not determined | 2026-12-22 (cloud, Firecrawl) |
 | Sandra and Woo | `source-ledger/sandraandwoo.md` | allowed: robots.txt bars only `ia_archiver`; comic strips CC BY-NC-ND 3.0 | 2026-12-24 (cloud, curl) |
+| David Revoy's comics | `source-ledger/revoy.md` | allowed: the thumbnail script and `*/show` are disallowed and not fetched; only CC BY / BY-SA posts | 2026-12-24 (cloud, curl) |
 | Arabic Wikisource | `source-ledger/wikisource.md` | allowed: dumps.wikimedia.org/robots.txt 404; export layout and schema NOT verified | 2026-12-22 (cloud, Firecrawl) |
 | Wikisource (English) | `source-ledger/wikisource.md` section 10 | allowed: dumps.wikimedia.org/robots.txt 404; export files listed, content NOT verified | 2026-12-23 (cloud, Firecrawl) |
 | Arabic Wikiquote | `source-ledger/wikisource.md` section 12 | allowed: dumps.wikimedia.org/robots.txt 404; export NOT listed or verified | 2026-12-23 (offline) |
@@ -71,6 +72,7 @@ as in CLAUDE.md.
 | UNODC E4J comics | `source-ledger/unodc.md` | robots allows `/e4j/`, but every E4J page tried answers 404 → not added | 2026-12-24 (cloud, curl) |
 | Mimi & Eunice | `source-ledger/mimieunice.md` | allowed: `User-agent: *` disallows only `/wp-admin/`; CC BY-SA 3.0 | 2026-12-24 (cloud, curl) |
 | Give My Regards to Black Jack | `source-ledger/blackjack.md` | allowed: `densho810.com/robots.txt` 404 (no rules); free reuse with title and author credit | 2026-12-24 (cloud, curl) |
+| A Celebration of Women Writers | `source-ledger/womenwriters.md` | allowed: only `Crawl-delay: 5`; public-domain local editions, no children's or religious books | 2026-12-24 (cloud, curl) |
 
 Phase-2 owner decisions (2026-12-19, delegated to the lead, provisional, the owner may change them; ARCHITECTURE
 §15.1): WEBTOON and Tapas = link-out only (access `link`; O-11, O-12); Safahat EPUB only if a cookie-less GET returns
@@ -160,3 +162,7 @@ fetched, in ISO form; a ledger older than the robots TTL policy of the owner is 
 | NASA e-books | `source-ledger/nasa.md` | allowed: `User-agent: *` / `Allow: /` | 2026-12-24 |
 | PositiveNegatives | `source-ledger/positivenegatives.md` | allowed: only `/wp-admin/` disallowed | 2026-12-24 |
 | 365tomorrows | `source-ledger/tomorrows.md` | allowed: empty Disallow, Crawl-delay 10; the site redirects every query-string address, so its search and REST API are not used | 2026-12-24 (cloud, curl) |
+| Free Novels (Doctorow, Rucker) | `source-ledger/freenovels.md` | allowed: craphound.com allows all; rudyrucker.com disallows only `/kickers`, `/blog/page`; CC per book | 2026-12-24 (cloud, curl) |
+| Diesel Sweeties | `source-ledger/dieselsweeties.md` | allowed: robots.txt is empty; CC BY-NC 2.5, only the 2000-2008 strips | 2026-12-24 (cloud, curl) |
+| Irregular Webcomic! | `source-ledger/irregular.md` | robots allows `*`, but the home page and strip pages answer a Cloudflare challenge (403); licence not read → not added | 2026-12-24 (cloud, curl) |
+| NPS park history books | `source-ledger/npshistory.md` | `www.nps.gov` allows the pages, but the online books were removed; files are on `irma.nps.gov` (not verified) → not added | 2026-12-24 (cloud, curl) |

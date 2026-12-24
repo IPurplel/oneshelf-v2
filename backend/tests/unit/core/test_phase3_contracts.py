@@ -60,9 +60,13 @@ def test_phase3_defaults_match_the_plan() -> None:
         "fadedpage": True,
         "xkcd": True,
         "sandraandwoo": True,
+        "dieselsweeties": True,
         "positivenegatives": True,
+        "revoy": True,
         "local": False,
         "fake": True,
+        "freenovels": True,
+        "womenwriters": True,
     }
     assert d.AUTO_DOWNLOAD_MAX_NEXT == 3
     assert (2 * GiB, 2000, 4000, 100) == (

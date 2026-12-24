@@ -19,10 +19,12 @@ from oneshelf.sources.archive import ArchiveAdapter
 from oneshelf.sources.arwikiquote import ArWikiquoteAdapter
 from oneshelf.sources.base import HostClass, SourceAdapter, SourceRegistry
 from oneshelf.sources.blackjack import BlackJackAdapter
+from oneshelf.sources.dieselsweeties import DieselSweetiesAdapter
 from oneshelf.sources.enwikiquote import EnWikiquoteAdapter
 from oneshelf.sources.enwikisource import EnWikisourceAdapter
 from oneshelf.sources.fadedpage import FadedPageAdapter
 from oneshelf.sources.fake import FakeAdapter
+from oneshelf.sources.freenovels import FreeNovelsAdapter
 from oneshelf.sources.governor import ungoverned_probes
 from oneshelf.sources.grisebouille import GriseBouilleAdapter
 from oneshelf.sources.gutenberg import GutenbergAdapter
@@ -36,6 +38,7 @@ from oneshelf.sources.openiti import OpenItiAdapter
 from oneshelf.sources.peppercarrot import PepperCarrotAdapter
 from oneshelf.sources.positivenegatives import PositiveNegativesAdapter
 from oneshelf.sources.registry_core import SimpleRegistry
+from oneshelf.sources.revoy import RevoyAdapter
 from oneshelf.sources.safahat import SafahatAdapter
 from oneshelf.sources.sandraandwoo import SandraAndWooAdapter
 from oneshelf.sources.standardebooks import StandardEbooksAdapter
@@ -44,6 +47,7 @@ from oneshelf.sources.threeasq import ThreeAsqAdapter
 from oneshelf.sources.tomorrows import TomorrowsAdapter
 from oneshelf.sources.webtoon import WebtoonAdapter
 from oneshelf.sources.wikisource import WikisourceAdapter
+from oneshelf.sources.womenwriters import WomenWritersAdapter
 from oneshelf.sources.xkcd import XkcdAdapter
 
 
@@ -114,8 +118,12 @@ def build_registry(
             config,
             defaults.FADEDPAGE_HOSTS,
         ),
+        "revoy": _bound(RevoyAdapter(), "revoy", config, defaults.REVOY_HOSTS),
         "xkcd": _bound(XkcdAdapter(), "xkcd", config, defaults.XKCD_HOSTS),
         "sandraandwoo": _bound(SandraAndWooAdapter(), "sandraandwoo", config, defaults.SANDRAANDWOO_HOSTS),
+        "dieselsweeties": _bound(
+            DieselSweetiesAdapter(), "dieselsweeties", config, defaults.DIESELSWEETIES_HOSTS
+        ),
         "nasa": _bound(NasaAdapter(), "nasa", config, defaults.NASA_HOSTS),
         "tomorrows": _bound(
             TomorrowsAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "tomorrows")),
@@ -146,9 +154,16 @@ def build_registry(
         "blackjack": _bound(BlackJackAdapter(), "blackjack", config, defaults.BLACKJACK_HOSTS),
         "webtoon": _bound(WebtoonAdapter(), "webtoon", config, defaults.WEBTOON_HOSTS),
         "tapas": _bound(TapasAdapter(), "tapas", config, defaults.TAPAS_HOSTS),
+        "womenwriters": _bound(
+            WomenWritersAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "womenwriters")),
+            "womenwriters",
+            config,
+            defaults.WOMENWRITERS_HOSTS,
+        ),
         "positivenegatives": _bound(
             PositiveNegativesAdapter(), "positivenegatives", config, defaults.POSITIVENEGATIVES_HOSTS
         ),
+        "freenovels": _bound(FreeNovelsAdapter(), "freenovels", config, defaults.FREENOVELS_HOSTS),
         "mangadex": MangaDexAdapter(config, report_images=True),  # docs: report volunteer-node image loads
         "3asq": threeasq,
         "noorbook": noorbook,

@@ -602,6 +602,18 @@ SANDRAANDWOO_INDEX_TTL_S = 6 * 3600  # how long the /archive/ strip list is reus
 SANDRAANDWOO_COVER_URL = "https://www.sandraandwoo.com/comics/2008-10-19-a-sly-raccoon.png"  # strip 1
 # <<< P2i-7 sandraandwoo
 
+# >>> P2j-12 dieselsweeties
+# Diesel Sweeties: pixel webcomic by Richard Stevens 3, CC BY-NC 2.5. Only the 2000-2008 strips
+# (docs/source-ledger/dieselsweeties.md). robots.txt is empty; no published rate limit, so one request a second.
+DIESELSWEETIES_HOSTS = ("www.dieselsweeties.com",)
+DIESELSWEETIES_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"hosts": DIESELSWEETIES_HOSTS, "rate_per_s": 1.0, "burst": 3, "concurrency": 2},
+}
+DIESELSWEETIES_LAST_STRIP = 2181  # the strip of 2008-12-31
+DIESELSWEETIES_VOLUME_SIZE = 100
+DIESELSWEETIES_COVER_URL = "https://www.dieselsweeties.com/hstrips/0/0/0/0/00001.png"  # strip 1
+# <<< P2j-12 dieselsweeties
+
 # >>> P2i-1 blackjack
 # Give My Regards to Black Jack (Shuho Sato), free to copy and redistribute with title and author credit
 # (docs/source-ledger/blackjack.md). robots.txt is 404. No published limit; our own choice. A volume is a zip of
@@ -672,6 +684,160 @@ TOMORROWS_SEARCH_PAGE_SIZE = 20
 TOMORROWS_NAMED_STORIES = 8  # story titles named in one search result
 # <<< P2i-6 tomorrows
 
+# >>> P2j-15 freenovels
+# Novels their authors released under Creative Commons, each from the author's own site
+# (docs/source-ledger/freenovels.md). A fixed list; only the EPUB is downloaded. Neither host has a Crawl-delay or a
+# published limit (2026-12-24): the budgets are our own modest choice. "page" is the author's download page.
+FREENOVELS_HOSTS = ("craphound.com", "www.rudyrucker.com")
+FREENOVELS_CLASSES: dict[str, dict[str, object]] = {
+    "doctorow": {"hosts": ("craphound.com",), "rate_per_s": 0.2, "burst": 2, "concurrency": 1},
+    "rucker": {"hosts": ("www.rudyrucker.com",), "rate_per_s": 0.2, "burst": 2, "concurrency": 1},
+}
+FREENOVELS_BOOKS: dict[str, dict[str, str]] = {
+    "little-brother": {
+        "title": "Little Brother",
+        "authors": "Cory Doctorow",
+        "page": "https://craphound.com/littlebrother/download/",
+        "file": "https://craphound.com/littlebrother/Cory_Doctorow_-_Little_Brother.epub",
+        "licence": "CC BY-NC-SA 3.0",
+        "about": "a young hacker against a surveillance state (young adult)",
+    },
+    "down-and-out": {
+        "title": "Down and Out in the Magic Kingdom",
+        "authors": "Cory Doctorow",
+        "page": "https://craphound.com/down/download/",
+        "file": "https://craphound.com/down/Cory_Doctorow_-_Down_and_Out_in_the_Magic_Kingdom.epub",
+        "licence": "CC BY-NC-ND 1.0",
+        "about": "science fiction: a reputation economy at Walt Disney World",
+    },
+    "eastern-standard-tribe": {
+        "title": "Eastern Standard Tribe",
+        "authors": "Cory Doctorow",
+        "page": "https://craphound.com/est/download/",
+        "file": "https://craphound.com/est/Cory_Doctorow_-_Eastern_Standard_Tribe.epub",
+        "licence": "CC BY-NC-ND 1.0",
+        "about": "science fiction: online tribes divided by time zone",
+    },
+    "someone-comes-to-town": {
+        "title": "Someone Comes to Town, Someone Leaves Town",
+        "authors": "Cory Doctorow",
+        "page": "https://craphound.com/someone/download/",
+        "file": "https://craphound.com/someone/Cory_Doctorow_-_Someone_Comes_to_Town_Someone_Leaves_Town.epub",
+        "licence": "CC BY-NC-ND 2.0",
+        "about": "contemporary fantasy set in Toronto",
+    },
+    "makers": {
+        "title": "Makers",
+        "authors": "Cory Doctorow",
+        "page": "https://craphound.com/makers/download/",
+        "file": "https://craphound.com/makers/Cory_Doctorow_-_Makers.epub",
+        "licence": "CC BY-NC-SA 3.0",
+        "about": "science fiction about inventors and a new economy",
+    },
+    "great-big-beautiful-tomorrow": {
+        "title": "The Great Big Beautiful Tomorrow",
+        "authors": "Cory Doctorow",
+        "page": "https://craphound.com/gbbt/download/",
+        "file": "https://craphound.com/gbbt/Cory_Doctorow_-_Great_Big_Beautiful_Tomorrow.epub",
+        "licence": "CC BY-NC-SA 3.0",
+        "about": "a post-human science fiction novella",
+    },
+    "rapture-of-the-nerds": {
+        "title": "The Rapture of the Nerds",
+        "authors": "Cory Doctorow, Charles Stross",
+        "page": "https://craphound.com/rotn/download/",
+        "file": "https://craphound.com/rotn/Cory_Doctorow_and_Charles_Stross_-_Rapture_of_the_Nerds.epub",
+        "licence": "CC BY-NC-ND 3.0",
+        "about": "comic science fiction after the singularity",
+    },
+    "postsingular": {
+        "title": "Postsingular",
+        "authors": "Rudy Rucker",
+        "page": "https://www.rudyrucker.com/postsingular/cc_downloads/",
+        "file": "https://www.rudyrucker.com/postsingular/cc_downloads/postsingular_rudy_rucker_2021.epub",
+        "licence": "CC BY-NC-ND",
+        "about": "science fiction: nanomachines and the singularity",
+    },
+}
+# <<< P2j-15 freenovels
+# >>> P2j-13 revoy
+# David Revoy's comics other than Pepper&Carrot, CC BY / CC BY-SA 4.0. robots.txt disallows /tmp/, the thumbnail
+# script and */show; no Crawl-delay or published rate limit, so one request a second.
+REVOY_HOSTS = ("www.davidrevoy.com",)
+REVOY_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"hosts": REVOY_HOSTS, "rate_per_s": 1.0, "burst": 3, "concurrency": 2},
+}
+REVOY_INDEX_TTL_S = 6 * 3600  # how long the post list is reused
+REVOY_MAX_LIST_PAGES = 40  # /tag/webcomic had 11 pages on 2026-12-24
+# the peppercarrot source has the former; sketches are not comics
+REVOY_SKIP_TAGS = ("peppercarrot", "sketch")
+REVOY_MFT_COVER_URL = "https://www.davidrevoy.com/data/images/blog/2024/2024-04-21_morning-routine.jpg"
+REVOY_SHORT_COVER_URL = "https://www.davidrevoy.com/data/images/blog/2011/08/chat-etoile-vdm_davidrevoy.jpg"
+# <<< P2j-13 revoy
+# >>> P2j-9 womenwriters
+# A Celebration of Women Writers: the site's own editions, read as EPUB built from their HTML. robots.txt has
+# only "Crawl-delay: 5" (2026-12-24). The index is the three lists of local editions (by copyright status, category
+# and subject). Left out: published after 1926, children's books (owner rule) and religious books.
+WOMENWRITERS_HOSTS = ("digital.library.upenn.edu",)
+WOMENWRITERS_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.2, "burst": 1, "concurrency": 1},
+}
+WOMENWRITERS_INDEX_MAX_AGE_S = 30 * 24 * 3600
+WOMENWRITERS_SEARCH_PAGE_SIZE = 20
+WOMENWRITERS_PD_LAST_YEAR = 1926
+WOMENWRITERS_MAX_PAGES = 40  # pages of one book, 5 s each ("Art and Handicraft" has about 30)
+WOMENWRITERS_MAX_SOURCE_BYTES = 8 * 1024 * 1024
+WOMENWRITERS_SKIP_CATEGORIES = frozenset(
+    {
+        "Children's poetry",
+        "Counting-out rhymes",
+        "Fables",
+        "Fairy tales",
+        "Juvenile fiction",
+        "Juvenile literature",
+        "Juvenile poetry",
+        "Nursery rhymes",
+        "Spiritual life",
+    }
+)
+# the lists must still name these, or the build is refused rather than let children's books through
+WOMENWRITERS_CHECK_CATEGORIES = frozenset({"Juvenile fiction"})
+WOMENWRITERS_SKIP_SUBJECTS = (
+    r"Juvenile|Children's (stories|poetry|literature|songs)|Nursery|Fairy tales|Christian|Religio|Theolog|"
+    r"Spiritual|Bible|Society of Friends|Faith\b|Hymn|Missions|Prayer|Sermon|Quaker|Devotion|saints\b|"
+    r"Meditations|Son of Jacob"
+)
+WOMENWRITERS_SKIP_TITLES = (
+    r"\bfor (little |young )?(children|boys|girls|young people|the young)\b|Newbery|Caldecott|"
+    r"story for (girls|boys)|Child's|for little|Acting edition"
+)
+# children's books the site files under other headings, and one anthology of hundreds of pages
+WOMENWRITERS_SKIP_BOOKS = frozenset(
+    {
+        "aitch/songs/songs",
+        "baskerville/king/king",
+        "dehuff/taytay/taytay",
+        "eagle/congress/congress",
+        "gask/tales/tales",
+        "johnston/desert/desert",
+        "marshall/country/country",
+        "mcclung/danny/danny",
+        "mcclung/second/second",
+        "montgomery/chronicles/chronicles",
+        "montgomery/further/further",
+        "montgomery/rainbow/rainbow",
+        "montgomery/rilla/rilla",
+        "montgomery/story/story",
+        "saunders/joe/joe",
+        "steel/punjab/punjab",
+        "weatherly/pictures/pictures",
+        "webster/college/college",
+        "webster/patty/patty",
+        "yonge/history/history",
+    }
+)
+# <<< P2j-9 womenwriters
+
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
     "blackjack": {},
@@ -697,8 +863,12 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "webtoon": {"access": "link"},
     "tapas": {"access": "link"},
     "sandraandwoo": {},
+    "dieselsweeties": {},
+    "revoy": {},
+    "womenwriters": {},
     "fake": {},
     "positivenegatives": {},
+    "freenovels": {},
 }
 SOURCE_ORDER = (
     "mangadex",
@@ -718,14 +888,18 @@ SOURCE_ORDER = (
     "enwikisource",
     "enwikiquote",
     "nasa",
+    "freenovels",
+    "womenwriters",
     "tomorrows",
     "xkcd",
     "grisebouille",
     "mimieunice",
     "sandraandwoo",
+    "dieselsweeties",
     "blackjack",
     "webtoon",
     "tapas",
+    "revoy",
     "local",  # phase 3: imported files (ملفاتي · My files); no network, no host classes
 )
 
@@ -799,10 +973,14 @@ SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
     "grisebouille": True,  # CC BY-SA 4.0
     "mimieunice": True,  # CC BY-SA 3.0
     "sandraandwoo": True,  # CC BY-NC-ND 3.0: unaltered copies, household non-commercial use
+    "dieselsweeties": True,  # CC BY-NC 2.5, household non-commercial use
     "blackjack": True,  # free reuse with credit (densho810.com terms)
+    "revoy": True,  # CC BY 4.0 / CC BY-SA 4.0
     "local": False,
     "fake": True,
+    "womenwriters": True,  # public domain (copyright expired)
     "positivenegatives": True,  # CC BY-NC-ND: an unaltered personal copy
+    "freenovels": True,  # CC per book, the EPUB unaltered, household non-commercial use
 }
 AUTO_DOWNLOAD_MAX_NEXT = 3  # O-20; profile setting auto_download.next_units 0..3, default 0
 # CBZ (written by downloads, read by the reader and the importer)

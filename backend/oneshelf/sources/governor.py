@@ -307,6 +307,8 @@ _CAPS: dict[str, dict[str, dict[str, object]]] = {
     "openiti": defaults.OPENITI_CLASSES,
     "aco": defaults.ACO_CLASSES,
     "peppercarrot": defaults.PEPPERCARROT_CLASSES,
+    "freenovels": defaults.FREENOVELS_CLASSES,
+    "womenwriters": defaults.WOMENWRITERS_CLASSES,
     "nasa": defaults.NASA_CLASSES,
     "tomorrows": defaults.TOMORROWS_CLASSES,
     "enwikisource": defaults.ENWIKISOURCE_CLASSES,
@@ -319,7 +321,9 @@ _CAPS: dict[str, dict[str, dict[str, object]]] = {
     "fadedpage": defaults.FADEDPAGE_CLASSES,
     "xkcd": defaults.XKCD_CLASSES,
     "sandraandwoo": defaults.SANDRAANDWOO_CLASSES,
+    "dieselsweeties": defaults.DIESELSWEETIES_CLASSES,
     "positivenegatives": defaults.POSITIVENEGATIVES_CLASSES,
+    "revoy": defaults.REVOY_CLASSES,
     "local": {},  # phase 3: imported files, no network, no host classes
 }
 
