@@ -27,6 +27,7 @@ from protego import Protego
 
 from oneshelf.settings import defaults
 from oneshelf.sources.base import SourceError, Ticket
+from oneshelf.sources.failover import NetworkFailure, connection_failed
 
 if TYPE_CHECKING:
     from oneshelf.sources.governor import Governor
@@ -83,7 +84,9 @@ class RobotsGate:
         governor: Governor | None = None,
         policy: EgressPolicy | None = None,
         max_connections: int = 2,
+        failover: bool = False,
     ) -> None:
+        self._failover = failover
         self._pool = pool
         self._ua = ua_token
         self._ttl = ttl_s
@@ -146,6 +149,8 @@ class RobotsGate:
         try:
             resp, final = self._fetch(httpx.URL(f"{origin}/robots.txt"), ticket)
         except SourceError as e:
+            if self._failover and isinstance(e, NetworkFailure):
+                raise
             if (
                 e.code == "rate_limited"
             ):  # our own queue timed out; not the site's answer, so nothing is cached
@@ -154,6 +159,9 @@ class RobotsGate:
                 return self._fail(origin, f"{e.code}: {e.detail}")
             return self._unreachable(origin, f"{e.code}: {e.detail}")
         except httpx.HTTPError as e:
+            if self._failover and connection_failed(e):
+                # No negative cache for a broken route. HTTP refusals and rules remain authoritative.
+                raise NetworkFailure("unavailable", "robots.txt connection failed") from e
             return self._unreachable(origin, f"{type(e).__name__}: {e}")
         if resp is None:
             return self._fail(origin, "too many redirects")

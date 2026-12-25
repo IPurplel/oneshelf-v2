@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 import os
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from io import BytesIO
 from typing import Any
 
@@ -48,24 +48,11 @@ def _timed(fn: Callable[[], Any]) -> tuple[Any, float]:
 
 def _bind(adapter: Any, hosts: tuple[str, ...]) -> Any:
     from oneshelf.config import Config
-    from oneshelf.sources.governor import Governor
-    from oneshelf.sources.http import ClientPool, SourceHttp  # P2a
-    from oneshelf.sources.policy import EgressPolicy  # P2a
-    from oneshelf.sources.robots import RobotsGate  # P2a
+    from oneshelf.sources.http import build_http
 
-    cfg = Config.from_env({})
-    gov = Governor(adapter.host_classes)
-    pool = ClientPool(cfg)
-    robots = RobotsGate(pool, ua_token="OneShelf", ttl_s=3600)  # P2a signature may add governor wiring
-    http = SourceHttp(
-        source_id=adapter.info.id,
-        pool=pool,
-        policy=EgressPolicy(allowed_hosts=hosts),
-        robots=robots,
-        governor=gov,
-    )
-    adapter.bind_http(http)
-    return http
+    stack = build_http(adapter.info.id, Config.from_env(), hosts, adapter.host_classes)
+    adapter.bind_stack(stack)
+    return stack.http
 
 
 def _robots(http: Any, urls: list[str]) -> dict[str, str]:
@@ -82,24 +69,26 @@ def _robots(http: Any, urls: list[str]) -> dict[str, str]:
 
 
 @pytest.fixture(scope="module")
-def threeasq() -> Any:
+def threeasq() -> Iterator[Any]:
     from oneshelf.settings import defaults
     from oneshelf.sources.threeasq import ThreeAsqAdapter
 
     a = ThreeAsqAdapter()
     a.http = _bind(a, defaults.THREEASQ_HOSTS)
-    return a
+    yield a
+    a.close()
 
 
 @pytest.fixture(scope="module")
-def noorbook() -> Any:
+def noorbook() -> Iterator[Any]:
     from oneshelf.settings import defaults
     from oneshelf.sources.noorbook import NoorBookAdapter
 
     host = os.environ.get("ONESHELF_NOORBOOK_FILE_HOST")
     a = NoorBookAdapter(file_hosts=(host,) if host else ())
     a.http = _bind(a, defaults.NOORBOOK_HOSTS + ((host,) if host else ()))
-    return a
+    yield a
+    a.close()
 
 
 def test_3asq_robots_verdicts(threeasq: Any) -> None:

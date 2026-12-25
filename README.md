@@ -39,6 +39,53 @@ podman logs -f oneshelf
 - ملاحظة: لم يُبنَ الـ image في بيئة التطوير التي كُتبت فيها هذه الملفات (لا يوجد daemon)؛ تحقّق من البناء على الخادم أول مرة.
   · The image was not built in the authoring environment (no container daemon): build once on the server and watch for errors.
 
+### مصادر القراءة الداخلية
+
+راجع [فهرس المصادر الجديدة وعينات البحث وفحص الاتصال من Docker](docs/collections.md).
+البحث في عناوين مختارة من ٢٧ مصدرًا، مع قراءة EPUB في صفحات. تبقى اتصالاتها مباشرة افتراضيًا.
+See [collections and per-source connectivity checks](docs/collections.md).
+
+### التحويل التلقائي إلى WARP عند تعطل الاتصال · Automatic WARP failover
+
+يعمل OneShelf باتصال مباشر افتراضيًا. لتفعيل التحويل التلقائي لنور بوك وبقية المصادر، حدّث الكود في مجلد
+المشروع الذي يشغّل مكتبتك، ثم نفّذ الأمر التالي داخل جهاز لينكس المشغّل لـ Docker. في Proxmox استخدم
+وحدة تحكم الحاوية أو الجهاز الافتراضي الذي يشغّل Docker. لا يتغير توجيه شبكة المضيف.
+
+```sh
+bash deploy/noorbook-warp.sh enable
+```
+
+- يلزم Docker Compose v2 مع `--wait` ومنفذ محلي متاح `41080`. عند التفعيل لأول مرة اقرأ
+  [شروط Cloudflare](https://www.cloudflare.com/application/terms/) قبل كتابة `yes`.
+  يحفظ Docker تسجيل WARP في وحدة تخزين منفصلة. يتحقق الأمر من النفق قبل إضافة إعدادات Compose إلى
+  `deploy/.env`. إذا سبق أن فعّلت النفق بهذا السكربت، فالأمر نفسه يعيد بناء الحاويتين ويحدّث الإعدادات.
+- تبقى حاوية WARP جاهزة. يبدأ كل مصدر بالاتصال المباشر. عند فشل DNS أو الاتصال أو انتهاء مهلة الشبكة
+  يجرب OneShelf الطلب القابل للتكرار عبر WARP مرة واحدة. إذا نجح يستخدم النفق لهذا المصدر وحده.
+  بعد ١٥ دقيقة يجرب الاتصال المباشر بأول طلب مناسب. إذا نجح يعود إليه، وإذا بقي العطل يجرب النفق مجددًا.
+  لا يوجد فحص في الخلفية للمصادر الخاملة. يحفظ الخادم الاختيار في الذاكرة ويبدأ من جديد عند إعادة التشغيل.
+- إذا تعطل النفق أثناء استخدامه يجرّب التطبيق الاتصال المباشر فورًا. تفحص حاوية النفق حالته كل ٣٠ ثانية،
+  وتطلب إعادة الاتصال بعد فشلين متتاليين، ويعيد Docker تشغيلها إذا استمر العطل لأربعة فحوص.
+  لا يؤدي رفض الموقع أو اشتراط الدخول أو خطأ شهادة المصدر أو تحديد معدل الطلبات إلى التحويل.
+- يشمل المسار المختار طلبات المصدر من الخادم، بما فيها الأغلفة والملفات المسموحة وفحص DNS.
+  المتصفح وخدمات المضيف الأخرى تحتفظ بمساراتها. قد تمر طلبات المصادر المتعطلة عبر Cloudflare.
+  لا يتيح WARP اختيار بلد محدد ولا يضمن توفر كتاب أو موقع.
+- افحص النفق والبحث عن «الليالي البيضاء» بالأمر `bash deploy/noorbook-warp.sh check`.
+  يعرض الفحص مساره الخاص. لمتابعة التحويلات في التطبيق شغّل من مجلد `deploy`
+  الأمر `docker compose logs -f oneshelf | grep 'switched to'`.
+- الوضع التلقائي هو إعداد ملف Compose الإضافي. لتعطيله استخدم `ONESHELF_WARP_AUTO=0` في `deploy/.env`.
+  لفرض النفق دائمًا لنور بوك استخدم `ONESHELF_NOORBOOK_WARP=1`، وللمجموعات المحددة استخدم
+  [قائمة المصادر](docs/collections.md) في `ONESHELF_WARP_SOURCES`. للتثبيت اليدوي أولوية على التحويل،
+  وتتوقف طلبات المصادر المثبّتة إذا انقطع النفق. طبّق أي تعديل من `deploy` بأمر `docker compose up -d oneshelf`.
+- للإلغاء الكامل نفّذ `docker compose stop noorbook-warp` من `deploy` واحذف الإعدادات الخاصة بـ WARP
+  وسطر `COMPOSE_FILE` الذي أضافه السكربت من `.env` ثم شغّل `docker compose up -d oneshelf`.
+
+Run `bash deploy/noorbook-warp.sh enable` in the existing Linux Docker Compose checkout. Review Cloudflare's
+terms before first activation. The optional overlay keeps the local proxy ready. Each remote source starts
+direct and switches to WARP only after a successful connectivity retry. After 15 minutes one safe request
+tries direct again. WARP-only pins override automatic routing. Use `check` to verify the tunnel and a search.
+For custom Compose stacks keep existing overrides and append `compose.noorbook.yaml` last. Set
+`WARP_ACCEPT_TOS=yes` only after accepting the terms. Rebuild both services with that list.
+
 ### فتحه من الهاتف أو من خارج البيت · Phone and remote use
 
 داخل البيت: العنوان `http://192.168.x.x:8420` يكفي (أضفه للشاشة الرئيسية). من خارج البيت استعمل **Tailscale** (لا
@@ -130,7 +177,7 @@ install's disks (unavailable). Always give it its own `ONESHELF_CONTENT_DIR` / `
 | نور بوك | بحث وصفحة الكتاب | ثلاث حالات صادقة: **قابل للقراءة** (إن وُجد رابط PDF عام وسمح robots)، أو **خارجي فقط** (زر «افتح في نور بوك»)، أو **غير متاح من هذه الشبكة** (يظهر السبب). لا انتحال متصفح ولا تجاوز CAPTCHA |
 | WEBTOON | الصق رابط مسلسل؛ العنوان والغلاف؛ (حسب المستوى) قائمة الحلقات | **لا بحث** (robots يمنعه). الافتراضي «رابط فقط». شروط الموقع تقيّد الجلب الآلي، فقراءة الحلقات داخل OneShelf **غير مكتوبة** حتى يختارها المالك (O-11) |
 | Tapas | الصق رابط مسلسل؛ العنوان والغلاف؛ قائمة الحلقات؛ قراءة الحلقات المجانية | **لا بحث** و`/mature` ممنوعة في robots. الحلقات المدفوعة أو «انتظر لتصبح مجانية» تُفتح دائماً في Tapas ولا تُجلب أبداً. الافتراضي «رابط فقط» (O-12) |
-| صفحات (هنداوي) | بحث عربي، صفحة الكتاب، وقراءة EPUB فقط إن أثبت الفحص V-3 أن طلباً عادياً بلا كوكي يعيد الملف | حتى ذلك الحين زر «افتح في صفحات». علم التفعيل: `SAFAHAT_BOOK_FILES_ENABLED` |
+| صفحات (هنداوي) | بحث عربي وقراءة داخلية لملفات EPUB العامة | تظهر الكتب بلا ملف متاح على أنها غير متاحة |
 | Standard Ebooks | بحث، قراءة EPUB إنجليزي حر الملكية | موقع عام بلا حساب ولا بيانات اعتماد، وطلب واحد لكل إجراء من المستخدم (O-14). OPDS لأعضاء Patrons Circle فقط ولا نستعمله |
 
 التطبيق يحترم `robots.txt` لكل طلب ويلتزم بحدود المعدّل لكل مضيف؛ التفاصيل في `docs/source-ledger/` (والفهرس `docs/source-ledger.md`).
@@ -280,14 +327,14 @@ uv run pytest -m live tests/live/test_live_arabic_sources.py -s
 |---|---|---|---|
 | V-1 | robots الفعلي لـ `www.`/`m.webtoons.com` ومضيفات الصور؛ حقل قفل الحلقات؛ شكل رابط العمل؛ بوابة العمر | يبقى المستوى كما اختاره المالك (الافتراضي `link`) | مسار ممنوع = القدرة غائبة وتُسجَّل في ledger |
 | V-2 | robots الفعلي لـ `tapas.io` والـ CDN؛ علامات القفل الأربع؛ مضيف صور آخر غير `us-a.tapas.io` | كما فوق | مضيف جديد يُضاف عبر المراجع إلى `TAPAS_HOSTS` |
-| V-3 | robots لـ `downloads.hindawi.org` وطلب GET عادي بلا كوكي لملف `.epub` يعيد بايتات تبدأ بـ `PK` | **اقلب `SAFAHAT_BOOK_FILES_ENABLED = True`** (انظر أدناه) | اترك العلم `False`: الوحدات «افتح في صفحات» |
+| V-3 | robots لـ `downloads.hindawi.org` وطلب GET عادي بلا كوكي لملف `.epub` يعيد بايتات تبدأ بـ `PK` | القراءة الداخلية مفعّلة | افحص اتصال الخادم ومضيف الملفات |
 | V-5 | شكل ترقيم صفحات البحث؛ رابط «Compatible epub»؛ هل GET عادي يعيد `PK`؟ | لا شيء | يحتاج سكربت/توكن/كوكي = الوحدات «افتح في Standard Ebooks» ويُبلَّغ المراجع |
 | V-6 | robots يسمح بـ `/manga/page/{n}/?m_orderby=latest` على 3asq | صف «جديد في 3asq» يظهر | الصف يختفي وتُسجَّل القدرة غائبة |
 
 **أعلام التفعيل** (ثابت في `backend/oneshelf/settings/defaults.py`، يقلبه المراجع بتغيير مُراجَع ثم إعادة بناء الصورة؛ ليس متغيّر بيئة
 عمداً حتى لا يتغيّر بلا أثر في Git):
 
-- `SAFAHAT_BOOK_FILES_ENABLED` (الافتراضي `False`): `True` فقط بعد نجاح V-3.
+- `SAFAHAT_BOOK_FILES_ENABLED` مفعّل بعد فحص ملفات EPUB من دون حساب.
 
 بعد الفحوص الحيّة، على الخادم نفسه (يحفظ كل أمر أرقامه في القسم 7 من ledger المصدر):
 

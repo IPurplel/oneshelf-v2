@@ -41,6 +41,7 @@ ENV ONESHELF_CACHE_DIR=/cache \
     ONESHELF_CONTENT_DIR=/content \
     ONESHELF_BACKUP_DIR=/backup
 RUN useradd --uid 10001 --user-group --no-create-home --shell /usr/sbin/nologin oneshelf \
+    && chmod -R a+rX /app/backend/oneshelf /app/web \
     && mkdir -p /data /cache /content /backup \
     && chown -R 10001:10001 /data /cache /content /backup
 USER 10001:10001

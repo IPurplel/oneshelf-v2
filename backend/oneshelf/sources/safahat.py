@@ -2,9 +2,8 @@
 
 Plain HTTP through the injected ``HttpClientLike``; no sign-in, no cookie, no browser (P-10). The book page links
 its files directly, but since 2026-12 it also asks the visitor to sign in to download. Owner decision O-13: the
-EPUB is read inside OneShelf only if a plain GET with no cookie or account returns it, which the lead records
-after the home-server check V-3 by flipping ``defaults.SAFAHAT_BOOK_FILES_ENABLED``. Until then (and whenever a
-download answers with anything other than an EPUB) the unit is ``external``: "open on Safahat".
+EPUB is read inside OneShelf only if a plain GET with no cookie or account returns it, verified for the public files.
+With internal reading enabled a missing file never sends the reader off-site.
 Source HTML is untrusted data (API-SEC-008): parsed, never executed; every URL is host- and path-checked.
 """
 
@@ -193,7 +192,7 @@ class SafahatAdapter:
                     content_type="book",
                     languages=("ar",),
                     cover_url=_cover_url(book_id),
-                    source_url=_book_url(book_id),
+                    source_url=None if self._book_files else _book_url(book_id),
                 )
             )
         return SearchResult(tuple(items), None)
@@ -240,7 +239,7 @@ class SafahatAdapter:
             original_language="ar",
             languages=("ar",),
             cover_url=cover,
-            source_url=url,
+            source_url=None if self._book_files else url,
         )
 
     # ---- catalogue / file ------------------------------------------------------------------
@@ -273,8 +272,8 @@ class SafahatAdapter:
             source_key=book_id,
             title=self._title(doc) or None,
             unit_type="one_shot",
-            availability="available" if link else "external",
-            external_url=None if link else url,
+            availability="available" if link else ("unavailable" if self._book_files else "external"),
+            external_url=None if self._book_files else url,
         )
         if progress is not None:
             progress((unit,))

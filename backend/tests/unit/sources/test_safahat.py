@@ -52,8 +52,8 @@ def make_epub(path: Path) -> bytes:
 
 
 # ---- identity -----------------------------------------------------------------------------
-def test_info_default_follows_flag_and_has_no_book_file():
-    a = SafahatAdapter()
+def test_info_explicitly_disabled_has_no_book_file():
+    a = SafahatAdapter(book_files=False)
     assert a.info.id == "safahat" and a.info.kinds == ("book",) and a.info.languages == ("ar",)
     assert a.info.book_format == "epub" and a.info.rating_scheme is None
     assert a.info.capabilities == {"search", "work", "catalog"}
@@ -61,8 +61,8 @@ def test_info_default_follows_flag_and_has_no_book_file():
     check_caps("safahat", a.host_classes)
 
 
-def test_info_with_flag_adds_book_file():
-    assert SafahatAdapter(book_files=True).info.capabilities == {"search", "work", "catalog", "book_file"}
+def test_info_default_adds_book_file():
+    assert SafahatAdapter().info.capabilities == {"search", "work", "catalog", "book_file"}
 
 
 def test_status_without_http_is_unavailable_and_with_http_ok():
@@ -214,12 +214,13 @@ def test_unit_is_available_with_the_flag_and_an_epub_link():
     a, _ = make(book_routes(), files=True)
     (u,) = a.list_units(BID, "ar").units
     assert u.availability == "available" and u.external_url is None
+    assert a.get_work(BID).source_url is None
 
 
-def test_unit_external_with_flag_when_page_has_no_epub_link():
+def test_unit_unavailable_with_flag_when_page_has_no_epub_link():
     page = "<article class='book'><div class='details'><h2>ع</h2></div></article>"
     a, _ = make({("GET", f"{BASE}/books/1/"): html(page)}, files=True)
-    assert a.list_units("1", "ar").units[0].availability == "external"
+    assert a.list_units("1", "ar").units[0].availability == "unavailable"
 
 
 def test_epub_link_of_another_book_or_host_is_ignored():
@@ -229,7 +230,7 @@ def test_epub_link_of_another_book_or_host_is_ignored():
         '<a href="https://evil.test/books/1.epub">x</a>'
     )
     a, _ = make({("GET", f"{BASE}/books/1/"): html(page)}, files=True)
-    assert a.list_units("1", "ar").units[0].availability == "external"
+    assert a.list_units("1", "ar").units[0].availability == "unavailable"
 
 
 def test_signin_prompt_page_still_offers_the_epub_link_with_flag():

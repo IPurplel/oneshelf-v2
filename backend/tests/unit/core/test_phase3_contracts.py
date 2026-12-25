@@ -37,7 +37,8 @@ def test_phase3_defaults_match_the_plan() -> None:
     assert (30, 256 * KiB) == (d.DOWNLOAD_PREEMPT_BACKOFF_S, d.DOWNLOAD_CHUNK_BYTES)
     assert d.DOWNLOAD_JOB_RETENTION_S == 7 * 86400
     assert d.DOWNLOADS_NEVER == ("webtoon", "tapas")
-    assert d.SOURCE_DOWNLOADS_DEFAULT == {
+    assert {
+        **dict.fromkeys(d.COLLECTIONS, False),
         "mangadex": True,
         "gutenberg": True,
         "3asq": True,
@@ -70,7 +71,7 @@ def test_phase3_defaults_match_the_plan() -> None:
         "freenovels": True,
         "scp": True,
         "pgau": True,
-    }
+    } == d.SOURCE_DOWNLOADS_DEFAULT
     assert d.AUTO_DOWNLOAD_MAX_NEXT == 3
     assert (2 * GiB, 2000, 4000, 100) == (
         d.CBZ_MAX_BYTES,

@@ -1670,6 +1670,13 @@ browser receives only sanitized XHTML or validated images.
 - **Config** (`ONESHELF_*`): `DATA_DIR`, `CACHE_DIR` (default `{DATA_DIR}/cache`), `RAM_CACHE_MIB`
   (default 2048; `0` disables the RAM tier), `BIND`, `PORT`, `TRUSTED_NETWORKS`, `ALLOWED_HOSTS`,
   `FAKE_SOURCES`, `WEB_DIR`, `LOG_LEVEL`, `HTTP_TRUST_ENV` (proxy from environment; default off),
+  `WARP_AUTO` (off by default, on in the optional Compose overlay). Each SourceHttp starts on the normal route.
+  Retryable reads may switch once on network failure. Success promotes the route for that source in memory.
+  One eligible request probes direct after 15 minutes. Concurrent readers stay on WARP during the probe.
+  A tunnel failure also triggers a direct retry. Explicit pins (`NOORBOOK_WARP` and `WARP_SOURCES`) take
+  precedence and never fall back to direct. Both routes use the same governor and independent DNS verdicts,
+  clients and robots checks. The proxy is SOCKS5h on loopback port 41080 with Cloudflare DNS-over-HTTPS
+  preflight through the proxy. The WARP container owns its registration. No host routes change.
   `PDF_RENDER_WORKERS` (default 2), `CONTENT_DIR` (default `{DATA_DIR}/content`), `BACKUP_DIR` (default
   `{CONTENT_DIR}/.oneshelf/backups`). `NOORBOOK_TRANSPORT` exists only if O-7 is decided in favour of the
   ECH-only transport (values `plain` default, `ech`); there is no setting that enables impersonation or a

@@ -1,0 +1,29 @@
+# Opt in via deploy/.env (see .env.example). OneShelf keeps its existing host network.
+services:
+  oneshelf:
+    environment:
+      # Automatic for remote sources. Explicit WARP-only selections take precedence.
+      ONESHELF_WARP_AUTO: "${ONESHELF_WARP_AUTO:-1}"
+      ONESHELF_NOORBOOK_WARP: "${ONESHELF_NOORBOOK_WARP:-0}"
+
+  noorbook-warp:
+    build: ./noorbook-warp
+    restart: unless-stopped
+    init: true
+    environment:
+      WARP_ACCEPT_TOS: ${WARP_ACCEPT_TOS:?See the Noor Book WARP instructions before enabling}
+    volumes:
+      - noorbook-warp-state:/var/lib/cloudflare-warp
+    ports:
+      - "127.0.0.1:41080:41080"
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "warp-cli --accept-tos --no-ansi status | grep -qw Connected"]
+      start_period: 45s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  noorbook-warp-state:

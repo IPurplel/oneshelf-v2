@@ -5,7 +5,10 @@ Host-class budgets double as caps: an adapter that declares more fails at startu
 
 from __future__ import annotations
 
+import json
 from ipaddress import IPv4Network, IPv6Network, ip_network
+from pathlib import Path
+from typing import Literal, NotRequired, TypedDict
 
 from oneshelf.sources.base import Priority
 
@@ -230,6 +233,8 @@ THREEASQ_CLASSES: dict[str, dict[str, object]] = {
 THREEASQ_CHAPTERS_PER_PAGE = 50
 THREEASQ_MAX_LIST_PAGES = 100
 
+WARP_RECHECK_S = 15 * 60  # on the next safe request, one probe per source
+NOORBOOK_WARP_PROXY = "socks5h://127.0.0.1:41080"  # deploy/compose.noorbook.yaml
 NOORBOOK_HOSTS = ("www.noor-book.com",)
 NOORBOOK_CLASSES: dict[str, dict[str, object]] = {
     "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 2, "exclude_prefixes": ("/publice/",)},
@@ -315,9 +320,7 @@ SAFAHAT_CLASSES: dict[str, dict[str, object]] = {
         "concurrency": 1,
     },
 }
-SAFAHAT_BOOK_FILES_ENABLED = (
-    False  # the lead sets True only after V-3 shows a cookie-less GET returns the EPUB (O-13)
-)
+SAFAHAT_BOOK_FILES_ENABLED = True  # Confirmed cookie-less EPUB downloads, see docs/collections.md.
 
 # Standard Ebooks (public website, no credentials: O-14; V-5)
 # Books come from the CC0 source repositories on GitHub (codeload.github.com: no robots.txt, checked 2026-12-23);
@@ -827,6 +830,31 @@ SCIDEV_REFRESH_S = 86400  # how often page 1 is read again for newer articles
 SCIDEV_SAVE_EVERY_PAGES = 10  # the saved list is written this often while older pages are read
 # <<< P2k-7 scidev
 
+
+class CollectionWork(TypedDict):
+    key: str
+    title: str
+    url: str
+    lang: str
+    author: NotRequired[str]
+    count: NotRequired[int]
+
+
+class Collection(TypedDict):
+    name: str
+    mode: Literal["pdf", "epub", "text", "images"]
+    hosts: list[str]
+    works: list[CollectionWork]
+
+
+COLLECTIONS: dict[str, Collection] = json.loads(
+    Path(__file__).with_name("collections.json").read_text(encoding="utf-8")
+)
+COLLECTION_CLASSES: dict[str, dict[str, object]] = {
+    "site": {"rate_per_s": 0.5, "burst": 1, "concurrency": 1, "per_host": True}
+}
+
+
 SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "mangadex": {"data_saver": False},
     "blackjack": {},
@@ -861,6 +889,7 @@ SOURCE_DEFAULT_SETTINGS: dict[str, dict[str, object]] = {
     "untcomics": {},
     "freenovels": {},
     "scidev": {},
+    **{sid: {} for sid in COLLECTIONS},
 }
 SOURCE_ORDER = (
     "mangadex",
@@ -895,6 +924,7 @@ SOURCE_ORDER = (
     "revoy",
     "scidev",
     "untcomics",
+    *COLLECTIONS,
     "local",  # phase 3: imported files (ملفاتي · My files); no network, no host classes
 )
 
@@ -947,6 +977,7 @@ DOWNLOAD_CHUNK_BYTES = 256 * KiB  # preemption is checked between chunks
 DOWNLOAD_JOB_RETENTION_S = 7 * 86400  # done/cancelled jobs pruned after this (API-ASYNC-007)
 DOWNLOADS_NEVER = ("webtoon", "tapas")  # not an owner setting (terms forbid permanent copies)
 SOURCE_DOWNLOADS_DEFAULT: dict[str, bool] = {
+    **dict.fromkeys(COLLECTIONS, False),
     "mangadex": True,
     "gutenberg": True,
     "3asq": True,

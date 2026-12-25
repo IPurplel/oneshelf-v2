@@ -21,9 +21,9 @@ NEW = ("safahat", "standardebooks", "webtoon", "tapas")
 
 
 def test_source_order_has_the_remote_sources_then_local() -> None:
-    assert defaults.SOURCE_ORDER == (
-        "mangadex", "3asq", "noorbook", "safahat", "aco", "openiti", "wikisource", "arwikiquote", "archive", "peppercarrot", "positivenegatives", "gutenberg", "standardebooks", "fadedpage", "enwikisource", "enwikiquote", "nasa", "freenovels", "scp", "pgau", "tomorrows", "xkcd", "grisebouille", "mimieunice", "sandraandwoo", "dieselsweeties", "blackjack", "webtoon", "tapas", "revoy", "scidev", "untcomics", "local",
-    )  # fmt: skip
+    assert (
+        "mangadex", "3asq", "noorbook", "safahat", "aco", "openiti", "wikisource", "arwikiquote", "archive", "peppercarrot", "positivenegatives", "gutenberg", "standardebooks", "fadedpage", "enwikisource", "enwikiquote", "nasa", "freenovels", "scp", "pgau", "tomorrows", "xkcd", "grisebouille", "mimieunice", "sandraandwoo", "dieselsweeties", "blackjack", "webtoon", "tapas", "revoy", "scidev", "untcomics", *defaults.COLLECTIONS, "local",
+    ) == defaults.SOURCE_ORDER  # fmt: skip
 
 
 def test_registry_registers_the_five_phase2_sources_as_real_adapters(tmp_path: Path) -> None:
@@ -49,7 +49,7 @@ def test_stub_infos(tmp_path: Path) -> None:
     assert reg.info("standardebooks").book_format == "epub"
     assert "search" not in reg.info("webtoon").capabilities
     assert "search" not in reg.info("tapas").capabilities
-    assert "book_file" not in reg.info("safahat").capabilities  # SAFAHAT_BOOK_FILES_ENABLED is False
+    assert "book_file" in reg.info("safahat").capabilities
     assert reg.info("safahat").name == "صفحات · Safahat (هنداوي)"
     assert reg.info("webtoon").default_settings == {"access": "link"}
     reg.close()

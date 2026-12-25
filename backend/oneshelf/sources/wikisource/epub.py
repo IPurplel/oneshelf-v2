@@ -85,6 +85,35 @@ def write_epub(
     lang, direction = project.language, project.direction
     comma = "، " if direction == "rtl" else ", "
     credit = f"{project.credit}{comma}{LICENCE}. {source_url}"
+    return write_text_epub(
+        dest,
+        sections,
+        title=title,
+        author=author,
+        identifier=f"{project.db}:{identifier}",
+        source_url=source_url,
+        lang=lang,
+        direction=direction,
+        credit=credit,
+        rights=f"{LICENCE} ({project.wiki_name})",
+    )
+
+
+def write_text_epub(
+    dest: Path,
+    sections: list[list[tuple[str, str]]],
+    *,
+    title: str,
+    author: str | None,
+    identifier: str,
+    source_url: str,
+    lang: str,
+    direction: str,
+    credit: str,
+    rights: str | None = None,
+) -> int:
+    """Generate an EPUB from plain text. Only include a rights statement supplied by the source."""
+    rights_xml = f"<dc:rights>{escape(rights)}</dc:rights>" if rights else ""
     files, nav = _sections(title, [*sections[:-1], [*sections[-1], ("p", credit)]])
     names = [f"s{i:04d}.xhtml" for i in range(1, len(files) + 1)]
     items = "".join(f'<li><a href="{escape(h)}">{escape(t)}</a></li>' for h, t in nav)
@@ -98,9 +127,9 @@ def write_epub(
         '<?xml version="1.0" encoding="utf-8"?>\n'
         '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid" '
         f'dir="{direction}" xml:lang="{lang}"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
-        f'<dc:identifier id="uid">urn:{project.db}:{escape(identifier)}</dc:identifier>'
+        f'<dc:identifier id="uid">urn:{escape(identifier)}</dc:identifier>'
         f"<dc:title>{escape(title)}</dc:title>{creator}<dc:language>{lang}</dc:language>"
-        f"<dc:source>{escape(source_url)}</dc:source><dc:rights>{LICENCE} ({project.wiki_name})</dc:rights>"
+        f"<dc:source>{escape(source_url)}</dc:source>{rights_xml}"
         f'<meta property="dcterms:modified">{modified}</meta></metadata>'
         '<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
         f'{manifest}</manifest><spine page-progression-direction="{direction}">{spine}</spine></package>'
