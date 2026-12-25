@@ -37,18 +37,21 @@ from oneshelf.sources.nasa import NasaAdapter
 from oneshelf.sources.noorbook import NoorBookAdapter
 from oneshelf.sources.openiti import OpenItiAdapter
 from oneshelf.sources.peppercarrot import PepperCarrotAdapter
+from oneshelf.sources.pgau import PgauAdapter
 from oneshelf.sources.positivenegatives import PositiveNegativesAdapter
 from oneshelf.sources.registry_core import SimpleRegistry
 from oneshelf.sources.revoy import RevoyAdapter
 from oneshelf.sources.safahat import SafahatAdapter
 from oneshelf.sources.sandraandwoo import SandraAndWooAdapter
+from oneshelf.sources.scidev import ScidevAdapter
+from oneshelf.sources.scp import ScpAdapter
 from oneshelf.sources.standardebooks import StandardEbooksAdapter
 from oneshelf.sources.tapas import TapasAdapter
 from oneshelf.sources.threeasq import ThreeAsqAdapter
 from oneshelf.sources.tomorrows import TomorrowsAdapter
+from oneshelf.sources.untcomics import UntComicsAdapter
 from oneshelf.sources.webtoon import WebtoonAdapter
 from oneshelf.sources.wikisource import WikisourceAdapter
-from oneshelf.sources.womenwriters import WomenWritersAdapter
 from oneshelf.sources.xkcd import XkcdAdapter
 
 
@@ -126,6 +129,7 @@ def build_registry(
             DieselSweetiesAdapter(), "dieselsweeties", config, defaults.DIESELSWEETIES_HOSTS
         ),
         "nasa": _bound(NasaAdapter(), "nasa", config, defaults.NASA_HOSTS),
+        "scidev": _bound(ScidevAdapter(data_dir=config.sources_dir), "scidev", config, defaults.SCIDEV_HOSTS),
         "tomorrows": _bound(
             TomorrowsAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "tomorrows")),
             "tomorrows",
@@ -155,16 +159,23 @@ def build_registry(
         "blackjack": _bound(BlackJackAdapter(), "blackjack", config, defaults.BLACKJACK_HOSTS),
         "webtoon": _bound(WebtoonAdapter(), "webtoon", config, defaults.WEBTOON_HOSTS),
         "tapas": _bound(TapasAdapter(), "tapas", config, defaults.TAPAS_HOSTS),
-        "womenwriters": _bound(
-            WomenWritersAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "womenwriters")),
-            "womenwriters",
+        "scp": _bound(
+            ScpAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "scp")),
+            "scp",
             config,
-            defaults.WOMENWRITERS_HOSTS,
+            defaults.SCP_HOSTS,
+        ),
+        "pgau": _bound(
+            PgauAdapter(data_dir=config.sources_dir, work_dir=_scratch(config, "pgau")),
+            "pgau",
+            config,
+            defaults.PGAU_HOSTS,
         ),
         "positivenegatives": _bound(
             PositiveNegativesAdapter(), "positivenegatives", config, defaults.POSITIVENEGATIVES_HOSTS
         ),
         "freenovels": _bound(FreeNovelsAdapter(), "freenovels", config, defaults.FREENOVELS_HOSTS),
+        "untcomics": _bound(UntComicsAdapter(), "untcomics", config, defaults.UNTCOMICS_HOSTS),
         "mangadex": MangaDexAdapter(config, report_images=True),  # docs: report volunteer-node image loads
         "3asq": threeasq,
         "noorbook": noorbook,

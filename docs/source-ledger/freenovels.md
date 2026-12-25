@@ -104,8 +104,18 @@ asked for it by name. Doctorow's other young-adult novels (Homeland, Pirate Cine
 ## Not included (2026-12-24)
 - Peter Watts, `rifters.com`: every address tried, robots.txt included, answers HTTP 200 with a "Technical
   Difficulties / I'm not dead yet" page. No rules or licence could be read, so nothing is listed.
-- Karl Schroeder, `www.kschroeder.com` (Ventus): robots.txt read, but the book page redirects to
-  `www.karl-schroeder.com`, which the build network does not allow. Not read, not listed.
+- Karl Schroeder, Ventus (`www.karl-schroeder.com`, read 2026-12-24, round p2k): robots.txt (HTTP 200) allows the
+  book page, `/the-rewilding/ventus` (`User-agent: *` disallows `/config`, `/search`, `/account`, `/api/`,
+  `/static/` and some query strings). The page offers no file to download, only "Buy on Amazon", states no Creative
+  Commons licence, and its footer reads "Copyright 2026. All rights reserved." Neither the site map nor
+  `/publications` shows a free edition. Not listed.
+- Ben Crowell, `lightandmatter.com` (read 2026-12-24, round p2k): robots.txt (HTTP 200) allows `/fiction/`
+  (`User-agent: *` disallows `/cgi-bin/`, `/users/`, `/temp/`, `/w/`, two wiki special pages). The licence is real:
+  `personal/fiction_licensing.html` says "All the fiction listed here is available under the following licensing
+  scheme" and "The Creative Commons BY-NC-SA license applies, once the exclusivity period is over" (version 3.0).
+  But `/fiction/` holds only ten short stories as `.html` pages: no EPUB or PDF. Not listed, since this source
+  saves the author's own EPUB. Listing them would mean building an EPUB from the HTML, and they are short stories,
+  not novels (see "What belongs").
 - Doctorow's short-story collections and essay books: the source is for novels.
 
 ## 6. Fixture provenance
@@ -116,7 +126,7 @@ asked for it by name. Doctorow's other young-adult novels (Homeland, Pirate Cine
 Pending (home server).
 
 ## 8. Open items
-- rifters.com and Ventus, as above.
+- rifters.com, as above. Crowell's stories, if the owner wants short stories built into EPUB from HTML.
 
 ## 9. Downloads
 Allowed: an unaltered personal copy under a non-commercial Creative Commons licence.

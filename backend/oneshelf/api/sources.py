@@ -1,4 +1,4 @@
-"""E18 GET /sources, E19 PATCH /sources/{id}, E20 GET /sources/{id}/search, E21 POST /sources/gutenberg/catalog/rebuild,
+"""E18 GET /sources, E19 PATCH /sources/{id}, E20 GET /sources/{id}/search, E21 POST /sources/{id}/catalog/rebuild,
 E43 GET /sources/{id}/latest."""
 
 from __future__ import annotations
@@ -144,13 +144,15 @@ def latest(
     return service.latest(conn, profile.id, source_id, page)
 
 
-@router.post("/sources/gutenberg/catalog/rebuild", status_code=202)
-def rebuild_gutenberg(
-    _: ProfileRow = Depends(require_owner), registry: SourceRegistry = Depends(get_registry)
+@router.post("/sources/{source_id}/catalog/rebuild", status_code=202)
+def rebuild_catalog(
+    source_id: str,
+    _: ProfileRow = Depends(require_owner),
+    registry: SourceRegistry = Depends(get_registry),
 ) -> JSONResponse:
-    if "gutenberg" not in registry.ids():
+    if source_id not in registry.ids():
         raise not_found("unknown source")
-    adapter: Any = registry.get("gutenberg")
+    adapter: Any = registry.get(source_id)
     rebuild = getattr(adapter, "rebuild", None)
     if rebuild is None:
         raise ApiError(409, "CAPABILITY_UNAVAILABLE", "this source has no catalogue index")

@@ -194,5 +194,7 @@ export function useSaveHiddenSources(profileId: string, ownProfileId: string | u
 }
 
 /** E21 */
-export const useRebuildCatalog = () =>
-  useMutation({ mutationFn: () => api.post<{ status: string }>('/api/sources/gutenberg/catalog/rebuild') });
+export const useRebuildCatalog = (sourceId: string) =>
+  useMutation({
+    mutationFn: () => api.post<{ status: string }>(`/api/sources/${sourceId}/catalog/rebuild`),
+  });

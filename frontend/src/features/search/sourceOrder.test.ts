@@ -29,7 +29,8 @@ const ARABIC_FIRST = [
   'enwikiquote',
   'nasa',
   'freenovels',
-  'womenwriters',
+  'scp',
+  'pgau',
   'mangapark',
   'wuxiabox',
   'wuxiaspot',
@@ -55,8 +56,10 @@ const ARABIC_FIRST = [
   'dieselsweeties',
   'blackjack',
   'revoy',
+  'untcomics',
   'webtoon',
   'tapas',
+  'scidev',
 ];
 
 const OTHER_FIRST = [
@@ -69,7 +72,8 @@ const OTHER_FIRST = [
   'archive',
   'nasa',
   'freenovels',
-  'womenwriters',
+  'scp',
+  'pgau',
   'mangapark',
   'wuxiabox',
   'wuxiaspot',
@@ -97,6 +101,7 @@ const OTHER_FIRST = [
   'dieselsweeties',
   'blackjack',
   'revoy',
+  'untcomics',
   'positivenegatives',
   '3asq',
   'noorbook',
@@ -116,6 +121,7 @@ const OTHER_FIRST = [
   'wikisource',
   'arwikiquote',
   'peppercarrot',
+  'scidev',
 ];
 
 describe('sourceOrder', () => {

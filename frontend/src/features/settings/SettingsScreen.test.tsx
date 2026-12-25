@@ -366,6 +366,18 @@ describe('Settings sections', () => {
     expect(a.calls.find((c) => c.method === 'PATCH')?.body).toEqual({ enabled: false });
   });
 
+  it.each([
+    ['en', 'The site turned down the connection from this server.'],
+    ['ar', 'رفض الموقع الاتصال من هذا الخادم.'],
+  ] as const)('says that the site refused the server (%s)', async (language, text) => {
+    const down = sources.map((s) =>
+      s.id === 'noorbook' ? { ...s, status: 'unavailable' as const, status_detail: 'refused' } : s,
+    );
+    mockApi([{ method: 'GET', path: '/api/sources', body: { items: down } }, ...common()]);
+    mount(owner, language, '/settings/sources');
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
   it('shows an unavailable source with its reason, MangaDex data saver, and rebuild for Gutenberg', async () => {
     const down = sources.map((s) =>
       s.id === 'noorbook' ? { ...s, status: 'unavailable' as const, status_detail: 'tls' } : s,
@@ -400,6 +412,28 @@ describe('Settings sections', () => {
     await openSource('Project Gutenberg');
     await userEvent.click(await screen.findByRole('button', { name: 'Rebuild the catalogue' }));
     await vi.waitFor(() => expect(a.calls.some((c) => c.path.endsWith('/catalog/rebuild'))).toBe(true));
+  });
+
+  it('rebuilds the catalogue of another source that keeps one, and only offers it there', async () => {
+    const scp = sources.filter((s) => s.id === 'gutenberg').map((s) => ({ ...s, id: 'scp', name: 'SCP' }));
+    const a = mockApi([
+      { method: 'GET', path: '/api/sources', body: { items: [...sources, ...scp] } },
+      ...common(),
+      {
+        method: 'POST',
+        path: '/api/sources/scp/catalog/rebuild',
+        status: 202,
+        body: { status: 'building' },
+      },
+    ]);
+    mount(owner, 'en', '/settings/sources');
+    await openSource('MangaDex');
+    expect(screen.queryByRole('button', { name: 'Rebuild the catalogue' })).not.toBeInTheDocument();
+    await openSource('SCP');
+    await userEvent.click(await screen.findByRole('button', { name: 'Rebuild the catalogue' }));
+    await vi.waitFor(() =>
+      expect(a.calls.some((c) => c.path === '/api/sources/scp/catalog/rebuild')).toBe(true),
+    );
   });
 
   it('opens the hidden-sources picker from a profile row (E45)', async () => {

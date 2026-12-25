@@ -70,6 +70,7 @@ def test_rated_only_for_mangadex_and_fake(tmp_path: Path) -> None:
         "peppercarrot": False,
         "nasa": False,
         "tomorrows": False,
+        "scidev": False,
         "enwikisource": False,
         "arwikiquote": False,
         "enwikiquote": False,
@@ -82,8 +83,10 @@ def test_rated_only_for_mangadex_and_fake(tmp_path: Path) -> None:
         "sandraandwoo": False,
         "freenovels": False,
         "dieselsweeties": False,
-        "womenwriters": False,
+        "scp": True,  # horror fiction
+        "pgau": False,
         "positivenegatives": False,
+        "untcomics": False,
         "revoy": False,
         "local": False,
         "fake": True,
@@ -231,6 +234,31 @@ def test_gutenberg_rebuild_e21_and_catalog_building(
         [gi] = [i for i in c.get("/api/sources").json()["items"] if i["id"] == "gutenberg"]
         assert gi["rated"] is False and gi["status"] == "ok"
         conn.close()
+
+
+def test_the_owner_can_rebuild_any_source_with_a_catalogue(
+    config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from oneshelf.core import clock
+    from oneshelf.db.connection import connect
+    from oneshelf.sources.scp import ScpAdapter
+    from tests import factories
+
+    asked: list[str] = []
+    monkeypatch.setattr(ScpAdapter, "rebuild", lambda self: asked.append(self.info.id) or True)
+    app = create_app(config, registry=SimpleRegistry([FakeAdapter(), ScpAdapter()]))
+    with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000)) as c:
+        conn = connect(app.state.config.db_path)
+        owner, _ = factories.make_owner(conn)
+        token = factories.make_session(conn, owner.id, pin_verified_at=clock.now_iso())
+        conn.close()
+        c.cookies.set("oneshelf_session", token)
+        r = c.post("/api/sources/scp/catalog/rebuild")
+        assert r.status_code == 202 and r.json() == {"status": "building"}
+        assert asked == ["scp"]
+        assert c.post("/api/sources/nope/catalog/rebuild").status_code == 404
+        r = c.post("/api/sources/fake/catalog/rebuild")
+        assert (r.status_code, r.json()["code"]) == (409, "CAPABILITY_UNAVAILABLE")
 
 
 def test_gutenberg_search_before_build_is_503_with_retry_after(

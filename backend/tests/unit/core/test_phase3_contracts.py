@@ -51,6 +51,7 @@ def test_phase3_defaults_match_the_plan() -> None:
         "peppercarrot": True,
         "nasa": True,
         "tomorrows": True,
+        "scidev": True,
         "enwikisource": True,
         "arwikiquote": True,
         "enwikiquote": True,
@@ -63,11 +64,13 @@ def test_phase3_defaults_match_the_plan() -> None:
         "sandraandwoo": True,
         "dieselsweeties": True,
         "positivenegatives": True,
+        "untcomics": True,
         "revoy": True,
         "local": False,
         "fake": True,
         "freenovels": True,
-        "womenwriters": True,
+        "scp": True,
+        "pgau": True,
     } == d.SOURCE_DOWNLOADS_DEFAULT
     assert d.AUTO_DOWNLOAD_MAX_NEXT == 3
     assert (2 * GiB, 2000, 4000, 100) == (

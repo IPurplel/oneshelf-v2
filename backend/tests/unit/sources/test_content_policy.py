@@ -48,6 +48,7 @@ from oneshelf.sources.registry import build_registry
             },
             id="neither Arabic nor English",
         ),  # fmt: skip
+        pytest.param({"womenwriters"}, id="answers our client with a block page"),
     ],
 )
 def test_the_sources_the_owner_ruled_out_are_not_in_the_app(removed: set[str], tmp_path: Path) -> None:

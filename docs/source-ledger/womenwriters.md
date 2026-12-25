@@ -1,5 +1,10 @@
 # A Celebration of Women Writers ledger
 
+Status: **removed (2026-12-24)**. From the home server, `digital.library.upenn.edu` answers the app's httpx client
+with a WAF block page ("Web Page Blocked!", HTTP 500 on robots.txt) while curl gets 200. A block page is a refusal,
+and we do not change our client to look like another one. The sections below are what was true when it was built
+(cloud, curl). What people saved from it stays (see `docs/source-ledger.md`, "What belongs"); do not add it back.
+
 ## 1. Identity and hosts
 - Source id `womenwriters`, https://digital.library.upenn.edu/women/, edited by Mary Mark Ockerbloom: the
   project's own online editions of books by and about women.

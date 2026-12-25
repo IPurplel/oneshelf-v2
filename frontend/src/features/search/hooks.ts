@@ -75,7 +75,8 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'enwikiquote',
         'nasa',
         'freenovels',
-        'womenwriters',
+        'scp',
+        'pgau',
         ...englishCollections,
         'tomorrows',
         'xkcd',
@@ -85,8 +86,10 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'dieselsweeties',
         'blackjack',
         'revoy',
+        'untcomics',
         'webtoon',
         'tapas',
+        'scidev',
       ]
     : [
         'mangadex',
@@ -98,7 +101,8 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'archive',
         'nasa',
         'freenovels',
-        'womenwriters',
+        'scp',
+        'pgau',
         ...englishCollections,
         'tomorrows',
         'xkcd',
@@ -110,6 +114,7 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'dieselsweeties',
         'blackjack',
         'revoy',
+        'untcomics',
         'positivenegatives',
         '3asq',
         'noorbook',
@@ -120,6 +125,7 @@ export function sourceOrder(firstLanguage: string | undefined): string[] {
         'wikisource',
         'arwikiquote',
         'peppercarrot',
+        'scidev',
       ];
 }
 

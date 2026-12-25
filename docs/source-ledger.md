@@ -30,6 +30,8 @@ stories, science and other non-fiction, poetry, and manga, manhwa and comics.
     Wikiversity (Arabic and English), OAPEN, arXiv, The World Factbook;
   - neither Arabic nor English: Aozora Bunko, Wolne Lektury, Ganjoor, Ebooks libres et gratuits, and Wikisource in
     Spanish, German, Italian, Persian, Turkish and Urdu.
+- Removed for another reason: A Celebration of Women Writers refuses the app's client with a block page
+  (`source-ledger/womenwriters.md`).
 - What people had saved from a removed source stays: the shelf entry and the reading progress show, downloaded books
   open, and the rest says that its source was removed.
 
@@ -77,7 +79,8 @@ sample queries, verification scope and network policy. The host and file invento
 | UNODC E4J comics | `source-ledger/unodc.md` | robots allows `/e4j/`, but every E4J page tried answers 404 → not added | 2026-12-24 (cloud, curl) |
 | Mimi & Eunice | `source-ledger/mimieunice.md` | allowed: `User-agent: *` disallows only `/wp-admin/`; CC BY-SA 3.0 | 2026-12-24 (cloud, curl) |
 | Give My Regards to Black Jack | `source-ledger/blackjack.md` | allowed: `densho810.com/robots.txt` 404 (no rules); free reuse with title and author credit | 2026-12-24 (cloud, curl) |
-| A Celebration of Women Writers | `source-ledger/womenwriters.md` | allowed: only `Crawl-delay: 5`; public-domain local editions, no children's or religious books | 2026-12-24 (cloud, curl) |
+| A Celebration of Women Writers | `source-ledger/womenwriters.md` | **removed**: the host answers the app's client with a WAF block page (a refusal, not worked around) | 2026-12-24 (home server) |
+| Project Gutenberg Australia | `source-ledger/pgau.md` | allowed: only upload, temp, mail, stats and a cemetery folder disallowed; books public domain in Australia (check other countries) | 2026-12-24 (cloud, curl) |
 
 Phase-2 owner decisions (2026-12-19, delegated to the lead, provisional, the owner may change them; ARCHITECTURE
 §15.1): WEBTOON and Tapas = link-out only (access `link`; O-11, O-12); Safahat EPUB only if a cookie-less GET returns
@@ -171,3 +174,8 @@ fetched, in ISO form; a ledger older than the robots TTL policy of the owner is 
 | Diesel Sweeties | `source-ledger/dieselsweeties.md` | allowed: robots.txt is empty; CC BY-NC 2.5, only the 2000-2008 strips | 2026-12-24 (cloud, curl) |
 | Irregular Webcomic! | `source-ledger/irregular.md` | robots allows `*`, but the home page and strip pages answer a Cloudflare challenge (403); licence not read → not added | 2026-12-24 (cloud, curl) |
 | NPS park history books | `source-ledger/npshistory.md` | `www.nps.gov` allows the pages, but the online books were removed; files are on `irma.nps.gov` (not verified) → not added | 2026-12-24 (cloud, curl) |
+| SCP Foundation | `source-ledger/scp.md` | allowed: only doubled `/p/` addresses disallowed; CC BY-SA 3.0, text only | 2026-12-24 (cloud, curl) |
+| SciDev.Net | `source-ledger/scidev.md` | allowed: only `wp-admin` disallowed; written content CC BY (Arabic 2.0, English 3.0), pictures not taken | 2026-12-24 (cloud, curl) |
+| US Government Comics (UNT) | `source-ledger/untcomics.md` | allowed: `User-agent: *` disallows only stats, feedback and `*/zoom/`; Crawl-delay 3; only U.S. government works | 2026-12-24 (cloud, curl) |
+| PS Magazine (VCU Scholars Compass) | `source-ledger/psmag.md` | robots allows the paths, but the PDF download answers a Cloudflare challenge (403) → not added | 2026-12-24 (cloud, curl) |
+| Duke CSPD comics (Bound by Law?, Theft!) | `source-ledger/boundbylaw.md` | `cspd.law.duke.edu` allows the pages; every comic file is on `law.duke.edu` (not allowed here, not read) → not added | 2026-12-24 (cloud, curl) |
