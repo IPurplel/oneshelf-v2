@@ -120,6 +120,61 @@
 }
 
 /*
+ * The stage (DESIGN §7): one large book on the colour of its cover, and the desktop top bar in the same colour while a
+ * stage is on the page (BookStage sets data-stage and --stage-tint on <html>). Inside, the interface tokens take the
+ * stage's values, so buttons, chips and focus rings need no second look. The lightness is fixed, so the text is
+ * readable on every cover's colour (tokens.test.ts).
+ */
+@supports (color: oklch(from red l c h)) {
+  :root[style*="--stage-tint"] {
+    --color-stage: oklch(from rgb(var(--stage-tint)) var(--stage-lightness) min(c, var(--stage-chroma)) h);
+  }
+}
+.os-stage,
+.os-stage-head {
+  transition: background-color var(--dur-settle) var(--ease-standard);
+}
+.os-stage,
+:root[data-stage] .os-stage-head {
+  --color-bg: var(--color-stage);
+  --color-surface: var(--color-stage);
+  --color-surface-sunk: color-mix(in oklab, var(--color-stage) 72%, black);
+  --color-text: var(--color-on-stage);
+  --color-text-muted: var(--color-on-stage-muted);
+  --color-border: color-mix(in oklab, var(--color-stage) 72%, black);
+  --color-border-strong: color-mix(in oklab, var(--color-on-stage) 65%, var(--color-stage));
+  --color-accent: var(--color-on-stage);
+  --color-on-accent: var(--color-stage);
+  --color-focus: var(--color-on-stage);
+  --color-danger: var(--color-on-stage);
+  background-color: var(--color-stage);
+  color: var(--color-text);
+}
+/* Under a strip of its own (Discover) the book is smaller, so the list below stays in sight. */
+.os-stage[data-compact] {
+  --stage-h: var(--stage-h-compact);
+}
+/* One step of the stage: the next book comes from the end side, the previous one from the start side. */
+@keyframes os-stage-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--dir-sign) * var(--stage-from)));
+  }
+}
+.os-stage-cover[data-move],
+.os-stage-text[data-move] {
+  --stage-from: var(--stage-shift);
+  animation: os-stage-in var(--dur-settle) var(--ease-enter-expressive) both;
+}
+.os-stage-text[data-move] {
+  --stage-from: calc(var(--stage-shift) / 2);
+}
+.os-stage-cover[data-move="prev"],
+.os-stage-text[data-move="prev"] {
+  --stage-from: calc(var(--stage-shift) * -1);
+}
+
+/*
  * Route changes: the View Transitions API, progressive enhancement [MOT-NAV-016/018/019, MOT §13 #26].
  * The navigation keeps still (view-transition-name: os-nav), the main column cross-fades with a short rise.
  */

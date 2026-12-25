@@ -54,7 +54,7 @@ A PR that does any of these is rejected at design review (§14). The lint in §1
 | S-6 | Decorative icons with no meaning (a sparkle beside a heading, an icon on every list row) | An icon only when it names an action or a state, always with text or an accessible name |
 | S-7 | Centered-everything marketing layouts (big centered headline + subline + two buttons) | Start-aligned content on a grid. Centering is allowed only on one-decision screens: setup, picker, PIN |
 | S-8 | Generic greetings and filler: "Welcome back!", "Let's get started", "Oops! Something went wrong", "Unleash…", "Seamless" | Say what is there and what to do (§10) [UX-ERROR-002] |
-| S-9 | A hero/banner on Home, auto-rotating carousels, "featured" slabs | Home opens on "Continue reading" — the thing you came for [LIB-UX-001] |
+| S-9 | Marketing banners, auto-rotating carousels, "featured" slabs sold by a source | On a phone Home opens on "Continue reading" [LIB-UX-001]. On a desktop the owner chose the **stage** (§7, 2026-12-25): real works from the chosen sites, moved only by the reader, with "Continue reading" in sight under it |
 | S-10 | Pill-shaped everything, chunky 3D buttons, neon focus glows | 6 px control radius, flat fills, a 2 px solid focus ring (§5) |
 | S-11 | Arabic as an afterthought: smaller, lighter or squeezed beside Latin; letter-spaced; italicised; all-caps Latin labels next to it | Equal visual weight and x-height parity; no tracking on Arabic; no faux italic; no `uppercase` on labels [BRAND §8.2, §8.4; GD AP-09, AP-10] |
 | S-12 | Mechanically mirrored images, logos, numerals or media controls | Mirror only directional icons; never mirror covers, pages or the clock/search icons (§8) [BRAND §8.3] |
@@ -98,6 +98,7 @@ chapters and the scrubber.
 | `--text-lead` | list titles, card titles (reading face) | 18 / 26 | 19 / 30 | 500 |
 | `--text-title-3` | section headings ("Continue reading") | 20 / 28 | 21 / 32 | 600 |
 | `--text-title-2` | screen titles | 26 / 32 | 28 / 40 | 600 |
+| `--text-display` | the title on the stage (reading face, desktop only) | 44 / 52 | 48 / 64 | 600 |
 | `--text-title-1` | the work title on the work page (reading face) | 32 / 40 | 34 / 50 | 600 |
 
 Implementation: the size tokens are defined once with `:root` values for Latin and overridden under
@@ -153,6 +154,12 @@ active navigation item. Everything else is ink on paper.
 Links are `--color-text` with a 1 px underline offset 3 px (not accent), so the accent keeps its meaning.
 Selection: accent at 25 % opacity. Forced-colours mode: every boundary uses `CanvasText`/`Highlight`
 system colours; the focus ring stays visible [DS-PATTERN-052].
+
+**The stage's colour (§7).** The ground is the hue of the book's cover at one fixed lightness (`--stage-lightness` 0.36
+light, 0.28 dark) with its chroma capped (`--stage-chroma`), so `--color-on-stage` `#FFF8EF` and its muted
+`#DCD3C6` stay readable on every hue (≥ 5.5, `tokens.test.ts`). Without a cover, or in a browser without relative colours, it
+is `--color-stage` (`#3B3127` / `#2A231B`). Inside the stage and its top bar the interface tokens take these values
+(`life.css`), so components need no second look and the primary button is the light one.
 
 ### 4.2 Reading themes (EPUB text and the reader around it)
 
@@ -214,7 +221,7 @@ sheets, menus and the toast — things that truly float.
 ### 5.6 Breakpoints [DS-PATTERN-010, DS-PATTERN-017]
 
 Tailwind 4 defaults, read from the same tokens [DS-TOKEN-013]: phone < 640 · tablet 640–1023 · desktop ≥ 1024
-(sidebar appears) · wide ≥ 1280. Components prefer
+(top bar appears) · wide ≥ 1280. Components prefer
 container queries for their own layout.
 
 **A desktop is not a wide phone** (owner request 2026-12-22: «كل شيء ضيق»). Every screen shares one page width,
@@ -267,6 +274,8 @@ its classes and never write their own keyframes, durations or curves.
 | Inline success state | a save button shows a check + «حُفظ» / "Saved" for 1.5 s instead of a toast | confirmation where you looked | MOT-MICRO-001; pattern #27; S-18 |
 | `.os-breathe` | static skeleton blocks fade 100 % ↔ 55 % slowly | still loading, without a gradient shimmer | S-1, S-13 |
 | `.os-fill` | a progress line fills once on first paint, from the inline-start side | progress reads as progress | §6 |
+| `.os-stage-cover` / `.os-stage-text` | one step of the stage: the next book comes 40 px from the end side, the previous from the start side; the ground's colour follows | which way you went | §7 |
+| Row arrows | a row scrolls by 85 % of what is visible (native smooth scrolling; at once under reduced motion) | the covers you saw stay in sight | NN/g, horizontal scrolling |
 | `.os-tint` + `--cover-tint` | the *Continue reading* lead item sits on a band of the page colour mixed with 16 % of its cover's colour | colour comes from covers (§1, S-1) | — |
 
 Rules: never on page turns (still instant); nothing delays content (a route transition starts after the new screen
@@ -287,10 +296,11 @@ language the source gives, isolated with `<bdi>`. Logical CSS only [DS-PATTERN-0
   Search · Discover (Lucide `Compass`, since the Discover slice) · My shelf · Updates · Settings; «التحديثات» since phase 4, O-24, Lucide `Bell` with the `count` Badge at the
   icon's inline-end top corner), 64 px + `env(safe-area-inset-bottom)`, solid `--color-bg` with a top hairline, active item in
   accent text with a 2 px accent rule above it. No floating action button.
-- Desktop: a 232 px sidebar on the inline-start side: the wordmark (text "OneShelf" in Plex 600 — the Arabic
-  name is an open owner decision, §15), the six destinations (the Updates count Badge at the row's inline end), and the profile (avatar + name, opens the menu with
-  "Switch profile / تبديل الملف") at the bottom. Content area starts with the screen title (`--text-title-2`,
-  start-aligned), no top app bar.
+- Desktop (since 2026-12-25, was a 232 px sidebar): a sticky 72 px top bar (`--header-h`): the wordmark (text "OneShelf" in
+  Plex 600 — the Arabic name is an open owner decision, §15), Home · Discover · My shelf · Updates as words with a 2 px line
+  sliding under the open one (the count Badge beside Updates), then at the end search drawn as the field it opens (gone on the
+  search page, which has the field), Settings as an icon, and the avatar with the "Switch profile / تبديل الملف" menu.
+  While a page has a stage the bar takes the stage's colour. Anything sticky below it starts at `--header-h`.
 - Skip link ("تخطَّ إلى المحتوى" / "Skip to content") and landmarks on every screen.
 
 **Setup (first run)** — the one place with a stepped flow [UX-NAV-007]. Centred single column, max 420 px. Step 1:
@@ -341,6 +351,19 @@ inside `<bdi dir="ltr">`; the 3×4 keypad (1–9, then empty · 0 · backspace) 
   and their "all" link at inline-end on one line with a hairline under them. Rows enter with `.os-stagger`; covers
   use `.os-lift` / `.os-press` and the shared `os-cover` transition into the work page. Empty states keep one
   sentence + one action.
+
+- *Desktop, 2026-12-25 (owner's choice of three previews)*: the **stage**, then *Continue reading* as a row of cards (small
+  cover, title, chapter and percentage, progress line; no lead item), then the shelf and the *New on {source}* rows as
+  sideways rows. A row runs to the page's edge so its last cover is cut, and carries two arrows side by side above it,
+  always visible, dimmed at an end, absent when everything fits. The profile's name stays as a heading for screen readers.
+
+**Stage** (desktop only, `features/stage`) — one large work: cover (`--stage-h`), what the list is, title, author, three lines of
+description, one primary button «افتح صفحته» / "Open its page" and the site's name; beside it the next covers, each
+smaller, which are buttons too; "1 من 12" and two arrows at the end. On Home: up to 12 works with covers from the
+profile's Discover sites, in turns, «اقتراحات من مواقعك» / "Picks from your sites"; what is shown never moves while slow
+sites answer. On Discover: the open site's newest, smaller (`--stage-h-compact`), under the title and one row of
+site chips, and the full list follows. It never moves by itself, makes no request of its own, and is not there when no
+site has anything.
 
 **Search** [UX-SEARCH-009/010, UX-CM-005]
 - One field at the top (sticky on scroll, sunk surface, visible label "ابحث" / "Search", search icon at
@@ -724,7 +747,8 @@ the UI language.
 - A clamped title carries `dir="auto"` and `os-title` on the clamped element itself (not a `bdi` inside): the "…" then
   stands at the title's own end, the text keeps to the page's side, and a word longer than the box breaks.
 - The site chips on Discover are one sideways-scrolling row on a phone, however many sites there are, with the open
-  site scrolled into view; they wrap from `sm` up.
+  site scrolled into view; they wrap on a tablet, and are one row with arrows on a desktop's stage.
+- `RowArrows` / `useRowArrows` (`components/RowArrows.tsx`) are the one pair of arrows for a sideways row on a desktop.
 
 ## 14. Design review (acceptance step for P0-FE, P4, P5)
 

@@ -13,6 +13,8 @@ interface CoverProps {
   lift?: boolean;
   /** CSS view-transition-name, set only on the cover being opened so it can travel to the next screen */
   transitionName?: string;
+  /** the loaded picture, e.g. to read its colour */
+  onImage?: (image: HTMLImageElement) => void;
 }
 
 const WIDTH: Record<CoverSize, string> = { sm: 'w-14', md: 'w-28', lg: 'w-full' };
@@ -34,7 +36,7 @@ const STAND_IN: Record<CoverSize, string> = {
 const RETRY_AFTER = [400, 700, 1000, 1500, 2500, 4000, 6000, 10_000];
 
 /** Always a 2:3 box so nothing jumps. A missing image draws the title in the reading face (DESIGN §13), not an icon. */
-export function Cover({ coverId, title, size, className, lift, transitionName }: CoverProps) {
+export function Cover({ coverId, title, size, className, lift, transitionName, onImage }: CoverProps) {
   const [attempt, setAttempt] = useState(0);
   const [waiting, setWaiting] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -103,7 +105,10 @@ export function Cover({ coverId, title, size, className, lift, transitionName }:
         loading="lazy"
         decoding="async"
         draggable={false}
-        onLoad={() => setLoaded(true)}
+        onLoad={(event) => {
+          setLoaded(true);
+          onImage?.(event.currentTarget);
+        }}
         onError={() => setWaiting(true)}
         className={cx('size-full object-cover', covering && 'opacity-0')}
       />

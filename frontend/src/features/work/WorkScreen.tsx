@@ -292,7 +292,7 @@ export default function WorkScreen() {
       {/* Desktop: the cover and what belongs to it stay beside a full-width page; the title, what it is about and
           the way in come first. Phones keep one column, with the chapters close to the top. */}
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[17.5rem_minmax(0,1fr)] lg:items-start lg:gap-12">
-        <aside className="flex flex-col gap-4 lg:sticky lg:top-6 lg:-m-1 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto lg:p-1">
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-[calc(var(--header-h)+1.5rem)] lg:-m-1 lg:max-h-[calc(100dvh-var(--header-h)-3rem)] lg:overflow-y-auto lg:p-1">
           {desktop ? (
             <>
               <div style={{ viewTransitionName: 'os-cover' }}>{cover}</div>

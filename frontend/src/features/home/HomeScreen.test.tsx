@@ -7,7 +7,22 @@ import { continueItems, listing, shelfItems, sources } from '../shelf/testdata';
 import { resetWarmed } from '../work/prefetch';
 import HomeScreen from './HomeScreen';
 
-beforeEach(resetWarmed);
+/** The test window is as wide as a desktop; most of this file is about the phone and tablet Home. */
+const screenIs = (desktop: boolean) =>
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query: string) =>
+      ({
+        matches: desktop && query.includes('1024px'),
+        media: query,
+        addEventListener() {},
+        removeEventListener() {},
+      }) as never,
+  );
+
+beforeEach(() => {
+  resetWarmed();
+  screenIs(false);
+});
 
 const withLatest = sources.map((s) =>
   s.id === '3asq' ? { ...s, capabilities: [...s.capabilities, 'latest' as const] } : s,
@@ -351,35 +366,41 @@ describe('HomeScreen', () => {
       expect(api.calls.filter((c) => c.path === '/api/sources/3asq/latest')).toHaveLength(2);
     });
 
-    it('on a wide screen the tiles are exactly as wide as the shelf grid columns (one tile size on Home)', async () => {
-      // 1152 px content, 152 px minimum, 16 px gap: the shelf grid has 6 columns of (1152 - 5 * 16) / 6 px
-      vi.spyOn(window, 'matchMedia').mockImplementation(
-        (query: string) =>
-          ({
-            matches: query.includes('1024px'),
-            media: query,
-            addEventListener() {},
-            removeEventListener() {},
-          }) as never,
-      );
-      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1152);
-      vi.stubGlobal(
-        'ResizeObserver',
-        class {
-          constructor(private cb: () => void) {}
-          observe() {
-            this.cb();
-          }
-          unobserve() {}
-          disconnect() {}
-        },
-      );
-      mockApi(routes([latest()], withLatest));
-      mount('en');
-      const row = await screen.findByRole('region', { name: 'New on ⁨العاشق⁩' });
-      const tile = (await within(row).findAllByRole('listitem'))[0] as HTMLElement;
-      expect(parseFloat(tile.style.width)).toBeCloseTo((1152 - 5 * 16) / 6, 1);
-      vi.unstubAllGlobals();
+    describe('on a desktop', () => {
+      beforeEach(() => {
+        screenIs(true);
+      });
+
+      it('opens on the stage with a new work, then Continue reading as a row without a lead card', async () => {
+        const api = mockApi(routes([latest()], withLatest));
+        const { container } = mount('en');
+        expect(await screen.findByRole('heading', { level: 3, name: 'ون بيس' })).toBeInTheDocument();
+        const stage = screen.getByRole('region', { name: 'Picks from your sites' });
+        // the third work of the list has no cover: not on the stage
+        expect(within(stage).getByText('1 of 2')).toBeInTheDocument();
+        const cont = await screen.findByRole('region', { name: 'Continue reading' });
+        expect(stage.compareDocumentPosition(cont) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(container.querySelector('[data-lead]')).toBeNull();
+        const first = (await within(cont).findAllByRole('link'))[0] as HTMLElement;
+        expect(first).toHaveAttribute('href', '/read/u-op-1089');
+        expect(first).toHaveTextContent('Ch. 1089 · 42%');
+        // the stage and the row below share one request
+        expect(api.calls.filter((c) => c.path === '/api/sources/3asq/latest')).toHaveLength(1);
+      });
+
+      it('has no stage when no site lists new works', async () => {
+        mockApi(routes());
+        const { container } = mount('en');
+        await screen.findByRole('region', { name: 'Continue reading' });
+        await vi.waitFor(() => expect(container.querySelector('.os-stage')).toBeNull());
+      });
+
+      it.each(['ar', 'en'] as const)('passes axe (%s)', async (language) => {
+        mockApi(routes([latest()], withLatest));
+        const { container } = mount(language, language === 'ar' ? owner : member);
+        await screen.findByRole('heading', { level: 3, name: 'ون بيس' });
+        expect(await axeViolations(container)).toEqual([]);
+      });
     });
 
     it('limits the row to LATEST_ROW_LIMIT tiles', async () => {

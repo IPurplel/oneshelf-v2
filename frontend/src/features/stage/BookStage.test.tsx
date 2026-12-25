@@ -1,0 +1,107 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { member, mockApi, owner, renderWithProviders, sessionFor } from '../../test';
+import { axeViolations } from '../../test/axe';
+import { listing } from '../shelf/testdata';
+import { BookStage } from './BookStage';
+
+const items = ['حيّ بن يقظان', 'Moby-Dick', 'كليلة ودمنة'].map((title, i) =>
+  listing({
+    source_id: '3asq',
+    source_key: `k-${i}`,
+    title,
+    creator: i === 1 ? 'Herman Melville' : null,
+    description: i === 1 ? 'A whale.' : null,
+    languages: ['ar'],
+    cover_id: `c-${i}`,
+  }),
+);
+const mount = (language: 'ar' | 'en' = 'en', props: Partial<Parameters<typeof BookStage>[0]> = {}) =>
+  renderWithProviders(
+    <BookStage
+      heading="Picks from your sites"
+      items={items}
+      pending={false}
+      sourceName={() => 'العاشق'}
+      {...props}
+    />,
+    {
+      route: '/',
+      path: '/',
+      language,
+      session: sessionFor(language === 'ar' ? owner : member),
+      routes: [{ path: '/works/:id', element: <p>work reached</p> }],
+    },
+  );
+
+describe('BookStage', () => {
+  it('shows one work large, its place in the row, and the next ones as covers', () => {
+    mount();
+    expect(screen.getByRole('region', { name: 'Picks from your sites' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'حيّ بن يقظان' })).toBeInTheDocument();
+    expect(screen.getByText('1 of 3')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Show .*Moby-Dick/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Show .*حيّ بن يقظان/ })).toBeNull();
+  });
+
+  it('the arrows step one work at a time and go round', async () => {
+    mount();
+    await userEvent.click(screen.getByRole('button', { name: 'Next book' }));
+    expect(screen.getByRole('heading', { level: 3, name: 'Moby-Dick' })).toBeInTheDocument();
+    expect(screen.getByText('Herman Melville')).toBeInTheDocument();
+    expect(screen.getByText('A whale.')).toBeInTheDocument();
+    expect(screen.getByText('2 of 3')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Previous book' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Previous book' }));
+    expect(screen.getByRole('heading', { level: 3, name: 'كليلة ودمنة' })).toBeInTheDocument();
+  });
+
+  it('a cover in the row brings that work forward; it never moves by itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      mount();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(screen.getByRole('heading', { level: 3, name: 'حيّ بن يقظان' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+    await userEvent.click(screen.getByRole('button', { name: /^Show .*كليلة ودمنة/ }));
+    expect(screen.getByText('3 of 3')).toBeInTheDocument();
+  });
+
+  it('the primary button resolves the work and opens its page', async () => {
+    const api = mockApi([
+      { method: 'POST', path: '/api/works/resolve', body: { work_id: 'w', track_id: 't', created: true } },
+    ]);
+    mount();
+    await userEvent.click(screen.getByRole('button', { name: 'Open its page' }));
+    expect(await screen.findByText('work reached')).toBeInTheDocument();
+    expect(api.calls[0]?.body).toEqual({ source_id: '3asq', source_key: 'k-0', language: 'ar' });
+  });
+
+  it('colours the top bar while it is on screen, and gives the colour back', async () => {
+    const view = mount();
+    await waitFor(() => expect(document.documentElement).toHaveAttribute('data-stage'));
+    view.unmount();
+    expect(document.documentElement).not.toHaveAttribute('data-stage');
+    expect(document.documentElement.style.getPropertyValue('--stage-tint')).toBe('');
+  });
+
+  it('holds its place while loading and is gone when there is nothing to show', () => {
+    const view = mount('en', { items: [], pending: true });
+    expect(view.container.querySelector('.os-stage')).not.toBeNull();
+    view.unmount();
+    expect(mount('en', { items: [] }).container.querySelector('.os-stage')).toBeNull();
+    expect(document.documentElement).not.toHaveAttribute('data-stage');
+  });
+
+  it('one work alone has no arrows', () => {
+    mount('en', { items: items.slice(0, 1) });
+    expect(screen.queryByRole('button', { name: 'Next book' })).toBeNull();
+  });
+
+  it.each(['ar', 'en'] as const)('passes axe (%s)', async (language) => {
+    const { container } = mount(language);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+});

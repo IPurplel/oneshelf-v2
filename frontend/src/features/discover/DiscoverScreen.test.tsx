@@ -48,6 +48,44 @@ const mount = (route = '/discover', language: 'ar' | 'en' = 'en') =>
   });
 
 describe('DiscoverScreen', () => {
+  it('on a phone there is no stage, only the list', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }) as never,
+    );
+    mockApi(routesFor(null, [latest('3asq', 1, page('3asq', 1, ['ون بيس'], null))]));
+    const { container } = mount();
+    expect(await screen.findByRole('button', { name: /ون بيس/ })).toBeInTheDocument();
+    expect(container.querySelector('.os-stage')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'Discover' })).toBeInTheDocument();
+  });
+
+  it('on a desktop the open site has the stage, with the title and the sites on it; another site changes it', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          matches: query.includes('1024px'),
+          media: query,
+          addEventListener() {},
+          removeEventListener() {},
+        }) as never,
+    );
+    const api = mockApi(
+      routesFor(null, [
+        latest('3asq', 1, page('3asq', 1, ['ون بيس'], null)),
+        latest('mangadex', 1, page('mangadex', 1, ['Frieren'], null)),
+      ]),
+    );
+    mount();
+    expect(await screen.findByRole('heading', { level: 3, name: 'ون بيس' })).toBeInTheDocument();
+    const stage = screen.getByRole('region', { name: /New on/ });
+    expect(within(stage).getByRole('heading', { level: 1, name: 'Discover' })).toBeInTheDocument();
+    expect(screen.getAllByRole('group', { name: 'Site' })).toHaveLength(1);
+    expect(api.calls.filter((c) => c.path === '/api/sources/3asq/latest')).toHaveLength(1);
+    await userEvent.click(within(stage).getByRole('button', { name: 'MangaDex' }));
+    expect(await screen.findByRole('heading', { level: 3, name: 'Frieren' })).toBeInTheDocument();
+  });
+
   it('null shows every source with latest as a chip, the first one active', async () => {
     mockApi(routesFor(null, [latest('3asq', 1, page('3asq', 1, ['ون بيس'], null))]));
     mount();

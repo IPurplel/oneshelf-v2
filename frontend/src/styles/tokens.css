@@ -38,6 +38,17 @@
   --color-scrim: rgb(22 20 15 / 48%);
   --color-progress-track: #dcd2c2;
 
+  /* §4.1a the stage: the ground without a cover colour, its text (the same in both themes), and how a cover's colour is
+     turned into a ground: its hue at this lightness, no more colourful than the cap */
+  --color-stage: #3b3127;
+  --color-on-stage: #fff8ef;
+  --color-on-stage-muted: #dcd3c6;
+  --stage-lightness: 0.36;
+  --stage-chroma: 0.075;
+  /* §7 the height of the large cover: about half a laptop window, and its size in a tall one */
+  --stage-h: clamp(24rem, 52vh, 29.25rem);
+  --stage-h-compact: clamp(21rem, 40vh, 25rem);
+
   /* §4.2 reading themes: "light" (paper) is the default; sepia and dark override below */
   --color-reading-bg: #faf7f0;
   --color-reading-text: #1f1a14;
@@ -81,6 +92,8 @@
   --text-title-2--line-height: 2rem;
   --text-title-1: 2rem;
   --text-title-1--line-height: 2.5rem;
+  --text-display: 2.75rem;
+  --text-display--line-height: 3.25rem;
 
   /* §5.2 radius */
   --radius-cover: 2px;
@@ -108,6 +121,7 @@
   --ease-enter-expressive: cubic-bezier(0, 0, 0.3, 1);
   --rise: 8px;
   --lift: -3px;
+  --stage-shift: 40px;
   --press-scale: 0.97;
   --stagger-step: 35ms;
   --stagger-cap: 8;
@@ -126,6 +140,8 @@
 
   /* §5.6 the content column: it fills a desktop window up to this width */
   --page-max: 1760px;
+  /* §7 the desktop top bar */
+  --header-h: 72px;
 
   /* §5.5 layers */
   --layer-sticky: 10;
@@ -141,6 +157,9 @@
 
 [data-theme="dark"] {
   --tint-lightness: 0.27;
+  --color-stage: #2a231b;
+  --stage-lightness: 0.28;
+  --stage-chroma: 0.06;
   --color-bg: #16140f;
   --color-surface: #201d17;
   --color-surface-sunk: #100f0c;
@@ -191,6 +210,8 @@
   --text-title-2--line-height: 2.5rem;
   --text-title-1: 2.125rem;
   --text-title-1--line-height: 3.125rem;
+  --text-display: 3rem;
+  --text-display--line-height: 4rem;
 }
 
 /* §6: logical sign for directional translates */
@@ -210,6 +231,7 @@
     --dur-settle: 0.01ms;
     --rise: 0px;
     --lift: 0px;
+    --stage-shift: 0px;
     --press-scale: 1;
     --stagger-step: 0ms;
   }

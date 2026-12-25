@@ -191,6 +191,38 @@ describe('contrast (WCAG 2.x)', () => {
     }
   });
 
+  // The stage takes its hue from any cover, at one lightness and a capped chroma: check every hue at the cap, as the
+  // browser computes it (OKLCH to linear sRGB, clipped).
+  const oklch = (l: number, c: number, degrees: number): number => {
+    const h = (degrees * Math.PI) / 180;
+    const [a, b] = [c * Math.cos(h), c * Math.sin(h)];
+    const L = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+    const M = (l - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+    const S = (l - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    const clip = (v: number) => Math.min(1, Math.max(0, v));
+    return (
+      0.2126 * clip(4.0767416621 * L - 3.3077115913 * M + 0.2309699292 * S) +
+      0.7152 * clip(-1.2684380046 * L + 2.6097574011 * M - 0.3413193965 * S) +
+      0.0722 * clip(-0.0041960863 * L - 0.7034186147 * M + 1.707614701 * S)
+    );
+  };
+  it.each([
+    ['light', LIGHT],
+    ['dark', DARK],
+  ] as const)('stage text is readable on every cover colour (%s)', (_name, t) => {
+    for (const k of ['on-stage', 'on-stage-muted']) {
+      const text = luminance(LIGHT[`--color-${k}`] as string);
+      expect(
+        contrast(LIGHT[`--color-${k}`] as string, t['--color-stage'] as string),
+        k,
+      ).toBeGreaterThanOrEqual(7);
+      for (let hue = 0; hue < 360; hue += 10) {
+        const ground = oklch(Number(t['--stage-lightness']), Number(t['--stage-chroma']), hue);
+        expect((text + 0.05) / (ground + 0.05), `${k} at ${hue}`).toBeGreaterThanOrEqual(5.5);
+      }
+    }
+  });
+
   it('profile colours carry the avatar text at >= 4.5', () => {
     for (const c of ['forest', 'olive', 'clay', 'sky', 'plum', 'sand']) {
       expect(
@@ -217,7 +249,7 @@ describe('motion and type', () => {
   it('Arabic sizes are >= the Latin sizes and >= 13px', () => {
     const ar = merged(':lang(ar)');
     const sizes = Object.keys(LIGHT).filter((k) => /^--text-[a-z0-9-]+$/.test(k) && !k.includes('--line'));
-    expect(sizes.length).toBe(7);
+    expect(sizes.length).toBe(8);
     for (const k of sizes) {
       expect(ar[k], `ar ${k}`).toBeDefined();
       expect(px(ar[k] as string), k).toBeGreaterThanOrEqual(px(LIGHT[k] as string));

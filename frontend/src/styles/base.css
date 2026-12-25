@@ -14,6 +14,13 @@
     color-scheme: dark;
   }
 
+  /* anything scrolled to (a focused link, an anchor) stops below the desktop top bar */
+  @media (min-width: 1024px) {
+    html {
+      scroll-padding-top: var(--header-h);
+    }
+  }
+
   body {
     margin: 0;
     min-height: 100dvh;
