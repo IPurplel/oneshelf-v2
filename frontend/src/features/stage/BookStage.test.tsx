@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { member, mockApi, owner, renderWithProviders, sessionFor } from '../../test';
 import { axeViolations } from '../../test/axe';
@@ -93,6 +93,15 @@ describe('BookStage', () => {
     view.unmount();
     expect(mount('en', { items: [] }).container.querySelector('.os-stage')).toBeNull();
     expect(document.documentElement).not.toHaveAttribute('data-stage');
+  });
+
+  it('a small cover is not blown up past what its pixels can carry', () => {
+    const { container } = mount();
+    const box = container.querySelector<HTMLElement>('.os-stage-cover');
+    const img = container.querySelector<HTMLImageElement>('.os-stage-cover img') as HTMLImageElement;
+    Object.defineProperty(img, 'naturalWidth', { value: 176, configurable: true });
+    fireEvent.load(img);
+    expect(box?.style.maxWidth).toBe('220px');
   });
 
   it('one work alone has no arrows', () => {

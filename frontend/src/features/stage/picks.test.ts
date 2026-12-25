@@ -1,6 +1,6 @@
 import type { Listing } from '../../api/types';
 import { listing } from '../shelf/testdata';
-import { mergePicks, STAGE_LIMIT } from './picks';
+import { mergePicks, STAGE_LIMIT, suitsHome } from './picks';
 
 const from = (source: string, n: number, cover = true): Listing[] =>
   Array.from({ length: n }, (_, i) =>
@@ -36,5 +36,17 @@ describe('mergePicks', () => {
     expect(names(mergePicks([], [from('a', 2, false), from('b', 1)], true))).toEqual(['b-0']);
     expect(names(mergePicks([], [from('a', 2, false)], false))).toEqual([]);
     expect(names(mergePicks([], [from('a', 2, false)], true))).toEqual(['a-0', 'a-1']);
+  });
+});
+
+describe('suitsHome', () => {
+  it.each([
+    [null, '3asq', true],
+    ['safe', 'mangadex', true],
+    ['suggestive', 'mangadex', false],
+    ['erotica', 'mangadex', false],
+    [null, 'positivenegatives', false],
+  ] as const)('rating %s from %s: %s', (content_rating, source_id, expected) => {
+    expect(suitsHome(listing({ content_rating, source_id }))).toBe(expected);
   });
 });
