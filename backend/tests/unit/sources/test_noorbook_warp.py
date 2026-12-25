@@ -21,7 +21,7 @@ def test_only_noorbook_uses_warp(enabled: bool, source: str) -> None:
     config = Config.from_env({"ONESHELF_NOORBOOK_WARP": str(enabled), "ONESHELF_HTTP_TRUST_ENV": "1"})
     hosts = defaults.NOORBOOK_HOSTS + (FILE_HOST,) if source == "noorbook" else defaults.THREEASQ_HOSTS
     stack = build_http(source, config, hosts, ())
-    with patch("httpx.Client") as client, patch("oneshelf.sources.http._WarpTransport") as transport:
+    with patch("httpx.Client") as client, patch("oneshelf.sources.http._SocksTransport") as transport:
         for host in hosts:
             stack.pool.client_for(host, max_connections=2)
             options = client.call_args.kwargs
