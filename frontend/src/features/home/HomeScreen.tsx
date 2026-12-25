@@ -9,22 +9,26 @@ import { Button } from '../../components/Button';
 import { COVER_GRID_COLUMNS } from '../../components/coverGrid';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
+import { RowArrows, useRowArrows } from '../../components/RowArrows';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { useFullRows } from '../../lib/useFullRows';
+import { DESKTOP, useMediaQuery } from '../../lib/useMediaQuery';
 import { useDiscoverSources } from '../discover/hooks';
 import { useNewUnitsLookup } from '../follows/NewBadge';
 import { Pending } from '../shelf/Pending';
+import { HomeStage } from '../stage/HomeStage';
 import { warmUnit } from '../work/prefetch';
+import { ContinueCard } from './ContinueCard';
 import { HomeTile } from './HomeTile';
-import { LatestFailures, LatestRow } from './LatestRow';
+import { LatestFailures, LatestRow, ROW_CLASS, ROW_TILE } from './LatestRow';
 import { LeadItem, nextLabel } from './LeadItem';
 import { SectionHeader } from './SectionHeader';
 
 const GRID = `sm:grid sm:gap-4 ${COVER_GRID_COLUMNS}`;
-/** A preview of the shelf: two whole rows on a grid, this many in the sideways row of a phone. */
+/** A preview of the shelf: two whole rows on a tablet's grid, this many in the sideways row of a phone or a desktop. */
 const RECENT_ROWS = 2;
-const RECENT_PHONE = 12;
+const RECENT_ROW = 12;
 const ROW = `os-stagger m-0 flex list-none snap-x snap-mandatory gap-3 overflow-x-auto p-0 pb-2 sm:overflow-visible ${GRID}`;
 /** In the Continue grid the list's items are the grid's own cells, beside the lead. */
 const CONTINUE_ROW =
@@ -51,6 +55,7 @@ export default function HomeScreen() {
       api.get<ShelfList>('/api/shelf', { query: { view: 'all', sort: 'recent' }, signal }),
   });
 
+  const desktop = useMediaQuery(DESKTOP);
   const discover = useDiscoverSources();
   const first = cont.data?.items[0];
   const firstTarget = first ? target(first) : null;
@@ -60,12 +65,31 @@ export default function HomeScreen() {
 
   const items = cont.data?.items ?? [];
   const recentRef = useRef<HTMLUListElement>(null);
-  const fullRows = useFullRows(recentRef, RECENT_ROWS, recent.isSuccess);
-  const shelf = (recent.data?.items ?? []).slice(0, fullRows ?? RECENT_PHONE);
+  const fullRows = useFullRows(recentRef, RECENT_ROWS, recent.isSuccess && !desktop);
+  const shelf = (recent.data?.items ?? []).slice(0, (desktop ? null : fullRows) ?? RECENT_ROW);
+  const recentRow = useRowArrows<HTMLUListElement>(desktop && shelf.length > 0);
+  const continueRow = useRowArrows<HTMLUListElement>(desktop && items.length > 0);
 
-  return (
+  /** where the reader is in a work: its chapter and how far, or the chapter that comes next */
+  const place = (item: ContinueItem) => {
+    if (item.state === 'read') return nextLabel(item, t);
+    const chapter = item.unit.number
+      ? t('home.continue.chapter', { chapter: item.unit.number })
+      : item.unit.title && item.unit.title !== item.work.title
+        ? item.unit.title
+        : '';
+    return (
+      <>
+        <bdi>{chapter}</bdi>
+        {chapter && item.fraction !== null ? ' · ' : null}
+        {item.fraction !== null ? <bdi>{formatPercent(item.fraction)}</bdi> : null}
+      </>
+    );
+  };
+
+  const page = (
     <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-7 px-4 py-6 md:px-5 lg:gap-8 lg:px-8 lg:py-7">
-      <h1 className="text-title-2 font-semibold">
+      <h1 className="text-title-2 font-semibold lg:sr-only">
         <bdi>{profile?.name}</bdi>
       </h1>
 
@@ -74,6 +98,7 @@ export default function HomeScreen() {
           id="home-continue"
           title={t('home.continue.title')}
           {...(cont.isSuccess && items.length > 0 ? { count: items.length } : {})}
+          arrows={<RowArrows {...continueRow.arrows} name={t('home.continue.title')} />}
         />
         {cont.isPending ? (
           <Pending>
@@ -90,6 +115,29 @@ export default function HomeScreen() {
             title={t('home.continue.empty')}
             action={<Button onClick={() => navigate('/search')}>{t('home.continue.empty.action')}</Button>}
           />
+        ) : desktop ? (
+          <ul ref={continueRow.ref} className={ROW_CLASS}>
+            {items.map((item, index) => (
+              <li
+                key={item.work.id}
+                style={{ '--i': index } as React.CSSProperties}
+                className="w-88 shrink-0 snap-start"
+              >
+                <ContinueCard
+                  to={target(item) ?? `/works/${item.work.id}`}
+                  armed={opening === `cont:${item.work.id}`}
+                  onArm={() => setOpening(`cont:${item.work.id}`)}
+                  title={item.work.title}
+                  coverId={item.work.cover_id}
+                  caption={place(item)}
+                  fraction={item.state === 'read' ? null : item.fraction}
+                  progressLabel={t('home.continue.percent', { percent: formatPercent(item.fraction ?? 0) })}
+                  newUnits={newUnits(item.work.id)}
+                  newLabel={tn('follows.badge.new', newUnits(item.work.id))}
+                />
+              </li>
+            ))}
+          </ul>
         ) : (
           <div className={`flex flex-col gap-3 ${GRID}`}>
             {first ? (
@@ -104,11 +152,6 @@ export default function HomeScreen() {
               <ul className={CONTINUE_ROW}>
                 {items.slice(1).map((item, index) => {
                   const to = target(item) ?? `/works/${item.work.id}`;
-                  const chapter = item.unit.number
-                    ? t('home.continue.chapter', { chapter: item.unit.number })
-                    : item.unit.title && item.unit.title !== item.work.title
-                      ? item.unit.title
-                      : '';
                   return (
                     <li
                       key={item.work.id}
@@ -128,17 +171,7 @@ export default function HomeScreen() {
                         progressLabel={t('home.continue.percent', {
                           percent: formatPercent(item.fraction ?? 0),
                         })}
-                        caption={
-                          item.state === 'read' ? (
-                            nextLabel(item, t)
-                          ) : (
-                            <>
-                              <bdi>{chapter}</bdi>
-                              {chapter && item.fraction !== null ? ' · ' : null}
-                              {item.fraction !== null ? <bdi>{formatPercent(item.fraction)}</bdi> : null}
-                            </>
-                          )
-                        }
+                        caption={place(item)}
                       />
                     </li>
                   );
@@ -155,18 +188,19 @@ export default function HomeScreen() {
             id="home-recent"
             title={t('home.recent.title')}
             count={shelf.length}
+            arrows={<RowArrows {...recentRow.arrows} name={t('home.recent.title')} />}
             action={
               <Link to="/shelf" className="relative after:absolute after:inset-x-0 after:-inset-y-3">
                 {t('home.recent.open')}
               </Link>
             }
           />
-          <ul ref={recentRef} className={ROW}>
+          <ul ref={desktop ? recentRow.ref : recentRef} className={desktop ? ROW_CLASS : ROW}>
             {shelf.map((item, index) => (
               <li
                 key={item.work.id}
                 style={{ '--i': index } as React.CSSProperties}
-                className="w-30 shrink-0 snap-start sm:w-auto"
+                className={desktop ? ROW_TILE : 'w-30 shrink-0 snap-start sm:w-auto'}
               >
                 <HomeTile
                   to={`/works/${item.work.id}`}
@@ -198,5 +232,17 @@ export default function HomeScreen() {
         {t('discover.more')}
       </Link>
     </div>
+  );
+  return desktop ? (
+    <>
+      <HomeStage
+        key={discover.chosen.map((source) => source.id).join()}
+        sources={discover.chosen}
+        ready={discover.settled || discover.sources.isError}
+      />
+      {page}
+    </>
+  ) : (
+    page
   );
 }

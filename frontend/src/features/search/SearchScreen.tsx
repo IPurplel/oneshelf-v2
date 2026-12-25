@@ -142,7 +142,7 @@ export default function SearchScreen() {
   return (
     <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
       <h1 className="text-title-2 font-semibold">{t('search.title')}</h1>
-      <search className="sticky top-0 z-(--layer-sticky) -mx-4 bg-bg px-4 py-2 md:-mx-5 md:px-5 lg:-mx-8 lg:px-8">
+      <search className="sticky top-0 lg:top-(--header-h) z-(--layer-sticky) -mx-4 bg-bg px-4 py-2 md:-mx-5 md:px-5 lg:-mx-8 lg:px-8">
         <form onSubmit={submit} className="flex max-w-240 flex-col gap-1">
           <label htmlFor={fieldId} className="text-small font-medium">
             {t('search.field')}
@@ -288,7 +288,10 @@ function SourceIndex({ sources, answers }: { sources: SourceInfo[]; answers: Ans
   const { t, formatNumber } = useT();
   if (sources.length < 2) return <div className="hidden lg:block" />;
   return (
-    <nav aria-label={t('search.index.label')} className="sticky top-28 hidden lg:block">
+    <nav
+      aria-label={t('search.index.label')}
+      className="sticky top-[calc(var(--header-h)+7rem)] hidden lg:block"
+    >
       <ul className="m-0 flex list-none flex-col p-0">
         {sources.map((source) => {
           const answer = answers[source.id] ?? 'loading';

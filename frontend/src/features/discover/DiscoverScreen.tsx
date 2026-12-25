@@ -1,5 +1,5 @@
-import { useQueries } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useQueries, useQuery } from '@tanstack/react-query';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { keys } from '../../api/keys';
 import { fetchLatest } from '../../api/multiSource';
@@ -9,12 +9,16 @@ import { Chip } from '../../components/Chip';
 import { COVER_GRID } from '../../components/coverGrid';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
+import { RowArrows, useRowArrows } from '../../components/RowArrows';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
-import { toResolveRequest } from '../home/LatestRow';
+import { DESKTOP, useMediaQuery } from '../../lib/useMediaQuery';
+import { latestQuery, toResolveRequest } from '../home/LatestRow';
 import { useResolve } from '../search/hooks';
 import { Pending } from '../shelf/Pending';
 import { WorkTile } from '../shelf/WorkTile';
+import { BookStage } from '../stage/BookStage';
+import { mergePicks } from '../stage/picks';
 import { ChooseSitesSheet } from './ChooseSitesSheet';
 import { useDiscoverSources } from './hooks';
 
@@ -91,6 +95,21 @@ function Feed({ source }: { source: SourceInfo }) {
   );
 }
 
+/** The open site's newest works on the stage, under the page's title and sites (the grid's first page, same request). */
+function SiteStage({ source, top }: { source: SourceInfo; top: ReactNode }) {
+  const { t } = useT();
+  const latest = useQuery(latestQuery(source.id));
+  return (
+    <BookStage
+      heading={t('stage.discover', { source: source.name })}
+      items={mergePicks([], [latest.data?.items], true)}
+      pending={latest.isPending}
+      sourceName={() => source.name}
+      top={top}
+    />
+  );
+}
+
 export default function DiscoverScreen() {
   const { t } = useT();
   const [params, setParams] = useSearchParams();
@@ -101,14 +120,35 @@ export default function DiscoverScreen() {
   const active = chosen.find((s) => s.id === wanted) ?? chosen[0];
 
   // the row runs sideways on a phone: the open site is in view, also when a "See all" link opened it
-  const chips = useRef<HTMLDivElement>(null);
+  const desktop = useMediaQuery(DESKTOP);
+  const { ref: chips, arrows } = useRowArrows<HTMLDivElement>(active !== undefined);
   const activeId = active?.id;
   useEffect(() => {
     if (activeId)
       chips.current
         ?.querySelector('[aria-pressed="true"]')
         ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  }, [activeId]);
+  }, [activeId, chips]);
+
+  const sites = (
+    <fieldset className="m-0 min-w-0 flex-1 border-0 p-0">
+      <legend className="sr-only">{t('discover.sites.label')}</legend>
+      <div
+        ref={chips}
+        className="-mx-4 flex scroll-px-4 gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 lg:flex-nowrap lg:overflow-x-auto lg:[scrollbar-width:none]"
+      >
+        {chosen.map((source) => (
+          <Chip
+            key={source.id}
+            label={source.name}
+            selected={source.id === active?.id}
+            className="shrink-0 whitespace-nowrap"
+            onToggle={() => setParams({ source: source.id }, { replace: true })}
+          />
+        ))}
+      </div>
+    </fieldset>
+  );
 
   const body = () => {
     if (sources.isError) return <ErrorState error={sources.error} onRetry={() => sources.refetch()} />;
@@ -127,38 +167,27 @@ export default function DiscoverScreen() {
     }
     return (
       <>
-        <fieldset className="m-0 min-w-0 border-0 p-0">
-          <legend className="sr-only">{t('discover.sites.label')}</legend>
-          <div
-            ref={chips}
-            className="-mx-4 flex scroll-px-4 gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
-          >
-            {chosen.map((source) => (
-              <Chip
-                key={source.id}
-                label={source.name}
-                selected={source.id === active.id}
-                className="shrink-0 whitespace-nowrap"
-                onToggle={() => setParams({ source: source.id }, { replace: true })}
-              />
-            ))}
-          </div>
-        </fieldset>
+        {desktop ? null : sites}
         <Feed key={active.id} source={active} />
       </>
     );
   };
 
-  return (
+  const head = (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h1 className="text-title-2 font-semibold">{t('discover.title')}</h1>
+      {settled && available.length > 0 ? (
+        <Button variant="secondary" onClick={() => setChoosing(true)}>
+          {t('discover.choose')}
+        </Button>
+      ) : null}
+    </div>
+  );
+  const staged = desktop && settled && active;
+
+  const page = (
     <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-title-2 font-semibold">{t('discover.title')}</h1>
-        {settled && available.length > 0 ? (
-          <Button variant="secondary" onClick={() => setChoosing(true)}>
-            {t('discover.choose')}
-          </Button>
-        ) : null}
-      </div>
+      {staged ? null : head}
       {body()}
       <ChooseSitesSheet
         open={choosing}
@@ -167,5 +196,25 @@ export default function DiscoverScreen() {
         chosenIds={chosenIds}
       />
     </div>
+  );
+  return staged ? (
+    <>
+      <SiteStage
+        key={active.id}
+        source={active}
+        top={
+          <div className="flex flex-col gap-3">
+            {head}
+            <div className="flex items-center gap-4">
+              {sites}
+              <RowArrows {...arrows} name={t('discover.sites.label')} />
+            </div>
+          </div>
+        }
+      />
+      {page}
+    </>
+  ) : (
+    page
   );
 }

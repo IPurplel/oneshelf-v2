@@ -11,6 +11,8 @@ export interface IconButtonProps
   iconSize?: 20 | 24;
   /** flip the glyph in RTL (back/forward chevrons, next/previous); never search, clock, check, lock... (DESIGN §8.2) */
   mirrorInRtl?: boolean;
+  /** the tooltip ends where the button ends: for a button at the page's edge, where a centred one would widen the page */
+  tipAtEnd?: boolean;
   ref?: Ref<HTMLButtonElement>;
 }
 
@@ -19,6 +21,7 @@ export function IconButton({
   icon: Icon,
   iconSize = 20,
   mirrorInRtl = false,
+  tipAtEnd = false,
   className,
   type = 'button',
   ref,
@@ -46,7 +49,8 @@ export function IconButton({
       <span
         aria-hidden="true"
         className={cx(
-          'pointer-events-none absolute inset-x-0 top-full z-(--layer-toast) mx-auto mt-1 w-max max-w-48 rounded-control',
+          'pointer-events-none absolute top-full z-(--layer-toast) mt-1 w-max max-w-48 rounded-control',
+          tipAtEnd ? 'end-0' : 'inset-x-0 mx-auto',
           // display:none while idle: an invisible (opacity/visibility) absolute box still widens the scroll area
           'hidden bg-text px-2 py-1 text-caption text-bg group-hover:block group-focus-visible:block',
           'group-aria-expanded:hidden!', // its menu is open: the label would lie over the first item

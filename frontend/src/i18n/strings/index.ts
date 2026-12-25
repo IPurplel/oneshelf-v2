@@ -27,6 +27,7 @@ import * as settingsSources from './settingsSources';
 import * as shelf from './shelf';
 import * as shell from './shell';
 import * as smart from './smart';
+import * as stage from './stage';
 import * as storage from './storage';
 import * as updates from './updates';
 import * as work from './work';
@@ -48,6 +49,7 @@ export const en = {
   ...settings.en,
   ...reader.en,
   ...downloads.en,
+  ...stage.en,
   ...storage.en,
   ...collections.en,
   ...organise.en,
@@ -80,6 +82,7 @@ export const ar: { [K in keyof typeof en]: string } = {
   ...settings.ar,
   ...reader.ar,
   ...downloads.ar,
+  ...stage.ar,
   ...storage.ar,
   ...collections.ar,
   ...organise.ar,

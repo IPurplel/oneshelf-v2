@@ -1,16 +1,14 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { CircleAlert } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { keys } from '../../api/keys';
 import { fetchLatest } from '../../api/multiSource';
 import type { Listing, ResolveRequest, SourceInfo } from '../../api/types';
 import { Button } from '../../components/Button';
-import { COVER_COLUMN } from '../../components/coverGrid';
 import { ErrorState } from '../../components/ErrorState';
+import { RowArrows, useRowArrows } from '../../components/RowArrows';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
-import { DESKTOP, WIDE } from '../../lib/useMediaQuery';
 import { useResolve } from '../search/hooks';
 import { Pending } from '../shelf/Pending';
 import { HomeTile } from './HomeTile';
@@ -27,7 +25,7 @@ export const latestSources = (sources: SourceInfo[]): SourceInfo[] =>
       s.enabled && (s.status === 'ok' || s.status === 'unavailable') && s.capabilities.includes('latest'),
   );
 
-const latestQuery = (sourceId: string) => ({
+export const latestQuery = (sourceId: string) => ({
   queryKey: keys.sources.latest(sourceId, 1),
   queryFn: ({ signal }: { signal: AbortSignal }) => fetchLatest(sourceId, 1, signal),
 });
@@ -64,34 +62,12 @@ export const toResolveRequest = (listing: Listing): ResolveRequest => ({
   ...(listing.languages[0] ? { language: listing.languages[0] } : {}),
 });
 
-/** The width of one column of the Home grids at lg, for a container of the same width: the grid fits as many minimum-width
- * columns as it can and stretches them to fill, so a fixed tile width could never match. null below lg (the row keeps
- * the Continue row's `w-30`, which is already the same there). */
-function useShelfTileWidth(row: React.RefObject<HTMLElement | null>, active: boolean): number | null {
-  const [width, setWidth] = useState<number | null>(null);
-  useEffect(() => {
-    const el = row.current;
-    if (!active || !el) return;
-    const measure = () => {
-      if (!window.matchMedia(DESKTOP).matches) return setWidth(null);
-      const min = window.matchMedia(WIDE).matches ? COVER_COLUMN.xl : COVER_COLUMN.lg;
-      const total = el.clientWidth;
-      if (!total) return setWidth(null);
-      const columns = Math.max(1, Math.floor((total + COVER_COLUMN.gap) / (min + COVER_COLUMN.gap)));
-      setWidth((total - (columns - 1) * COVER_COLUMN.gap) / columns);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [row, active]);
-  return width;
-}
-
-// One scrolling row at every width: up to LATEST_ROW_LIMIT tiles would make a wall as a desktop grid. Search finds
-// the same works, so the row is never the only way in (UX-MEDIA-003).
-const ROW_CLASS =
-  'os-stagger m-0 flex list-none snap-x snap-mandatory gap-3 overflow-x-auto p-0 pb-2 lg:gap-4';
+/** A row that scrolls sideways at every width. On a desktop it runs past the page's padding to the edge, so a cover is cut
+ * there and says there is more; the arrows in its header move it, and it has no scrollbar of its own. */
+export const ROW_CLASS =
+  'os-stagger m-0 flex list-none snap-x snap-mandatory gap-3 overflow-x-auto p-0 pb-2 lg:-mx-8 lg:scroll-px-8 lg:gap-5 lg:px-8 lg:pt-1 lg:[scrollbar-width:none]';
+/** One cover in such a row. */
+export const ROW_TILE = 'w-30 shrink-0 snap-start lg:w-38 xl:w-44';
 
 /** E43 page 1 as cover tiles. A listing opens through E22 (resolve) and then the work page. The row is a
  * shortcut, never the only way to reach anything (UX-MEDIA-003): search finds the same works. */
@@ -100,8 +76,7 @@ export function LatestRow({ source }: { source: SourceInfo }) {
   const resolve = useResolve();
   const latest = useQuery(latestQuery(source.id));
   const headingId = `home-latest-${source.id}`;
-  const rowRef = useRef<HTMLUListElement>(null);
-  const tileWidth = useShelfTileWidth(rowRef, latest.isSuccess);
+  const { ref: rowRef, arrows } = useRowArrows<HTMLUListElement>(latest.isSuccess);
 
   const open = (listing: Listing) => resolve.mutate(toResolveRequest(listing));
 
@@ -114,6 +89,7 @@ export function LatestRow({ source }: { source: SourceInfo }) {
         id={headingId}
         title={t('home.latest.title', { source: source.name })}
         {...(latest.isSuccess ? { count: items.length } : {})}
+        arrows={<RowArrows {...arrows} name={t('home.latest.title', { source: source.name })} />}
         action={
           <Link
             to={`/discover?source=${encodeURIComponent(source.id)}`}
@@ -145,11 +121,7 @@ export function LatestRow({ source }: { source: SourceInfo }) {
     <>
       <ul ref={rowRef} className={ROW_CLASS}>
         {items.map((item, index) => (
-          <li
-            key={item.source_key}
-            style={{ '--i': index, ...(tileWidth ? { width: `${tileWidth}px` } : {}) } as React.CSSProperties}
-            className="w-30 shrink-0 snap-start lg:w-38"
-          >
+          <li key={item.source_key} style={{ '--i': index } as React.CSSProperties} className={ROW_TILE}>
             <HomeTile onOpen={() => open(item)} title={item.title} coverId={item.cover_id} />
           </li>
         ))}

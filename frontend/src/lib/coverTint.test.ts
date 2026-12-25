@@ -1,4 +1,4 @@
-import { averageCoverColour, averagePixels } from './coverTint';
+import { averageCoverColour, averagePixels, dominantPixels } from './coverTint';
 
 const px = (...rgba: number[]) => ({ data: new Uint8ClampedArray(rgba) }) as unknown as ImageData;
 
@@ -15,6 +15,25 @@ describe('averagePixels', () => {
 
   it('returns null when nothing usable is left', () => {
     expect(averagePixels(px(250, 250, 250, 255, 5, 5, 5, 255))).toBeNull();
+  });
+});
+
+describe('dominantPixels', () => {
+  it('takes the strongest hue instead of mixing two into grey', () => {
+    expect(dominantPixels(px(220, 120, 20, 255, 220, 120, 20, 255, 20, 90, 200, 255))).toBe('220 120 20');
+  });
+
+  it('a small bright spot does not outvote the ground it is on', () => {
+    const ground = [46, 90, 60, 255];
+    expect(dominantPixels(px(...ground, ...ground, ...ground, 255, 190, 0, 255))).toBe('46 90 60');
+  });
+
+  it('gives the mean of a cover without colour', () => {
+    expect(dominantPixels(px(100, 100, 100, 255, 140, 140, 140, 255))).toBe('120 120 120');
+  });
+
+  it('is null for a cover that is only paper and ink', () => {
+    expect(dominantPixels(px(250, 250, 250, 255, 5, 5, 5, 255))).toBeNull();
   });
 });
 

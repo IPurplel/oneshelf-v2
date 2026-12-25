@@ -92,6 +92,39 @@ describe('Shell updates destination', () => {
   });
 });
 
+describe('Shell desktop top bar', () => {
+  const bar = () => screen.getByRole('navigation', { name: 'Top bar' });
+
+  it('has every destination: four as words, search as a field that opens it, settings, and the profile menu', async () => {
+    mount(member, 'en');
+    const links = within(bar()).getAllByRole('link');
+    expect(links.map((l) => l.getAttribute('href'))).toEqual([
+      '/',
+      '/discover',
+      '/shelf',
+      '/updates',
+      '/search',
+      '/settings',
+    ]);
+    expect(within(bar()).getByRole('link', { name: 'Search' })).toHaveTextContent(
+      'Search for a book or manga',
+    );
+    expect(bar().parentElement).toHaveClass('hidden', 'lg:block', 'sticky');
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Profile menu for Omar' }));
+    expect(within(bar()).getByRole('menuitem', { name: 'Switch profile' })).toBeInTheDocument();
+  });
+
+  it('draws the line under the open destination, where that word is', () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockReturnValue(240);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(90);
+    mount(member, 'en');
+    const mark = document.querySelector('[data-nav-indicator="top"]') as HTMLElement;
+    expect(mark.style.transform).toBe('translateX(240px)');
+    expect(mark.style.width).toBe('90px');
+    expect(mark.style.opacity).toBe('1');
+  });
+});
+
 describe('Shell tablet rail', () => {
   it('has a rail nav at inline-start with six labelled destinations, Discover after Search, and the profile menu', () => {
     mount(member, 'en');
@@ -202,12 +235,12 @@ describe('Shell', () => {
     }
   });
 
-  it('names the sidebar aside, the rail nav and the bottom bar os-nav (never nested), so route changes leave them still', () => {
+  it('names the top bar, the rail nav and the bottom bar os-nav (never nested), so route changes leave them still', () => {
     const { container } = mount(member, 'en');
     const named = Array.from(container.querySelectorAll<HTMLElement>('[style*="os-nav"]'));
     expect(named.length).toBe(3);
-    expect(container.querySelector('aside')?.getAttribute('style')).toContain('os-nav');
-    expect(screen.getByRole('navigation', { name: 'Sidebar' }).getAttribute('style') ?? '').not.toContain(
+    expect(container.querySelector('header')?.getAttribute('style')).toContain('os-nav');
+    expect(screen.getByRole('navigation', { name: 'Top bar' }).getAttribute('style') ?? '').not.toContain(
       'os-nav',
     );
   });
@@ -216,9 +249,6 @@ describe('Shell', () => {
     mount(member, 'en');
     const marks = document.querySelectorAll('[data-nav-indicator]');
     expect(marks.length).toBe(3);
-    expect((document.querySelector('[data-nav-indicator="side"]') as HTMLElement).style.transform).toBe(
-      'translateY(calc(9rem))',
-    );
     expect((document.querySelector('[data-nav-indicator="bar"]') as HTMLElement).style.transform).toMatch(
       /translateX\(calc\(3/,
     );
@@ -263,11 +293,11 @@ describe('Shell', () => {
 });
 
 describe('Shell review fixes', () => {
-  it('A1: no element inside the sidebar aside carries the os-nav transition name', async () => {
+  it('A1: no element inside the top bar carries the os-nav transition name', async () => {
     mockApi([summary(0)]);
     const { container } = mount(member, 'en');
     await screen.findAllByRole('link', { name: 'Updates' });
-    const aside = container.querySelector('aside');
+    const aside = container.querySelector('header');
     expect(aside).not.toBeNull();
     const named = [aside as Element, ...Array.from((aside as Element).querySelectorAll('*'))].filter(
       (el) => (el as HTMLElement).style.viewTransitionName === 'os-nav',

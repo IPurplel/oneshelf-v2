@@ -8,6 +8,8 @@ export const en = {
   'common.error.title': 'Something went wrong',
   'common.more': 'More',
   'common.less': 'Less',
+  'common.row.prev': 'Back in {name}',
+  'common.row.next': 'Next in {name}',
 } as const;
 
 export const ar: { [K in keyof typeof en]: string } = {
@@ -20,4 +22,6 @@ export const ar: { [K in keyof typeof en]: string } = {
   'common.error.title': 'لم يكتمل الطلب',
   'common.more': 'المزيد',
   'common.less': 'أقل',
+  'common.row.prev': 'السابق في {name}',
+  'common.row.next': 'التالي في {name}',
 };
