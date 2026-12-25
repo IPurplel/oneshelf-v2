@@ -3,6 +3,14 @@ import type { Listing } from '../../api/types';
 /** How many works the stage steps through. */
 export const STAGE_LIMIT = 12;
 
+/** Testimony of war and abuse, with quotes from it on the covers. */
+const NOT_ON_HOME = new Set(['positivenegatives']);
+
+/** Home is the first screen anyone in the house sees, so its large book is never one the source rates above "safe", nor
+ * from a site about violence. Both stay in the rows, on Discover and in search. */
+export const suitsHome = (item: Listing) =>
+  (item.content_rating === null || item.content_rating === 'safe') && !NOT_ON_HOME.has(item.source_id);
+
 const idOf = (item: Listing) => `${item.source_id}:${item.source_key}`;
 
 /**

@@ -76,7 +76,7 @@ export function LatestRow({ source }: { source: SourceInfo }) {
   const resolve = useResolve();
   const latest = useQuery(latestQuery(source.id));
   const headingId = `home-latest-${source.id}`;
-  const { ref: rowRef, arrows } = useRowArrows<HTMLUListElement>(latest.isSuccess);
+  const { ref: rowRef, arrows } = useRowArrows<HTMLUListElement>();
 
   const open = (listing: Listing) => resolve.mutate(toResolveRequest(listing));
 

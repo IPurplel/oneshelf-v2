@@ -67,8 +67,8 @@ export default function HomeScreen() {
   const recentRef = useRef<HTMLUListElement>(null);
   const fullRows = useFullRows(recentRef, RECENT_ROWS, recent.isSuccess && !desktop);
   const shelf = (recent.data?.items ?? []).slice(0, (desktop ? null : fullRows) ?? RECENT_ROW);
-  const recentRow = useRowArrows<HTMLUListElement>(desktop && shelf.length > 0);
-  const continueRow = useRowArrows<HTMLUListElement>(desktop && items.length > 0);
+  const recentRow = useRowArrows<HTMLUListElement>();
+  const continueRow = useRowArrows<HTMLUListElement>();
 
   /** where the reader is in a work: its chapter and how far, or the chapter that comes next */
   const place = (item: ContinueItem) => {

@@ -59,12 +59,28 @@ export function dominantPixels(image: Pick<ImageData, 'data'>): string | null {
   return `${of(top.r)} ${of(top.g)} ${of(top.b)}`;
 }
 
-/** Draws the loaded cover into a small canvas and reads one colour from it. null on any failure (tainted canvas, no canvas). */
-function coverColour(
-  img: HTMLImageElement,
-  size: number,
-  read: (image: ImageData) => string | null,
-): string | null {
+/**
+ * Is this a wide picture on a 2:3 card? The server centres strips and banners on one plain colour (core/coverpad.py), so
+ * the top and the bottom fifth of the card are that colour and nothing else.
+ */
+export function isPadded(image: Pick<ImageData, 'data' | 'width' | 'height'>): boolean {
+  const { data, width, height } = image;
+  const band = Math.floor(height / 5);
+  if (band === 0) return false;
+  for (let y = 0; y < height; y += 1) {
+    if (y >= band && y < height - band) continue;
+    for (let x = 0; x < width; x += 1) {
+      const i = (y * width + x) * 4;
+      for (let c = 0; c < 3; c += 1) {
+        if (Math.abs((data[i + c] as number) - (data[c] as number)) > 8) return false;
+      }
+    }
+  }
+  return true;
+}
+
+/** Draws the loaded cover into a small canvas and reads it. null on any failure (tainted canvas, no canvas). */
+function readCover<T>(img: HTMLImageElement, size: number, read: (image: ImageData) => T): T | null {
   try {
     const canvas = document.createElement('canvas');
     canvas.width = size;
@@ -78,5 +94,6 @@ function coverColour(
   }
 }
 
-export const averageCoverColour = (img: HTMLImageElement) => coverColour(img, SIZE, averagePixels);
-export const dominantCoverColour = (img: HTMLImageElement) => coverColour(img, 24, dominantPixels);
+export const averageCoverColour = (img: HTMLImageElement) => readCover(img, SIZE, averagePixels);
+export const dominantCoverColour = (img: HTMLImageElement) => readCover(img, 24, dominantPixels);
+export const isPaddedCover = (img: HTMLImageElement) => readCover(img, 20, isPadded) ?? false;

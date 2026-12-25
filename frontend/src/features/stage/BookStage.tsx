@@ -14,6 +14,9 @@ import { useResolve } from '../search/hooks';
 /** The next covers get smaller along the row: each one's height as a share of the stage's (the preview's proportions). */
 const QUEUE = [0.58, 0.5, 0.435, 0.385, 0.34, 0.31, 0.28, 0.26];
 
+/** A small cover is drawn at most this much over its own pixels: a smaller sharp book beats a large blurred one. */
+const MAX_ENLARGE = 1.25;
+
 interface BookStageProps {
   heading: string;
   items: Listing[];
@@ -33,6 +36,12 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
   const [at, setAt] = useState(0);
   const [move, setMove] = useState<'next' | 'prev' | null>(null);
   const [tint, setTint] = useState<string | null>(null);
+  // covers in the row load before they come forward, so the size is mostly known by then
+  const [widths, setWidths] = useState<Record<string, number>>({});
+  const measured = (id: string | null, img: HTMLImageElement) => {
+    if (id && img.naturalWidth > 0 && widths[id] !== img.naturalWidth)
+      setWidths((old) => ({ ...old, [id]: img.naturalWidth }));
+  };
   const count = items.length;
   const index = count > 0 ? at % count : 0;
   const item = items[index];
@@ -56,6 +65,8 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
   useEffect(() => {
     if (!coverId) setTint(null);
   }, [coverId]);
+
+  const ownWidth = coverId ? widths[coverId] : undefined;
 
   if (!visible) return null;
 
@@ -88,6 +99,7 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
               <div
                 key={`cover-${index}`}
                 data-move={move}
+                style={ownWidth ? { maxWidth: `${Math.round(ownWidth * MAX_ENLARGE)}px` } : undefined}
                 className="os-stage-cover w-[calc(var(--stage-h)*2/3)] shrink-0"
               >
                 <Cover
@@ -95,7 +107,10 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
                   title={item.title}
                   size="lg"
                   className="rounded-b-none border-0"
-                  onImage={(img) => setTint(dominantCoverColour(img))}
+                  onImage={(img) => {
+                    setTint(dominantCoverColour(img));
+                    measured(item.cover_id, img);
+                  }}
                 />
               </div>
               <div className="flex h-(--stage-h) w-[clamp(17rem,27vw,26rem)] shrink-0 flex-col gap-2 pb-6">
@@ -195,6 +210,7 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
                               title={next.title}
                               size="lg"
                               lift
+                              onImage={(img) => measured(next.cover_id, img)}
                               className="rounded-b-none border-0"
                             />
                           </span>

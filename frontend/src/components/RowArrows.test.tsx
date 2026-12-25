@@ -3,12 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { I18nProvider } from '../i18n';
 import { RowArrows, useRowArrows } from './RowArrows';
 
-function Row() {
+function Row({ site = 'a' }: { site?: string }) {
   const { ref, arrows } = useRowArrows<HTMLUListElement>();
   return (
     <>
       <RowArrows {...arrows} name="Manga" />
-      <ul ref={ref} data-testid="row" />
+      <ul key={site} ref={ref} data-testid="row" />
     </>
   );
 }
@@ -52,6 +52,21 @@ describe('RowArrows', () => {
     expect(next).toHaveAttribute('aria-disabled', 'true');
     expect(prev).not.toHaveAttribute('aria-disabled');
     expect(next).not.toBeDisabled();
+  });
+
+  it('follows the row when it is replaced by another element', () => {
+    sizes(3000, 1000);
+    const at = (site: string) => (
+      <I18nProvider language="en">
+        <Row key="same" site={site} />
+      </I18nProvider>
+    );
+    const view = render(at('a'));
+    view.rerender(at('b'));
+    const row = screen.getByTestId('row');
+    Object.defineProperty(row, 'scrollLeft', { value: 500, configurable: true });
+    fireEvent.scroll(row);
+    expect(screen.getByRole('button', { name: 'Back in Manga' })).not.toHaveAttribute('aria-disabled');
   });
 
   it('its tooltips end at the button, so they never widen the page', () => {

@@ -15,13 +15,11 @@ interface Arrows {
   go: (step: 1 | -1) => void;
 }
 
-/** Arrow buttons for a row that scrolls sideways on a desktop: put `ref` on the scroller, spread `arrows` on RowArrows.
- * `ready` = the scroller is on the page. */
-export function useRowArrows<E extends HTMLElement>(
-  ready = true,
-): { ref: RefObject<E | null>; arrows: Arrows } {
+/** Arrow buttons for a row that scrolls sideways on a desktop: put `ref` on the scroller, spread `arrows` on RowArrows. */
+export function useRowArrows<E extends HTMLElement>(): { ref: RefObject<E | null>; arrows: Arrows } {
   const { dir } = useT();
   const ref = useRef<E>(null);
+  const [scroller, setScroller] = useState<E | null>(null);
   const [state, setState] = useState({ scrolls: false, atStart: true, atEnd: false });
   const measure = useCallback(() => {
     const el = ref.current;
@@ -33,10 +31,14 @@ export function useRowArrows<E extends HTMLElement>(
       old.scrolls === next.scrolls && old.atStart === next.atStart && old.atEnd === next.atEnd ? old : next,
     );
   }, []);
-  // every render: the number of covers may have changed, which no observer of the box reports
-  useLayoutEffect(measure);
+  // every render: the number of covers may have changed, which no observer of the box reports, and the scroller itself may
+  // be another element (Discover mounts a new one for each site)
   useLayoutEffect(() => {
-    const el = ready ? ref.current : null;
+    setScroller(ref.current);
+    measure();
+  });
+  useLayoutEffect(() => {
+    const el = scroller;
     if (!el) return;
     el.addEventListener('scroll', measure, { passive: true });
     const observer = new ResizeObserver(measure);
@@ -45,7 +47,7 @@ export function useRowArrows<E extends HTMLElement>(
       el.removeEventListener('scroll', measure);
       observer.disconnect();
     };
-  }, [measure, ready]);
+  }, [measure, scroller]);
   const go = (step: 1 | -1) => {
     const el = ref.current;
     if (!el) return;

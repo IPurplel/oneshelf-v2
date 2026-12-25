@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { member, mockApi, owner, problem, renderWithProviders, sessionFor } from '../../test';
 import { axeViolations } from '../../test/axe';
+import { FakeImage } from '../../test/fakeImage';
 import { settingsBody } from '../settings/settings.fixtures';
 import { continueItems, listing, shelfItems, sources } from '../shelf/testdata';
 import { resetWarmed } from '../work/prefetch';
@@ -38,6 +39,7 @@ const latestPage = (items = ['ون بيس', 'قاتل الشياطين', 'هجو
       title,
       creator: null,
       languages: ['ar'],
+      content_rating: null,
       cover_id: i === items.length - 1 ? null : `c-${i}`,
     }),
   ),
@@ -369,7 +371,9 @@ describe('HomeScreen', () => {
     describe('on a desktop', () => {
       beforeEach(() => {
         screenIs(true);
+        vi.stubGlobal('Image', FakeImage);
       });
+      afterEach(() => vi.unstubAllGlobals());
 
       it('opens on the stage with a new work, then Continue reading as a row without a lead card', async () => {
         const api = mockApi(routes([latest()], withLatest));

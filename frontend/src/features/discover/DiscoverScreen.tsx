@@ -121,7 +121,7 @@ export default function DiscoverScreen() {
 
   // the row runs sideways on a phone: the open site is in view, also when a "See all" link opened it
   const desktop = useMediaQuery(DESKTOP);
-  const { ref: chips, arrows } = useRowArrows<HTMLDivElement>(active !== undefined);
+  const { ref: chips, arrows } = useRowArrows<HTMLDivElement>();
   const activeId = active?.id;
   useEffect(() => {
     if (activeId)

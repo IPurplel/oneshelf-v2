@@ -361,8 +361,10 @@ inside `<bdi dir="ltr">`; the 3×4 keypad (1–9, then empty · 0 · backspace) 
 description, one primary button «افتح صفحته» / "Open its page" and the site's name; beside it the next covers, each
 smaller, which are buttons too; "1 من 12" and two arrows at the end. On Home: up to 12 works with covers from the
 profile's Discover sites, in turns, «اقتراحات من مواقعك» / "Picks from your sites"; what is shown never moves while slow
-sites answer. On Discover: the open site's newest, smaller (`--stage-h-compact`), under the title and one row of
-site chips, and the full list follows. It never moves by itself, makes no request of its own, and is not there when no
+sites answer. A cover with enough pixels opens it (`coverQuality.ts`), small ones follow, strips on a plain card come only
+when there is nothing else; works rated above "safe" and testimony of violence stay in the rows, not here. A small cover is
+drawn at most 1.25× its own pixels, never blurred to fill the space. On Discover: the open site's newest, smaller (`--stage-h-compact`), under the title and one row of
+site chips, and the full list follows. It never moves by itself, asks for no list the rows do not, and is not there when no
 site has anything.
 
 **Search** [UX-SEARCH-009/010, UX-CM-005]
