@@ -45,6 +45,53 @@ podman logs -f oneshelf
 البحث في عناوين مختارة من ٢٧ مصدرًا، مع قراءة EPUB في صفحات. تبقى اتصالاتها مباشرة افتراضيًا.
 See [collections and per-source connectivity checks](docs/collections.md).
 
+### VPN خاص بنور بوك · Dedicated Noor Book VPN
+
+لخادم Linux مع Docker Compose v2 وBuildKit على amd64 أو arm64. استخدم Docker Engine 28 أو أحدث
+أو [اعزل المنفذ بجدار الحماية](https://docs.docker.com/engine/network/port-publishing/) لمنع أجهزة الشبكة
+المحلية من الوصول إليه في الإصدارات الأقدم. يشغّل Docker
+[Wireproxy](https://github.com/windtf/wireproxy) داخل حاوية مستقلة دون صلاحية `NET_ADMIN` أو جهاز
+`/dev/net/tun` في Proxmox. لا تتغير شبكة المضيف. يستخدم OneShelf هذا النفق لطلبات نور بوك فقط،
+بما فيها فحص DNS والأغلفة والملفات المسموحة. إذا تعطل فلن يجرّب نور بوك الاتصال المباشر أو WARP.
+تبقى إعدادات المصادر الأخرى كما هي، بما فيها التحويل التلقائي عبر WARP إن كان مفعّلًا.
+
+1. أنشئ [حساب Proton VPN مجانيًا](https://protonvpn.com/free-vpn) أو استخدم حسابك. من
+   [صفحة التنزيلات](https://account.protonvpn.com/downloads) أنشئ ملف WireGuard مخصصًا لـ OneShelf،
+   واختر Linux وخادمًا متاحًا لخُطتك. اتبع [تعليمات Proton](https://protonvpn.com/support/wireguard-configurations).
+   يمكن أيضًا استخدام مزوّد موثوق آخر بملف WireGuard قياسي يتضمن DNS ونطاق `0.0.0.0/0` للنفق.
+2. انقل الملف بأمان إلى جهاز Linux الذي يشغّل Docker، مثل `/root/noor.conf`. احفظه خارج المشروع
+   بصلاحية `600` لأنه يتضمّن مفتاحًا خاصًا. لا تنسخ محتواه إلى المحادثات أو إلى Git أو إلى `.env`.
+3. من جذر المشروع على ذلك الجهاز شغّل الأمر التالي مرة واحدة. ستُعاد عملية بناء OneShelf وتشغيله.
+
+```sh
+bash deploy/noorbook-vpn.sh enable /root/noor.conf
+```
+
+تُحفظ نسخة الملف محليًا في `deploy/.noorbook-vpn/wg.conf` بصلاحية `600`، وتُركّب للقراءة فقط
+داخل حاوية النفق. ينشر Docker منفذ SOCKS على `127.0.0.1:41081` فقط. استخدمه على مضيف موثوق،
+إذ تستطيع العمليات المحلية الاتصال بهذا المنفذ. يبقى WARP في حال وجوده على المنفذ المنفصل `41080`.
+
+يتحقق الأمر من اتصال HTTPS عبر النفق ويعرض رمز الدولة من Cloudflare قبل حفظ إعدادات Compose في
+`deploy/.env`. بعد التشغيل يختبر البحث عن «الليالي البيضاء». قد يظل الموقع يطلب التحقق ويردّ بـ
+`403` حتى مع نجاح النفق. لا يحل التطبيق تحديات الموقع. اختبار صحة الحاوية المحلي يفحص منفذ الوكيل،
+وللتأكد من الاتصال والبحث استخدم أمر الفحص أدناه.
+
+```sh
+bash deploy/noorbook-vpn.sh check
+```
+
+يعمل النفق بعد إعادة تشغيل Docker بفضل `restart: unless-stopped`، بشرط بدء جهاز Proxmox الضيف
+وتشغيل Docker وعدم إيقاف الحاوية يدويًا. لا حاجة إلى تشغيل السكربت عند كل إقلاع.
+للتحديث أعد تشغيل `enable` دون مسار، أو أضف مسار الملف الجديد لتغييره.
+لإرجاع نور بوك إلى إعداداته السابقة شغّل `bash deploy/noorbook-vpn.sh disable`. تبقى نسخة الملف الخاصة
+على الخادم. احذفها بنفسك وألغِ المفتاح من حساب المزوّد عندما تستغني عنه.
+
+For a custom Compose stack, install the profile as `deploy/.noorbook-vpn/wg.conf` with mode 600 inside
+a private directory (700). Set `NOORBOOK_VPN_UID` to the numeric file owner in the container (default 0).
+Append `compose.noorbook-vpn.yaml` to the list of Compose files and rebuild both services. The overlay
+sets `ONESHELF_NOORBOOK_VPN=1` on OneShelf. This takes precedence over either WARP mode for Noor Book.
+Keep the VPN profile private. Server routing does not change how your browser opens external links.
+
 ### التحويل التلقائي إلى WARP عند تعطل الاتصال · Automatic WARP failover
 
 يعمل OneShelf باتصال مباشر افتراضيًا. لتفعيل التحويل التلقائي لنور بوك وبقية المصادر، حدّث الكود في مجلد

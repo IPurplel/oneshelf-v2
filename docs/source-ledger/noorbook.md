@@ -1,9 +1,11 @@
 # Noor Book (نور بوك) ledger
 
-Status as of 2026-12-23. The development environment's HTTPS proxy reached the site with the standard
+Status as of 2026-12-25. The development environment's HTTPS proxy reached the site with the standard
 OneShelf client. A live search for الليالي البيضاء returned 15 listings, the first work resolved to
-الليالي البيضاء by فيودور دوستويفسكي, and the unit was external. Home-server WARP connectivity and a public
-PDF host still need separate verification (O-7, O-10). Use `bash deploy/noorbook-warp.sh check` on the Docker
+الليالي البيضاء by فيودور دوستويفسكي, and the unit was external.
+A 200 for robots.txt over WARP can still be followed by a 403 challenge on search. A dedicated WireGuard profile
+is optional (README). Verify it with `bash deploy/noorbook-vpn.sh check`. It does not solve challenges.
+The public PDF host still needs verification (O-10). Use `bash deploy/noorbook-warp.sh check` on the Docker
 host to check the tunnel and search. An external link opens in the user's browser outside the server tunnel.
 
 ## 1. Identity and hosts

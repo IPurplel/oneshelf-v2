@@ -235,6 +235,7 @@ THREEASQ_MAX_LIST_PAGES = 100
 
 WARP_RECHECK_S = 15 * 60  # on the next safe request, one probe per source
 NOORBOOK_WARP_PROXY = "socks5h://127.0.0.1:41080"  # deploy/compose.noorbook.yaml
+NOORBOOK_VPN_PROXY = "socks5h://127.0.0.1:41081"  # deploy/compose.noorbook-vpn.yaml
 NOORBOOK_HOSTS = ("www.noor-book.com",)
 NOORBOOK_CLASSES: dict[str, dict[str, object]] = {
     "site": {"rate_per_s": 0.5, "burst": 2, "concurrency": 2, "exclude_prefixes": ("/publice/",)},

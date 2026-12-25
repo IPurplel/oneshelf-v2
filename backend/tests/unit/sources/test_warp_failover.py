@@ -62,7 +62,7 @@ def links(monkeypatch: pytest.MonkeyPatch) -> Iterator[Links]:
         lambda **kw: httpx.MockTransport(lambda r: pair.handle("direct", r)),
     )
     monkeypatch.setattr(
-        "oneshelf.sources.http._WarpTransport",
+        "oneshelf.sources.http._SocksTransport",
         lambda **kw: httpx.MockTransport(lambda r: pair.handle("warp", r)),
     )
     yield pair

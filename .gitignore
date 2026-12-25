@@ -24,3 +24,7 @@ Thumbs.db
 deploy/data/
 deploy/cache/
 *.tsbuildinfo
+
+deploy/.noorbook-vpn/
+*.conf
+!deploy/noorbook-vpn/wireproxy.conf
