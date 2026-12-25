@@ -16,8 +16,9 @@ from oneshelf.sources.base import SourceError
 from oneshelf.sources.registry import build_registry
 
 config = Config.from_env()
-if not config.noorbook_warp:
-    raise SystemExit("حاوية OneShelf لا تستخدم WARP لنور بوك.")
+if not (config.warp_auto or config.noorbook_warp or config.warp_sources):
+    raise SystemExit("لم تُفعّل أي مسارات WARP في OneShelf.")
+print("التحويل التلقائي مفعّل" if config.warp_auto else "التحويل التلقائي معطّل")
 registry = build_registry(config)
 try:
     noor = registry.get("noorbook")
@@ -26,6 +27,7 @@ try:
         raise SystemExit("لم يرجع البحث أي كتب. تحقق من استجابة نور بوك.")
     print(f"عدد نتائج نور بوك {len(books)}")
     print(noor.get_work(books[0].source_key).title)
+    print("مسار نور بوك في هذا الفحص", "WARP" if noor._stack.http.using_warp else "direct")
 except SourceError as exc:
     raise SystemExit(f"تعذر الوصول إلى نور بوك ({exc.code}, {exc.detail})") from None
 finally:
@@ -40,13 +42,22 @@ case ${1:-} in
 esac
 
 docker compose version
+# An installation created by this helper can be updated without appending duplicate settings.
+if [[ -z ${COMPOSE_FILE:-} && ! -f compose.override.yml && ! -f compose.override.yaml ]] &&
+   grep -qxF 'COMPOSE_FILE=compose.yaml:compose.noorbook.yaml' .env 2>/dev/null &&
+   grep -qxF 'WARP_ACCEPT_TOS=yes' .env; then
+    docker compose up -d --build --wait --wait-timeout 120 noorbook-warp oneshelf
+    check_tunnel
+    check_search
+    exit
+fi
 if [[ -n ${COMPOSE_FILE:-} || -f compose.override.yml || -f compose.override.yaml ]] ||
    grep -Eq '^[[:space:]]*(export[[:space:]]+)?(COMPOSE_FILE|WARP_ACCEPT_TOS)[[:space:]]*=' .env 2>/dev/null; then
     echo 'إعداد Compose مخصص أو مفعّل مسبقاً. راجع README أو استعمل check.' >&2
     exit 1
 fi
 echo 'سيُسجّل هذا الخادم في Cloudflare WARP المجاني ويعيد بناء OneShelf.'
-echo 'ستمر طلبات نور بوك وفحص DNS الخاص بها عبر Cloudflare.'
+echo 'عند تعذر الاتصال بمصدر، قد تمر طلباته وفحص DNS عبر Cloudflare. يبدأ كل مصدر بالاتصال المباشر ما لم تثبّت مساره.'
 echo 'https://www.cloudflare.com/application/terms/'
 read -r -p 'إذا وافقت على الشروط والتفعيل، اكتب yes ثم اضغط Enter: ' answer
 [[ $answer == yes ]] || exit 1

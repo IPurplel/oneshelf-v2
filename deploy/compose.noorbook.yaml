@@ -2,7 +2,9 @@
 services:
   oneshelf:
     environment:
-      ONESHELF_NOORBOOK_WARP: "1"
+      # Automatic for remote sources. Explicit WARP-only selections take precedence.
+      ONESHELF_WARP_AUTO: "${ONESHELF_WARP_AUTO:-1}"
+      ONESHELF_NOORBOOK_WARP: "${ONESHELF_NOORBOOK_WARP:-0}"
 
   noorbook-warp:
     build: ./noorbook-warp

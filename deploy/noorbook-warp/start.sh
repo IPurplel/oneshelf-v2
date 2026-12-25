@@ -2,7 +2,7 @@
 # WARP's proxy mode keeps routing and DNS on the Docker host unchanged.
 set -euo pipefail
 if [[ ${WARP_ACCEPT_TOS:-} != yes ]]; then
-    echo 'Review the Cloudflare consumer terms before enabling Noor Book WARP.' >&2
+    echo 'Review the Cloudflare consumer terms before enabling WARP.' >&2
     exit 1
 fi
 
@@ -29,5 +29,26 @@ warp connect
 
 # The official daemon listens only on container loopback. Docker publishes this relay on host loopback.
 socat -T60 TCP4-LISTEN:41080,reuseaddr,fork TCP4:127.0.0.1:40000,connect-timeout=5 &
-# If either process exits, restart the container. WARP itself reconnects after network interruptions.
-wait -n "$daemon" "$!"
+relay=$!
+
+# Compose marks an unhealthy container but does not restart it. Allow transient outages,
+# then ask the daemon to reconnect. Exit if it stays stuck so Docker can restart the service.
+watch_connection() {
+    local failures=0
+    while sleep 30; do
+        if timeout 8 warp-cli --accept-tos --no-ansi status | grep -qw Connected; then
+            failures=0
+            continue
+        fi
+        failures=$((failures + 1))
+        if (( failures == 2 )); then
+            timeout 10 warp-cli --accept-tos --no-ansi connect || true
+        elif (( failures >= 4 )); then
+            echo 'WARP still disconnected, restarting the proxy container.' >&2
+            return 1
+        fi
+    done
+}
+watch_connection &
+watcher=$!
+wait -n "$daemon" "$relay" "$watcher"

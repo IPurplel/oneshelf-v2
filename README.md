@@ -45,33 +45,46 @@ podman logs -f oneshelf
 البحث في عناوين مختارة من ٢٧ مصدرًا، مع قراءة EPUB في صفحات. تبقى اتصالاتها مباشرة افتراضيًا.
 See [collections and per-source connectivity checks](docs/collections.md).
 
-### اتصال نور بوك عبر WARP · Noor Book WARP
+### التحويل التلقائي إلى WARP عند تعطل الاتصال · Automatic WARP failover
 
-إذا كان اتصالك المباشر بمكتبة نور يتعطل، يمكنك تشغيل [Cloudflare WARP](https://developers.cloudflare.com/warp-client/warp-modes/)
-المجاني في حاوية منفصلة. من **نفس مجلد المشروع الذي يشغّل مكتبتك** داخل جهاز لينكس الذي عليه Docker، بعد تحديث الكود،
-نفّذ الأمر التالي. في Proxmox افتح Console للـ LXC أو الجهاز الافتراضي الذي يشغّل Docker. لا يلزم تغيير شبكة Proxmox.
+يعمل OneShelf باتصال مباشر افتراضيًا. لتفعيل التحويل التلقائي لنور بوك وبقية المصادر، حدّث الكود في مجلد
+المشروع الذي يشغّل مكتبتك، ثم نفّذ الأمر التالي داخل جهاز لينكس المشغّل لـ Docker. في Proxmox استخدم
+وحدة تحكم الحاوية أو الجهاز الافتراضي الذي يشغّل Docker. لا يتغير توجيه شبكة المضيف.
 
 ```sh
 bash deploy/noorbook-warp.sh enable
 ```
 
-- يحتاج Docker Compose v2 مع `--wait` والمنفذ المحلي `41080` متاحاً. اقرأ [شروط Cloudflare](https://www.cloudflare.com/application/terms/)
-  قبل كتابة `yes`. يسجّل الأمر عميل WARP ويحفظ تسجيله في وحدة تخزين Docker، ويتحقق من النفق قبل إضافة سطرين إلى
-  `deploy/.env` وإعادة بناء OneShelf. يعمل تلقائياً عند إعادة تشغيل Docker. لا تفتح المنفذ على الراوتر.
-- للتأكد لاحقاً نفّذ `bash deploy/noorbook-warp.sh check`. ظهور `warp=on` ثم عدد نتائج «الليالي البيضاء» وعنوان أول كتاب
-  يؤكد الاتصال والبحث وفتح صفحة الكتاب. إذا فشل، راجع `cd deploy && docker compose logs --tail 50 noorbook-warp`.
-  يحتاج وضع البروكسي إلى اتصال UDP بخدمة Cloudflare. لا يتيح WARP اختيار بلد ولا يضمن إتاحة الموقع من عنوان الخروج.
-- يشمل التوجيه بحث الخادم وصفحات الكتب والأغلفة وملفات PDF العامة المسموح بها وفحص DNS الخاص بنور بوك.
-  إذا انقطع النفق لا يعود نور بوك إلى الاتصال المباشر. تبقى بقية المصادر على إعداداتها ما لم تختر معرّفات إضافية في `ONESHELF_WARP_SOURCES`. الروابط الخارجية التي تفتحها
-  في متصفحك تستخدم اتصال جهازك، وقد يبقى الكتاب خارجياً إذا لم يتوفر رابط PDF عام.
-- للإلغاء من `deploy/` نفّذ `docker compose stop noorbook-warp` ثم احذف سطري `COMPOSE_FILE` و`WARP_ACCEPT_TOS` اللذين
-  أضافهما الأمر من `.env` وشغّل `docker compose up -d oneshelf`. تبقى بيانات المكتبة والتسجيل محفوظة.
+- يلزم Docker Compose v2 مع `--wait` ومنفذ محلي متاح `41080`. عند التفعيل لأول مرة اقرأ
+  [شروط Cloudflare](https://www.cloudflare.com/application/terms/) قبل كتابة `yes`.
+  يحفظ Docker تسجيل WARP في وحدة تخزين منفصلة. يتحقق الأمر من النفق قبل إضافة إعدادات Compose إلى
+  `deploy/.env`. إذا سبق أن فعّلت النفق بهذا السكربت، فالأمر نفسه يعيد بناء الحاويتين ويحدّث الإعدادات.
+- تبقى حاوية WARP جاهزة. يبدأ كل مصدر بالاتصال المباشر. عند فشل DNS أو الاتصال أو انتهاء مهلة الشبكة
+  يجرب OneShelf الطلب القابل للتكرار عبر WARP مرة واحدة. إذا نجح يستخدم النفق لهذا المصدر وحده.
+  بعد ١٥ دقيقة يجرب الاتصال المباشر بأول طلب مناسب. إذا نجح يعود إليه، وإذا بقي العطل يجرب النفق مجددًا.
+  لا يوجد فحص في الخلفية للمصادر الخاملة. يحفظ الخادم الاختيار في الذاكرة ويبدأ من جديد عند إعادة التشغيل.
+- إذا تعطل النفق أثناء استخدامه يجرّب التطبيق الاتصال المباشر فورًا. تفحص حاوية النفق حالته كل ٣٠ ثانية،
+  وتطلب إعادة الاتصال بعد فشلين متتاليين، ويعيد Docker تشغيلها إذا استمر العطل لأربعة فحوص.
+  لا يؤدي رفض الموقع أو اشتراط الدخول أو خطأ شهادة المصدر أو تحديد معدل الطلبات إلى التحويل.
+- يشمل المسار المختار طلبات المصدر من الخادم، بما فيها الأغلفة والملفات المسموحة وفحص DNS.
+  المتصفح وخدمات المضيف الأخرى تحتفظ بمساراتها. قد تمر طلبات المصادر المتعطلة عبر Cloudflare.
+  لا يتيح WARP اختيار بلد محدد ولا يضمن توفر كتاب أو موقع.
+- افحص النفق والبحث عن «الليالي البيضاء» بالأمر `bash deploy/noorbook-warp.sh check`.
+  يعرض الفحص مساره الخاص. لمتابعة التحويلات في التطبيق شغّل من مجلد `deploy`
+  الأمر `docker compose logs -f oneshelf | grep 'switched to'`.
+- الوضع التلقائي هو إعداد ملف Compose الإضافي. لتعطيله استخدم `ONESHELF_WARP_AUTO=0` في `deploy/.env`.
+  لفرض النفق دائمًا لنور بوك استخدم `ONESHELF_NOORBOOK_WARP=1`، وللمجموعات المحددة استخدم
+  [قائمة المصادر](docs/collections.md) في `ONESHELF_WARP_SOURCES`. للتثبيت اليدوي أولوية على التحويل،
+  وتتوقف طلبات المصادر المثبّتة إذا انقطع النفق. طبّق أي تعديل من `deploy` بأمر `docker compose up -d oneshelf`.
+- للإلغاء الكامل نفّذ `docker compose stop noorbook-warp` من `deploy` واحذف الإعدادات الخاصة بـ WARP
+  وسطر `COMPOSE_FILE` الذي أضافه السكربت من `.env` ثم شغّل `docker compose up -d oneshelf`.
 
-With the standard Linux Docker Compose deployment, run `bash deploy/noorbook-warp.sh enable` once from the
-existing checkout and review Cloudflare's terms. Use `check` to verify the tunnel and a real search. By default only the
-Noor Book client and its DNS checks use the loopback SOCKS proxy. Other sources and browser links keep their
-normal routes. If you already use Compose overrides, keep them and append `compose.noorbook.yaml` last in your
-Compose file list. Set `WARP_ACCEPT_TOS=yes` only after accepting the terms. Rebuild both services with that list.
+Run `bash deploy/noorbook-warp.sh enable` in the existing Linux Docker Compose checkout. Review Cloudflare's
+terms before first activation. The optional overlay keeps the local proxy ready. Each remote source starts
+direct and switches to WARP only after a successful connectivity retry. After 15 minutes one safe request
+tries direct again. WARP-only pins override automatic routing. Use `check` to verify the tunnel and a search.
+For custom Compose stacks keep existing overrides and append `compose.noorbook.yaml` last. Set
+`WARP_ACCEPT_TOS=yes` only after accepting the terms. Rebuild both services with that list.
 
 ### فتحه من الهاتف أو من خارج البيت · Phone and remote use
 

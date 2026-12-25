@@ -17,6 +17,7 @@ import httpx
 
 from oneshelf.settings import defaults
 from oneshelf.sources.base import SourceError
+from oneshelf.sources.failover import NetworkFailure
 
 
 def host_matches(patterns: Sequence[str], host: str) -> bool:
@@ -83,9 +84,9 @@ class EgressPolicy:
         try:
             infos = self._resolver(host, 443, type=socket.SOCK_STREAM)
         except OSError as e:
-            raise SourceError("unavailable", "DNS lookup failed") from e
+            raise NetworkFailure("unavailable", "DNS lookup failed") from e
         if not infos:
-            raise SourceError("unavailable", "DNS lookup returned nothing")
+            raise NetworkFailure("unavailable", "DNS lookup returned nothing")
         for info in infos:
             addr = ipaddress.ip_address(info[4][0].split("%")[0])
             if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:

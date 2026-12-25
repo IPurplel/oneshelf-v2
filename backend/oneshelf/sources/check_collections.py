@@ -71,12 +71,17 @@ def main() -> int:
         parser.error("Valid ids: " + ", ".join(ids))
     cfg = Config.from_env()
     if args.route != "configured":
-        cfg = replace(cfg, warp_sources=tuple(selected) if args.route == "warp" else (), http_trust_env=False)
+        cfg = replace(
+            cfg,
+            warp_auto=False,
+            warp_sources=tuple(selected) if args.route == "warp" else (),
+            http_trust_env=False,
+        )
     registry = build_registry(cfg)
     failures = 0
     try:
         for sid in selected:
-            route = "warp" if sid in cfg.warp_sources else "standard"
+            route = "warp" if sid in cfg.warp_sources else "auto" if cfg.warp_auto else "direct"
             try:
                 result = check(registry.get(sid))
             except Exception as exc:

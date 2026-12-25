@@ -14,7 +14,6 @@ import json
 import random
 import re
 import socket
-import ssl
 import threading
 import time
 from collections.abc import Callable, Mapping
@@ -30,6 +29,7 @@ import socksio
 from oneshelf.config import Config
 from oneshelf.settings import defaults
 from oneshelf.sources.base import FetchResult, Priority, SourceError, Ticket
+from oneshelf.sources.failover import Failover, NetworkFailure, connection_failed, transport_class
 from oneshelf.sources.governor import Governor
 from oneshelf.sources.ipfallback import DualStackTransport
 from oneshelf.sources.policy import EgressPolicy
@@ -67,6 +67,10 @@ class ClientPool:
         self._transport = transport
         self._clients: dict[str, httpx.Client] = {}
         self._lock = threading.Lock()
+
+    @property
+    def uses_warp(self) -> bool:
+        return self._warp
 
     def client_for(self, host: str, *, max_connections: int) -> httpx.Client:
         host = host.lower()
@@ -123,7 +127,7 @@ class ClientPool:
                         address = str(ipaddress.ip_address(answer["data"]))
                         infos.append((family, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", (address, port)))
         except (httpx.HTTPError, ValueError, TypeError, KeyError) as exc:
-            raise SourceError("unavailable", "WARP DNS lookup failed") from exc
+            raise NetworkFailure("unavailable", "WARP DNS lookup failed") from exc
         return infos
 
     def close(self) -> None:
@@ -132,24 +136,6 @@ class ClientPool:
             self._clients.clear()
         for c in clients:
             c.close()
-
-
-def _transport_class(exc: BaseException) -> str:
-    """'tls' | 'connect' | 'timeout' for a failed request (the failure class feeds adapter.status(), as does
-    'refused' for a site whose robots.txt is a block page)."""
-    seen: set[int] = set()
-    cur: BaseException | None = exc
-    while cur is not None and id(cur) not in seen:
-        seen.add(id(cur))
-        if isinstance(cur, ssl.SSLError):
-            return "tls"
-        msg = str(cur).lower()
-        if "ssl" in msg or "tls" in msg or "certificate" in msg or "handshake" in msg:
-            return "tls"
-        cur = cur.__cause__ or cur.__context__
-    if isinstance(exc, httpx.TimeoutException):
-        return "timeout"
-    return "connect"
 
 
 def _retry_after(resp: httpx.Response) -> float:
@@ -197,6 +183,13 @@ class _Req:
     tracks_status: bool = True  # False for fire-and-forget telemetry: its failures never mark the source down
 
 
+@dataclass(frozen=True)
+class _Route:
+    pool: ClientPool
+    policy: EgressPolicy
+    robots: RobotsGate
+
+
 class SourceHttp:
     def __init__(
         self,
@@ -209,11 +202,14 @@ class SourceHttp:
         max_connections: int = 4,
         sleep: Callable[[float], None] = time.sleep,
         rng: Callable[[], float] = random.random,
+        standby: _Route | None = None,
     ) -> None:
         self.source_id = source_id
         self._pool = pool
         self._policy = policy
-        self._robots = robots
+        self._primary = _Route(pool, policy, robots)
+        self._standby = standby
+        self._auto = Failover(source_id) if standby else None
         self._governor = governor
         self._max_connections = max_connections
         self._sleep = sleep
@@ -243,6 +239,18 @@ class SourceHttp:
     def last_transport_error(self) -> str | None:
         return self._transport_error
 
+    def _route(self, warp: bool) -> _Route:
+        return self._standby if warp and self._standby is not None else self._primary
+
+    @property
+    def using_warp(self) -> bool:
+        return self._auto.warp if self._auto else self._pool.uses_warp
+
+    @property
+    def _robots(self) -> RobotsGate:
+        """The current gate for the home-server robots diagnostics."""
+        return self._route(self.using_warp).robots
+
     def warm_robots(self, url: str) -> None:
         """Fetch and cache the robots.txt governing ``url`` on a daemon thread at BACKGROUND priority.
 
@@ -253,8 +261,9 @@ class SourceHttp:
 
         def run() -> None:
             try:
-                checked = self._policy.check_url(url)
-                self._robots.check(checked, Ticket(Priority.BACKGROUND))
+                route = self._route(self.using_warp)
+                checked = route.policy.check_url(url)
+                route.robots.check(checked, Ticket(Priority.BACKGROUND))
             except Exception:  # noqa: BLE001, S110 (best effort; the request path re-checks and raises)
                 pass
 
@@ -271,6 +280,17 @@ class SourceHttp:
         *,
         retry: bool,
     ) -> Any:
+        def send(warp: bool) -> Any:
+            return self._execute_on(self._route(warp), req, ticket, sink, retry=retry)
+
+        if self._auto is not None and retry:
+            return self._auto.run(send, ticket)
+        # Non-idempotent POSTs follow the active route once, without probing or replay.
+        return send(self.using_warp)
+
+    def _execute_on(
+        self, route: _Route, req: _Req, ticket: Ticket, sink: Callable[[httpx.Response], Any], *, retry: bool
+    ) -> Any:
         attempts = defaults.HTTP_RETRY_ATTEMPTS if retry else 1
         last: SourceError | None = None
         for attempt in range(attempts):
@@ -278,26 +298,28 @@ class SourceHttp:
                 cap = min(_BACKOFF_CAP_S, _BACKOFF_BASE_S * 2**attempt)
                 self._sleep(max(0.01, self._rng() * cap))
             try:
-                return self._attempt(req, ticket, sink)
+                return self._attempt(route, req, ticket, sink)
             except _Retryable as r:
                 last = r.error
         raise last if last is not None else SourceError("unavailable", "request failed")
 
-    def _attempt(self, req: _Req, ticket: Ticket, sink: Callable[[httpx.Response], Any]) -> Any:
+    def _attempt(
+        self, route: _Route, req: _Req, ticket: Ticket, sink: Callable[[httpx.Response], Any]
+    ) -> Any:
         method, url, content = req.method, req.url, req.content
         has_json = req.has_json
         for _hop in range(defaults.HTTP_MAX_REDIRECTS + 1):
-            checked = self._policy.check_url(str(url))
-            self._policy.check_resolved(checked.host)
+            checked = route.policy.check_url(str(url))
+            route.policy.check_resolved(checked.host)
             try:
-                self._robots.check(checked, ticket)
+                route.robots.check(checked, ticket)
             except SourceError as e:
                 if (
                     e.code == "unavailable" and req.tracks_status
                 ):  # robots.txt unreachable: the site is, too (source status follows it)
                     self._transport_error = "refused" if isinstance(e, RobotsRefused) else "connect"
                 raise
-            client = self._pool.client_for(checked.host, max_connections=self._max_connections)
+            client = route.pool.client_for(checked.host, max_connections=self._max_connections)
             with self._governor.slot(checked, ticket):
                 try:
                     kwargs: dict[str, Any] = {"headers": req.headers_fn() if req.headers_fn else req.headers}
@@ -343,9 +365,11 @@ class SourceHttp:
                         raise SourceError("unavailable", "shutting down") from e
                     raise
                 except httpx.TransportError as e:
-                    cls = _transport_class(e)
+                    cls = transport_class(e)
                     if req.tracks_status:
                         self._transport_error = cls
+                    if self._auto is not None and connection_failed(e):
+                        raise NetworkFailure("unavailable", f"transport failure: {cls}") from e
                     err = SourceError("unavailable", f"transport failure: {cls}")
                     if cls == "tls":
                         raise err from e
@@ -617,9 +641,12 @@ class HttpStack:
     governor: Governor
     robots: RobotsGate
     policy: EgressPolicy
+    standby: _Route | None = None
 
     def close(self) -> None:
         self.pool.close()
+        if self.standby is not None:
+            self.standby.pool.close()
 
 
 def build_http(
@@ -632,21 +659,37 @@ def build_http(
 ) -> HttpStack:
     """The standard stack for one adapter (policy -> robots -> governor -> pooled client), built from its
     ``host_classes``. Adapters call this once; ``HttpStack.close()`` releases the connections."""
-    # The same pool serves robots, covers, pages and explicitly allowed PDF hosts. Never fall back to direct.
-    warp = (source_id == "noorbook" and config.noorbook_warp) or source_id in config.warp_sources
-    pool = ClientPool(config, transport=transport, warp=warp)
-    policy = EgressPolicy(allowed_hosts, resolver=pool.warp_resolver) if warp else EgressPolicy(allowed_hosts)
+    forced = (source_id == "noorbook" and config.noorbook_warp) or source_id in config.warp_sources
+    auto = config.warp_auto and not forced
     governor = Governor(host_classes)
     most = max((c.concurrency for c in host_classes), default=2)
-    robots = RobotsGate(
-        pool,
-        ua_token=defaults.ROBOTS_UA_TOKEN,
-        ttl_s=defaults.ROBOTS_TTL_S,
-        governor=governor,
-        policy=policy,
-        max_connections=most,  # robots.txt is the first request to a host, so this creates the host's client
-    )
+
+    def route(warp: bool) -> _Route:
+        # Independent clients, DNS checks and robots caches. Both routes charge the same rate limit.
+        pool = ClientPool(config, transport=transport, warp=warp)
+        policy = (
+            EgressPolicy(allowed_hosts, resolver=pool.warp_resolver) if warp else EgressPolicy(allowed_hosts)
+        )
+        robots = RobotsGate(
+            pool,
+            ua_token=defaults.ROBOTS_UA_TOKEN,
+            ttl_s=defaults.ROBOTS_TTL_S,
+            governor=governor,
+            policy=policy,
+            max_connections=most,
+            failover=auto,
+        )
+        return _Route(pool, policy, robots)
+
+    primary = route(forced)
+    standby = route(True) if auto else None
     http = SourceHttp(
-        source_id=source_id, pool=pool, policy=policy, robots=robots, governor=governor, max_connections=most
+        source_id=source_id,
+        pool=primary.pool,
+        policy=primary.policy,
+        robots=primary.robots,
+        governor=governor,
+        max_connections=most,
+        standby=standby,
     )
-    return HttpStack(http, pool, governor, robots, policy)
+    return HttpStack(http, primary.pool, governor, primary.robots, primary.policy, standby)
