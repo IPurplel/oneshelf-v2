@@ -263,7 +263,9 @@ function TopBar({
           }
         >
           <Search aria-hidden="true" size={20} strokeWidth={1.75} className="shrink-0" />
-          <span className="truncate">{t('shell.nav.search.field')}</span>
+          {/* the long hint only where it fits whole */}
+          <span className="truncate xl:hidden">{t('shell.nav.search')}</span>
+          <span className="hidden truncate xl:block">{t('shell.nav.search.field')}</span>
         </NavLink>
         <NavLink
           to="/settings"

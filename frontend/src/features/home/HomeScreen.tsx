@@ -19,6 +19,7 @@ import { useT } from '../../i18n';
 import { DESKTOP, useMediaQuery } from '../../lib/useMediaQuery';
 import { useDiscoverSources } from '../discover/hooks';
 import { useNewUnitsLookup } from '../follows/NewBadge';
+import { Creator } from '../shelf/Creator';
 import { Pending } from '../shelf/Pending';
 import { HomeStage } from '../stage/HomeStage';
 import { PicksStage } from '../stage/PicksStage';
@@ -191,7 +192,7 @@ export default function HomeScreen() {
                     title={item.work.title}
                     coverId={item.work.cover_id}
                     newUnits={newUnits(item.work.id)}
-                    caption={item.work.creator ? <bdi>{item.work.creator}</bdi> : undefined}
+                    caption={item.work.creator ? <Creator name={item.work.creator} /> : undefined}
                   />
                 </li>
               ))}

@@ -13,6 +13,7 @@ import { Skeleton } from '../../components/Skeleton';
 import { Spinner } from '../../components/Spinner';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
+import { Creator } from '../shelf/Creator';
 import { Pending } from '../shelf/Pending';
 
 export type Kind = 'all' | 'comics' | 'books';
@@ -148,10 +149,16 @@ export function SourceShelf({ source, q, langs, kind, languageName, onOpen, onRe
     );
     if (!item.creator) return languages || null;
     return (
-      <>
-        <bdi>{item.creator}</bdi>
-        {other && languages ? `${lang === 'ar' ? '، ' : ', '}${languages}` : null}
-      </>
+      <span className="flex">
+        <span className="min-w-0">
+          <Creator name={item.creator} />
+        </span>
+        {other && languages ? (
+          <span className="max-w-[60%] shrink-0 truncate whitespace-pre">
+            {`${lang === 'ar' ? '، ' : ', '}${languages}`}
+          </span>
+        ) : null}
+      </span>
     );
   };
 

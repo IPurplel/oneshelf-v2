@@ -434,6 +434,14 @@ describe('HomeScreen', () => {
         expect(screen.queryByRole('button', { name: /other sites/ })).toBeNull();
       });
 
+      it('an author is cut at the end of the name, in either language', async () => {
+        mockApi(routes());
+        mount('ar', owner);
+        const row = await screen.findByRole('region', { name: 'أُضيف حديثًا إلى رفّك' });
+        const creator = shelfItems.find((item) => item.work.creator)?.work.creator as string;
+        expect((await within(row).findAllByText(creator))[0]).toHaveAttribute('dir', 'auto');
+      });
+
       it('has no stage when no site lists new works', async () => {
         mockApi(routes());
         const { container } = mount('en');
