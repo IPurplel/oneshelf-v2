@@ -5,8 +5,8 @@ import { useT } from '../../i18n';
 import { NewBadge } from '../follows/NewBadge';
 import { useOpeningCover } from './continueItem';
 
-/** A Continue item on a desktop: the book standing on the board with its label beside it, so the row is half as tall as
- * a row of covers with their titles underneath. The board under both is how far it is read. */
+/** A Continue item on a desktop: a panel that holds the book and its label together, so each label plainly belongs to its
+ * book, and is easy to hit. The panel's lower edge is the board, and how far it is read. */
 export function ContinueSpot({
   to,
   title,
@@ -28,9 +28,14 @@ export function ContinueSpot({
   const opening = useOpeningCover();
   const read = fraction === null ? null : Math.min(1, Math.max(0, fraction));
   return (
-    <Link to={to} viewTransition onClick={opening.onClick} className="flex flex-col text-text no-underline">
-      <span className="flex items-end gap-3">
-        <span aria-hidden="true" className="block w-22 shrink-0">
+    <Link
+      to={to}
+      viewTransition
+      onClick={opening.onClick}
+      className="flex h-full flex-col justify-end overflow-hidden rounded-control bg-fill text-text no-underline [--shelf-gap:0px] hover:bg-fill-strong"
+    >
+      <span className="flex flex-1 items-end gap-4 px-4 pt-4">
+        <span aria-hidden="true" className="block w-24 shrink-0">
           <Cover
             coverId={coverId}
             title={title}
@@ -40,7 +45,7 @@ export function ContinueSpot({
             {...opening.cover}
           />
         </span>
-        <span className="flex min-w-0 flex-1 flex-col items-start gap-1 pb-3">
+        <span className="flex min-w-0 flex-1 flex-col items-start gap-1 self-center pb-2">
           <span dir="auto" className="os-title line-clamp-2 font-read text-lead font-semibold">
             {title}
           </span>

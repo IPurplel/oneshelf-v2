@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { member, mockApi, owner, problem, renderWithProviders, sessionFor } from '../../test';
 import { axeViolations } from '../../test/axe';
@@ -415,6 +415,23 @@ describe('HomeScreen', () => {
         expect(first).toHaveTextContent('Ch. 1089 · 42%');
         // the stage and the row below share one request
         expect(api.calls.filter((c) => c.path === '/api/sources/3asq/latest')).toHaveLength(1);
+      });
+
+      it('starts with five sites’ rows, and a button opens the others', async () => {
+        const base = withLatest.find((s) => s.id === '3asq') as (typeof sources)[number];
+        const many = Array.from({ length: 8 }, (_, i) => ({ ...base, id: `s${i}`, name: `Site ${i}` }));
+        const lists = many.map((s) => ({
+          method: 'GET',
+          path: `/api/sources/${s.id}/latest`,
+          body: { ...latestPage(['ون بيس']), source_id: s.id },
+        }));
+        mockApi(routes(lists, many));
+        mount('en');
+        const siteRows = () => screen.queryAllByRole('region', { name: /^New on .*Site/ });
+        await waitFor(() => expect(siteRows()).toHaveLength(5));
+        await userEvent.click(screen.getByRole('button', { name: 'New on your other sites (3)' }));
+        await waitFor(() => expect(siteRows()).toHaveLength(8));
+        expect(screen.queryByRole('button', { name: /other sites/ })).toBeNull();
       });
 
       it('has no stage when no site lists new works', async () => {

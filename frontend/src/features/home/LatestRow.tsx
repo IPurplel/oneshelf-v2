@@ -12,6 +12,7 @@ import { RowArrows, useRowArrows } from '../../components/RowArrows';
 import { SectionHeader } from '../../components/SectionHeader';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
+import { cx } from '../../lib/cx';
 import { useResolve } from '../search/hooks';
 import { Pending } from '../shelf/Pending';
 
@@ -78,7 +79,14 @@ export function LatestRow({ source }: { source: SourceInfo }) {
   if (latest.isError || (latest.isSuccess && items.length === 0)) return null; // a failure: LatestFailures
 
   const frame = (children: React.ReactNode) => (
-    <section aria-labelledby={headingId} className="flex flex-col gap-2">
+    <section
+      aria-labelledby={headingId}
+      className={cx(
+        'flex w-full min-w-0 flex-col gap-2 lg:gap-4',
+        // two short rows in turn stand side by side on a desktop, not each on a line that is mostly empty
+        latest.isSuccess && items.length <= 2 && 'lg:w-[calc(50%-1.5rem)]',
+      )}
+    >
       <SectionHeader
         id={headingId}
         title={t('home.latest.title', { source: source.name })}
@@ -101,7 +109,7 @@ export function LatestRow({ source }: { source: SourceInfo }) {
     return (
       <Pending>
         {frame(
-          <div aria-hidden="true" className="flex gap-3">
+          <div aria-hidden="true" className="flex gap-3 lg:gap-6">
             {[0, 1, 2].map((i) => (
               <Skeleton key={i} className="aspect-[2/3] w-28 sm:w-32 lg:w-38 xl:w-44" />
             ))}

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api } from '../../api/client';
 import { keys } from '../../api/keys';
@@ -30,9 +30,11 @@ import { LatestFailures, LatestRow } from './LatestRow';
 
 /** How many of the shelf's most recent works the row shows. */
 const RECENT_ROW = 12;
+/** A desktop starts with this many sites' rows; the others open on a button, so the page has an end in sight. */
+const SITE_ROWS = 5;
 
 export default function HomeScreen() {
-  const { t, formatPercent } = useT();
+  const { t, formatNumber, formatPercent } = useT();
   const newUnits = useNewUnitsLookup();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -49,6 +51,12 @@ export default function HomeScreen() {
 
   const desktop = useMediaQuery(DESKTOP);
   const discover = useDiscoverSources();
+  const [allSites, setAllSites] = useState(false);
+  // one site over is not worth a button
+  const rows =
+    desktop && !allSites && discover.chosen.length > SITE_ROWS + 1
+      ? discover.chosen.slice(0, SITE_ROWS)
+      : discover.chosen;
   const items = cont.data?.items ?? [];
   const first = items[0];
   const firstTarget = first ? continueTarget(first) : null;
@@ -120,7 +128,7 @@ export default function HomeScreen() {
   return (
     <>
       {stage}
-      <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-7 px-4 py-5 md:px-5 lg:gap-7 lg:px-8 lg:py-5">
+      <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-7 px-4 py-5 md:px-5 lg:gap-12 lg:px-8 lg:py-8">
         {desktop ? (
           <h1 className="sr-only">
             <bdi>{profile?.name}</bdi>
@@ -128,7 +136,7 @@ export default function HomeScreen() {
         ) : null}
 
         {continued || rest.length > 0 || (desktop && cont.isPending) ? (
-          <section aria-labelledby="home-continue" className="flex flex-col gap-2">
+          <section aria-labelledby="home-continue" className="flex flex-col gap-2 lg:gap-4">
             <SectionHeader
               id="home-continue"
               title={t('home.continue.title')}
@@ -137,9 +145,9 @@ export default function HomeScreen() {
             {continued ??
               (cont.isPending ? (
                 <Pending>
-                  <div aria-hidden="true" className="flex gap-5">
+                  <div aria-hidden="true" className="flex gap-6">
                     {[0, 1, 2].map((i) => (
-                      <Skeleton key={i} className="h-33 w-72" />
+                      <Skeleton key={i} className="h-40 w-80" />
                     ))}
                   </div>
                 </Pending>
@@ -149,7 +157,7 @@ export default function HomeScreen() {
                     <li
                       key={item.work.id}
                       style={{ '--i': index } as React.CSSProperties}
-                      className={desktop ? 'w-72 shrink-0 snap-start' : COVER_ROW_ITEM}
+                      className={desktop ? 'w-80 shrink-0 snap-start' : COVER_ROW_ITEM}
                     >
                       {desktop ? <ContinueSpot {...tileProps(item)} /> : <BookTile {...tileProps(item)} />}
                     </li>
@@ -160,7 +168,7 @@ export default function HomeScreen() {
         ) : null}
 
         {shelf.length > 0 ? (
-          <section aria-labelledby="home-recent" className="flex flex-col gap-2">
+          <section aria-labelledby="home-recent" className="flex flex-col gap-2 lg:gap-4">
             <SectionHeader
               id="home-recent"
               title={t('home.recent.title')}
@@ -193,9 +201,18 @@ export default function HomeScreen() {
           <ErrorState error={recent.error} onRetry={() => recent.refetch()} />
         ) : null}
 
-        {discover.chosen.map((source) => (
-          <LatestRow key={source.id} source={source} />
-        ))}
+        {rows.length > 0 ? (
+          <div className="flex flex-wrap gap-7 empty:hidden lg:gap-12">
+            {rows.map((source) => (
+              <LatestRow key={source.id} source={source} />
+            ))}
+          </div>
+        ) : null}
+        {rows.length < discover.chosen.length ? (
+          <Button className="self-start" onClick={() => setAllSites(true)}>
+            {t('home.latest.more', { n: formatNumber(discover.chosen.length - rows.length) })}
+          </Button>
+        ) : null}
         <LatestFailures sources={discover.chosen} />
 
         <Link

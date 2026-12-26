@@ -53,6 +53,8 @@
   /* §7 the height of the large cover: about half a laptop window, and its size in a tall one */
   /* the last value: in a narrow desktop window the book gives way, so that the next one still stands whole beside it */
   --stage-h: min(clamp(24rem, 52vh, 29.25rem), max(20rem, 60vw - 9rem));
+  /* how tall the next covers are beside it, as a share of its height */
+  --stage-next: 0.42;
   --stage-h-compact: min(clamp(21rem, 40vh, 25rem), max(20rem, 60vw - 9rem));
 
   /* §4.2 reading themes: "light" (paper) is the default; sepia and dark override below */

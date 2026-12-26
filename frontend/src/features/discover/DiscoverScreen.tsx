@@ -219,7 +219,7 @@ export default function DiscoverScreen() {
           />
         )
       ) : null}
-      <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-5 md:px-5 lg:px-8 lg:py-6">
+      <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-5 md:px-5 lg:gap-8 lg:px-8 lg:py-8">
         {open ? null : head}
         {body()}
         <ChooseSitesSheet
