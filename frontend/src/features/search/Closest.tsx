@@ -116,12 +116,12 @@ export function Closest({
                   {listing.title}
                 </span>
                 {listing.creator ? (
-                  <span className="line-clamp-1 text-small text-text-muted">
-                    <bdi>{listing.creator}</bdi>
+                  <span dir="auto" className="os-title truncate text-small text-text-muted">
+                    {listing.creator}
                   </span>
                 ) : null}
-                <span className="line-clamp-1 text-caption text-text-muted">
-                  <bdi>{source.name}</bdi>
+                <span dir="auto" className="os-title truncate text-caption text-text-muted">
+                  {source.name}
                 </span>
               </span>
             </button>

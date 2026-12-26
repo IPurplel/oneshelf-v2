@@ -71,8 +71,8 @@ export function ProfilesSection() {
               <li key={p.id} className="flex min-h-14 items-center gap-4 py-2">
                 <Avatar profile={p} size="sm" />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-body font-medium">
-                    <bdi>{p.name}</bdi>
+                  <span dir="auto" className="os-title truncate text-body font-medium">
+                    {p.name}
                   </span>
                   {p.is_owner ? (
                     <span className="text-small text-text-muted">{t('settingsHousehold.owner.line')}</span>

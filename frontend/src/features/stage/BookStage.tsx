@@ -145,8 +145,8 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
                     {joinedWords(item.title)}
                   </h3>
                   {item.creator ? (
-                    <p className="line-clamp-1 shrink-0 text-lead">
-                      <bdi>{item.creator}</bdi>
+                    <p dir="auto" className="os-title truncate shrink-0 text-lead">
+                      {item.creator}
                     </p>
                   ) : null}
                   {item.description ? (
@@ -168,8 +168,8 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
                     >
                       {t('stage.open')}
                     </Button>
-                    <span className="min-w-0 truncate text-small text-text-muted">
-                      <bdi>{sourceName(item.source_id)}</bdi>
+                    <span dir="auto" className="os-title min-w-0 truncate text-small text-text-muted">
+                      {sourceName(item.source_id)}
                     </span>
                   </div>
                 </div>

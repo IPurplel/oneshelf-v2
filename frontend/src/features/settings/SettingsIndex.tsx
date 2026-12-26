@@ -84,8 +84,11 @@ export function SettingsIndex({
                         {t(titleKey)}
                       </span>
                       {summary ? (
-                        <span className="max-w-[50%] shrink-0 truncate text-small text-text-muted">
-                          <bdi>{summary}</bdi>
+                        <span
+                          dir="auto"
+                          className="os-title max-w-[50%] shrink-0 truncate text-small text-text-muted"
+                        >
+                          {summary}
                         </span>
                       ) : null}
                       {showSummaries ? <Chevron /> : null}
