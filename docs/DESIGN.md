@@ -374,12 +374,13 @@ keys a lock icon with the countdown in a polite live region. "نسيت الرم�
   not a reason to leave it out.
 
 **Stage** (`features/stage`) — *desktop*: one large work: cover (`--stage-h`), what the list is, title, author, three lines of
-description, one primary button «افتح صفحته» / "Open its page" and the site's name; beside it the next covers, each
+description (fewer where the title leaves less room, never half a line), one primary button «افتح صفحته» / "Open its page" and the site's name; beside it the next covers, each
 smaller, which are buttons too (only whole covers: one that does not fit is left out, the arrows still reach it); "1 من 12"
 and two arrows at the end. On Home: up to 12 works with covers from the profile's Discover sites, in turns, «اقتراحات من
 مواقعك» / "Picks from your sites"; what is shown never moves while slow sites answer. A cover with enough pixels opens it
 (`coverQuality.ts`), small ones follow, strips on a plain card come only when there is nothing else; works rated above
-"safe" and testimony of violence stay in the rows, not here. A small cover is drawn at most 1.25× its own pixels. It never
+"safe" and testimony of violence stay in the rows, not here. A small cover is drawn at most 1.25× its own pixels. A long
+title, and every title in a narrow window, is `text-title-1` on up to three lines instead of being cut at the display size; a long joined name breaks between its words. It never
 moves by itself, asks for no list the rows do not, and is not there when no site has anything. *Phone and tablet*: one
 book, its title, author and button, the cover standing on the lower edge.
 
