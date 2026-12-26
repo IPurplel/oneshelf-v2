@@ -81,10 +81,7 @@ export function RowArrows({
       onClick={() => {
         if (!off) go(step);
       }}
-      className={cx(
-        'border',
-        off ? 'cursor-default border-border text-text-muted/50' : 'border-border-strong',
-      )}
+      className={cx(off ? 'cursor-default text-text-muted/50' : 'bg-fill')}
     />
   );
   return (

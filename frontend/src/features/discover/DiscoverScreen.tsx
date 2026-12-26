@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router';
 import { keys } from '../../api/keys';
 import { fetchLatest } from '../../api/multiSource';
 import type { Listing, SourceInfo } from '../../api/types';
+import { BookTile } from '../../components/BookTile';
 import { Button } from '../../components/Button';
 import { Chip } from '../../components/Chip';
 import { COVER_GRID } from '../../components/coverGrid';
@@ -16,7 +17,6 @@ import { DESKTOP, useMediaQuery } from '../../lib/useMediaQuery';
 import { latestQuery, toResolveRequest } from '../home/LatestRow';
 import { useResolve } from '../search/hooks';
 import { Pending } from '../shelf/Pending';
-import { WorkTile } from '../shelf/WorkTile';
 import { BookStage } from '../stage/BookStage';
 import { mergePicks } from '../stage/picks';
 import { ChooseSitesSheet } from './ChooseSitesSheet';
@@ -71,7 +71,7 @@ function Feed({ source }: { source: SourceInfo }) {
       <ul className={COVER_GRID}>
         {items.map((item) => (
           <li key={item.source_key} className="min-w-0">
-            <WorkTile
+            <BookTile
               onOpen={() => resolve.mutate(toResolveRequest(item))}
               title={item.title}
               coverId={item.cover_id}

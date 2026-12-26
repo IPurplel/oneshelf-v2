@@ -1,6 +1,7 @@
 import { Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
+import { BookTile } from '../../components/BookTile';
 import { Button } from '../../components/Button';
 import { COVER_GRID } from '../../components/coverGrid';
 import { EmptyState } from '../../components/EmptyState';
@@ -9,7 +10,6 @@ import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { ShelfSectionNav } from '../organise/ShelfSectionNav';
 import { Pending } from '../shelf/Pending';
-import { WorkTile } from '../shelf/WorkTile';
 import { useSmartItems, useSmartShelf } from './hooks';
 import { SmartShelfEditor } from './SmartShelfEditor';
 
@@ -64,11 +64,10 @@ export default function SmartShelfScreen() {
               const read = progress.read_units;
               return (
                 <li key={work.id}>
-                  <WorkTile
+                  <BookTile
                     to={`/works/${work.id}`}
                     title={work.title}
                     coverId={work.cover_id}
-                    ribbon={read > 0 && read < total}
                     fraction={total > 0 ? read / total : 0}
                     progressLabel={t('shelf.progress', { read, total })}
                     caption={work.creator ? <bdi>{work.creator}</bdi> : undefined}

@@ -6,6 +6,7 @@ import { api } from '../../api/client';
 import { keys } from '../../api/keys';
 import type { ShelfItem, ShelfList } from '../../api/types';
 import { useToast } from '../../app/toast';
+import { BookTile } from '../../components/BookTile';
 import { Button } from '../../components/Button';
 import { COVER_GRID } from '../../components/coverGrid';
 import { Dialog } from '../../components/Dialog';
@@ -19,7 +20,6 @@ import { ShelfSectionNav } from '../organise/ShelfSectionNav';
 import { useShelfActions } from './hooks';
 import { ItemMenu } from './ItemMenu';
 import { Pending } from './Pending';
-import { WorkTile } from './WorkTile';
 
 const VIEWS = ['all', 'reading', 'completed', 'favorites'] as const;
 const SORTS = ['recent', 'title', 'added'] as const;
@@ -181,14 +181,12 @@ function ShelfCell({ item, index, onRemove }: { item: ShelfItem; index: number; 
   const newUnits = useNewUnits(item.work.id);
   const { read_units: read, total_units: total } = item.progress;
   const fraction = total > 0 ? read / total : 0;
-  const inProgress = read > 0 && read < total && item.entry.completed_at === null;
   return (
     <li className="relative" style={{ '--i': index } as CSSProperties}>
-      <WorkTile
+      <BookTile
         to={`/works/${item.work.id}`}
         title={item.work.title}
         coverId={item.work.cover_id}
-        ribbon={inProgress}
         newUnits={newUnits}
         fraction={fraction}
         progressLabel={t('shelf.progress', { read, total })}

@@ -1,10 +1,11 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { type CSSProperties, type ReactNode, useEffect, useId, useLayoutEffect, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useId, useState } from 'react';
 import type { Listing } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Cover } from '../../components/Cover';
 import { ErrorState } from '../../components/ErrorState';
 import { IconButton } from '../../components/IconButton';
+import { useStageGround } from '../../components/Stage';
 import { useT } from '../../i18n';
 import { dominantCoverColour } from '../../lib/coverTint';
 import { cx } from '../../lib/cx';
@@ -47,19 +48,7 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
   const item = items[index];
   const visible = item !== undefined || pending || top !== undefined;
 
-  useLayoutEffect(() => {
-    if (!visible) return;
-    const root = document.documentElement;
-    root.setAttribute('data-stage', '');
-    return () => root.removeAttribute('data-stage');
-  }, [visible]);
-  useLayoutEffect(() => {
-    const root = document.documentElement;
-    if (tint) root.style.setProperty('--stage-tint', tint);
-    return () => {
-      root.style.removeProperty('--stage-tint');
-    };
-  }, [tint]);
+  useStageGround(tint, visible);
   // the colour stays with the last book until the next cover is here; a book without a cover has the plain one
   const coverId = item?.cover_id ?? null;
   useEffect(() => {
@@ -178,7 +167,7 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
                         icon={ChevronLeft}
                         mirrorInRtl
                         tipAtEnd
-                        className="border border-border-strong"
+                        className="bg-fill"
                         onClick={() => go(-1)}
                       />
                       <IconButton
@@ -186,7 +175,7 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
                         icon={ChevronRight}
                         mirrorInRtl
                         tipAtEnd
-                        className="border border-border-strong"
+                        className="bg-fill"
                         onClick={() => go(1)}
                       />
                     </div>

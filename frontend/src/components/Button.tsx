@@ -7,7 +7,7 @@ export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger';
 export type ButtonSize = 'md' | 'sm';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  /** primary: the one accent action of a view. secondary: outline. quiet: text only. danger: destructive. */
+  /** primary: the one accent action of a view. secondary: a quiet fill, ink when pressed. quiet: text only. danger: destructive. */
   variant?: ButtonVariant;
   /** md 44 px; sm 36 px is for fine pointers only; coarse pointers render it as md (DESIGN §13) */
   size?: ButtonSize;
@@ -22,8 +22,9 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT: Record<ButtonVariant, string> = {
   primary: 'bg-accent text-on-accent hover:bg-accent/90 active:bg-accent/80',
-  secondary: 'border border-border-strong bg-transparent text-text hover:bg-surface-sunk active:bg-border',
-  quiet: 'bg-transparent text-text hover:bg-surface-sunk active:bg-border',
+  secondary:
+    'bg-fill text-text hover:bg-fill-strong active:bg-fill-strong aria-pressed:bg-text aria-pressed:text-bg',
+  quiet: 'bg-transparent text-text hover:bg-fill active:bg-fill-strong',
   danger: 'bg-danger text-on-accent hover:bg-danger/90 active:bg-danger/80',
 };
 const SIZE: Record<ButtonSize, string> = {

@@ -49,18 +49,18 @@ A PR that does any of these is rejected at design review (§14). The lint in §1
 | S-1 | Purple/blue/teal gradient heroes, mesh or aurora backgrounds, gradient text | Flat paper or ink background; colour comes from covers |
 | S-2 | Glassmorphism: `backdrop-filter` blur, translucent frosted panels (incl. the reader chrome) | Solid surfaces; reader chrome is solid ink at 94 % opacity, no blur |
 | S-3 | Emoji as icons or decoration in UI copy (✨🚀📚) | Lucide line icons with a text label (§8). The only emoji allowed is a profile avatar the user picked (user content) |
-| S-4 | Identical card grids with drop shadows and rounded-2xl corners for everything | Covers sit on the page with a 2 px radius and a hairline; lists are lists; shadows only on overlays (§5.4) |
+| S-4 | Identical card grids with drop shadows and rounded-2xl corners for everything | Covers stand on a shelf board with a 3 px radius and a hairline; lists are lists; shadows only on overlays (§5.4) |
 | S-5 | Lorem ipsum, "Item 1", fake numbers, placeholder avatars in shipped UI or screenshots | Real copy from §10, real fixture titles (incl. Arabic) [GD AP-11] |
 | S-6 | Decorative icons with no meaning (a sparkle beside a heading, an icon on every list row) | An icon only when it names an action or a state, always with text or an accessible name |
 | S-7 | Centered-everything marketing layouts (big centered headline + subline + two buttons) | Start-aligned content on a grid. Centering is allowed only on one-decision screens: setup, picker, PIN |
 | S-8 | Generic greetings and filler: "Welcome back!", "Let's get started", "Oops! Something went wrong", "Unleash…", "Seamless" | Say what is there and what to do (§10) [UX-ERROR-002] |
 | S-9 | Marketing banners, auto-rotating carousels, "featured" slabs sold by a source | On a phone Home opens on "Continue reading" [LIB-UX-001]. On a desktop the owner chose the **stage** (§7, 2026-12-25): real works from the chosen sites, moved only by the reader, with "Continue reading" in sight under it |
-| S-10 | Pill-shaped everything, chunky 3D buttons, neon focus glows | 6 px control radius, flat fills, a 2 px solid focus ring (§5) |
+| S-10 | Pill-shaped everything, chunky 3D buttons, neon focus glows | 8 px control radius, flat fills, a 2 px solid focus ring (§5) |
 | S-11 | Arabic as an afterthought: smaller, lighter or squeezed beside Latin; letter-spaced; italicised; all-caps Latin labels next to it | Equal visual weight and x-height parity; no tracking on Arabic; no faux italic; no `uppercase` on labels [BRAND §8.2, §8.4; GD AP-09, AP-10] |
 | S-12 | Mechanically mirrored images, logos, numerals or media controls | Mirror only directional icons; never mirror covers, pages or the clock/search icons (§8) [BRAND §8.3] |
 | S-13 | Spinners for everything, skeletons that shimmer forever, a spinner that never turns into an error | Loading rules in §9: nothing < 400 ms, static skeleton of the real layout, a percentage past 10 s, an explicit error state [UX-PERF-001, MOT §13 #17] |
 | S-14 | Colour-only state (a red dot means error) | Icon + text + colour [UX-A11Y-017, DS-ANTI-020] |
-| S-15 | Placeholder text as the only label | A visible label above every field [DS-ANTI-021] |
+| S-15 | Placeholder text as the only label | A visible label above every field [DS-ANTI-021]; the search box alone (`SearchField`) says it with its icon, its words and an accessible name |
 | S-16 | More than two type families in the UI, or a third accent colour | Two families (Plex for UI, Naskh/Literata for content) and one accent [GD AP-02, AP-17; BRAND §12 #7, #8] |
 | S-17 | Stock/AI imagery or illustrations of "people reading" in empty states | Empty states are a sentence and an action; the only images in the app are covers and pages [BRAND §12 #14, #22] |
 | S-18 | Toasts for errors that need action, or toasts that stack | Inline errors where the problem is; a single toast queue only for confirmations ("Added to shelf") [DS-PATTERN-033/034] |
@@ -128,7 +128,7 @@ All colours are semantic tokens in `frontend/src/styles/tokens.css`; components 
 [DS-PATTERN-002/012, DS-ANTI-001]. Themes switch by `[data-theme="light"|"dark"]` on `<html>` with `system`
 following `prefers-color-scheme`, set before first paint by an inline script that reads `localStorage` (no theme
 flash) [DS-PATTERN-050, UX-PERS-001]. One accent — **henna** (حنّاء), a red-brown taken from paper, leather and
-ink, not from tech blue — and it is rare: the primary action of a screen, progress, the bookmark ribbon and the
+ink, not from tech blue — and it is rare: the primary action of a screen, progress, the bookmark in the reader and the
 active navigation item. Everything else is ink on paper.
 
 ### 4.1 Interface tokens (contrast measured with the WCAG 2.x formula, 2026-12-19)
@@ -137,12 +137,14 @@ active navigation item. Everything else is ink on paper.
 |---|---|---|---|
 | `--color-bg` (page) | `#F4EFE6` paper | `#16140F` ink | — |
 | `--color-surface` (raised: sheets, dialogs, menus) | `#FBF8F2` | `#201D17` | — |
-| `--color-surface-sunk` (search field, chapter-list band) | `#EAE3D6` | `#100F0C` | — |
+| `--color-surface-sunk` (bands) | `#EAE3D6` | `#100F0C` | — |
+| `--color-fill` / `--color-fill-strong` (quiet controls: secondary buttons, chips, search; hovered) | `#E7DECE` / `#E0D5C3` | `#2A261E` / `#38332A` | text and muted text ≥ 4.5 on both |
+| `--color-plank` (the shelf's board, §7.0; decorative) | `#CBBDA6` | `#453D30` | — |
 | `--color-text` | `#1F1A14` | `#ECE4D6` | on bg 15.08 / 14.58; on surface 16.29 / 13.31 |
 | `--color-text-muted` | `#5C5246` | `#B0A592` | on bg 6.67 / 7.57; on sunk 5.98 / — ; on surface — / 6.92 |
 | `--color-border` (hairline, decorative only) | `#DCD2C2` | `#2E2A23` | 1.31 / 1.29 — never the only boundary of a control |
 | `--color-border-strong` (inputs, toggles, focusable boundaries) | `#8E8170` | `#7A6F5F` | on bg 3.32 / 3.74 (≥ 3:1, WCAG 1.4.11) |
-| `--color-accent` (fill of the one primary action, progress, ribbon) | `#9E3F1C` | `#E58A5C` | as text on bg 5.76 / 7.12; on surface 6.23 / 6.50 |
+| `--color-accent` (fill of the one primary action, progress) | `#9E3F1C` | `#E58A5C` | as text on bg 5.76 / 7.12; on surface 6.23 / 6.50 |
 | `--color-on-accent` | `#FFF8EF` | `#1A0F08` | on accent 6.26 / 7.28 |
 | `--color-focus` (focus ring) | `#1F1A14` | `#ECE4D6` | 15.08 / 14.58 |
 | `--color-success` | `#356338` | `#8CC48A` | on bg 6.13 / 9.09 |
@@ -198,14 +200,14 @@ text `#F2EEE6` (17.10), muted `#A8A093` (7.64), accent `#E58A5C` (7.65). No blur
 
 ### 5.2 Radius [DS-PATTERN-006]
 
-`--radius-cover` 2 px (books have near-square corners) · `--radius-control` 6 px (buttons, inputs, chips) ·
-`--radius-sheet` 12 px (top corners of bottom sheets, dialogs) · `--radius-round` 999 px (avatars and the
+`--radius-cover` 3 px (books have near-square corners) · `--radius-control` 8 px (buttons, inputs, chips) ·
+`--radius-sheet` 16 px (top corners of bottom sheets, dialogs) · `--radius-round` 999 px (avatars and the
 scrubber thumb only).
 
 ### 5.3 Borders and rules
 
 Hairline `1px solid var(--color-border)` separates sections and list rows like rules in a printed index.
-Controls use `--color-border-strong`. No double borders, no border + shadow on the same element.
+Text fields and selected choices use `--color-border-strong`; other controls are fills (§7.0). No double borders, no border + shadow on the same element.
 
 ### 5.4 Elevation [DS-PATTERN-007]
 
@@ -286,6 +288,27 @@ opacity feedback (#11). Browsers without View Transitions simply navigate (#26).
 ---
 
 ## 7. Layout, screen by screen
+
+### 7.0 Two ideas carry the whole app (rework, 2026-12-26)
+
+1. **The cover lights the room.** Wherever a page is about *one* book, that book's cover gives the page its ground: the
+   desktop stage, the first book of Home on a phone, the head of the work page at every width, the open site on Discover.
+   One mechanism: `Stage` / `useStageGround` (`components/Stage.tsx`) and `.os-stage` in `life.css`, which fix the lightness
+   (so text is readable on any cover) and remap the interface tokens; components need no second look. One stage a page, always
+   its first element. The bars above and the phone browser's own bar take the colour too. Every other page stays paper.
+2. **The shelf.** Covers stand on a board (`--plank-h`, `--color-plank`) that runs on under the gaps between them; how far a book
+   is read is the part of the board under it filled with the accent; the title is the shelf's label under the board. One
+   component, `BookTile`, in one of two lists, `COVER_GRID` or `COVER_ROW` (`components/coverGrid.ts`). There is no
+   ribbon and no second progress line on a cover.
+
+Everything around these two is quiet: secondary buttons, chips, the search box and segmented controls are a **fill**
+(`--color-fill`), not an outline; pressed = ink. Outlines are left to text fields and selected choices. A page says each fact
+once (source and language in one place, not three). Its first line is `PageHeader`: the title, the page's own buttons and, on a
+phone, the avatar. An empty state is a sentence standing on an empty board (`EmptyState`), and its one action.
+
+**Navigation**: five destinations, Home · Discover · Search · My shelf · Updates, at the foot of a phone and in the tablet's
+rail (on a desktop, search is the box in the top bar). What belongs to the person is behind their avatar (`AccountMenu`):
+Settings, Downloads, Following, Switch profile.
 
 General: one language at a time — the active profile's UI language; never side-by-side Arabic/English labels
 (each language is its own full version of the screen [GD-ARABIC-004]). Content titles appear in whatever
@@ -529,7 +552,7 @@ inline-start, control at inline-end).
 Touch is the main way this app is used (phone in bed, tablet on the sofa), so every control is designed for a
 thumb first [UX-NAV-006, UX-A11Y-006, UX-A11Y-012].
 - **Tablet portrait (640–1023 px) gets a navigation rail**, not the phone's bottom bar: an 80 px column at
-  inline-start with the six destinations as icon + label stacked (labels always visible), the same sliding accent
+  inline-start with the five destinations as icon + label stacked (labels always visible), the same sliding accent
   indicator, the profile avatar at the bottom; content gets the full height. Phones (< 640) keep the bottom bar.
 - **The phone bottom bar steps aside while you scroll down** a long list and comes back on any scroll up, on
   reaching the end, or on focus inside it (MOT pattern #40; transform only; never on screens shorter than two
@@ -731,7 +754,7 @@ the UI language.
   `ProgressLine`, `Badge` (phase 4) and from phase 5 `Chip` (toggle with `aria-pressed`, or removable with a labelled remove
   button; selected = ink fill `bg-text`, never accent) and `Field` (labelled input or textarea with hint and error,
   `dir="auto"`) — about a dozen, nothing speculative [DS §9.2, DS-ANTI-014/015]. Button variants: `primary`
-  (accent fill — at most one per view), `secondary` (border-strong outline), `quiet` (text only), `danger`; sizes
+  (accent fill — at most one per view), `secondary` (a quiet fill; ink when pressed), `quiet` (text only), `danger`; sizes
   `md` (44 px) and `sm` (36 px, desktop only) [DS-ANTI-004]. Every component ships its full state matrix: default,
   hover, active, focus-visible, disabled, loading, error where relevant [DS-ANTI-006].
 - `Menu` (`components/Menu.tsx`) is the one menu: a WAI-ARIA menu button. The trigger slot takes a `Button` or `IconButton`;

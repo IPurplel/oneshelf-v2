@@ -36,6 +36,8 @@ interface MenuProps {
   trigger: (props: MenuTriggerProps) => ReactNode;
   /** Tailwind width class of the panel. */
   widthClass?: string;
+  /** the side of the trigger the panel lines up with: start for a trigger at the page's start edge */
+  align?: 'start' | 'end';
 }
 
 /** Whether a panel of this height has no room under the trigger, above the phone's bottom bar, but has it over it. */
@@ -49,7 +51,7 @@ function opensUp(trigger: DOMRect, height: number): boolean {
  * WAI-ARIA menu button: ArrowUp/Down (wrapping), Home/End, Escape closes and returns focus, Tab closes,
  * an outside press closes. Opening focuses the first item; ArrowDown/ArrowUp on the trigger opens too.
  */
-export function Menu({ label, items, trigger, widthClass = 'w-56' }: MenuProps): ReactNode {
+export function Menu({ label, items, trigger, widthClass = 'w-56', align = 'end' }: MenuProps): ReactNode {
   const [open, setOpen] = useState(false);
   const [up, setUp] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -123,7 +125,8 @@ export function Menu({ label, items, trigger, widthClass = 'w-56' }: MenuProps):
           aria-label={label}
           onKeyDown={onMenuKey}
           className={cx(
-            'os-enter absolute end-0 z-(--layer-overlay) rounded-control border border-border bg-surface p-1 shadow-overlay',
+            'os-enter absolute z-(--layer-overlay) rounded-control bg-surface p-1 text-text shadow-overlay',
+            align === 'end' ? 'end-0' : 'start-0',
             up ? 'bottom-full mb-1' : 'top-full mt-1',
             widthClass,
           )}
@@ -143,7 +146,7 @@ export function Menu({ label, items, trigger, widthClass = 'w-56' }: MenuProps):
                   item.onSelect();
                 }}
                 className={cx(
-                  'flex min-h-11 pointer-coarse:min-h-11 w-full items-center justify-between gap-3 rounded-control px-3 text-start text-body hover:bg-surface-sunk',
+                  'flex min-h-11 pointer-coarse:min-h-11 w-full items-center justify-between gap-3 rounded-control px-3 text-start text-body hover:bg-fill',
                   item.danger ? 'text-danger' : 'text-text',
                 )}
               >

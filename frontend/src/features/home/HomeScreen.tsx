@@ -5,11 +5,13 @@ import { api } from '../../api/client';
 import { keys } from '../../api/keys';
 import { useSession } from '../../api/session';
 import type { ContinueItem, ContinueList, ShelfList } from '../../api/types';
+import { BookTile } from '../../components/BookTile';
 import { Button } from '../../components/Button';
-import { COVER_GRID_COLUMNS } from '../../components/coverGrid';
+import { COVER_GRID_COLUMNS, COVER_ROW, COVER_ROW_ITEM } from '../../components/coverGrid';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
 import { RowArrows, useRowArrows } from '../../components/RowArrows';
+import { SectionHeader } from '../../components/SectionHeader';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { useFullRows } from '../../lib/useFullRows';
@@ -20,10 +22,8 @@ import { Pending } from '../shelf/Pending';
 import { HomeStage } from '../stage/HomeStage';
 import { warmUnit } from '../work/prefetch';
 import { ContinueCard } from './ContinueCard';
-import { HomeTile } from './HomeTile';
-import { LatestFailures, LatestRow, ROW_CLASS, ROW_TILE } from './LatestRow';
+import { LatestFailures, LatestRow } from './LatestRow';
 import { LeadItem, nextLabel } from './LeadItem';
-import { SectionHeader } from './SectionHeader';
 
 const GRID = `sm:grid sm:gap-4 ${COVER_GRID_COLUMNS}`;
 /** A preview of the shelf: two whole rows on a tablet's grid, this many in the sideways row of a phone or a desktop. */
@@ -116,7 +116,7 @@ export default function HomeScreen() {
             action={<Button onClick={() => navigate('/search')}>{t('home.continue.empty.action')}</Button>}
           />
         ) : desktop ? (
-          <ul ref={continueRow.ref} className={ROW_CLASS}>
+          <ul ref={continueRow.ref} className={COVER_ROW}>
             {items.map((item, index) => (
               <li
                 key={item.work.id}
@@ -158,15 +158,11 @@ export default function HomeScreen() {
                       style={{ '--i': index } as React.CSSProperties}
                       className="w-30 shrink-0 snap-start sm:w-auto"
                     >
-                      <HomeTile
+                      <BookTile
                         to={to}
-                        armed={opening === `cont:${item.work.id}`}
-                        onArm={() => setOpening(`cont:${item.work.id}`)}
                         title={item.work.title}
                         coverId={item.work.cover_id}
-                        ribbon={item.state === 'partial'}
                         newUnits={newUnits(item.work.id)}
-                        newLabel={tn('follows.badge.new', newUnits(item.work.id))}
                         fraction={item.state === 'read' ? null : item.fraction}
                         progressLabel={t('home.continue.percent', {
                           percent: formatPercent(item.fraction ?? 0),
@@ -195,21 +191,18 @@ export default function HomeScreen() {
               </Link>
             }
           />
-          <ul ref={desktop ? recentRow.ref : recentRef} className={desktop ? ROW_CLASS : ROW}>
+          <ul ref={desktop ? recentRow.ref : recentRef} className={desktop ? COVER_ROW : ROW}>
             {shelf.map((item, index) => (
               <li
                 key={item.work.id}
                 style={{ '--i': index } as React.CSSProperties}
-                className={desktop ? ROW_TILE : 'w-30 shrink-0 snap-start sm:w-auto'}
+                className={desktop ? COVER_ROW_ITEM : 'w-30 shrink-0 snap-start sm:w-auto'}
               >
-                <HomeTile
+                <BookTile
                   to={`/works/${item.work.id}`}
-                  armed={opening === `recent:${item.work.id}`}
-                  onArm={() => setOpening(`recent:${item.work.id}`)}
                   title={item.work.title}
                   coverId={item.work.cover_id}
                   newUnits={newUnits(item.work.id)}
-                  newLabel={tn('follows.badge.new', newUnits(item.work.id))}
                   caption={item.work.creator ? <bdi>{item.work.creator}</bdi> : undefined}
                 />
               </li>

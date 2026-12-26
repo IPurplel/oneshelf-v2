@@ -1,25 +1,22 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { Bell, Compass, House, Library, Search, Settings } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { api } from '../api/client';
 import { useSession } from '../api/session';
-import { Avatar } from '../components/Avatar';
 import { Badge } from '../components/Badge';
 import { useFollowSummary } from '../features/follows/useFollowSummary';
 import { type StringKey, useT } from '../i18n';
 import { cx } from '../lib/cx';
+import { AccountMenu } from './AccountMenu';
 import LiveEvents from './LiveEvents';
 import { ToastProvider } from './toast';
 import { useScrollDirection } from './useScrollDirection';
 
 const DESTINATIONS = [
   { to: '/', key: 'shell.nav.home', icon: House, end: true },
-  { to: '/search', key: 'shell.nav.search', icon: Search, end: false },
   { to: '/discover', key: 'shell.nav.discover', icon: Compass, end: false },
+  { to: '/search', key: 'shell.nav.search', icon: Search, end: false },
   { to: '/shelf', key: 'shell.nav.shelf', icon: Library, end: false },
   { to: '/updates', key: 'shell.nav.updates', icon: Bell, end: false },
-  { to: '/settings', key: 'shell.nav.settings', icon: Settings, end: false },
 ] as const;
 
 const NAV_STYLE = { viewTransitionName: 'os-nav' } as const;
@@ -29,7 +26,7 @@ function supportsViewTransitions(): boolean {
   return typeof document !== 'undefined' && 'startViewTransition' in document;
 }
 
-/** Index of the destination the path belongs to, or -1 (e.g. a route outside the five). */
+/** Index of the destination the path belongs to, or -1 (e.g. a route outside them). */
 function activeIndex(pathname: string): number {
   return DESTINATIONS.findIndex(({ to, end }) =>
     end ? pathname === to : pathname === to || pathname.startsWith(`${to}/`),
@@ -63,8 +60,9 @@ function useSearchShortcut() {
   }, [navigate]);
 }
 
-/** DESIGN §7, §7.1: bottom bar below 640 px, an 80 px rail from 640, a top bar from 1024 px. Six
- * destinations, always labelled; Updates carries the unread count. */
+/** DESIGN §7, §7.1: bottom bar below 640 px, an 80 px rail from 640, a top bar from 1024 px. Five
+ * destinations, always labelled; Updates carries the unread count.
+ * Settings and what else belongs to the person are behind the avatar (AccountMenu; PageHeader on phones). */
 export default function Shell() {
   const { t, tn, dir } = useT();
   useSearchShortcut();
@@ -109,7 +107,7 @@ export default function Shell() {
                 className={({ isActive }) =>
                   cx(
                     'flex h-16 min-h-14 flex-col items-center justify-center gap-1 px-1 text-caption no-underline',
-                    'transition-colors duration-(--dur-fast) ease-standard hover:bg-surface-sunk',
+                    'transition-colors duration-(--dur-fast) ease-standard hover:bg-fill',
                     isActive ? 'font-medium text-accent' : 'text-text-muted',
                   )
                 }
@@ -124,7 +122,7 @@ export default function Shell() {
               </NavLink>
             ))}
           </nav>
-          {profile ? <ProfileMenu place="rail" /> : null}
+          {profile ? <AccountMenu place="rail" /> : null}
         </div>
         <main
           id="main"
@@ -151,7 +149,7 @@ export default function Shell() {
           aria-hidden="true"
           data-nav-indicator="bar"
           style={{ transform: `translateX(calc(${sign}${active} * 100%))`, opacity: active < 0 ? 0 : 1 }}
-          className="pointer-events-none absolute start-0 top-0 flex h-0.5 w-1/6 transition-transform duration-(--dur-moderate) ease-expressive"
+          className="pointer-events-none absolute start-0 top-0 flex h-0.5 w-1/5 transition-transform duration-(--dur-moderate) ease-expressive"
         >
           <span className="mx-4 flex-1 bg-accent" />
         </span>
@@ -187,9 +185,9 @@ export default function Shell() {
   );
 }
 
-const BAR_LINKS = DESTINATIONS.filter(({ to }) => to !== '/search' && to !== '/settings');
+const BAR_LINKS = DESTINATIONS.filter(({ to }) => to !== '/search');
 const BAR_ITEM =
-  'flex min-h-11 items-center rounded-control no-underline transition-colors duration-(--dur-fast) ease-standard hover:bg-surface-sunk';
+  'flex min-h-11 items-center rounded-control no-underline transition-colors duration-(--dur-fast) ease-standard hover:bg-fill';
 
 /** The desktop navigation: the places as words, search as the field it opens, settings and the profile at the end. It takes
  * the colour of the stage when the page has one (life.css .os-stage-head). */
@@ -259,8 +257,8 @@ function TopBar({
           aria-label={t('shell.nav.search')}
           className={({ isActive }) =>
             cx(
-              'ms-auto flex min-h-11 w-80 min-w-0 shrink items-center gap-3 rounded-control border bg-surface-sunk px-3 text-small no-underline',
-              isActive ? 'invisible' : 'border-transparent text-text-muted hover:border-border-strong',
+              'ms-auto flex min-h-11 w-80 min-w-0 shrink items-center gap-3 rounded-control bg-fill px-3 text-small no-underline',
+              isActive ? 'invisible' : 'text-text-muted hover:bg-fill-strong',
             )
           }
         >
@@ -273,16 +271,12 @@ function TopBar({
           aria-label={t('shell.nav.settings')}
           title={t('shell.nav.settings')}
           className={({ isActive }) =>
-            cx(
-              BAR_ITEM,
-              'w-11 shrink-0 justify-center',
-              isActive ? 'bg-surface-sunk text-accent' : 'text-text',
-            )
+            cx(BAR_ITEM, 'w-11 shrink-0 justify-center', isActive ? 'bg-fill text-accent' : 'text-text')
           }
         >
           <Settings aria-hidden="true" size={20} strokeWidth={1.75} />
         </NavLink>
-        {hasProfile ? <ProfileMenu place="top" /> : null}
+        {hasProfile ? <AccountMenu place="top" /> : null}
         <span
           aria-hidden="true"
           data-nav-indicator="top"
@@ -296,74 +290,5 @@ function TopBar({
         />
       </nav>
     </header>
-  );
-}
-
-/** The profile's avatar, at the foot of the rail or the end of the top bar; opens a menu with "Switch profile". */
-function ProfileMenu({ place }: { place: 'rail' | 'top' }) {
-  const { t } = useT();
-  const profile = useSession().data?.profile;
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (event: MouseEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  if (!profile) return null;
-  const switchProfile = async () => {
-    setOpen(false);
-    try {
-      await api.del('/api/session');
-    } finally {
-      queryClient.clear();
-      navigate('/profiles');
-    }
-  };
-  return (
-    <div ref={root} className={cx('relative shrink-0', place === 'rail' && 'px-2')}>
-      {open ? (
-        <div
-          role="menu"
-          className={cx(
-            'absolute w-48 rounded-control border border-border bg-surface p-1 shadow-overlay',
-            place === 'rail' ? 'start-2 bottom-full mb-2' : 'end-0 top-full mt-2',
-          )}
-        >
-          <button
-            type="button"
-            role="menuitem"
-            onClick={switchProfile}
-            className="flex min-h-11 w-full items-center rounded-control px-3 text-start hover:bg-surface-sunk"
-          >
-            {t('shell.profile.switch')}
-          </button>
-        </div>
-      ) : null}
-      <button
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={t('shell.profile.menu', { name: profile.name })}
-        onClick={() => setOpen((v) => !v)}
-        className="flex min-h-11 w-full min-w-11 items-center justify-center rounded-control hover:bg-surface-sunk"
-      >
-        <Avatar profile={profile} size="sm" />
-      </button>
-    </div>
   );
 }

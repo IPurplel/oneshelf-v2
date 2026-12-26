@@ -72,6 +72,21 @@ describe('multiSource', () => {
     for (const s of await settled) expect(s).toMatchObject({ reason: { name: 'AbortError' } });
   });
 
+  it('asked again right after everyone left, it gets a connection of its own', async () => {
+    const signals: (AbortSignal | null | undefined)[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_url, init) => {
+      signals.push(init?.signal);
+      return new Promise(() => {});
+    });
+    const gone = new AbortController();
+    const left = Promise.allSettled([ask('a', gone.signal), ask('b', gone.signal)]);
+    gone.abort(); // a screen that unmounts and mounts again in the same tick
+    void ask('a');
+    void ask('b');
+    for (const s of await left) expect(s).toMatchObject({ reason: { name: 'AbortError' } });
+    await vi.waitFor(() => expect(signals.some((s) => s && !s.aborted)).toBe(true));
+  });
+
   it('a latest list goes the same way', async () => {
     const latest = (id: string) => ({ ...search(id), path: `/api/sources/${id}/latest` });
     const api = mockApi([latest('a'), latest('b')]);

@@ -3,6 +3,7 @@ import { useParams } from 'react-router';
 import { keys } from '../../api/keys';
 import type { CollectionItem } from '../../api/types';
 import { useToast } from '../../app/toast';
+import { BookTile } from '../../components/BookTile';
 import { COVER_GRID } from '../../components/coverGrid';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
@@ -12,7 +13,6 @@ import { ShelfSectionNav } from '../organise/ShelfSectionNav';
 import { useShelfActions } from '../shelf/hooks';
 import { ItemMenu, type MenuAction } from '../shelf/ItemMenu';
 import { Pending } from '../shelf/Pending';
-import { WorkTile } from '../shelf/WorkTile';
 import { useCollection, useCollectionItemActions } from './hooks';
 
 /** /shelf/collections/:collectionId (DESIGN §7): the shelf grid of the members. Hidden members are one muted line. */
@@ -124,11 +124,10 @@ function MemberCell({ item, first, last, onMove, onRemove }: MemberCellProps) {
     });
   return (
     <li>
-      <WorkTile
+      <BookTile
         to={`/works/${item.work.id}`}
         title={item.work.title}
         coverId={item.work.cover_id}
-        ribbon={read > 0 && read < total}
         fraction={total > 0 ? read / total : 0}
         progressLabel={t('shelf.progress', { read, total })}
         caption={item.work.creator ? <bdi>{item.work.creator}</bdi> : undefined}
