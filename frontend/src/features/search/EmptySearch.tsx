@@ -79,11 +79,15 @@ export function EmptySearch({
                     viewTransition
                     className="os-press flex min-h-11 items-center rounded-control bg-fill px-3 text-text no-underline hover:bg-fill-strong"
                   >
-                    <bdi className="min-w-0 truncate">{source.name}</bdi>
+                    <span dir="auto" className="os-title line-clamp-2 min-w-0 py-1">
+                      {source.name}
+                    </span>
                   </Link>
                 ) : (
                   <span className="flex min-h-11 items-center px-3 text-text-muted">
-                    <bdi className="min-w-0 truncate">{source.name}</bdi>
+                    <span dir="auto" className="os-title line-clamp-2 min-w-0 py-1">
+                      {source.name}
+                    </span>
                   </span>
                 )}
               </li>

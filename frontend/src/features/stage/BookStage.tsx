@@ -168,7 +168,7 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
                     >
                       {t('stage.open')}
                     </Button>
-                    <span dir="auto" className="os-title min-w-0 truncate text-small text-text-muted">
+                    <span dir="auto" className="os-title line-clamp-2 min-w-0 text-small text-text-muted">
                       {sourceName(item.source_id)}
                     </span>
                   </div>

@@ -400,7 +400,10 @@ function SourceIndex({
                 }}
                 className="flex min-h-11 items-center justify-between gap-3 rounded-control px-2 text-small text-text no-underline hover:bg-fill"
               >
-                <bdi className="min-w-0 truncate">{source.name}</bdi>
+                {/* wraps: cutting a name in two scripts on one line takes the start of its second part */}
+                <span dir="auto" className="os-title line-clamp-2 min-w-0 py-1">
+                  {source.name}
+                </span>
                 <span className="shrink-0 text-text-muted tabular-nums">
                   {state === 'loading'
                     ? '…'

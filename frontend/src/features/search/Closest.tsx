@@ -120,7 +120,7 @@ export function Closest({
                     {listing.creator}
                   </span>
                 ) : null}
-                <span dir="auto" className="os-title truncate text-caption text-text-muted">
+                <span dir="auto" className="os-title line-clamp-1 text-caption text-text-muted">
                   {source.name}
                 </span>
               </span>
