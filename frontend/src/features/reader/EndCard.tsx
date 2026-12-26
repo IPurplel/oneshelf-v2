@@ -51,7 +51,7 @@ export function EndCard({
   const nextLabelId = useId();
   const next = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLAnchorElement>(null);
-  const { tint, onImage } = useCoverColour();
+  const { tint, onImage } = useCoverColour(work.cover_id);
   useStageGround(tint);
   useEffect(() => {
     (next.current ?? back.current)?.focus();

@@ -744,10 +744,13 @@ describe('WorkScreen downloads (phase 3)', () => {
       units?: Unit[];
       jobList?: unknown[];
       extra?: object[];
+      /** routes that win over the usual ones */
+      first?: object[];
       localUnits?: number;
     } = {},
   ) {
     const a = mockApi([
+      ...((opts.first ?? []) as never[]),
       {
         method: 'GET',
         path: '/api/works/w-op',
@@ -911,6 +914,23 @@ describe('WorkScreen downloads (phase 3)', () => {
     await vi.waitFor(() =>
       expect(a.calls.some((c) => c.method === 'DELETE' && c.path === '/api/files/works/w-op')).toBe(true),
     );
+  });
+
+  it('saved files can still be deleted when the chapter list does not load', async () => {
+    setup({
+      localUnits: 2,
+      first: [
+        {
+          method: 'GET',
+          path: '/api/tracks/t-op/units',
+          status: 502,
+          body: problem('SOURCE_UNAVAILABLE', 502),
+        },
+      ],
+    });
+    mountAs(owner);
+    await userEvent.click(await screen.findByRole('button', { name: 'Download options' }));
+    expect(screen.getByRole('menuitem', { name: "Delete this work's files" })).toBeInTheDocument();
   });
 
   it('a member sees no delete', async () => {
@@ -1187,6 +1207,26 @@ describe('WorkScreen layout (rework)', () => {
     await userEvent.clear(field);
     await userEvent.type(field, '999{Enter}');
     expect(await screen.findByText('No chapter with that number.')).toBeInTheDocument();
+  });
+
+  it('the jump also finds a chapter that opens elsewhere, or cannot be opened', async () => {
+    api({
+      units: unitList(
+        Array.from({ length: 60 }, (_, i) =>
+          unit(i + 1, {
+            ...(i === 11 ? { availability: 'external', external_url: 'https://publisher.example/c12' } : {}),
+            ...(i === 12 ? { availability: 'unavailable' } : {}),
+          }),
+        ),
+      ),
+    });
+    mount('en');
+    const field = await screen.findByRole('textbox', { name: 'Go to chapter' });
+    for (const n of ['12', '13']) {
+      await userEvent.clear(field);
+      await userEvent.type(field, `${n}{Enter}`);
+      await vi.waitFor(() => expect(document.activeElement).toHaveAttribute('data-unit-row', `u-op-${n}`));
+    }
   });
 
   it('a short list has no jump field', async () => {

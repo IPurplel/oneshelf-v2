@@ -145,6 +145,32 @@ describe('FollowPanel', () => {
     }
   });
 
+  it('with several editions, unfollowing closes the sheet so that Undo can be reached', async () => {
+    const { calls, restore } = mockApi([
+      sourcesRoute,
+      follows([track({ following: item() }), track({ track_id: 't2', language: 'ar' })]),
+      {
+        method: 'DELETE',
+        path: '/api/follows/t1',
+        body: { track_id: 't1', undo_until: '2026-12-20T00:00:30Z' },
+      },
+      { method: 'POST', path: '/api/follows/t1/restore', body: item() },
+    ]);
+    try {
+      mount();
+      await userEvent.click(await screen.findByRole('button', { name: /Following/ }));
+      const sheet = await screen.findByRole('dialog');
+      await userEvent.click(within(sheet).getByRole('button', { name: /Following/ }));
+      await userEvent.click(within(sheet).getByRole('menuitem', { name: /Unfollow/ }));
+      const undo = await screen.findByRole('button', { name: 'Undo' });
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await userEvent.click(undo);
+      await waitFor(() => expect(calls.some((c) => c.path === '/api/follows/t1/restore')).toBe(true));
+    } finally {
+      restore();
+    }
+  });
+
   it('renders nothing when no track is followable', async () => {
     const { calls, restore } = mockApi([sourcesRoute, follows([track({ followable: false })])]);
     try {

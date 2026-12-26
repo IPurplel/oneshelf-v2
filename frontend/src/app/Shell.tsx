@@ -89,7 +89,7 @@ export default function Shell() {
       </a>
       <div className="sm:grid sm:min-h-dvh sm:grid-cols-[80px_1fr] lg:block">
         <TopBar label={label} unread={unread} hasProfile={profile !== null} />
-        <div className="hidden border-e border-border bg-bg sm:sticky sm:top-0 sm:flex sm:h-dvh sm:w-20 sm:flex-col sm:items-center sm:justify-between sm:py-3 lg:hidden">
+        <div className="hidden border-e border-border bg-bg sm:sticky sm:top-0 sm:z-(--layer-nav) sm:flex sm:h-dvh sm:w-20 sm:flex-col sm:items-center sm:justify-between sm:py-3 lg:hidden">
           <nav aria-label={t('shell.nav.rail')} style={NAV_STYLE} className="relative flex w-full flex-col">
             <span
               aria-hidden="true"

@@ -398,7 +398,7 @@ are on the open site's stage, followed by its newest: one book on a phone or tab
 - Then one shelf per site (`SectionHeader` with count and arrows, `COVER_ROW` of `BookTile`s; author, and the language
   only when it is not the profile's first), in the fixed order of `sourceOrder` (the profile's first content language;
   Arabic words take the Arabic order). «المزيد من {source}» is the last thing on the board.
-- Above them, quiet chips الكل · مانغا وقصص مصورة · كتب, only when the sites asked hold both, and one line «جاوب 12 من
+- Above them, quiet chips الكل · مانجا وقصص مصورة · كتب, only when the sites asked hold both, and one line «جاوب 12 من
   27 موقعًا» (announced when the search starts and ends).
 - Sites that did not answer sink below, each with its message and retry; sites that found nothing are named in one line
   at the end. Desktop: a sticky 12rem index of the sites with their counts.
@@ -759,7 +759,8 @@ the UI language.
   hover, active, focus-visible, disabled, loading, error where relevant [DS-ANTI-006].
 - `Menu` (`components/Menu.tsx`) is the one menu: a WAI-ARIA menu button. The trigger slot takes a `Button` or `IconButton`;
   items are `menuitem` or, with `checked`, `menuitemcheckbox`. Arrows wrap, Home/End jump, Escape and Tab close with focus
-  returned, an outside press closes, and a checkbox item keeps the menu open. `ItemMenu` is the '⋯' trigger around it.
+  returned, an outside press closes, and a checkbox item keeps the menu open. The panel is a popover in the top layer and
+  places itself: under the trigger, over it where the bottom bar would cover it, never off the screen. `ItemMenu` is the '⋯' trigger around it.
 - `Badge` (`components/Badge.tsx`) is the one small chip, in two tones. `count`: an ink chip (`bg-text text-bg`) with a
   number, hidden at 0, "99+" above 99, `dir="ltr"` so Arabic never moves the plus (S-12); used on the Updates
   destination, placed at the icon's inline-end top corner. `new`: an accent chip with a short text such as "12 new" /

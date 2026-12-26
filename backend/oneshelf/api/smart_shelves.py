@@ -21,6 +21,7 @@ from oneshelf.db.connection import LazyConnection
 from oneshelf.organise import smart
 from oneshelf.organise.corrections import CorrectionStore
 from oneshelf.profiles.models import ProfileRow
+from oneshelf.settings import defaults
 
 router = APIRouter(tags=["smart_shelves"])
 
@@ -89,7 +90,7 @@ def delete_shelf(
 @router.get("/smart-shelves/{shelf_id}/items", response_model=SmartShelfItems)
 def shelf_items(
     shelf_id: str,
-    limit: int | None = Query(None, ge=1),
+    limit: int | None = Query(None, ge=1, le=defaults.SMART_SHELF_ITEMS_MAX),
     me: ProfileRow = Depends(require_profile),
     conn: LazyConnection = Depends(get_conn),
     store: CorrectionStore = Depends(get_corrections),

@@ -222,8 +222,14 @@ export default function SearchScreen() {
         <EmptySearch
           recent={recent}
           onSearch={search}
-          onRemove={remove}
-          onClear={clear}
+          onRemove={(one) => {
+            remove(one); // the button that was pressed goes away: the field takes the focus
+            fieldRef.current?.focus();
+          }}
+          onClear={() => {
+            clear();
+            fieldRef.current?.focus();
+          }}
           sources={visible}
           browsable={browsable}
           linkOnly={linkOnly}

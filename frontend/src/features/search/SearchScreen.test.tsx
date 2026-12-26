@@ -592,8 +592,10 @@ describe('SearchScreen: recent searches, sites, closest matches and kinds', () =
     expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('dune');
     await userEvent.click(screen.getByRole('button', { name: 'Remove “old”' }));
     expect(screen.queryByRole('button', { name: 'old' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Search')).toHaveFocus();
     await userEvent.click(screen.getByRole('button', { name: 'Clear all' }));
     expect(screen.queryByRole('heading', { name: 'Recent searches' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Search')).toHaveFocus();
     expect(localStorage.getItem(`oneshelf.search.recent.${member.id}`)).toBe('[]');
   });
 

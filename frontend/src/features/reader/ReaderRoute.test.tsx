@@ -496,6 +496,24 @@ describe('PagesReader', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Show controls' }));
     expect(screen.getByRole('banner')).not.toHaveAttribute('inert');
   });
+
+  it('the bars go away when the end card opens, so that they do not cover it', async () => {
+    mockApi([
+      { method: 'GET', path: '/api/reader/units/u2', body: context({ unit: unit('u2', '13', 'ظل الحبر') }) },
+      { method: 'GET', path: '/api/reader/units/u2/pages', body: pageList(2, null, 'u2') },
+      { method: 'GET', path: '/api/progress/units/u2', body: progress({ unit_id: 'u2' }) },
+      ...readerRoutes({ pages: pageList(2) }),
+      { method: 'PUT', path: '/api/progress/units/u1', body: progress({ revision: 1 }) },
+    ]);
+    open('en');
+    await pageImg();
+    press('ArrowLeft');
+    await userEvent.click(screen.getByRole('button', { name: 'Show controls' }));
+    expect(screen.getByRole('banner')).not.toHaveAttribute('inert');
+    press('ArrowLeft');
+    expect(await screen.findByRole('heading', { name: 'End of chapter 12' })).toBeInTheDocument();
+    expect(screen.getByRole('banner')).toHaveAttribute('inert');
+  });
 });
 
 describe('progress conflict', () => {

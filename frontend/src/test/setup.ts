@@ -26,6 +26,10 @@ if (!('IntersectionObserver' in globalThis)) {
 if (!('ResizeObserver' in globalThis)) {
   Object.assign(globalThis, { ResizeObserver: FakeObserver });
 }
+// jsdom hides a [popover] element but has no way to show one.
+HTMLElement.prototype.showPopover ??= function showPopover(this: HTMLElement) {
+  this.style.display = 'block';
+};
 // <dialog> is only partly implemented in jsdom.
 if (typeof HTMLDialogElement !== 'undefined') {
   HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {

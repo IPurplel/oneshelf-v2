@@ -25,7 +25,8 @@ def test_the_shelf_can_be_asked_for_its_first_works(me: TestClient) -> None:
     whole = me.get("/api/shelf").json()["items"]
     assert len(whole) == 5
     assert me.get("/api/shelf?limit=2").json()["items"] == whole[:2]
-    assert me.get("/api/shelf?limit=0").status_code == 422
+    for bad in ("0", "99999999999999999999"):
+        assert me.get(f"/api/shelf?limit={bad}").status_code == 422
 
 
 def test_a_smart_shelf_gives_a_few_works_and_how_many_there_are(me: TestClient) -> None:

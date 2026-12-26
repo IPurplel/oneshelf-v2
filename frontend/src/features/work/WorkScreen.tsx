@@ -61,7 +61,6 @@ export default function WorkScreen() {
   const { workId = '' } = useParams();
   const { t, lang, formatDate, tn } = useT();
   const navigate = useNavigate();
-  const colour = useCoverColour();
   const titleId = useId();
   const follows = useWorkFollows(workId);
   const newIds = useMemo(
@@ -87,6 +86,9 @@ export default function WorkScreen() {
     const first = settings.data?.content_languages[0];
     return tracks.find((x) => x.language === first) ?? tracks[0];
   }, [tracks, wanted, settings.data]);
+
+  const coverId = track?.cover_id ?? work.data?.cover_id ?? null;
+  const colour = useCoverColour(coverId);
 
   const units = useUnits(track?.id);
   const awaitingAccess = useAwaitingAccessChange(track?.source_id, units);
@@ -192,7 +194,6 @@ export default function WorkScreen() {
     );
   };
 
-  const coverId = track?.cover_id ?? data.cover_id;
   const many = tracks.length > 1;
   const multiSource = new Set(tracks.map((x) => x.source_id)).size > 1;
   const canAdd = !(tracks.length > 0 && tracks.every((x) => isRemoved(x.source_id)));
@@ -207,7 +208,8 @@ export default function WorkScreen() {
   const isImported = tracks.some((x) => x.source_id === 'local');
 
   const downloadMenu =
-    track && units.data ? (
+    // also when the list did not load: the saved files can still be deleted
+    track && (units.data || units.isError) ? (
       <DownloadMenu
         track={track}
         workId={workId}
@@ -433,7 +435,7 @@ export default function WorkScreen() {
             {book ? null : (
               <section aria-labelledby="work-chapters" className="flex flex-col">
                 <div className="flex flex-wrap items-center gap-x-1 gap-y-2 border-b border-border pb-2">
-                  <div className="me-auto min-w-0">
+                  <div className="min-w-0 flex-1 basis-24">
                     <h2 id="work-chapters" className="text-title-3 font-semibold lg:text-title-2">
                       {t('work.chapters.title')}
                     </h2>
@@ -668,22 +670,22 @@ function Shell({ children }: { children: React.ReactNode }) {
 function StageSkeleton() {
   return (
     <Stage tint={null}>
-      <Pending>
-        <div
-          aria-hidden="true"
-          className="flex flex-col items-center gap-3 pt-4 pb-4 md:flex-row md:items-end md:gap-8 md:pt-7 md:pb-0 lg:gap-12"
-        >
-          <div className="w-32 shrink-0 md:w-44 lg:w-60" style={{ viewTransitionName: 'os-cover' }}>
-            <Skeleton className="aspect-[2/3] w-full" />
-          </div>
+      <div
+        aria-hidden="true"
+        className="flex flex-col items-center gap-3 pt-4 pb-4 md:flex-row md:items-end md:gap-8 md:pt-7 md:pb-0 lg:gap-12"
+      >
+        <div className="w-32 shrink-0 md:w-44 lg:w-60" style={{ viewTransitionName: 'os-cover' }}>
+          <Skeleton className="aspect-[2/3] w-full" />
+        </div>
+        <Pending>
           <div className="flex w-full flex-1 flex-col items-center gap-3 md:items-start md:pb-6">
             <Skeleton className="h-10 w-3/4" />
             <Skeleton className="h-5 w-1/3" />
             <Skeleton className="h-11 w-full md:w-60" />
             <Skeleton className="h-14 w-full md:w-96" />
           </div>
-        </div>
-      </Pending>
+        </Pending>
+      </div>
     </Stage>
   );
 }

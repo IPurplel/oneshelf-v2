@@ -274,7 +274,13 @@ export function ChapterList({ rows, progress, onMark, currentId, newIds, downloa
     return (
       <div className="relative flex h-14 items-center">
         {external ? (
-          <a href={u.external_url as string} target="_blank" rel="noopener noreferrer" className={rowClass}>
+          <a
+            href={u.external_url as string}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-unit-row={u.id}
+            className={rowClass}
+          >
             {body}
           </a>
         ) : readable ? (
@@ -287,7 +293,9 @@ export function ChapterList({ rows, progress, onMark, currentId, newIds, downloa
             {body}
           </Link>
         ) : (
-          <div className={rowClass}>{body}</div>
+          <div data-unit-row={u.id} tabIndex={-1} className={rowClass}>
+            {body}
+          </div>
         )}
         {downloads && !canDownload && readable ? (
           <span aria-hidden="true" className="size-11 shrink-0" />

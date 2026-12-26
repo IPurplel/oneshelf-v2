@@ -185,6 +185,11 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
   }
 
   const showEnd = mode === 'paged' ? index >= count : endReached;
+  // the bars would cover the end card on a phone held sideways, and it has its own way on and way back
+  const hideChrome = chrome.hide;
+  useEffect(() => {
+    if (showEnd) hideChrome();
+  }, [showEnd, hideChrome]);
   const lastLocator = useMemo(
     () => ({ type: 'pages' as const, page_index: Math.max(0, count - 1), page_count: count }),
     [count],

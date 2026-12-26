@@ -28,7 +28,7 @@ export function SearchField({
   ...rest
 }: SearchFieldProps) {
   return (
-    <div className={cx('relative min-w-0', className)}>
+    <div data-search-field className={cx('relative min-w-0', className)}>
       <span className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-text-muted">
         <Search aria-hidden="true" size={20} strokeWidth={1.75} />
       </span>
@@ -51,7 +51,12 @@ export function SearchField({
             label={clearLabel}
             icon={X}
             tipAtEnd
-            onClick={() => (onClear ? onClear() : onChange(''))}
+            onClick={(event) => {
+              // this button goes away with the words: the field takes the focus
+              event.currentTarget.closest('[data-search-field]')?.querySelector('input')?.focus();
+              if (onClear) onClear();
+              else onChange('');
+            }}
           />
         </span>
       ) : null}

@@ -23,7 +23,7 @@ export function ContinueStage({
   const { t, tn, formatPercent } = useT();
   const navigate = useNavigate();
   const titleId = useId();
-  const { tint, onImage } = useCoverColour();
+  const { tint, onImage } = useCoverColour(item.work.cover_id);
   const opening = useOpeningCover();
   const to = continueTarget(item);
   const read = item.state === 'read';

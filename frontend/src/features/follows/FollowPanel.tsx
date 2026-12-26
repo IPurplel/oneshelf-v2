@@ -60,7 +60,13 @@ export function FollowPanel({ workId }: { workId: string }) {
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {tracks.map((x) => (
             <li key={x.track_id}>
-              <FollowControl track={x} sourceName={sourceName(x.source_id)} variant="row" />
+              <FollowControl
+                track={x}
+                sourceName={sourceName(x.source_id)}
+                variant="row"
+                // the message with "Undo" would stand under the sheet, out of reach
+                onUnfollowed={() => setOpen(false)}
+              />
             </li>
           ))}
         </ul>
@@ -91,10 +97,12 @@ function FollowControl({
   track,
   sourceName,
   variant,
+  onUnfollowed,
 }: {
   track: TrackFollow;
   sourceName: string;
   variant: 'action' | 'row';
+  onUnfollowed?: () => void;
 }) {
   const { t, lang } = useT();
   const toast = useToast();
@@ -155,10 +163,12 @@ function FollowControl({
           onSelect: () => {
             clearErrors();
             actions.remove.mutate(undefined, {
-              onSuccess: () =>
+              onSuccess: () => {
+                onUnfollowed?.();
                 toast.confirm(t('follows.toast.unfollowed'), {
                   action: { label: t('follows.toast.undo'), onClick: () => actions.restore.mutate() },
-                }),
+                });
+              },
             });
           },
         },

@@ -178,7 +178,15 @@ export default function ShelfScreen() {
           title={q !== '' ? t('shelf.empty.filtered', { q }) : t(`shelf.empty.${view}` as 'shelf.empty.all')}
           action={
             q !== '' ? (
-              <Button onClick={clearSearch}>{t('shelf.search.clear')}</Button>
+              <Button
+                onClick={() => {
+                  clearSearch();
+                  setOpened(true); // this button goes away: the field takes the focus
+                  field.current?.focus();
+                }}
+              >
+                {t('shelf.search.clear')}
+              </Button>
             ) : view !== 'all' ? (
               <Button onClick={() => update({ view: null })}>{t('shelf.empty.showAll')}</Button>
             ) : (

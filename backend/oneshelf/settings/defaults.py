@@ -1117,6 +1117,7 @@ SMART_QUERY_MAX_IDS = 20  # ids per list in a SmartQuery
 SMART_QUERY_TEXT_MAX_CHARS = 100
 SMART_QUERY_MAX_STATES = 3  # literal values of SmartState
 SMART_QUERY_MAX_CONTENT_TYPES = 9  # literal values of ContentType
+SHELF_LIMIT_MAX = 500  # the most ``limit`` of GET /api/shelf (without it the whole shelf)
 SMART_SHELF_ITEMS_MAX = 500  # one evaluation answers at most this many works (truncated = true beyond)
 # reading history (batched in memory, flushed in the background: never a database write per page or per PUT)
 HISTORY_ENABLED_DEFAULT = True  # profile setting `history_enabled` (a bare JSON bool)

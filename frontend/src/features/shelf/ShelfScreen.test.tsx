@@ -102,9 +102,19 @@ describe('ShelfScreen', () => {
   it('a filter that finds nothing offers to clear it', async () => {
     mockApi([shelf([])]);
     const { router } = mount('/shelf?q=zzz&view=favorites&sort=title');
-    await userEvent.click(await screen.findByRole('button', { name: 'Clear search' }));
+    await screen.findByText(/zzz/);
+    // the field has one of its own; this is the one under the message
+    await userEvent.click(screen.getAllByRole('button', { name: 'Clear search' }).at(-1) as HTMLElement);
     await vi.waitFor(() => expect(router.state.location.search).toBe('?view=favorites&sort=title'));
     expect(screen.getByLabelText('Filter this shelf')).toHaveValue('');
+    expect(screen.getByLabelText('Filter this shelf')).toHaveFocus();
+  });
+
+  it('the clear button inside the search field leaves the focus in the field', async () => {
+    mockApi([shelf()]);
+    mount('/shelf?q=vag');
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Clear search' }))[0] as HTMLElement);
+    expect(screen.getByLabelText('Filter this shelf')).toHaveFocus();
   });
 
   it('a wide screen shows the search field at once, with no icon to open it', async () => {

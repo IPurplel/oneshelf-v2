@@ -36,26 +36,44 @@ interface MenuProps {
   trigger: (props: MenuTriggerProps) => ReactNode;
   /** Tailwind width class of the panel. */
   widthClass?: string;
-  /** the side of the trigger the panel lines up with: start for a trigger at the page's start edge */
+  /** the side of the trigger the panel lines up with, where there is room for it */
   align?: 'start' | 'end';
 }
 
-/** Whether a panel of this height has no room under the trigger, above the phone's bottom bar, but has it over it. */
-function opensUp(trigger: DOMRect, height: number): boolean {
+/** The least space between the panel and the edge of the screen, and between it and its trigger. */
+const EDGE = 8;
+const GAP = 4;
+
+/** Where the panel goes, in the window: under the trigger and lined up with one side of it, over it where the phone's bottom
+ * bar or the end of the screen would cover it, on its other side where this one has no room, and never off the screen. */
+function placePanel(button: HTMLElement, panel: HTMLElement, align: 'start' | 'end') {
+  const at = button.getBoundingClientRect();
+  const { width, height } = panel.getBoundingClientRect();
   const bar = document.querySelector('[data-bottom-bar]')?.getBoundingClientRect();
   const floor = bar && bar.height > 0 ? Math.min(window.innerHeight, bar.top) : window.innerHeight;
-  return trigger.bottom + height > floor && trigger.top >= height;
+  const under = at.bottom + GAP;
+  const over = at.top - GAP - height;
+  const up = under + height > floor && over >= EDGE;
+  const rtl = getComputedStyle(button).direction === 'rtl';
+  const sides = [at.left, at.right - width];
+  if ((align === 'end') !== rtl) sides.reverse();
+  const last = document.documentElement.clientWidth - EDGE - width;
+  const left = sides.find((x) => x >= EDGE && x <= last) ?? sides[0] ?? EDGE;
+  return {
+    x: Math.max(EDGE, Math.min(left, last)),
+    y: up ? over : Math.max(EDGE, Math.min(under, floor - EDGE - height)),
+  };
 }
 
 /**
  * WAI-ARIA menu button: ArrowUp/Down (wrapping), Home/End, Escape closes and returns focus, Tab closes,
- * an outside press closes. Opening focuses the first item; ArrowDown/ArrowUp on the trigger opens too.
+ * an outside press closes. The panel is a popover: in the top layer, so no list, stage or bar clips or covers it. Opening focuses the first item; ArrowDown/ArrowUp on the trigger opens too.
  */
 export function Menu({ label, items, trigger, widthClass = 'w-56', align = 'end' }: MenuProps): ReactNode {
   const [open, setOpen] = useState(false);
-  const [up, setUp] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   const entries = useCallback(
     () => Array.from(root.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? []),
@@ -67,17 +85,27 @@ export function Menu({ label, items, trigger, widthClass = 'w-56', align = 'end'
   }, []);
 
   useLayoutEffect(() => {
-    const panel = root.current?.querySelector('[role="menu"]');
+    const panel = panelRef.current;
     const button = triggerRef.current;
-    if (open && panel && button)
-      setUp(opensUp(button.getBoundingClientRect(), panel.getBoundingClientRect().height));
-  }, [open]);
+    if (!open || !panel || !button) return;
+    panel.showPopover?.();
+    const place = () => {
+      const { x, y } = placePanel(button, panel, align);
+      panel.style.left = `${x}px`;
+      panel.style.top = `${y}px`;
+    };
+    place();
+    window.addEventListener('scroll', place, { capture: true, passive: true });
+    window.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('scroll', place, { capture: true });
+      window.removeEventListener('resize', place);
+    };
+  }, [open, align]);
 
   useEffect(() => {
     if (!open) return;
-    entries()[0]?.focus();
-    // inside a scrolling column (the work page's sticky aside) the panel could open past its edge, clipped
-    root.current?.querySelector('[role="menu"]')?.scrollIntoView?.({ block: 'nearest' });
+    entries()[0]?.focus({ preventScroll: true });
     const onDown = (event: MouseEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -121,13 +149,13 @@ export function Menu({ label, items, trigger, widthClass = 'w-56', align = 'end'
       {trigger(triggerProps)}
       {open ? (
         <div
+          ref={panelRef}
+          popover="manual"
           role="menu"
           aria-label={label}
           onKeyDown={onMenuKey}
           className={cx(
-            'os-enter absolute z-(--layer-overlay) rounded-control bg-surface p-1 text-text shadow-overlay',
-            align === 'end' ? 'end-0' : 'start-0',
-            up ? 'bottom-full mb-1' : 'top-full mt-1',
+            'os-enter fixed inset-auto z-(--layer-overlay) m-0 max-w-[calc(100vw-1rem)] rounded-control border border-border bg-surface p-1 text-text shadow-overlay',
             widthClass,
           )}
         >
