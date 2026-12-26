@@ -150,11 +150,11 @@ export function SourceShelf({ source, q, langs, kind, languageName, onOpen, onRe
     if (!item.creator) return languages || null;
     return (
       <span className="flex">
-        <span className="min-w-0">
+        <span className="max-w-full shrink-0">
           <Creator name={item.creator} />
         </span>
         {other && languages ? (
-          <span className="max-w-[60%] shrink-0 truncate whitespace-pre">
+          <span className="min-w-0 truncate whitespace-pre">
             {`${lang === 'ar' ? '، ' : ', '}${languages}`}
           </span>
         ) : null}

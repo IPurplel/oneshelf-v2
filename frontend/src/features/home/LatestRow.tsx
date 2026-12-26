@@ -83,8 +83,8 @@ export function LatestRow({ source }: { source: SourceInfo }) {
       aria-labelledby={headingId}
       className={cx(
         'flex w-full min-w-0 flex-col gap-2 lg:gap-4',
-        // two short rows in turn stand side by side on a desktop, not each on a line that is mostly empty; one alone has the whole line
-        latest.isSuccess && items.length <= 2 && 'lg:w-auto lg:grow lg:basis-[calc(50%-1.5rem)]',
+        // two short rows in turn stand side by side on a wide desktop, not each on a line that is mostly empty; one alone has the whole line
+        latest.isSuccess && items.length <= 2 && 'xl:w-auto xl:grow xl:basis-[calc(50%-1.5rem)]',
       )}
     >
       <SectionHeader

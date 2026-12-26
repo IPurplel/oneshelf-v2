@@ -367,7 +367,7 @@ keys a lock icon with the countdown in a polite live region. "نسيت الرم�
 - *Desktop*: the stage holds the picks (below), then *Continue reading* as a shelf row that is half as tall: each item
   is a panel (a fill) that holds the small cover with its title and "chapter · percent" beside it, and the panel's lower edge
   is the board that shows how far it is read. Sections stand 48 px apart, rows 24 px between covers. Two site rows of one or
-  two books stand side by side. The first five sites have rows; «الجديد في بقية مواقعك» / "New on your other sites" opens the rest. The name is a heading for screen readers.
+  two books stand side by side from 1280 px. The first five sites have rows; «الجديد في بقية مواقعك» / "New on your other sites" opens the rest. The name is a heading for screen readers.
 - *Recently on your shelf* (up to 12, "عرض الرف" / "Open shelf") and one *New on {source}* row per site of the profile's
   Discover are `COVER_ROW` rows at every width. Section headers carry no counts.
 - A site whose list fails has no row. All the failed ones are named in one muted line after the rows, with one retry;
