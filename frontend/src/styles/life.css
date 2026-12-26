@@ -192,6 +192,25 @@
 .os-stage[data-compact] {
   --stage-h: var(--stage-h-compact);
 }
+/* The description has the room that the title leaves, and shows only the lines that fit in it whole. */
+.os-stage-blurb {
+  container: stage-blurb / size;
+}
+@container stage-blurb (height < 3lh) {
+  .os-stage-blurb > p {
+    -webkit-line-clamp: 2;
+  }
+}
+@container stage-blurb (height < 2lh) {
+  .os-stage-blurb > p {
+    -webkit-line-clamp: 1;
+  }
+}
+@container stage-blurb (height < 1lh) {
+  .os-stage-blurb > p {
+    display: none;
+  }
+}
 /* One step of the stage: the next book comes from the end side, the previous one from the start side. */
 @keyframes os-stage-in {
   from {

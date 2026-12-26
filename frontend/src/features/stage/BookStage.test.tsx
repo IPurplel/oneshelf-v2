@@ -104,6 +104,15 @@ describe('BookStage', () => {
     expect(box?.style.maxWidth).toBe('220px');
   });
 
+  it('a long title takes a smaller size instead of being cut', () => {
+    const title = 'The Ravages of Time: Records of the Three Kingdoms';
+    mount('en', { items: [{ ...(items[0] as (typeof items)[number]), title }] });
+    expect(screen.getByRole('heading', { level: 3, name: title })).toHaveClass(
+      'text-title-1',
+      'line-clamp-3',
+    );
+  });
+
   it('one work alone has no arrows', () => {
     mount('en', { items: items.slice(0, 1) });
     expect(screen.queryByRole('button', { name: 'Next book' })).toBeNull();

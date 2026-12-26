@@ -9,6 +9,7 @@ import { useStageGround } from '../../components/Stage';
 import { useT } from '../../i18n';
 import { dominantCoverColour } from '../../lib/coverTint';
 import { cx } from '../../lib/cx';
+import { joinedWords } from '../../lib/joinedWords';
 import { toResolveRequest } from '../home/LatestRow';
 import { useResolve } from '../search/hooks';
 
@@ -17,6 +18,10 @@ const QUEUE = [0.54, 0.47, 0.41, 0.36, 0.32, 0.29, 0.27, 0.25];
 
 /** A small cover is drawn at most this much over its own pixels: a smaller sharp book beats a large blurred one. */
 const MAX_ENLARGE = 1.25;
+
+/** Titles longer than this (in characters) would be cut at the display size, so they take the next size down. */
+const LONG_TITLE = 40;
+const LONG_TITLE_COMPACT = 22;
 
 interface BookStageProps {
   heading: string;
@@ -131,11 +136,13 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
                   <h3
                     dir="auto"
                     className={cx(
-                      'os-title shrink-0 text-balance font-read text-display font-semibold',
-                      top ? 'line-clamp-2' : 'line-clamp-3 @max-4xl:line-clamp-2',
+                      'os-title shrink-0 text-balance font-read font-semibold @max-4xl:line-clamp-3 @max-4xl:text-title-1',
+                      item.title.length > (top ? LONG_TITLE_COMPACT : LONG_TITLE)
+                        ? 'line-clamp-3 text-title-1'
+                        : cx('text-display', top ? 'line-clamp-2' : 'line-clamp-3'),
                     )}
                   >
-                    {item.title}
+                    {joinedWords(item.title)}
                   </h3>
                   {item.creator ? (
                     <p className="line-clamp-1 shrink-0 text-lead">
@@ -143,8 +150,8 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
                     </p>
                   ) : null}
                   {item.description ? (
-                    <div className="min-h-0 overflow-hidden">
-                      <p dir="auto" className="os-title line-clamp-3 text-body">
+                    <div className="os-stage-blurb min-h-0 flex-1 text-body">
+                      <p dir="auto" className="os-title line-clamp-3">
                         {item.description}
                       </p>
                     </div>
