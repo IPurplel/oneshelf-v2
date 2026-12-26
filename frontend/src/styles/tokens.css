@@ -5,7 +5,7 @@
  * Structure (tokens.test.ts parses these selectors, keep them):
  *   @theme static                       light UI theme + paper reading theme + everything theme-independent
  *   [data-theme="dark"]                 dark UI theme overrides
- *   [data-reading-theme="sepia|dark"]   reading-theme overrides (EPUB text and the reader around it)
+ *   [data-reading-theme="light|sepia|dark"] reading-theme overrides (EPUB text and the reader around it)
  *   :lang(ar)                           Arabic type scale (one step larger, DESIGN §3.2)
  *   @media (prefers-reduced-motion)     every --dur-* to 0.01ms
  * Tailwind 4 turns the --color-*, --text-*, --font-*, --radius-*, --shadow-*, --ease-* names into utilities
@@ -188,6 +188,15 @@
   --color-scrim: rgb(0 0 0 / 60%);
   --color-progress-track: #38322a;
   --elev-overlay: 0 16px 40px rgb(0 0 0 / 55%);
+}
+
+/* the paper values again, for a sample of paper inside a book that is read in another theme */
+[data-reading-theme="light"] {
+  --color-reading-bg: #faf7f0;
+  --color-reading-text: #1f1a14;
+  --color-reading-muted: #5c5246;
+  --color-reading-link: #8a3615;
+  --color-reading-highlight: #ecd9ae;
 }
 
 [data-reading-theme="sepia"] {

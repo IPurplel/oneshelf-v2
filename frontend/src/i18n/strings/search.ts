@@ -73,7 +73,7 @@ export const ar: { [K in keyof typeof en]: string } = {
   'search.closest.title': 'الأقرب لبحثك',
   'search.type.label': 'النوع',
   'search.type.all': 'الكل',
-  'search.type.comics': 'مانغا وقصص مصورة',
+  'search.type.comics': 'مانجا وقصص مصورة',
   'search.type.books': 'كتب',
   'search.linkOnly.note.one': 'لا بحث في {sources}. الصق رابط عمل لفتحه.',
   'search.linkOnly.note.two': 'لا بحث في {sources}. الصق رابط عمل لفتحه.',

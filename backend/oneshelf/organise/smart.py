@@ -159,9 +159,14 @@ def _resolve(conn: Any, profile_id: str, q: SmartQuery, hidden: frozenset[str]) 
 
 
 def evaluate(
-    conn: Any, store: CorrectionStore, profile_id: str, q: SmartQuery, smart_shelf_id: str | None
+    conn: Any,
+    store: CorrectionStore,
+    profile_id: str,
+    q: SmartQuery,
+    smart_shelf_id: str | None,
+    limit: int | None = None,
 ) -> SmartShelfItems:
-    """Read-only: no write, no commit."""
+    """Read-only: no write, no commit. ``limit`` = only the first works; ``total`` still counts every one."""
     vis = visibility.for_profile(conn, profile_id)
     filters = _resolve(conn, profile_id, q, vis.hidden)
     if filters is None:
@@ -183,7 +188,7 @@ def evaluate(
         found.sort(key=lambda c: c.sort_value, reverse=True)
     cap = defaults.SMART_SHELF_ITEMS_MAX
     truncated = len(found) > cap
-    ids = [c.work_id for c in found[:cap]]
+    ids = [c.work_id for c in found[: min(cap, limit or cap)]]
     rows = smart_repo.rows_for(conn, profile_id, ids)
     corr = store.for_profile(conn, profile_id)
     items: list[SmartShelfItem] = []
@@ -219,9 +224,13 @@ def evaluate(
                 ),
             )
         )
-    return SmartShelfItems(smart_shelf_id=smart_shelf_id, items=items, truncated=truncated)
+    return SmartShelfItems(
+        smart_shelf_id=smart_shelf_id, items=items, truncated=truncated, total=min(len(found), cap)
+    )
 
 
-def items(conn: Any, store: CorrectionStore, profile_id: str, shelf_id: str) -> SmartShelfItems:
+def items(
+    conn: Any, store: CorrectionStore, profile_id: str, shelf_id: str, limit: int | None = None
+) -> SmartShelfItems:
     row = _require(conn, profile_id, shelf_id)
-    return evaluate(conn, store, profile_id, SmartQuery.model_validate_json(row.query_json), shelf_id)
+    return evaluate(conn, store, profile_id, SmartQuery.model_validate_json(row.query_json), shelf_id, limit)

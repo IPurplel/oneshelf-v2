@@ -42,9 +42,9 @@ export default function HomeScreen() {
     queryFn: ({ signal }) => api.get<ContinueList>('/api/progress/continue', { signal }),
   });
   const recent = useQuery({
-    queryKey: keys.shelf('all', '', 'recent'),
+    queryKey: keys.shelfRow(RECENT_ROW),
     queryFn: ({ signal }) =>
-      api.get<ShelfList>('/api/shelf', { query: { view: 'all', sort: 'recent' }, signal }),
+      api.get<ShelfList>('/api/shelf', { query: { sort: 'recent', limit: RECENT_ROW }, signal }),
   });
 
   const desktop = useMediaQuery(DESKTOP);
@@ -56,7 +56,7 @@ export default function HomeScreen() {
     if (firstTarget?.startsWith('/read/')) warmUnit(queryClient, firstTarget.replace('/read/', ''));
   }, [firstTarget, queryClient]);
 
-  const shelf = (recent.data?.items ?? []).slice(0, RECENT_ROW);
+  const shelf = recent.data?.items ?? [];
   const recentRow = useRowArrows<HTMLUListElement>();
   const continueRow = useRowArrows<HTMLUListElement>();
   const ready = discover.settled || discover.sources.isError;

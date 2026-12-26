@@ -166,6 +166,7 @@ def list_shelf(
     sort: Sort,
     allowed: frozenset[str] | None,
     hidden: frozenset[str] = frozenset(),
+    limit: int | None = None,
 ) -> list[ShelfRow]:
     rating, rating_args = rating_sql(allowed, "w")
     visible, visible_args = hidden_sources_sql(hidden, "w")
@@ -191,8 +192,9 @@ def list_shelf(
         "  ORDER BY t.created_at, t.id LIMIT 1) AS cover_url"
         " FROM shelf_entries e JOIN works w ON w.id = e.work_id"
         " LEFT JOIN work_corrections c ON c.profile_id = e.profile_id AND c.work_id = w.id"  # E96 overlay
-        f" WHERE {' AND '.join(where)} ORDER BY {_ORDER[sort]}"
+        f" WHERE {' AND '.join(where)} ORDER BY {_ORDER[sort]} LIMIT ?"
     )
+    args.append(-1 if limit is None else limit)
     rows = conn.execute(sql, args).fetchall()
     return [
         ShelfRow(

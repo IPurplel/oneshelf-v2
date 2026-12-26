@@ -27,7 +27,8 @@ export function ContinueStage({
   const opening = useOpeningCover();
   const to = continueTarget(item);
   const read = item.state === 'read';
-  const chapter = read ? nextLabel(item, t) : chapterLabel(item, t);
+  // the button names a numbered chapter; the line above it says only what the button does not
+  const chapter = read ? nextLabel(item, t) : item.unit.number ? '' : chapterLabel(item, t);
   const fraction = read ? null : item.fraction;
   const percent = t('home.continue.percent', { percent: formatPercent(item.fraction ?? 0) });
   const cta = read
@@ -78,9 +79,7 @@ export function ContinueStage({
               </h2>
               <span className="flex max-w-md items-baseline justify-between gap-3 text-body">
                 {chapter ? <bdi className="min-w-0 truncate">{chapter}</bdi> : null}
-                {fraction !== null ? (
-                  <bdi className="ms-auto text-text-muted tabular-nums">{percent}</bdi>
-                ) : null}
+                {fraction !== null ? <bdi className="text-text-muted tabular-nums">{percent}</bdi> : null}
               </span>
               {newUnits ? (
                 <span className="flex">

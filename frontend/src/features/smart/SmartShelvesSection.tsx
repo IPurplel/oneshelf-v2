@@ -16,6 +16,9 @@ import { Pending } from '../shelf/Pending';
 import { useSmartMutations, useSmartShelves } from './hooks';
 import { SmartShelfEditor } from './SmartShelfEditor';
 
+/** How many covers stand for a shelf. */
+const RUN_COVERS = 4;
+
 /** The smart shelves under the collections (DESIGN §7 "Collections"), shown the same way: a short shelf of what matches now. */
 export function SmartShelvesSection() {
   const { t, tn } = useT();
@@ -25,9 +28,12 @@ export function SmartShelvesSection() {
   const shelves = list.data?.items ?? [];
   const counts = useQueries({
     queries: shelves.map((s) => ({
-      queryKey: keys.smartShelves.items(s.id),
+      queryKey: keys.smartShelves.short(s.id),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
-        api.get<SmartShelfItems>(`/api/smart-shelves/${s.id}/items`, { signal }),
+        api.get<SmartShelfItems>(`/api/smart-shelves/${s.id}/items`, {
+          query: { limit: RUN_COVERS },
+          signal,
+        }),
     })),
   });
 
@@ -70,8 +76,8 @@ export function SmartShelvesSection() {
             const items = counts[index]?.data;
             const count = items
               ? items.truncated
-                ? t('smart.row.truncated', { n: items.items.length })
-                : tn('smart.row.count', items.items.length)
+                ? t('smart.row.truncated', { n: items.total })
+                : tn('smart.row.count', items.total)
               : null;
             return (
               <li key={shelf.id} className="min-w-0">
@@ -79,9 +85,7 @@ export function SmartShelvesSection() {
                   to={`/shelf/smart/${shelf.id}`}
                   name={shelf.name}
                   count={count}
-                  covers={(items?.items ?? [])
-                    .slice(0, 4)
-                    .map(({ work }) => ({ id: work.cover_id, title: work.title }))}
+                  covers={(items?.items ?? []).map(({ work }) => ({ id: work.cover_id, title: work.title }))}
                   menu={
                     <ItemMenu
                       label={t('smart.row.menu', { name: shelf.name })}

@@ -120,7 +120,7 @@ export const ar: { [K in keyof typeof en]: string } = {
   'organise.correct.sourceTitle': 'عنوان المصدر: {title}',
   'organise.correct.type': 'النوع',
   'organise.correct.type.source': 'نوع المصدر',
-  'organise.correct.type.manga': 'مانغا',
+  'organise.correct.type.manga': 'مانجا',
   'organise.correct.type.manhwa': 'مانهوا كورية',
   'organise.correct.type.manhua': 'مانهوا صينية',
   'organise.correct.type.comic': 'قصص مصوّرة',

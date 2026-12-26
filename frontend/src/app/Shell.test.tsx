@@ -134,13 +134,7 @@ describe('Shell tablet rail', () => {
     expect(aside.className).toContain('lg:hidden');
     expect(aside.className).toContain('sm:w-20');
     const links = within(rail).getAllByRole('link');
-    expect(links.map((l) => l.textContent)).toEqual([
-      'Home',
-      'Discover',
-      'Search',
-      'My shelf',
-      'Updates',
-    ]);
+    expect(links.map((l) => l.textContent)).toEqual(['Home', 'Discover', 'Search', 'My shelf', 'Updates']);
     for (const l of links) expect(l.className).toContain('min-h-14');
     expect(within(aside).getAllByRole('button', { name: /Profile menu/ }).length).toBe(1);
     expect(rail).toHaveStyle({ viewTransitionName: 'os-nav' });

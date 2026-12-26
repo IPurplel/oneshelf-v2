@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import type { Profile } from '../../api/types';
 import { PageHeader } from '../../components/PageHeader';
 import { useT } from '../../i18n';
+import { cx } from '../../lib/cx';
 import { GroupLevelContext } from './SettingRow';
 import { SettingsIndex } from './SettingsIndex';
 import { SECTIONS, type SectionId, type SettingsSection } from './sections';
@@ -38,13 +39,13 @@ export function SettingsLayout({ profile, isOwner, visible, sectionId, desktop }
     <section
       key={open.id}
       aria-labelledby="settings-section-h"
-      className="os-enter flex min-w-0 flex-col gap-6"
+      className={cx('os-enter flex min-w-0 flex-col', desktop ? 'gap-6' : 'gap-4')}
     >
       {desktop ? null : (
         <Link
           to="/settings"
           viewTransition
-          className="inline-flex min-h-11 w-fit items-center gap-1 text-small text-text-muted no-underline hover:text-text"
+          className="-mt-4 -mb-3 inline-flex min-h-11 w-fit items-center gap-1 text-small text-text-muted no-underline hover:text-text"
         >
           <ChevronRight aria-hidden="true" size={16} className="rotate-180 rtl:rotate-0" />
           {t('settingsNav.back')}

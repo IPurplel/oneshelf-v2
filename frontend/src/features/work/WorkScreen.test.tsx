@@ -190,7 +190,8 @@ describe('WorkScreen', () => {
         .getAllByRole('link', { name: /^Chapter \d/ })
         .map((a) => a.textContent?.match(/Chapter \d/)?.[0]);
     expect(order()).toEqual(['Chapter 3', 'Chapter 2', 'Chapter 1']);
-    await userEvent.click(screen.getByRole('button', { name: 'Oldest first' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Newest first' }));
+    expect(screen.getByRole('button', { name: 'Oldest first' })).toBeInTheDocument();
     expect(order()).toEqual(['Chapter 1', 'Chapter 2', 'Chapter 3']);
   });
 

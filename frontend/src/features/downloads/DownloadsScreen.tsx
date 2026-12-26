@@ -1,11 +1,10 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Ban, CircleAlert, Clock, Download, HardDrive, Pause } from 'lucide-react';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { api } from '../../api/client';
 import { keys } from '../../api/keys';
 import { useSession } from '../../api/session';
-import type { FileJob, JobState, ShelfList } from '../../api/types';
+import type { FileJob, JobState } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Cover } from '../../components/Cover';
 import { EmptyState } from '../../components/EmptyState';
@@ -65,14 +64,6 @@ export default function DownloadsScreen() {
   const activeJobs = active.data?.jobs ?? [];
   const finishedJobs = finished.data?.jobs ?? [];
 
-  // A job carries no cover: borrow it from the shelf, where most saved works stand; the title stands in otherwise.
-  const shelf = useQuery({
-    queryKey: keys.shelf('all', '', 'recent'),
-    queryFn: ({ signal }) =>
-      api.get<ShelfList>('/api/shelf', { query: { view: 'all', sort: 'recent' }, signal }),
-    enabled: activeJobs.length + finishedJobs.length > 0,
-  });
-  const covers = new Map((shelf.data?.items ?? []).map((i) => [i.work.id, i.work.cover_id]));
   const navigate = useNavigate();
 
   // A job that leaves the active list has ended on its own: refetch the finished list, and announce what was saved.
@@ -168,7 +159,7 @@ export default function DownloadsScreen() {
             {(job) => (
               <JobRow
                 job={job}
-                coverId={covers.get(job.work_id ?? '') ?? null}
+                coverId={job.cover_id}
                 isOwner={isOwner}
                 sourceName={sourceName(job.source_id)}
                 onActed={(j) => {
@@ -181,7 +172,7 @@ export default function DownloadsScreen() {
             {(job) => (
               <JobRow
                 job={job}
-                coverId={covers.get(job.work_id ?? '') ?? null}
+                coverId={job.cover_id}
                 isOwner={isOwner}
                 sourceName={sourceName(job.source_id)}
                 onActed={(j) => {

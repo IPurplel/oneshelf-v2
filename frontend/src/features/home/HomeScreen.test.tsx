@@ -78,7 +78,8 @@ describe('HomeScreen', () => {
     mount('en');
     const first = (await screen.findAllByRole('link', { name: /ون بيس/ }))[0] as HTMLElement;
     expect(first).toHaveAttribute('href', '/read/u-op-1089');
-    expect(within(first).getByText(/Ch\. 1089/)).toBeInTheDocument();
+    // the chapter is said once, by the button
+    expect(screen.getAllByText(/Ch\. 1089/)).toHaveLength(1);
     const second = screen.getAllByRole('link', { name: /Solo Leveling/ })[0] as HTMLElement;
     expect(second).toHaveAttribute('href', '/read/u-sl-180');
     expect(within(second).getByText('Next: Ch. 180')).toBeInTheDocument();

@@ -52,6 +52,7 @@ const job = (over: Partial<FileJob> = {}): FileJob => ({
   wait_reason: null,
   unit_id: null,
   work_id: null,
+  cover_id: null,
   work_title: null,
   unit_label: null,
   source_id: 'local',

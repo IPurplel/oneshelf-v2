@@ -16,12 +16,12 @@ const routes = (extra: Parameters<typeof mockApi>[0] = []) =>
     {
       method: 'GET',
       path: '/api/smart-shelves/s-unread/items',
-      body: { smart_shelf_id: 's-unread', items: matchItems, truncated: false },
+      body: { smart_shelf_id: 's-unread', items: matchItems, truncated: false, total: 2 },
     },
     {
       method: 'GET',
       path: '/api/smart-shelves/s-fav/items',
-      body: { smart_shelf_id: 's-fav', items: matchItems.slice(0, 1), truncated: false },
+      body: { smart_shelf_id: 's-fav', items: matchItems.slice(0, 1), truncated: false, total: 1 },
     },
     { method: 'GET', path: '/api/tags', body: { items: tags } },
     { method: 'GET', path: '/api/collections', body: { items: collections } },

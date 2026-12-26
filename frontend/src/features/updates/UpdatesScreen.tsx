@@ -265,7 +265,7 @@ function UpdateRow({ item, index, onRead }: { item: Notification; index: number;
       </Link>
       {first ? (
         // on a phone it sits under the words, past the cover; beside them from a tablet up
-        <div className="ps-17 sm:shrink-0 sm:ps-0">
+        <div className="mt-1 ps-17 sm:mt-0 sm:shrink-0 sm:ps-0">
           <Link
             to={`/read/${first.unit_id}`}
             aria-describedby={titleId}

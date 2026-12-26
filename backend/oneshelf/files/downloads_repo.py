@@ -8,6 +8,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
+from oneshelf.library.catalog_read import cover_id_for
+
 
 @dataclass(frozen=True)
 class UnitInfo:
@@ -21,6 +23,7 @@ class UnitInfo:
     unit_volume: str | None = None
     unit_title: str | None = None
     content_rating: str | None = None
+    cover_id: str | None = None
 
 
 def has_active_download(conn: Any, unit_id: str) -> bool:
@@ -43,9 +46,12 @@ def unit_infos(conn: Any, unit_ids: Iterable[str]) -> dict[str, UnitInfo]:
         marks = ",".join("?" * len(chunk))
         rows = conn.execute(
             "SELECT u.id AS unit_id, w.id AS work_id, w.title AS work_title, u.title AS utitle, u.number AS unumber, u.volume AS uvolume,"  # noqa: S608
-            " w.content_rating,"
+            " w.content_rating, c.source_id AS cover_source, c.cover_url AS cover_url,"
             " t.source_id AS source_id, t.id AS track_id"
-            f" FROM units u JOIN tracks t ON t.id = u.track_id JOIN works w ON w.id = t.work_id WHERE u.id IN ({marks})",
+            " FROM units u JOIN tracks t ON t.id = u.track_id JOIN works w ON w.id = t.work_id"
+            " LEFT JOIN tracks c ON c.id = (SELECT x.id FROM tracks x WHERE x.work_id = w.id AND x.cover_url IS NOT NULL"
+            "  ORDER BY x.created_at, x.id LIMIT 1)"
+            f" WHERE u.id IN ({marks})",
             chunk,
         ).fetchall()
         for r in rows:
@@ -61,6 +67,7 @@ def unit_infos(conn: Any, unit_ids: Iterable[str]) -> dict[str, UnitInfo]:
                 r["uvolume"],
                 r["utitle"],
                 r["content_rating"],
+                cover_id_for(r["cover_source"], r["cover_url"]) if r["cover_url"] else None,
             )
     return out
 

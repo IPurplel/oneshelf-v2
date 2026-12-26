@@ -1,6 +1,5 @@
 import { Bell, BellRing } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import type { TrackFollow } from '../../api/types';
 import { useToast } from '../../app/toast';
@@ -57,19 +56,15 @@ export function FollowPanel({ workId }: { workId: string }) {
       >
         {t(following ? 'follows.action.following' : 'follows.action.follow')}
       </StageAction>
-      {/* outside the stage, so the sheet keeps the page's own colours */}
-      {createPortal(
-        <Sheet open={open} onClose={() => setOpen(false)} title={t('follows.panel.title')}>
-          <ul className="m-0 flex list-none flex-col gap-3 p-0">
-            {tracks.map((x) => (
-              <li key={x.track_id}>
-                <FollowControl track={x} sourceName={sourceName(x.source_id)} variant="row" />
-              </li>
-            ))}
-          </ul>
-        </Sheet>,
-        document.body,
-      )}
+      <Sheet open={open} onClose={() => setOpen(false)} title={t('follows.panel.title')}>
+        <ul className="m-0 flex list-none flex-col gap-3 p-0">
+          {tracks.map((x) => (
+            <li key={x.track_id}>
+              <FollowControl track={x} sourceName={sourceName(x.source_id)} variant="row" />
+            </li>
+          ))}
+        </ul>
+      </Sheet>
     </>
   );
 }

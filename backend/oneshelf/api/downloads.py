@@ -97,6 +97,7 @@ def _schema(
         unit_id=row.unit_id,
         work_id=info.work_id if info else None,
         work_title=title if isinstance(title, str) else None,
+        cover_id=info.cover_id if info else None,
         unit_label=info.unit_label if info else None,
         unit_number=info.unit_number if info else None,
         unit_volume=info.unit_volume if info else None,

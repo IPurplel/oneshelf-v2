@@ -70,7 +70,7 @@ function SourceList({ items, readOnly }: { items: SourceInfo[]; readOnly: boolea
     ) : null;
 
   const list = (
-    <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
+    <ul className="m-0 flex list-none flex-col divide-y divide-border p-0 lg:max-w-lg">
       {shown.map((source) => (
         <SourceRow
           key={source.id}
@@ -174,7 +174,7 @@ function SourceRow({
   return (
     <li className="flex flex-col">
       <div data-source-header className="relative flex min-h-14 items-center py-2">
-        <div className="flex min-w-0 max-w-md flex-1 items-center gap-3">
+        <div className="flex min-w-0 max-w-lg flex-1 items-center gap-3">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <Heading className="text-body font-medium">
               <bdi>{labels.name}</bdi>

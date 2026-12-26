@@ -414,9 +414,11 @@ export default function WorkScreen() {
                 />
               ) : null}
             </div>
-            <div className="text-center md:text-start">
-              <FollowHint workId={workId} />
-            </div>
+            {book ? null : (
+              <div className="text-center md:text-start">
+                <FollowHint workId={workId} />
+              </div>
+            )}
             {shelf.add.isError ? <ErrorState error={shelf.add.error} /> : null}
           </div>
         </div>
@@ -450,7 +452,7 @@ export default function WorkScreen() {
                       icon={ArrowDownUp}
                       onClick={() => setNewestFirst((v) => !v)}
                     >
-                      {t(newestFirst ? 'work.sort.oldest' : 'work.sort.newest')}
+                      {t(newestFirst ? 'work.sort.newest' : 'work.sort.oldest')}
                     </Button>
                   ) : null}
                   {removed ? null : (

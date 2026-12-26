@@ -5,7 +5,7 @@ Static routes (``order``, ``preview``) are declared before ``{shelf_id}`` so the
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Response
 
 from oneshelf.api.deps import get_conn, get_corrections, require_profile
 from oneshelf.api.schemas import (
@@ -89,8 +89,9 @@ def delete_shelf(
 @router.get("/smart-shelves/{shelf_id}/items", response_model=SmartShelfItems)
 def shelf_items(
     shelf_id: str,
+    limit: int | None = Query(None, ge=1),
     me: ProfileRow = Depends(require_profile),
     conn: LazyConnection = Depends(get_conn),
     store: CorrectionStore = Depends(get_corrections),
 ) -> SmartShelfItems:
-    return smart.items(conn, store, me.id, shelf_id)
+    return smart.items(conn, store, me.id, shelf_id, limit)

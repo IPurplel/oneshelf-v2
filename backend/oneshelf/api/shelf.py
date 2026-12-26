@@ -51,6 +51,7 @@ def list_shelf(
     view: Literal["all", "reading", "completed", "favorites"] = "all",
     q: str = Query("", max_length=100),
     sort: Literal["recent", "title", "added"] = "recent",
+    limit: int | None = Query(None, ge=1),
     me: ProfileRow = Depends(require_profile),
     conn: LazyConnection = Depends(get_conn),
 ) -> ShelfList:
@@ -62,6 +63,7 @@ def list_shelf(
         sort=sort,
         allowed=allowed_ratings(conn, me.id, "mangadex"),
         hidden=get_hidden_sources(conn, me.id),
+        limit=limit,
     )
     return ShelfList(
         items=[
