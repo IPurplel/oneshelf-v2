@@ -132,7 +132,7 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
                     dir="auto"
                     className={cx(
                       'os-title shrink-0 text-balance font-read text-display font-semibold',
-                      top ? 'line-clamp-2' : 'line-clamp-3',
+                      top ? 'line-clamp-2' : 'line-clamp-3 @max-4xl:line-clamp-2',
                     )}
                   >
                     {item.title}
@@ -170,7 +170,7 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
               {count > 1 ? (
                 <div className="flex h-(--stage-h) min-w-0 flex-1 flex-col justify-between">
                   <div className="flex items-center justify-end gap-3 pe-[max(2rem,calc((100cqw-var(--page-max))/2+2rem))]">
-                    <span aria-live="polite" className="text-small tabular-nums">
+                    <span aria-live="polite" className="whitespace-nowrap text-small tabular-nums">
                       <span className="sr-only">
                         <bdi>{item.title}</bdi>
                       </span>

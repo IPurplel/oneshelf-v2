@@ -3,3 +3,11 @@
 @import "./tokens.css";
 @import "./base.css";
 @import "./life.css";
+
+/* The desktop layout (DESIGN §5.6): a wide window, or a narrower one used with a mouse, such as half a laptop's screen. The
+ * same condition as DESKTOP in lib/useMediaQuery.ts. */
+@custom-variant lg {
+  @media (width >= 64rem), (width >= 48rem) and (pointer: fine) {
+    @slot;
+  }
+}

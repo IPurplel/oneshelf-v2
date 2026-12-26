@@ -10,6 +10,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useT } from '../i18n';
 import { cx } from '../lib/cx';
+import { DESKTOP } from '../lib/useMediaQuery';
 import { IconButton } from './IconButton';
 import './components.css';
 
@@ -31,7 +32,6 @@ const FLICK_PX_PER_MS = 0.5;
 const UP_RESISTANCE = 0.2;
 
 const FLICK_WINDOW_MS = 100;
-const DESKTOP_QUERY = '(min-width: 64rem)';
 
 interface Drag {
   startY: number;
@@ -83,7 +83,7 @@ export function DialogShell({
     // a header drag only counts while the sheet content is scrolled to the top
     if (fromHeader && (ref.current?.scrollTop ?? 0) > 0) return;
     // at lg and up the sheet is a centred dialog and the grab handle is hidden: no drag at all
-    if (fromHeader && window.matchMedia?.(DESKTOP_QUERY).matches) return;
+    if (fromHeader && window.matchMedia?.(DESKTOP).matches) return;
     drag.current = { startY: event.clientY, samples: [{ y: event.clientY, t: performance.now() }], dy: 0 };
     event.currentTarget.setPointerCapture?.(event.pointerId);
     moveTo('', 'none');

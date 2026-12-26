@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { DESKTOP } from '../../lib/useMediaQuery';
 import { member, mockApi, owner, problem, renderWithProviders, sessionFor } from '../../test';
 import { axeViolations } from '../../test/axe';
 import { sources } from '../shelf/testdata';
@@ -36,7 +37,6 @@ const common = (filter = ['safe', 'suggestive']) => [
   },
 ];
 const ownerRoutes = common();
-const DESKTOP = '(min-width: 1024px)';
 /** The test environment's own matchMedia is not a phone, so pin the viewport explicitly. */
 const viewport = (desktop: boolean) =>
   vi.spyOn(window, 'matchMedia').mockImplementation(

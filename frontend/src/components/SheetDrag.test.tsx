@@ -130,10 +130,10 @@ describe('Sheet drag to close', () => {
     expect(dialog.style.transform).toBe('');
   });
 
-  it('D3: no header drag where the sheet is a dialog (>= 64rem)', async () => {
+  it('D3: no header drag where the sheet is a dialog (a desktop)', async () => {
     const original = window.matchMedia;
     window.matchMedia = ((q: string) =>
-      ({ matches: q.includes('64rem'), media: q }) as MediaQueryList) as typeof window.matchMedia;
+      ({ matches: q.includes('1024px'), media: q }) as MediaQueryList) as typeof window.matchMedia;
     try {
       const { dialog } = await openSheet();
       const header = screen.getByRole('heading', { name: 'Sheet title' }).parentElement as HTMLElement;
