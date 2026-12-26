@@ -38,7 +38,7 @@ export function TagsEditor({ workId }: { workId: string }) {
   if (!own.data)
     return (
       <div className="flex flex-col gap-2">
-        <h3 className="text-small font-medium">{t('organise.tags.title')}</h3>
+        <h3 className="text-small text-text-muted">{t('organise.tags.title')}</h3>
         {own.isError ? (
           <ErrorState error={own.error} onRetry={() => own.refetch()} />
         ) : (
@@ -54,7 +54,7 @@ export function TagsEditor({ workId }: { workId: string }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-small font-medium">{t('organise.tags.title')}</h3>
+      <h3 className="text-small text-text-muted">{t('organise.tags.title')}</h3>
       {names.length ? (
         <ul className="flex flex-wrap gap-2">
           {names.map((name) => (

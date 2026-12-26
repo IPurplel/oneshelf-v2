@@ -30,7 +30,7 @@ interface FieldProps {
 }
 
 const CONTROL =
-  'w-full rounded-control border border-border-strong bg-surface-sunk px-3 text-body text-text disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger';
+  'w-full rounded-control border border-border-strong bg-surface px-3 text-body text-text disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger';
 
 /** Phase-5 component (DESIGN §13): a labelled text input or textarea with hint and error. User text: dir="auto". */
 export function Field({

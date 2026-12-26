@@ -56,10 +56,10 @@ export function ContentFilterEditor({ profile, open, onClose }: Props) {
       ) : filter.isError ? (
         <ErrorState error={filter.error} onRetry={() => filter.refetch()} />
       ) : (
-        <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
+        <fieldset className="m-0 flex flex-col divide-y divide-border border-0 p-0">
           <legend className="sr-only">{t('settings.filterEditor.title', { name: profile.name })}</legend>
           {offered.map((rating) => (
-            <label key={rating} className="flex min-h-11 items-center gap-3">
+            <label key={rating} className="flex min-h-12 items-center gap-3">
               <input
                 type="checkbox"
                 checked={current.includes(rating)}
@@ -85,7 +85,7 @@ export function ContentFilterEditor({ profile, open, onClose }: Props) {
         <ul className="m-0 flex list-none flex-col gap-1 p-0 text-small text-text-muted">
           {unrated.map((s) => (
             <li key={s.id}>
-              <bdi>{s.name}</bdi>
+              <bdi>{s.id === 'local' ? t('settings.sources.local.name') : s.name}</bdi>
               {' · '}
               <span>{t('settings.filterEditor.unrated')}</span>
             </li>

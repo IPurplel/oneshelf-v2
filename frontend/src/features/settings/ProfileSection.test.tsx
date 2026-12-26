@@ -16,7 +16,8 @@ describe('ProfileSection (settings layout)', () => {
   it('groups the identity controls as rows', async () => {
     mockApi([]);
     mount();
-    expect(screen.getByRole('heading', { name: 'Identity' })).toBeInTheDocument();
+    // the section's own title says it: no second heading over the fields
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Change' })).toBeInTheDocument();
     expect(screen.getByRole('radiogroup', { name: 'Colour' })).toBeInTheDocument();
     expect(screen.getByRole('radiogroup', { name: 'Language' })).toBeInTheDocument();

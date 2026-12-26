@@ -2,6 +2,7 @@
 export const en = {
   'downloads.title': 'Downloads',
   'downloads.empty': 'Nothing is being saved to the server. Pick chapters on a work page to save them.',
+  'downloads.empty.action': 'My shelf',
   'downloads.error': "Couldn't load the downloads list.",
   'downloads.state.queued': 'Waiting',
   'downloads.state.running': 'Saving',
@@ -74,6 +75,7 @@ export const en = {
 export const ar: { [K in keyof typeof en]: string } = {
   'downloads.title': 'التنزيلات',
   'downloads.empty': 'لا شيء يُحفظ على الخادم الآن. اختر فصولًا من صفحة العمل لحفظها.',
+  'downloads.empty.action': 'رفّي',
   'downloads.error': 'تعذّر تحميل قائمة التنزيلات.',
   'downloads.state.queued': 'في الانتظار',
   'downloads.state.running': 'يُحفظ',

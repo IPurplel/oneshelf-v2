@@ -55,21 +55,6 @@ describe('Menu', () => {
     expect(screen.getByRole('button', { name: 'after' })).toHaveFocus();
   });
 
-  it('scrolls the whole open panel into view inside a scrolling column (sticky work-page aside)', async () => {
-    const seen: Element[] = [];
-    const original = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = function (this: Element, arg?: boolean | ScrollIntoViewOptions) {
-      if (typeof arg === 'object' && arg.block === 'nearest') seen.push(this);
-    };
-    try {
-      mount(base());
-      await userEvent.click(screen.getByRole('button', { name: 'Open' }));
-      expect(seen).toContain(screen.getByRole('menu'));
-    } finally {
-      Element.prototype.scrollIntoView = original;
-    }
-  });
-
   it('ArrowDown on the trigger opens the menu', async () => {
     const user = userEvent.setup();
     mount(base());
@@ -130,8 +115,40 @@ describe('Menu', () => {
       />,
     );
     await userEvent.click(screen.getByRole('button', { name: 'More' }));
-    expect(screen.getByRole('menu')).toHaveClass('bottom-full');
+    // 630 (the trigger's top) - 4 - 180
+    expect(screen.getByRole('menu').style.top).toBe('446px');
     bar.remove();
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ['at the start edge of a small phone', 10, 'end', 'ltr', '10px'],
+    ['at the end edge', 306, 'start', 'ltr', '126px'],
+    ['where neither side has room', 150, 'end', 'ltr', '8px'],
+    ['with room, lined up with its end', 300, 'end', 'ltr', '120px'],
+    ['with room, in Arabic', 20, 'end', 'rtl', '20px'],
+  ] as const)('stays on the screen: %s', async (_, left, align, dir, expected) => {
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(360);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return this.getAttribute('role') === 'menu'
+        ? new DOMRect(0, 0, 224, 100)
+        : new DOMRect(left, 50, 44, 44);
+    });
+    render(
+      <div style={{ direction: dir }}>
+        <Menu
+          align={align}
+          items={base()}
+          trigger={(p) => (
+            <button type="button" {...p}>
+              More
+            </button>
+          )}
+        />
+      </div>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    expect(screen.getByRole('menu').style.left).toBe(expected);
     vi.restoreAllMocks();
   });
 });

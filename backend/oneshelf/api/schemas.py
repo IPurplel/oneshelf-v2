@@ -790,6 +790,7 @@ class FileJob(_Model):
     unit_id: Id | None = None
     work_id: Id | None = None
     work_title: str | None = None
+    cover_id: str | None = None
     unit_label: str | None = None
     source_id: str | None = None
     pages_done: int | None = None
@@ -1530,6 +1531,7 @@ class SmartShelfItems(_Model):
     smart_shelf_id: Id | None = None  # None for a preview of an unsaved query
     items: list[SmartShelfItem]
     truncated: bool = False  # more than SMART_SHELF_ITEMS_MAX matched
+    total: int = 0  # how many the shelf holds (capped like the items), also when ``limit`` asked for fewer
 
 
 # ---- the owner's monitoring page (E120-E127; ARCHITECTURE 4.7) -----------------------------------------

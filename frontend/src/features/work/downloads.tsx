@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { Download } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { keys } from '../../api/keys';
 import { useSession } from '../../api/session';
 import type { FileJob, SourceInfo, Track, Unit } from '../../api/types';
@@ -8,6 +9,8 @@ import { useToast } from '../../app/toast';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { ErrorState } from '../../components/ErrorState';
+import { IconButton } from '../../components/IconButton';
+import { Menu, type MenuItem } from '../../components/Menu';
 import { useT } from '../../i18n';
 import { LiveAnnouncer, useAnnouncer } from '../downloads/announce';
 import {
@@ -80,14 +83,18 @@ export type WorkDownloads = ReturnType<typeof useWorkDownloads>;
 export const isDownloadable = (u: Unit, d: WorkDownloads, jobs: Map<string, FileJob>): boolean =>
   d.allowed && isReadable(u) && u.local === 'none' && !jobs.has(u.id);
 
-/** "Download all / unread", the never-source line, the Downloads link and the owner's "delete this work's files". */
-export function DownloadBar({
+/**
+ * Everything about server copies of this track, behind one quiet control: all or unread (or, for a single book, the
+ * book itself), the Downloads page and the owner's "delete this work's files".
+ */
+export function DownloadMenu({
   track,
   workId,
   downloads,
   fileCount,
   isImported,
   sourceRemoved,
+  single,
 }: {
   track: Track;
   workId: string;
@@ -96,6 +103,8 @@ export function DownloadBar({
   isImported: boolean;
   /** the source is no longer in the app: a deleted file cannot be fetched again */
   sourceRemoved: boolean;
+  /** a book is one unit: offer to download it rather than "all" and "unread" */
+  single?: Unit;
 }) {
   const { t, tn } = useT();
   const toast = useToast();
@@ -104,59 +113,74 @@ export function DownloadBar({
   const remove = useDeleteWorkFiles(workId, isImported);
   const [confirming, setConfirming] = useState(false);
 
-  const send = (scope: 'all' | 'unread') =>
-    request.mutate(
-      { track_id: track.id, scope },
+  const send = (body: { track_id: string; scope: 'all' | 'unread' } | { unit_ids: string[] }) =>
+    request.mutate(body, {
+      onSuccess: (result) => {
+        const created = result.created.length;
+        const skipped = result.skipped.length;
+        const parts = [created > 0 ? tn('work.download.created', created) : t('work.download.nothingAdded')];
+        if (skipped > 0) parts.push(tn('work.download.skipped', skipped));
+        toast.confirm(parts.join('. '));
+      },
+    });
+
+  const items: MenuItem[] = [];
+  if (single) {
+    if (isDownloadable(single, downloads, downloads.jobsByUnit))
+      items.push({
+        key: 'one',
+        label: t('work.download.one'),
+        onSelect: () => send({ unit_ids: [single.id] }),
+      });
+  } else if (downloads.allowed) {
+    items.push(
       {
-        onSuccess: (result) => {
-          const created = result.created.length;
-          const skipped = result.skipped.length;
-          const parts = [
-            created > 0 ? tn('work.download.created', created) : t('work.download.nothingAdded'),
-          ];
-          if (skipped > 0) parts.push(tn('work.download.skipped', skipped));
-          toast.confirm(parts.join('. '));
-        },
+        key: 'all',
+        label: t('work.download.all'),
+        onSelect: () => send({ track_id: track.id, scope: 'all' }),
+      },
+      {
+        key: 'unread',
+        label: t('work.download.unread'),
+        onSelect: () => send({ track_id: track.id, scope: 'unread' }),
       },
     );
+  }
+  if (downloads.hasJobs)
+    items.push({ key: 'list', label: t('downloads.link'), onSelect: () => navigate('/downloads') });
+  if (downloads.isOwner && fileCount > 0)
+    items.push({
+      key: 'delete',
+      label: t('work.delete.works'),
+      danger: true,
+      onSelect: () => setConfirming(true),
+    });
 
   return (
     <>
-      {downloads.policy === 'never' ? (
-        <p className="text-small text-text-muted">{t('work.download.never')}</p>
-      ) : null}
       <LiveAnnouncer message={downloads.announcement} />
-      {downloads.allowed || downloads.hasJobs ? (
-        <div className="flex flex-wrap items-center gap-2 border-b border-border py-3">
-          {downloads.allowed ? (
-            <>
-              <Button variant="secondary" loading={request.isPending} onClick={() => send('all')}>
-                {t('work.download.all')}
-              </Button>
-              <Button variant="secondary" loading={request.isPending} onClick={() => send('unread')}>
-                {t('work.download.unread')}
-              </Button>
-            </>
-          ) : null}
-          {downloads.hasJobs ? (
-            <Link to="/downloads" className="text-body">
-              {t('downloads.link')}
-            </Link>
-          ) : null}
-        </div>
+      {single && items.length === 1 && items[0]?.key === 'one' ? (
+        // the one thing to do with a book is said in words
+        <Button icon={Download} loading={request.isPending} onClick={items[0].onSelect}>
+          {items[0].label}
+        </Button>
+      ) : items.length > 0 ? (
+        <Menu
+          label={t('work.download.menu')}
+          items={items}
+          widthClass="w-64"
+          trigger={(props) => (
+            <IconButton
+              label={t('work.download.menu')}
+              icon={Download}
+              disabled={request.isPending}
+              tipAtEnd
+              {...props}
+            />
+          )}
+        />
       ) : null}
-      {downloads.isOwner && fileCount > 0 ? (
-        <div className="border-b border-border py-1">
-          <button
-            type="button"
-            onClick={() => setConfirming(true)}
-            className="inline-flex min-h-11 items-center rounded-control px-1 text-small text-danger underline underline-offset-3 hover:bg-surface-sunk"
-          >
-            {t('work.delete.works')}
-          </button>
-        </div>
-      ) : null}
-      {request.isError ? <ErrorState className="py-3" error={request.error} /> : null}
+      {request.isError ? <ErrorState className="order-last basis-full py-2" error={request.error} /> : null}
 
       <Dialog open={confirming} onClose={() => setConfirming(false)} title={t('work.delete.worksTitle')}>
         {isImported ? (

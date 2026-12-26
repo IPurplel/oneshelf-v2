@@ -5,7 +5,7 @@
  * Structure (tokens.test.ts parses these selectors, keep them):
  *   @theme static                       light UI theme + paper reading theme + everything theme-independent
  *   [data-theme="dark"]                 dark UI theme overrides
- *   [data-reading-theme="sepia|dark"]   reading-theme overrides (EPUB text and the reader around it)
+ *   [data-reading-theme="light|sepia|dark"] reading-theme overrides (EPUB text and the reader around it)
  *   :lang(ar)                           Arabic type scale (one step larger, DESIGN §3.2)
  *   @media (prefers-reduced-motion)     every --dur-* to 0.01ms
  * Tailwind 4 turns the --color-*, --text-*, --font-*, --radius-*, --shadow-*, --ease-* names into utilities
@@ -35,6 +35,11 @@
   --color-success: #356338;
   --color-warning: #7f5300;
   --color-danger: #a1262a;
+  /* quiet controls (secondary buttons, chips, search) are a fill, not an outline */
+  --color-fill: #e7dece;
+  --color-fill-strong: #e0d5c3;
+  /* the shelf board that covers stand on */
+  --color-plank: #cbbda6;
   --color-scrim: rgb(22 20 15 / 48%);
   --color-progress-track: #dcd2c2;
 
@@ -96,9 +101,9 @@
   --text-display--line-height: 3.25rem;
 
   /* §5.2 radius */
-  --radius-cover: 2px;
-  --radius-control: 6px;
-  --radius-sheet: 12px;
+  --radius-cover: 3px;
+  --radius-control: 8px;
+  --radius-sheet: 16px;
   --radius-round: 999px;
 
   /* §5.4 elevation: two levels. --shadow-overlay is the utility, --elev-overlay the raw value (dark overrides it) */
@@ -138,6 +143,10 @@
   --space-7: 48px;
   --space-8: 64px;
 
+  /* §7 the shelf: the board's thickness, and the gap between covers it has to bridge */
+  --plank-h: 4px;
+  --shelf-gap: 12px;
+
   /* §5.6 the content column: it fills a desktop window up to this width */
   --page-max: 1760px;
   /* §7 the desktop top bar */
@@ -173,9 +182,21 @@
   --color-success: #8cc48a;
   --color-warning: #e0b45c;
   --color-danger: #f08a80;
+  --color-fill: #2a261e;
+  --color-fill-strong: #38332a;
+  --color-plank: #453d30;
   --color-scrim: rgb(0 0 0 / 60%);
   --color-progress-track: #38322a;
   --elev-overlay: 0 16px 40px rgb(0 0 0 / 55%);
+}
+
+/* the paper values again, for a sample of paper inside a book that is read in another theme */
+[data-reading-theme="light"] {
+  --color-reading-bg: #faf7f0;
+  --color-reading-text: #1f1a14;
+  --color-reading-muted: #5c5246;
+  --color-reading-link: #8a3615;
+  --color-reading-highlight: #ecd9ae;
 }
 
 [data-reading-theme="sepia"] {

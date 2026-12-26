@@ -137,3 +137,17 @@ def new_unit_ids(conn: Any, profile_id: str, track_id: str) -> list[str]:
         (profile_id, track_id, profile_id),
     ).fetchall()
     return [r["id"] for r in rows]
+
+
+def new_unit_counts(conn: Any, profile_id: str) -> dict[str, int]:
+    """track_id -> ``len(new_unit_ids(...))`` for every track with any, in one pass over the unread notifications
+    (asking per track reads them all once for each follow)."""
+    rows = conn.execute(
+        "SELECT n.track_id, count(DISTINCT u.id) AS units FROM notifications n, json_each(n.unit_ids_json) j"
+        " JOIN units u ON u.id = j.value"
+        " WHERE n.profile_id = ? AND n.read_at IS NULL"
+        " AND NOT EXISTS (SELECT 1 FROM reading_state r WHERE r.profile_id = ? AND r.unit_id = u.id)"
+        " GROUP BY n.track_id",
+        (profile_id, profile_id),
+    ).fetchall()
+    return {r["track_id"]: int(r["units"]) for r in rows}

@@ -1,11 +1,12 @@
 import { type CSSProperties, useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import type { HistoryEntry } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Cover } from '../../components/Cover';
 import { Dialog } from '../../components/Dialog';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
+import { PageHeader } from '../../components/PageHeader';
 import { Skeleton } from '../../components/Skeleton';
 import { type I18n, useT } from '../../i18n';
 import { ShelfSectionNav } from '../organise/ShelfSectionNav';
@@ -82,7 +83,10 @@ function TimeRead() {
   const stats = useStats('all', Intl.DateTimeFormat().resolvedOptions().timeZone);
   const minutes = Math.round((stats.data?.active_seconds ?? 0) / 60);
   return (
-    <section aria-labelledby="history-time" className="flex flex-col gap-1">
+    <section
+      aria-labelledby="history-time"
+      className="flex flex-col gap-1 lg:sticky lg:top-[calc(var(--header-h)+1.5rem)] lg:self-start"
+    >
       <h2 id="history-time" className="text-body font-medium text-text-muted">
         {t('history.time.title')}
       </h2>
@@ -94,7 +98,9 @@ function TimeRead() {
         </Pending>
       ) : (
         <>
-          <p className="m-0 text-title-1 font-semibold tabular-nums">{readingTime(minutes, i18n)}</p>
+          <p className="m-0 max-w-[14ch] text-balance text-display font-semibold tabular-nums max-[22.4375rem]:text-title-1">
+            {readingTime(minutes, i18n)}
+          </p>
           <p className="m-0 text-small tabular-nums text-text-muted">
             {minutes >= 60
               ? t('history.time.total', { minutes: tn('history.minute', minutes) })
@@ -155,7 +161,7 @@ function Row({
         : label;
   return (
     <li
-      className="flex items-center gap-3 border-b border-border py-3 lg:border-b-0"
+      className="relative flex min-w-0 items-center gap-1 has-aria-expanded:z-(--layer-overlay)"
       style={{ '--i': index } as CSSProperties}
     >
       <Link
@@ -165,28 +171,32 @@ function Row({
       >
         <Cover coverId={work.cover_id} title={work.title} size="sm" className="os-lift os-press" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span dir="auto" className="os-title line-clamp-2 font-read text-lead font-medium">
+          <span dir="auto" className="os-title line-clamp-2 font-read text-body font-medium">
             {work.title}
           </span>
           {what ? <span className="line-clamp-1 text-small text-text-muted">{what}</span> : null}
-          {seconds > 0 ? (
-            <span className="text-small tabular-nums text-text-muted">{duration(seconds, i18n)}</span>
-          ) : null}
         </span>
+        {/* the times stand in one column at the end, to run the eye down */}
+        {seconds > 0 ? (
+          <span className="shrink-0 text-small tabular-nums text-text-muted">{duration(seconds, i18n)}</span>
+        ) : null}
       </Link>
-      <ItemMenu
-        label={t('history.row.menu', { title: work.title })}
-        actions={[
-          { key: 'day', label: t('history.row.removeDay'), onSelect: onRemoveDay },
-          { key: 'work', label: t('history.row.removeWork'), onSelect: onRemoveWork },
-        ]}
-      />
+      <span className="-me-2">
+        <ItemMenu
+          label={t('history.row.menu', { title: work.title })}
+          actions={[
+            { key: 'day', label: t('history.row.removeDay'), onSelect: onRemoveDay },
+            { key: 'work', label: t('history.row.removeWork'), onSelect: onRemoveWork },
+          ]}
+        />
+      </span>
     </li>
   );
 }
 
 export default function HistoryScreen() {
   const { t } = useT();
+  const navigate = useNavigate();
   const [confirming, setConfirming] = useState(false);
   const [removing, setRemoving] = useState<{ id: string; title: string } | null>(null);
   const list = useHistoryList();
@@ -196,33 +206,36 @@ export default function HistoryScreen() {
   const paused = settings.data?.enabled === false;
 
   return (
-    <div className="mx-auto flex w-full max-w-(--page-max) flex-col overflow-x-clip gap-5 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-title-2 font-semibold">{t('history.title')}</h1>
-        <ItemMenu
-          label={t('history.menu')}
-          actions={[
-            ...(settings.data
-              ? [
-                  {
-                    key: 'pause',
-                    label: t(paused ? 'history.pause.resume' : 'history.pause.action'),
-                    onSelect: () => actions.setEnabled.mutate(paused),
-                  },
-                ]
-              : []),
-            {
-              key: 'clear',
-              label: t('history.clear.action'),
-              danger: true,
-              onSelect: () => {
-                actions.clearAll.reset();
-                setConfirming(true);
+    <div className="mx-auto flex w-full max-w-(--page-max) flex-col overflow-x-clip gap-3 px-4 py-4 md:px-5 lg:px-8 lg:py-7">
+      <PageHeader
+        account
+        title={t('shelf.title')}
+        actions={
+          <ItemMenu
+            label={t('history.menu')}
+            actions={[
+              ...(settings.data
+                ? [
+                    {
+                      key: 'pause',
+                      label: t(paused ? 'history.pause.resume' : 'history.pause.action'),
+                      onSelect: () => actions.setEnabled.mutate(paused),
+                    },
+                  ]
+                : []),
+              {
+                key: 'clear',
+                label: t('history.clear.action'),
+                danger: true,
+                onSelect: () => {
+                  actions.clearAll.reset();
+                  setConfirming(true);
+                },
               },
-            },
-          ]}
-        />
-      </div>
+            ]}
+          />
+        }
+      />
       <ShelfSectionNav />
 
       {actions.setEnabled.isError ? <ErrorState error={actions.setEnabled.error} /> : null}
@@ -235,57 +248,63 @@ export default function HistoryScreen() {
         </div>
       ) : null}
 
-      <TimeRead />
-
-      {actions.removeEntries.isError ? <ErrorState error={actions.removeEntries.error} /> : null}
-      {list.isError && days.length === 0 ? (
-        <ErrorState error={list.error} onRetry={() => list.refetch()} />
-      ) : !list.data ? (
-        <Pending>
-          <Skeleton className="h-40 w-full" />
-        </Pending>
-      ) : days.length === 0 ? (
-        <EmptyState title={t('history.list.empty')} />
-      ) : (
-        <>
-          {days.map((day) => (
-            <section
-              key={day.key}
-              aria-labelledby={`day-${day.key}`}
-              className="flex flex-col lg:grid lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-6 lg:border-t lg:border-border lg:pt-3"
-            >
-              <h2 id={`day-${day.key}`} className="text-title-3 font-semibold lg:pt-3">
-                <DayLabel iso={day.iso} />
-              </h2>
-              <ul className="os-stagger m-0 flex list-none flex-col p-0 xl:grid xl:grid-cols-2 xl:gap-x-8">
-                {day.works.map((row, i) => (
-                  <Row
-                    key={row.work.id}
-                    row={row}
-                    index={i}
-                    onRemoveDay={() => actions.removeEntries.mutate(row.entries.map((e) => e.id))}
-                    onRemoveWork={() => {
-                      actions.removeWork.reset();
-                      setRemoving({ id: row.work.id, title: row.work.title });
-                    }}
-                  />
-                ))}
-              </ul>
-            </section>
-          ))}
-          {list.isError ? <ErrorState error={list.error} onRetry={() => list.fetchNextPage()} /> : null}
-          {list.hasNextPage ? (
-            <Button
-              variant="secondary"
-              className="self-start"
-              loading={list.isFetchingNextPage}
-              onClick={() => list.fetchNextPage()}
-            >
-              {t('history.list.more')}
-            </Button>
-          ) : null}
-        </>
-      )}
+      {/* on a desktop the figure stays beside the list as it scrolls */}
+      <div className="mt-2 flex flex-col gap-6 lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-10">
+        <TimeRead />
+        <div className="flex min-w-0 flex-col gap-6">
+          {actions.removeEntries.isError ? <ErrorState error={actions.removeEntries.error} /> : null}
+          {list.isError && days.length === 0 ? (
+            <ErrorState error={list.error} onRetry={() => list.refetch()} />
+          ) : !list.data ? (
+            <Pending>
+              <Skeleton className="h-40 w-full" />
+            </Pending>
+          ) : days.length === 0 ? (
+            <EmptyState
+              title={t('history.list.empty')}
+              action={<Button onClick={() => navigate('/shelf')}>{t('history.list.empty.action')}</Button>}
+            />
+          ) : (
+            <>
+              {days.map((day) => (
+                <section key={day.key} aria-labelledby={`day-${day.key}`} className="flex flex-col gap-3">
+                  <h2
+                    id={`day-${day.key}`}
+                    className="border-b border-border pb-2 text-title-3 font-semibold"
+                  >
+                    <DayLabel iso={day.iso} />
+                  </h2>
+                  <ul className="os-stagger m-0 flex list-none flex-col gap-4 p-0 xl:grid xl:grid-cols-2 xl:gap-x-10">
+                    {day.works.map((row, i) => (
+                      <Row
+                        key={row.work.id}
+                        row={row}
+                        index={i}
+                        onRemoveDay={() => actions.removeEntries.mutate(row.entries.map((e) => e.id))}
+                        onRemoveWork={() => {
+                          actions.removeWork.reset();
+                          setRemoving({ id: row.work.id, title: row.work.title });
+                        }}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              ))}
+              {list.isError ? <ErrorState error={list.error} onRetry={() => list.fetchNextPage()} /> : null}
+              {list.hasNextPage ? (
+                <Button
+                  variant="secondary"
+                  className="self-start"
+                  loading={list.isFetchingNextPage}
+                  onClick={() => list.fetchNextPage()}
+                >
+                  {t('history.list.more')}
+                </Button>
+              ) : null}
+            </>
+          )}
+        </div>
+      </div>
 
       <Dialog
         open={removing !== null}

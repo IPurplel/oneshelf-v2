@@ -1,7 +1,9 @@
 import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router';
 import type { Profile } from '../../api/types';
+import { PageHeader } from '../../components/PageHeader';
 import { useT } from '../../i18n';
+import { cx } from '../../lib/cx';
 import { GroupLevelContext } from './SettingRow';
 import { SettingsIndex } from './SettingsIndex';
 import { SECTIONS, type SectionId, type SettingsSection } from './sections';
@@ -30,15 +32,20 @@ export function SettingsLayout({ profile, isOwner, visible, sectionId, desktop }
       showSummaries={!desktop}
       summaries={summaries}
       isOwner={isOwner}
+      person={desktop ? undefined : profile}
     />
   );
   const pane = open ? (
-    <section key={open.id} aria-labelledby="settings-section-h" className="os-enter flex flex-col gap-5">
+    <section
+      key={open.id}
+      aria-labelledby="settings-section-h"
+      className={cx('os-enter flex min-w-0 flex-col', desktop ? 'gap-6' : 'gap-4')}
+    >
       {desktop ? null : (
         <Link
           to="/settings"
           viewTransition
-          className="inline-flex min-h-11 w-fit items-center gap-1 text-small text-text-muted no-underline hover:text-text"
+          className="-mt-4 -mb-3 inline-flex min-h-11 w-fit items-center gap-1 text-small text-text-muted no-underline hover:text-text"
         >
           <ChevronRight aria-hidden="true" size={16} className="rotate-180 rtl:rotate-0" />
           {t('settingsNav.back')}
@@ -49,9 +56,7 @@ export function SettingsLayout({ profile, isOwner, visible, sectionId, desktop }
           {t(open.titleKey)}
         </h2>
       ) : (
-        <h1 id="settings-section-h" className="text-title-2 font-semibold">
-          {t(open.titleKey)}
-        </h1>
+        <PageHeader title={<span id="settings-section-h">{t(open.titleKey)}</span>} />
       )}
       {open.render({ profile, isOwner, readonlyNote: t('settings.access.readonly') })}
     </section>
@@ -59,9 +64,9 @@ export function SettingsLayout({ profile, isOwner, visible, sectionId, desktop }
 
   if (desktop) {
     return (
-      <div className="mx-auto grid w-full max-w-(--page-max) grid-cols-[18rem_minmax(0,60rem)] items-start gap-12 px-5 py-7 lg:px-6">
+      <div className="mx-auto grid w-full max-w-(--page-max) grid-cols-[16rem_minmax(0,45rem)] items-start gap-12 px-5 py-7 lg:px-6">
         <div className="flex flex-col gap-5">
-          <h1 className="text-title-2 font-semibold">{t('settingsNav.title')}</h1>
+          <PageHeader title={t('settingsNav.title')} />
           {index}
         </div>
         <GroupLevelContext.Provider value={3}>{pane}</GroupLevelContext.Provider>
@@ -74,7 +79,7 @@ export function SettingsLayout({ profile, isOwner, visible, sectionId, desktop }
         pane
       ) : (
         <>
-          <h1 className="text-title-2 font-semibold">{t('settingsNav.title')}</h1>
+          <PageHeader title={t('settingsNav.title')} />
           {index}
         </>
       )}

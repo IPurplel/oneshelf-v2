@@ -43,7 +43,7 @@ export function SignInForm({
   };
 
   return (
-    <form onSubmit={submit} noValidate className="flex w-full flex-col gap-4 lg:max-w-90">
+    <form onSubmit={submit} noValidate className="flex w-full flex-col gap-4">
       <Field
         label={t('accounts.username')}
         value={username}
@@ -93,7 +93,7 @@ export function SignInForm({
         </summary>
         <p className="mb-3">{t('accounts.signIn.forgotBody')}</p>
         <p className="mb-2 text-text-muted">{t('accounts.signIn.forgotOwner')}</p>
-        <code dir="ltr" className="block select-all rounded-control bg-surface-sunk p-3 text-small">
+        <code dir="ltr" className="block select-all rounded-control bg-fill p-3 text-small">
           {RESET_COMMAND}
         </code>
       </details>

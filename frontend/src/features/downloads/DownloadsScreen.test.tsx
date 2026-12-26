@@ -25,6 +25,8 @@ function api(lists: Lists, extra: object[] = []) {
       }),
     },
     { method: 'GET', path: '/api/sources', body: { items: sources } },
+    // covers are borrowed from the shelf
+    { method: 'GET', path: '/api/shelf', body: { items: [] } },
     ...(extra as never[]),
   ]);
 }
@@ -271,7 +273,7 @@ describe('DownloadsScreen fixes (phase 3 review F1)', () => {
       finished: [job({ kind: 'import', state: 'done', work_title: 'هجوم العمالقة 3', source_id: 'local' })],
     });
     mount(owner);
-    const name = await screen.findByText('هجوم العمالقة 3');
+    const name = await screen.findByText('هجوم العمالقة 3', { selector: 'bdi' });
     expect(name.closest('bdi')).toHaveAttribute('dir', 'auto');
   });
 

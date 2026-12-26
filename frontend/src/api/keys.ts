@@ -25,6 +25,8 @@ export const keys = {
   hiddenSources: (profileId: string) => ['profiles', profileId, 'hidden-sources'] as const,
   shelfAll: ['shelf'] as const,
   shelf: (view: string, q: string, sort: string) => ['shelf', 'list', view, q, sort] as const,
+  /** the first works of the shelf, for a row */
+  shelfRow: (limit: number) => ['shelf', 'row', limit] as const,
   shelfEntry: (workId: string) => ['shelf', 'entry', workId] as const,
   progressAll: ['progress'] as const,
   progressUnit: (unitId: string) => ['progress', 'unit', unitId] as const,
@@ -85,6 +87,8 @@ export const keys = {
     list: ['smart-shelves', 'list'] as const,
     detail: (shelfId: string) => ['smart-shelves', 'detail', shelfId] as const,
     items: (shelfId: string) => ['smart-shelves', 'items', shelfId] as const,
+    /** its first works and its count, for the list of shelves */
+    short: (shelfId: string) => ['smart-shelves', 'items', shelfId, 'short'] as const,
     /** `queryJson` = JSON.stringify of the SmartQuery being edited */
     preview: (queryJson: string) => ['smart-shelves', 'preview', queryJson] as const,
   },

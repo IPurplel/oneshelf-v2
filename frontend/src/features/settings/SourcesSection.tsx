@@ -3,7 +3,9 @@ import { useContext, useId, useState } from 'react';
 import type { AccessLevel, SourceInfo } from '../../api/types';
 import { useToast } from '../../app/toast';
 import { Button } from '../../components/Button';
+import { Chip } from '../../components/Chip';
 import { ErrorState } from '../../components/ErrorState';
+import { SearchField } from '../../components/SearchField';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
@@ -12,6 +14,7 @@ import { useFilesSettings, useSaveFilesSettings } from './filesHooks';
 import { useAllSources, usePatchSource, useRebuildCatalog } from './hooks';
 import { GroupLevelContext, SettingGroup } from './SettingRow';
 import { Switch } from './Switch';
+import { matchesName, needsAttention, SEARCH_FROM, sortByState } from './sourceList';
 
 /** The level the source runs at: `settings.access` when offered, a stored `read` (not built) as `catalog` (what the
  * server runs it as), else the first (most conservative) choice. */
@@ -36,14 +39,39 @@ export function SourcesSection({ readOnly = false }: { readOnly?: boolean }) {
   return <SourceList items={items} readOnly={readOnly} />;
 }
 
-/** One row open at a time; the owner also gets "n of N working" above the list. */
+type Only = 'all' | 'attention' | 'off';
+
+/** One row open at a time. The ones that need attention come first and the ones that are off last; with many, a search
+ * box and the two states as filters. The owner also gets "n of N working" above the list. */
 function SourceList({ items, readOnly }: { items: SourceInfo[]; readOnly: boolean }) {
-  const { tn } = useT();
+  const { t, tn, formatNumber } = useT();
   const [openId, setOpenId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [only, setOnly] = useState<Only>('all');
+  // ordered once per visit: a row never jumps away from under the switch that changed it
+  const [order] = useState(() => sortByState(items).map((s) => s.id));
   const working = items.filter((s) => s.status === 'ok').length;
+  const attention = items.filter(needsAttention).length;
+  const off = items.filter((s) => s.status === 'disabled').length;
+  const long = items.length > SEARCH_FROM;
+  const shown = order
+    .map((id) => items.find((s) => s.id === id))
+    .filter((s): s is SourceInfo => s !== undefined)
+    .filter((s) => matchesName(s, query))
+    .filter((s) => only === 'all' || (only === 'off' ? s.status === 'disabled' : needsAttention(s)));
+
+  const filter = (value: Exclude<Only, 'all'>, count: number) =>
+    count > 0 || only === value ? (
+      <Chip
+        label={t(`settingsSources.filter.${value}`, { n: formatNumber(count) })}
+        selected={only === value}
+        onToggle={() => setOnly(only === value ? 'all' : value)}
+      />
+    ) : null;
+
   const list = (
-    <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
-      {items.map((source) => (
+    <ul className="m-0 flex list-none flex-col divide-y divide-border p-0 lg:max-w-lg">
+      {shown.map((source) => (
         <SourceRow
           key={source.id}
           source={source}
@@ -54,11 +82,42 @@ function SourceList({ items, readOnly }: { items: SourceInfo[]; readOnly: boolea
       ))}
     </ul>
   );
-  if (readOnly) return <div className="border-t border-border">{list}</div>;
+  const finder = long ? (
+    <div className="flex flex-col gap-3">
+      <SearchField
+        label={t('settingsSources.search')}
+        value={query}
+        onChange={setQuery}
+        clearLabel={t('settingsSources.search.clear')}
+        className="max-w-md"
+      />
+      {!readOnly && attention + off > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          {filter('attention', attention)}
+          {filter('off', off)}
+        </div>
+      ) : null}
+    </div>
+  ) : null;
+  const none = shown.length === 0 ? <p className="text-body">{t('settingsSources.noMatch')}</p> : null;
+
+  if (readOnly)
+    return (
+      <div className="flex flex-col gap-3">
+        {finder}
+        {list}
+        {none}
+      </div>
+    );
   return (
-    <SettingGroup description={tn('settingsSources.summary', working, { total: items.length })}>
-      {list}
-    </SettingGroup>
+    <div className="flex flex-col gap-3">
+      <p className="text-small text-text-muted">
+        {tn('settingsSources.summary', working, { total: items.length })}
+      </p>
+      {finder}
+      <SettingGroup>{list}</SettingGroup>
+      {none}
+    </div>
   );
 }
 
@@ -115,12 +174,17 @@ function SourceRow({
   return (
     <li className="flex flex-col">
       <div data-source-header className="relative flex min-h-14 items-center py-2">
-        <div className="flex min-w-0 max-w-md flex-1 items-center gap-3">
+        <div className="flex min-w-0 max-w-lg flex-1 items-center gap-3">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <Heading className="text-body font-medium">
               <bdi>{labels.name}</bdi>
             </Heading>
-            <p className="flex items-center gap-1.5 text-small">
+            <p
+              className={cx(
+                'flex items-center gap-1.5 text-small',
+                needsAttention(source) ? 'font-medium text-warning' : 'text-text-muted',
+              )}
+            >
               <StatusIcon aria-hidden="true" size={16} strokeWidth={1.75} className="shrink-0" />
               <span>{t(`settings.sources.status.${source.status}`)}</span>
             </p>
@@ -129,9 +193,11 @@ function SourceRow({
                 {t(`settings.sources.status.${source.status_detail}`)}
               </p>
             ) : null}
-            <p className="text-caption text-text-muted">
-              <bdi>{labels.attribution}</bdi>
-            </p>
+            {labels.attribution === labels.name ? null : (
+              <p className="text-caption text-text-muted">
+                <bdi>{labels.attribution}</bdi>
+              </p>
+            )}
           </div>
           {/* the button's ::after covers the whole header, so the name, status and chevron are one target */}
           <button
@@ -140,7 +206,7 @@ function SourceRow({
             aria-controls={panelId}
             aria-label={t('settingsSources.toggle', { source: labels.name })}
             onClick={onToggle}
-            className="os-press inline-flex size-11 shrink-0 items-center justify-center rounded-control text-text transition-colors duration-(--dur-fast) ease-standard after:absolute after:inset-0 hover:bg-surface-sunk"
+            className="os-press inline-flex size-11 shrink-0 items-center justify-center rounded-control text-text transition-colors duration-(--dur-fast) ease-standard after:absolute after:inset-0 hover:bg-fill"
           >
             <ChevronDown
               aria-hidden="true"
@@ -230,7 +296,7 @@ function AccessChoice({
       {source.access_levels.map((option) => (
         <label
           key={option}
-          className="flex min-h-11 cursor-pointer items-start gap-3 rounded-control border border-border-strong px-3 py-2 has-[:checked]:border-text has-[:checked]:bg-surface-sunk"
+          className="flex min-h-11 cursor-pointer items-start gap-3 rounded-control border border-transparent bg-fill px-3 py-2 has-[:checked]:border-text"
         >
           <input
             type="radio"

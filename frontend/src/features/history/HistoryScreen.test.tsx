@@ -255,6 +255,7 @@ describe('HistoryScreen', () => {
     ]);
     mount();
     expect(await screen.findByText(/Nothing read yet/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open my shelf' })).toBeInTheDocument();
   });
 
   it.each(['en', 'ar'] as const)('axe green (%s)', async (language) => {

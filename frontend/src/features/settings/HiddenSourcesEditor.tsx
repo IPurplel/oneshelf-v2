@@ -3,10 +3,12 @@ import { useSession } from '../../api/session';
 import type { Profile } from '../../api/types';
 import { Button } from '../../components/Button';
 import { ErrorState } from '../../components/ErrorState';
+import { SearchField } from '../../components/SearchField';
 import { Sheet } from '../../components/Sheet';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { useAllSources, useHiddenSources, useSaveHiddenSources } from './hooks';
+import { matchesName, SEARCH_FROM } from './sourceList';
 
 interface Props {
   profile: Profile;
@@ -23,9 +25,13 @@ export function HiddenSourcesEditor({ profile, open, onClose }: Props) {
   const hidden = useHiddenSources(profile.id, open);
   const save = useSaveHiddenSources(profile.id, own);
   const [picked, setPicked] = useState<string[] | null>(null);
+  const [query, setQuery] = useState('');
 
   useEffect(() => {
-    if (open) setPicked(null);
+    if (open) {
+      setPicked(null);
+      setQuery('');
+    }
   }, [open]);
 
   const current = picked ?? hidden.data?.source_ids ?? [];
@@ -47,21 +53,32 @@ export function HiddenSourcesEditor({ profile, open, onClose }: Props) {
       ) : !ready ? (
         <Skeleton className="h-40 w-full" />
       ) : (
-        <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
+        <fieldset className="m-0 flex flex-col divide-y divide-border border-0 p-0">
           <legend className="sr-only">{t('settings.hidden.title', { name: profile.name })}</legend>
-          {sources.data.items.map((source) => (
-            <label key={source.id} className="flex min-h-11 items-center gap-3">
-              <input
-                type="checkbox"
-                checked={!current.includes(source.id)}
-                onChange={() => toggle(source.id)}
-                className="size-5 accent-(--color-text)"
-              />
-              <span>
-                <bdi>{source.name}</bdi>
-              </span>
-            </label>
-          ))}
+          {sources.data.items.length > SEARCH_FROM ? (
+            <SearchField
+              label={t('settingsSources.search')}
+              value={query}
+              onChange={setQuery}
+              clearLabel={t('settingsSources.search.clear')}
+              className="mb-2"
+            />
+          ) : null}
+          {sources.data.items
+            .filter((s) => matchesName(s, query))
+            .map((source) => (
+              <label key={source.id} className="flex min-h-11 items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={!current.includes(source.id)}
+                  onChange={() => toggle(source.id)}
+                  className="size-5 accent-(--color-text)"
+                />
+                <span>
+                  <bdi>{source.id === 'local' ? t('settings.sources.local.name') : source.name}</bdi>
+                </span>
+              </label>
+            ))}
         </fieldset>
       )}
       {save.isError ? <ErrorState error={save.error} /> : null}

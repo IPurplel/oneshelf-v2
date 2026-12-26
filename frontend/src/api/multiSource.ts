@@ -78,7 +78,7 @@ function firstPage(
     batches.set(key, created);
     // a macrotask: every section mounted by the same render has asked by then
     setTimeout(() => {
-      batches.delete(key);
+      if (batches.get(key) === created) batches.delete(key);
       const only = created.waiting.length === 1 ? created.waiting[0] : undefined;
       if (created.wanted === 0) return;
       if (only) {
@@ -99,7 +99,11 @@ function firstPage(
       'abort',
       () => {
         mine.wanted -= 1;
-        if (mine.wanted === 0) mine.abort.abort();
+        if (mine.wanted === 0) {
+          mine.abort.abort();
+          // whoever asks next, even in this same tick, needs a connection that is not already cut
+          if (batches.get(key) === mine) batches.delete(key);
+        }
         reject(new DOMException('aborted', 'AbortError'));
       },
       { once: true },

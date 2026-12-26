@@ -1,6 +1,5 @@
 // ui-refresh, package U-2: strings for Settings › My profile and Appearance (Arabic first, DESIGN §10).
 export const en = {
-  'settingsProfile.group.identity': 'Identity',
   'settingsProfile.avatar.change': 'Change',
   'settingsProfile.avatar.sheetTitle': 'Choose an avatar',
   'settingsProfile.avatar.done': 'Done',
@@ -12,7 +11,6 @@ export const en = {
 } as const;
 
 export const ar: { [K in keyof typeof en]: string } = {
-  'settingsProfile.group.identity': 'الهوية',
   'settingsProfile.avatar.change': 'تغيير',
   'settingsProfile.avatar.sheetTitle': 'اختر صورة رمزية',
   'settingsProfile.avatar.done': 'تم',

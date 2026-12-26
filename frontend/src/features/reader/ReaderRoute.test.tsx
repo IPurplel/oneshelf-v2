@@ -253,9 +253,8 @@ describe('PagesReader', () => {
     mockApi(readerRoutes({ pages: pageList(18) }));
     open('ar');
     await pageImg();
-    const counter = screen.getByText('1 / 18');
+    const counter = within(screen.getByRole('contentinfo', { hidden: true })).getByText('صفحة 1 من 18');
     expect(counter.tagName).toBe('BDI');
-    expect(counter).toHaveAttribute('dir', 'ltr');
   });
 
   it('the scrubber is labelled, has value text and follows the work direction', async () => {
@@ -310,7 +309,13 @@ describe('PagesReader', () => {
     press('ArrowLeft');
     expect(await screen.findByRole('heading', { name: 'End of chapter 12' })).toBeInTheDocument();
     await waitFor(() => expect(api.calls.some((c) => c.path === '/api/reader/units/u2/pages')).toBe(true));
-    expect(await screen.findByText('Up next: ⁨Ch. 13 · ظل الحبر⁩')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('region', { name: 'End of chapter 12' })).getByRole('button', {
+          name: 'Next chapter',
+        }),
+      ).toHaveAccessibleDescription('Ch. 13 · ظل الحبر'),
+    );
     // MangaDex's API policy: credit MangaDex and the scanlation group wherever chapters are read
     expect(
       within(screen.getByRole('region', { name: 'End of chapter 12' })).getByText('From MangaDex · Group A'),
@@ -321,6 +326,41 @@ describe('PagesReader', () => {
     await waitFor(() => expect(document.activeElement).toBe(next));
     await userEvent.click(next);
     await waitFor(() => expect(router.state.location.pathname).toBe('/read/u2'));
+  });
+
+  it('after the last chapter the card offers to follow the work', async () => {
+    const api = mockApi([
+      ...readerRoutes({ ctx: context({ next_unit_id: null }), pages: pageList(1) }),
+      {
+        method: 'GET',
+        path: '/api/works/w1/follows',
+        body: {
+          work_id: 'w1',
+          tracks: [
+            {
+              track_id: context().track.id,
+              source_id: 'mangadex',
+              language: 'en',
+              followable: true,
+              following: null,
+              new_unit_ids: [],
+            },
+          ],
+        },
+      },
+      { method: 'PUT', path: `/api/follows/${context().track.id}`, body: {} },
+      { method: 'PUT', path: '/api/progress/units/u1', body: progress({ revision: 1 }) },
+    ]);
+    open('en');
+    await pageImg();
+    press('ArrowLeft');
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow for new chapters' }));
+    await waitFor(() =>
+      expect(api.calls.find((c) => c.path.startsWith('/api/follows/'))?.body).toEqual({
+        notify: true,
+        download_new: false,
+      }),
+    );
   });
 
   it('Mark as read posts and confirms in place, with no toast', async () => {
@@ -455,6 +495,24 @@ describe('PagesReader', () => {
     expect(screen.getByRole('banner')).toHaveAttribute('inert');
     await userEvent.click(screen.getByRole('button', { name: 'Show controls' }));
     expect(screen.getByRole('banner')).not.toHaveAttribute('inert');
+  });
+
+  it('the bars go away when the end card opens, so that they do not cover it', async () => {
+    mockApi([
+      { method: 'GET', path: '/api/reader/units/u2', body: context({ unit: unit('u2', '13', 'ظل الحبر') }) },
+      { method: 'GET', path: '/api/reader/units/u2/pages', body: pageList(2, null, 'u2') },
+      { method: 'GET', path: '/api/progress/units/u2', body: progress({ unit_id: 'u2' }) },
+      ...readerRoutes({ pages: pageList(2) }),
+      { method: 'PUT', path: '/api/progress/units/u1', body: progress({ revision: 1 }) },
+    ]);
+    open('en');
+    await pageImg();
+    press('ArrowLeft');
+    await userEvent.click(screen.getByRole('button', { name: 'Show controls' }));
+    expect(screen.getByRole('banner')).not.toHaveAttribute('inert');
+    press('ArrowLeft');
+    expect(await screen.findByRole('heading', { name: 'End of chapter 12' })).toBeInTheDocument();
+    expect(screen.getByRole('banner')).toHaveAttribute('inert');
   });
 });
 
@@ -667,7 +725,7 @@ describe('two pages side by side', () => {
     expect(await alts()).toEqual(['Page 2 of 18', 'Page 3 of 18']);
     press(' ');
     expect(await alts()).toEqual(['Page 4 of 18', 'Page 5 of 18']);
-    expect(screen.getByText('4–5 / 18')).toBeInTheDocument();
+    expect(screen.getByText('Page 4–5 of 18', { selector: 'footer bdi' })).toBeInTheDocument();
     press('PageUp');
     expect(await alts()).toEqual(['Page 2 of 18', 'Page 3 of 18']);
   });

@@ -8,16 +8,20 @@ export function BookmarkToggle({
   set,
   busy,
   onToggle,
+  captioned = false,
 }: {
   set: boolean;
   busy: boolean;
   onToggle: () => void;
+  /** in the bottom bar, with its word under it */
+  captioned?: boolean;
 }) {
   const { t } = useT();
   return (
     <ChromeIconButton
       label={set ? t('annotations.bookmark.remove') : t('annotations.bookmark.add')}
       icon={Bookmark}
+      caption={captioned ? t('reader.tool.bookmark') : undefined}
       disabled={busy}
       onClick={onToggle}
       className={cx(set && '[&_svg]:text-reader-chrome-accent [&_svg]:fill-current')}
@@ -25,7 +29,20 @@ export function BookmarkToggle({
   );
 }
 
-export function AnnotationsButton({ onClick }: { onClick: () => void }) {
+export function AnnotationsButton({
+  onClick,
+  captioned = false,
+}: {
+  onClick: () => void;
+  captioned?: boolean;
+}) {
   const { t } = useT();
-  return <ChromeIconButton label={t('annotations.title')} icon={NotebookPen} onClick={onClick} />;
+  return (
+    <ChromeIconButton
+      label={t('annotations.title')}
+      icon={NotebookPen}
+      caption={captioned ? t('reader.tool.marks') : undefined}
+      onClick={onClick}
+    />
+  );
 }

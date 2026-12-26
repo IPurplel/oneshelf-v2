@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from oneshelf.library.catalog_read import cover_id_for
-from oneshelf.library.shelf_repo import EntryRow
+from oneshelf.library.shelf_repo import PROGRESS_BY_WORK, EntryRow
 
 _COLS = "id, op_id, name, query_json, position, created_at, updated_at"
 
@@ -185,7 +185,7 @@ _LIBRARY = (
     " UNION SELECT work_id FROM highlights WHERE profile_id = ?)"
 )
 _PROGRESS_ROWS = (  # a unit marked unread is not reading activity
-    "EXISTS (SELECT 1 FROM reading_state rs WHERE rs.profile_id = ? AND rs.work_id = w.id AND rs.state <> 'unread')"
+    f"EXISTS (SELECT 1 FROM {PROGRESS_BY_WORK} WHERE rs.profile_id = ? AND rs.work_id = w.id AND rs.state <> 'unread')"  # noqa: S608  (fixed literal)
 )
 _STATE_SQL = {
     "unread": f"(e.completed_at IS NULL AND NOT {_PROGRESS_ROWS})",
@@ -197,7 +197,7 @@ _CORRECTED_TYPE = "COALESCE(wc.content_type, w.content_type)"
 # sort -> (SELECT expression, bound profile ids it needs); all are values read in Python, sorted there
 _SORT_SQL: dict[str, tuple[str, int]] = {
     "recent": (
-        "MAX(COALESCE(e.updated_at, ''), COALESCE((SELECT MAX(rs.updated_at) FROM reading_state rs"
+        f"MAX(COALESCE(e.updated_at, ''), COALESCE((SELECT MAX(rs.updated_at) FROM {PROGRESS_BY_WORK}"  # noqa: S608  (fixed literal)
         " WHERE rs.profile_id = ? AND rs.work_id = w.id AND rs.state <> 'unread'), ''))",
         1,
     ),
@@ -209,7 +209,7 @@ _SORT_SQL: dict[str, tuple[str, int]] = {
         2,
     ),
     "progress": (
-        "(SELECT count(*) FROM reading_state rs WHERE rs.profile_id = ? AND rs.work_id = w.id AND rs.state = 'read')"
+        f"(SELECT count(*) FROM {PROGRESS_BY_WORK} WHERE rs.profile_id = ? AND rs.work_id = w.id AND rs.state = 'read')"  # noqa: S608
         " * 1.0 / MAX(1, (SELECT count(*) FROM units u JOIN tracks t ON t.id = u.track_id"
         " WHERE t.work_id = w.id AND u.missing_since IS NULL AND u.availability <> 'unavailable'))",
         1,
@@ -297,11 +297,11 @@ def rows_for(conn: Any, profile_id: str, work_ids: list[str]) -> dict[str, WorkR
     sql = (
         "SELECT w.id AS work_id, e.added_at, e.updated_at, e.is_favorite, e.completed_at,"  # noqa: S608
         " (e.work_id IS NOT NULL) AS on_shelf, w.title, w.content_type, w.creator,"
-        " (SELECT MAX(rs.updated_at) FROM reading_state rs WHERE rs.profile_id = ? AND rs.work_id = w.id"
+        f" (SELECT MAX(rs.updated_at) FROM {PROGRESS_BY_WORK} WHERE rs.profile_id = ? AND rs.work_id = w.id"
         "  AND rs.state <> 'unread') AS last_read_at,"
-        " (SELECT rs.unit_id FROM reading_state rs WHERE rs.profile_id = ? AND rs.work_id = w.id"
+        f" (SELECT rs.unit_id FROM {PROGRESS_BY_WORK} WHERE rs.profile_id = ? AND rs.work_id = w.id"
         "  AND rs.state <> 'unread' ORDER BY rs.updated_at DESC, rs.unit_id LIMIT 1) AS last_unit_id,"
-        " (SELECT count(*) FROM reading_state rs WHERE rs.profile_id = ? AND rs.work_id = w.id"
+        f" (SELECT count(*) FROM {PROGRESS_BY_WORK} WHERE rs.profile_id = ? AND rs.work_id = w.id"
         "  AND rs.state = 'read') AS read_units,"
         " (SELECT count(*) FROM units u JOIN tracks t ON t.id = u.track_id WHERE t.work_id = w.id"
         "  AND u.missing_since IS NULL AND u.availability <> 'unavailable') AS total_units,"

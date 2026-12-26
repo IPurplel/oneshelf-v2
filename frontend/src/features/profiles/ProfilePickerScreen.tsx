@@ -6,18 +6,28 @@ import { api } from '../../api/client';
 import { keys } from '../../api/keys';
 import { useSession } from '../../api/session';
 import type { Profile, ProfileList } from '../../api/types';
-import { Avatar } from '../../components/Avatar';
 import { Button } from '../../components/Button';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
+import { cx } from '../../lib/cx';
+import { AuthShell } from './AuthShell';
 import { PinDialog } from './PinDialog';
+import { Board, ProfileBook } from './ProfileBook';
 import { SignInForm } from './SignInForm';
 import { SignUpForm } from './SignUpForm';
 import { isGone, safeNext, useSelectProfile } from './useSelectProfile';
 
-/** "Who's reading?" (DESIGN §7). Phone: a list of 64 px rows. Desktop: one centred row of 96 px avatars,
- * the one screen where centring is the content (S-7). */
+/** How wide a person's book is, so that 1 to 8 of them stand well: large for one or two, two by two for four,
+ * otherwise three to a shelf on a phone. */
+const bookWidth = (count: number): string => {
+  if (count <= 2) return 'w-36 lg:w-44';
+  if (count === 4) return 'w-32 lg:w-44';
+  return cx('w-[min(7rem,calc((100%-var(--shelf-gap)*2)/3))]', count <= 5 ? 'lg:w-44' : 'lg:w-36');
+};
+
+/** "Who's reading?" (DESIGN §7): each person is a book standing on one board. The one screen where centring is the
+ * content (S-7). */
 export default function ProfilePickerScreen() {
   const { t, dir } = useT();
   const navigate = useNavigate();
@@ -76,13 +86,7 @@ export default function ProfilePickerScreen() {
 
   if (accountsOn && profiles.isSuccess && (signingIn || items.length === 0)) {
     return (
-      <main
-        id="main"
-        className="mx-auto flex min-h-dvh w-full max-w-105 flex-col justify-center gap-6 px-4 py-7 lg:max-w-90"
-      >
-        <h1 className="text-title-2 font-semibold">
-          {t(signingUp ? 'accounts.signUp.title' : 'accounts.signIn.title')}
-        </h1>
+      <AuthShell title={t(signingUp ? 'accounts.signUp.title' : 'accounts.signIn.title')}>
         {signingUp ? (
           <SignUpForm
             onSignedIn={() => navigate(next, { replace: true })}
@@ -95,44 +99,44 @@ export default function ProfilePickerScreen() {
             onSignUp={signUpOpen ? () => setSigningUp(true) : undefined}
           />
         )}
-      </main>
+      </AuthShell>
     );
   }
 
+  const shelf =
+    'm-0 flex w-full list-none flex-wrap items-start justify-center gap-x-3 gap-y-8 px-4 py-1 lg:gap-x-8';
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-105 flex-col justify-center gap-6 px-4 py-7 lg:max-w-4xl lg:items-center">
-      <h1 className="text-title-2 font-semibold lg:text-center">{t('profiles.title')}</h1>
+    <main id="main" className="flex min-h-dvh w-full flex-col items-center justify-center gap-8 py-7">
+      <h1 className="px-4 text-center text-title-1 font-semibold">{t('profiles.title')}</h1>
       {profiles.isPending ? (
-        <div aria-hidden="true" className="flex w-full flex-col gap-2 lg:flex-row lg:justify-center">
-          <Skeleton className="h-16 w-full lg:size-24" />
-          <Skeleton className="h-16 w-full lg:size-24" />
+        <div aria-hidden="true" className={cx(shelf, 'os-shelf')}>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className={bookWidth(3)}>
+              <Skeleton className="aspect-[2/3] w-full" />
+              <Board />
+            </div>
+          ))}
         </div>
       ) : profiles.isError ? (
-        <ErrorState error={profiles.error} onRetry={() => profiles.refetch()} />
+        <ErrorState error={profiles.error} onRetry={() => profiles.refetch()} className="px-4" />
       ) : (
-        <ul
-          ref={listRef}
-          onKeyDown={onKeyDown}
-          className="m-0 flex w-full list-none flex-col gap-2 p-0 lg:flex-row lg:flex-wrap lg:justify-center lg:gap-6"
-        >
+        <ul ref={listRef} onKeyDown={onKeyDown} className={cx(shelf, 'os-shelf')}>
           {items.map((profile) => (
-            <li key={profile.id} className="lg:w-32">
+            <li key={profile.id} className={bookWidth(items.length)}>
               <button
                 type="button"
                 onClick={() => choose(profile)}
                 disabled={select.isPending}
-                className="flex min-h-16 w-full items-center gap-4 rounded-control border border-border bg-surface px-3 py-2 text-start transition-colors duration-(--dur-fast) ease-standard hover:bg-surface-sunk lg:flex-col lg:border-0 lg:bg-transparent lg:px-0 lg:text-center"
+                className="group flex w-full flex-col rounded-cover text-center disabled:opacity-50"
               >
-                <Avatar profile={profile} size="md" className="lg:size-24 lg:text-title-1" />
-                <span className="flex min-w-0 flex-1 flex-col lg:flex-none lg:items-center">
-                  <span className="truncate text-lead font-medium">
-                    <bdi>{profile.name}</bdi>
-                  </span>
+                <ProfileBook profile={profile} name={profile.name} className="os-lift os-press" />
+                <Board />
+                <span className="flex min-h-8 items-center justify-center gap-1 pt-2 text-small text-text-muted">
                   {profile.has_pin ? (
-                    <span className="flex items-center gap-1 text-caption text-text-muted">
+                    <>
                       <Lock aria-hidden="true" size={16} strokeWidth={1.75} />
                       {t('profiles.pinBadge')}
-                    </span>
+                    </>
                   ) : null}
                 </span>
               </button>
@@ -140,9 +144,11 @@ export default function ProfilePickerScreen() {
           ))}
         </ul>
       )}
-      {select.isError && !dialogOpen && !isGone(select.error) ? <ErrorState error={select.error} /> : null}
+      {select.isError && !dialogOpen && !isGone(select.error) ? (
+        <ErrorState error={select.error} className="px-4" />
+      ) : null}
       {accountsOn && profiles.isSuccess ? (
-        <div className="flex flex-col gap-2 lg:items-center">
+        <div className="flex max-w-prose flex-col items-center gap-2 px-4 text-center">
           <Button variant="secondary" onClick={() => setSigningIn(true)}>
             {t('accounts.picker.other')}
           </Button>
@@ -152,7 +158,7 @@ export default function ProfilePickerScreen() {
       {isOwnerSession ? (
         <Link
           to="/settings/profiles"
-          className="inline-flex min-h-11 items-center text-small text-text-muted lg:justify-center"
+          className="inline-flex min-h-11 items-center px-4 text-small text-text-muted"
         >
           {t('profiles.manage')}
         </Link>

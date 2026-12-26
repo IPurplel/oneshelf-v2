@@ -37,6 +37,12 @@ def get(conn: Any, track_id: str) -> WatchRow | None:
     return _row(r) if r is not None else None
 
 
+def get_many(conn: Any, track_ids: Sequence[str]) -> dict[str, WatchRow]:
+    marks = ",".join("?" for _ in track_ids)
+    rows = conn.execute(f"SELECT {_COLS} FROM track_watch WHERE track_id IN ({marks})", tuple(track_ids))  # noqa: S608
+    return {r["track_id"]: _row(r) for r in rows}
+
+
 def ensure(conn: Any, track_id: str, *, baseline_at: str | None, next_check_at: str, now: str) -> WatchRow:
     """Create the watch on a track's first follow; an existing watch is returned unchanged."""
     conn.execute(

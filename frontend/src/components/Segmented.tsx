@@ -86,7 +86,7 @@ export function Segmented<V extends string>({
         ref={group}
         role="radiogroup"
         aria-labelledby={labelId}
-        className="inline-flex w-fit relative overflow-hidden rounded-control border border-border-strong"
+        className="inline-flex w-fit relative overflow-hidden rounded-control bg-fill"
       >
         <span
           ref={thumb}
@@ -119,7 +119,7 @@ export function Segmented<V extends string>({
                 // with a measured thumb behind it the selected segment is transparent; the text colour still flips
                 checked
                   ? cx('font-medium text-bg', thumbBox ? 'bg-transparent' : 'bg-text')
-                  : 'bg-transparent text-text hover:bg-surface-sunk',
+                  : 'bg-transparent text-text hover:bg-fill-strong',
               )}
             >
               {option.label}

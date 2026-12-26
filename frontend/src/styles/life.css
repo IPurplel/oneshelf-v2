@@ -120,6 +120,30 @@
 }
 
 /*
+ * The shelf (DESIGN §7): covers stand on one board that runs on under the gaps between them, and how far a book is read
+ * is drawn on the board under it. The list sets --shelf-gap to its own gap; .os-shelf is a grid, where the last board of
+ * an unfinished row runs to the page's side.
+ */
+.os-plank {
+  position: relative;
+  display: block;
+  height: var(--plank-h);
+}
+.os-plank::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline: calc(var(--shelf-gap) / -2);
+  background: var(--color-plank);
+}
+.os-shelf {
+  overflow-x: clip;
+}
+.os-shelf > :last-child .os-plank::before {
+  inset-inline-end: -100vw;
+}
+
+/*
  * The stage (DESIGN §7): one large book on the colour of its cover, and the desktop top bar in the same colour while a
  * stage is on the page (BookStage sets data-stage and --stage-tint on <html>). Inside, the interface tokens take the
  * stage's values, so buttons, chips and focus rings need no second look. The lightness is fixed, so the text is
@@ -143,6 +167,10 @@
   --color-text-muted: var(--color-on-stage-muted);
   --color-border: color-mix(in oklab, var(--color-stage) 72%, black);
   --color-border-strong: color-mix(in oklab, var(--color-on-stage) 65%, var(--color-stage));
+  --color-fill: color-mix(in oklab, var(--color-stage) 72%, black);
+  --color-fill-strong: color-mix(in oklab, var(--color-stage) 58%, black);
+  --color-plank: color-mix(in oklab, var(--color-stage) 60%, black);
+  --color-progress-track: color-mix(in oklab, var(--color-on-stage) 30%, var(--color-stage));
   --color-accent: var(--color-on-stage);
   --color-on-accent: var(--color-stage);
   --color-focus: var(--color-on-stage);

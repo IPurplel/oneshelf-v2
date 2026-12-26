@@ -27,6 +27,19 @@ describe('ShelfScreen', () => {
     for (const [i, cell] of cells.entries()) expect(cell.style.getPropertyValue('--i')).toBe(String(i));
   });
 
+  it('a long shelf draws only what is near the screen and does not animate hundreds of books in', async () => {
+    const many = Array.from({ length: 80 }, (_, i) => {
+      const item = shelfItems[i % shelfItems.length] as (typeof shelfItems)[number];
+      return { ...item, work: { ...item.work, id: `w-${i}` } };
+    });
+    mockApi([shelf(many)]);
+    mount();
+    const cells = await screen.findAllByRole('listitem');
+    expect(cells).toHaveLength(80);
+    expect(cells[0]?.className).toContain('content-visibility:auto');
+    expect(cells[0]?.parentElement?.className).not.toContain('os-stagger');
+  });
+
   it('reads view, sort and filter from the URL and sends them', async () => {
     const api = mockApi([shelf()]);
     mount('/shelf?view=favorites&sort=title&q=solo');
@@ -35,22 +48,23 @@ describe('ShelfScreen', () => {
     expect(url?.searchParams.get('view')).toBe('favorites');
     expect(url?.searchParams.get('sort')).toBe('title');
     expect(url?.searchParams.get('q')).toBe('solo');
-    expect(screen.getByRole('link', { name: 'Favourites' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: 'Favourites' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByLabelText('Sort')).toHaveValue('title');
     expect(screen.getByLabelText('Filter this shelf')).toHaveValue('solo');
   });
 
-  it('switching tab changes the URL query', async () => {
+  it('switching view changes the URL query', async () => {
     const api = mockApi([shelf()]);
     mount();
     await screen.findAllByRole('link', { name: /Vagabond/ });
-    await userEvent.click(screen.getByRole('link', { name: 'Completed' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Completed' }));
     await vi.waitFor(() =>
       expect(api.calls.some((c) => c.url.searchParams.get('view') === 'completed')).toBe(true),
     );
   });
 
-  it('shows covers with titles, progress and the ribbon only for works in progress', async () => {
+  it('shows covers with titles and progress', async () => {
     mockApi([shelf()]);
     mount();
     const vagabond = (await screen.findAllByRole('link', { name: /Vagabond/ }))[0] as HTMLElement;
@@ -72,6 +86,64 @@ describe('ShelfScreen', () => {
     mockApi([shelf([])]);
     mount('/shelf?q=zzz');
     expect(await screen.findByText('Nothing on your shelf matches “zzz”.')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['reading', 'Show all works'],
+    ['completed', 'Show all works'],
+    ['favorites', 'Show all works'],
+  ])('the empty %s view leads back to the whole shelf', async (view, action) => {
+    mockApi([shelf([])]);
+    const { router } = mount(`/shelf?view=${view}`);
+    await userEvent.click(await screen.findByRole('button', { name: action }));
+    expect(router.state.location.search).toBe('');
+  });
+
+  it('a filter that finds nothing offers to clear it', async () => {
+    mockApi([shelf([])]);
+    const { router } = mount('/shelf?q=zzz&view=favorites&sort=title');
+    await screen.findByText(/zzz/);
+    // the field has one of its own; this is the one under the message
+    await userEvent.click(screen.getAllByRole('button', { name: 'Clear search' }).at(-1) as HTMLElement);
+    await vi.waitFor(() => expect(router.state.location.search).toBe('?view=favorites&sort=title'));
+    expect(screen.getByLabelText('Filter this shelf')).toHaveValue('');
+    expect(screen.getByLabelText('Filter this shelf')).toHaveFocus();
+  });
+
+  it('the clear button inside the search field leaves the focus in the field', async () => {
+    mockApi([shelf()]);
+    mount('/shelf?q=vag');
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Clear search' }))[0] as HTMLElement);
+    expect(screen.getByLabelText('Filter this shelf')).toHaveFocus();
+  });
+
+  it('a wide screen shows the search field at once, with no icon to open it', async () => {
+    mockApi([shelf()]);
+    mount();
+    await screen.findAllByRole('link', { name: /Vagabond/ });
+    expect(screen.getByLabelText('Filter this shelf')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Search your shelf' })).not.toBeInTheDocument();
+  });
+
+  it('on a phone the search field opens from an icon, takes focus, and Escape closes and clears it', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }) as never,
+    );
+    mockApi([shelf()]);
+    const { router } = mount();
+    await screen.findAllByRole('link', { name: /Vagabond/ });
+    const toggle = screen.getByRole('button', { name: 'Search your shelf' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const field = screen.getByLabelText('Filter this shelf');
+    expect(field).toHaveFocus();
+    await userEvent.type(field, 'solo');
+    await vi.waitFor(() => expect(router.state.location.search).toBe('?q=solo'));
+    await userEvent.keyboard('{Escape}');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveFocus();
+    await vi.waitFor(() => expect(router.state.location.search).toBe(''));
   });
 
   it('empty shelf offers Search', async () => {

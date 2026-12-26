@@ -7,6 +7,7 @@ import {
   useId,
   useRef,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { useT } from '../i18n';
 import { cx } from '../lib/cx';
 import { IconButton } from './IconButton';
@@ -142,7 +143,8 @@ export function DialogShell({
     [],
   );
 
-  return (
+  // in the body, so one opened from a stage keeps the page's own colours
+  return createPortal(
     <dialog
       ref={ref}
       aria-labelledby={titleId}
@@ -205,6 +207,7 @@ export function DialogShell({
           {children}
         </div>
       ) : null}
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }

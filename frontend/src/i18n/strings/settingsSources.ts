@@ -7,6 +7,11 @@ export const en = {
   'settingsSources.summary.many': '{n} of {total} sources working',
   'settingsSources.summary.other': '{n} of {total} sources working',
   'settingsSources.toggle': 'Settings for {source}',
+  'settingsSources.search': 'Find a source',
+  'settingsSources.search.clear': 'Clear',
+  'settingsSources.filter.attention': 'Needs attention ({n})',
+  'settingsSources.filter.off': 'Off ({n})',
+  'settingsSources.noMatch': 'No source has that name.',
 } as const;
 
 export const ar: { [K in keyof typeof en]: string } = {
@@ -17,4 +22,9 @@ export const ar: { [K in keyof typeof en]: string } = {
   'settingsSources.summary.many': 'تعمل {n} مصدرًا من {total}',
   'settingsSources.summary.other': 'يعمل {n} مصدر من {total}',
   'settingsSources.toggle': 'إعدادات {source}',
+  'settingsSources.search': 'ابحث عن مصدر',
+  'settingsSources.search.clear': 'مسح',
+  'settingsSources.filter.attention': 'تحتاج انتباهًا ({n})',
+  'settingsSources.filter.off': 'موقوفة ({n})',
+  'settingsSources.noMatch': 'لا مصدر بهذا الاسم.',
 };

@@ -1,11 +1,11 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { renderWithProviders } from '../../test';
-import { WorkTile } from './WorkTile';
+import { renderWithProviders } from '../test';
+import { BookTile } from './BookTile';
 
-describe('WorkTile', () => {
+describe('BookTile', () => {
   it('sets the title in body size with a two-line clamp (shelf grids at 390 px)', () => {
-    renderWithProviders(<WorkTile to="/works/w-1" title="Solo Leveling" coverId={null} />);
+    renderWithProviders(<BookTile to="/works/w-1" title="Solo Leveling" coverId={null} />);
     const title = screen.getAllByText('Solo Leveling').at(-1)?.closest('.line-clamp-2');
     expect(title?.className).toContain('line-clamp-2');
     expect(title?.className).toContain('text-body');
@@ -13,7 +13,7 @@ describe('WorkTile', () => {
   });
 
   it('a title is cut at its own end and never in the middle of a line edge, in either direction', () => {
-    renderWithProviders(<WorkTile to="/works/w-1" title="Attention Is All You Need" coverId={null} />, {
+    renderWithProviders(<BookTile to="/works/w-1" title="Attention Is All You Need" coverId={null} />, {
       language: 'ar',
     });
     const [onCover, under] = screen.getAllByText('Attention Is All You Need');
@@ -26,14 +26,14 @@ describe('WorkTile', () => {
 
   it('with onOpen it is a button, not a link', async () => {
     const onOpen = vi.fn();
-    renderWithProviders(<WorkTile onOpen={onOpen} title="الأيام" coverId={null} />);
+    renderWithProviders(<BookTile onOpen={onOpen} title="الأيام" coverId={null} />);
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /الأيام/ }));
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
   it('shows the new-chapter badge on the cover corner at the logical end when newUnits > 0', () => {
-    renderWithProviders(<WorkTile to="/works/w-1" title="Solo Leveling" coverId={null} newUnits={3} />);
+    renderWithProviders(<BookTile to="/works/w-1" title="Solo Leveling" coverId={null} newUnits={3} />);
     const badge = screen.getByText('3 new');
     expect(badge.parentElement?.className).toContain('end-');
     expect(badge.parentElement?.className).not.toMatch(/\b(left|right)-/);
@@ -41,18 +41,18 @@ describe('WorkTile', () => {
   });
 
   it('the badge shows "12 new" and the link name reads the title first', () => {
-    renderWithProviders(<WorkTile to="/works/w-1" title="Fake Long Series" coverId={null} newUnits={12} />);
+    renderWithProviders(<BookTile to="/works/w-1" title="Fake Long Series" coverId={null} newUnits={12} />);
     expect(screen.getByText('12 new')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByRole('link', { name: /^Fake Long Series\s?12 new chapters$/ })).toBeInTheDocument();
   });
 
   it('shows no badge at 0 or when omitted', () => {
-    renderWithProviders(<WorkTile to="/works/w-1" title="Solo Leveling" coverId={null} newUnits={0} />);
+    renderWithProviders(<BookTile to="/works/w-1" title="Solo Leveling" coverId={null} newUnits={0} />);
     expect(screen.queryByText(/new chapter/)).not.toBeInTheDocument();
   });
 
   it('lifts and presses its cover, and names it os-cover only once the tile is opened', async () => {
-    renderWithProviders(<WorkTile to="/works/w-1" title="Solo Leveling" coverId={null} />, {
+    renderWithProviders(<BookTile to="/works/w-1" title="Solo Leveling" coverId={null} />, {
       routes: [{ path: '/works/:id', element: <p>work reached</p> }],
     });
     const cover = screen.getByRole('img', { name: 'Solo Leveling', hidden: true });
@@ -67,8 +67,8 @@ describe('WorkTile', () => {
   it('does not name the cover for a modified click (new tab), and clears the name after navigating', async () => {
     renderWithProviders(
       <>
-        <WorkTile to="/works/w-1" title="Solo Leveling" coverId={null} />
-        <WorkTile to="/" title="Other" coverId={null} />
+        <BookTile to="/works/w-1" title="Solo Leveling" coverId={null} />
+        <BookTile to="/" title="Other" coverId={null} />
       </>,
       { routes: [{ path: '/works/:id', element: <p>work reached</p> }] },
     );

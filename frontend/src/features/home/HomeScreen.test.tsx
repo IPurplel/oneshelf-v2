@@ -78,7 +78,8 @@ describe('HomeScreen', () => {
     mount('en');
     const first = (await screen.findAllByRole('link', { name: /ون بيس/ }))[0] as HTMLElement;
     expect(first).toHaveAttribute('href', '/read/u-op-1089');
-    expect(within(first).getByText(/Ch\. 1089/)).toBeInTheDocument();
+    // the chapter is said once, by the button
+    expect(screen.getAllByText(/Ch\. 1089/)).toHaveLength(1);
     const second = screen.getAllByRole('link', { name: /Solo Leveling/ })[0] as HTMLElement;
     expect(second).toHaveAttribute('href', '/read/u-sl-180');
     expect(within(second).getByText('Next: Ch. 180')).toBeInTheDocument();
@@ -116,7 +117,11 @@ describe('HomeScreen', () => {
     const recent = (await screen.findAllByRole('link', { name: /ون بيس/ })).find((a) =>
       a.getAttribute('href')?.startsWith('/works/'),
     ) as HTMLElement;
-    await userEvent.pointer({ keys: '[MouseLeft>]', target: recent });
+    // the tile names its cover on the click that opens it; stay on the page to look
+    const stay = (event: Event) => event.preventDefault();
+    document.addEventListener('click', stay, { capture: true });
+    await userEvent.click(recent);
+    document.removeEventListener('click', stay, { capture: true });
     const named = Array.from(container.querySelectorAll<HTMLElement>('*')).filter(
       (el) => el.style.viewTransitionName === 'os-cover',
     );
@@ -124,21 +129,39 @@ describe('HomeScreen', () => {
     expect(recent.contains(named[0] as HTMLElement)).toBe(true);
   });
 
-  it('the lead item keeps its button beside the text and sits in the same grid as the other tiles (B2)', async () => {
+  it('the first item is the page’s stage: name, book, one button; the others stand in the row below (B2)', async () => {
     mockApi(routes());
-    mount('en');
+    const { container } = mount('en');
     const cta = await screen.findByRole('button', { name: 'Continue: Ch. 1089' });
-    const lead = cta.closest('[data-lead]') as HTMLElement;
-    expect(lead).not.toBeNull();
-    expect(lead.className).toContain('lg:col-span-4');
-    // button is in the text column with the progress line, not a far-end sibling
-    expect(cta.parentElement).toBe(
-      screen.getByText('42% read', { selector: 'bdi' }).closest('[data-lead-text]'),
-    );
-    expect(lead.className).not.toMatch(/\bmax-md:mx-auto\b/);
-    // the other Continue tiles are siblings of the lead in one grid
-    const second = screen.getAllByRole('link', { name: /Solo Leveling/ })[0] as HTMLElement;
-    expect(lead.parentElement?.contains(second)).toBe(true);
+    const stage = cta.closest('.os-stage') as HTMLElement;
+    expect(within(stage).getByRole('heading', { level: 1, name: 'Omar' })).toBeInTheDocument();
+    expect(within(stage).getByRole('heading', { level: 2, name: 'ون بيس' })).toBeInTheDocument();
+    expect(within(stage).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '42');
+    expect(container.querySelectorAll('.os-stage')).toHaveLength(1);
+    const row = screen.getByRole('region', { name: 'Continue reading' });
+    expect(stage.contains(row)).toBe(false);
+    expect(within(row).getByRole('link', { name: /Solo Leveling/ })).toBeInTheDocument();
+    expect(within(row).queryByRole('link', { name: /ون بيس/ })).not.toBeInTheDocument();
+  });
+
+  it('with nothing in progress the stage shows the picks, stepped by hand; with none there is no stage', async () => {
+    vi.stubGlobal('Image', FakeImage);
+    mockApi([
+      { method: 'GET', path: '/api/progress/continue', body: { items: [] } },
+      ...routes([{ method: 'GET', path: '/api/sources/3asq/latest', body: latestPage() }], withLatest),
+    ]);
+    const { container } = mount('en');
+    expect(await screen.findByRole('heading', { level: 3, name: 'ون بيس' })).toBeInTheDocument();
+    const stage = container.querySelector('.os-stage') as HTMLElement;
+    expect(within(stage).getByRole('button', { name: 'Open its page' })).toBeInTheDocument();
+    await userEvent.click(within(stage).getByRole('button', { name: 'Next book' }));
+    expect(screen.getByRole('heading', { level: 3, name: 'قاتل الشياطين' })).toBeInTheDocument();
+    await userEvent.click(within(stage).getByRole('button', { name: 'Previous book' }));
+    expect(screen.getByRole('heading', { level: 3, name: 'ون بيس' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Nothing in progress yet. Find a work and open its first chapter.'),
+    ).toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 
   it('a book whose chapter line repeats the work title hides it (B2)', async () => {
@@ -182,12 +205,14 @@ describe('HomeScreen', () => {
     expect(container.textContent).not.toContain('·');
   });
 
-  it('section headers carry the count', async () => {
+  it('section headers carry no counts', async () => {
     mockApi(routes());
     mount('en');
-    const head = (await screen.findByRole('heading', { name: 'Continue reading' }))
-      .parentElement as HTMLElement;
-    await vi.waitFor(() => expect(head).toHaveTextContent('3'));
+    await screen.findByRole('link', { name: /Vagabond/ });
+    for (const name of ['Continue reading', 'Recently on your shelf']) {
+      const head = screen.getByRole('heading', { name }).parentElement as HTMLElement;
+      expect(head.textContent).not.toMatch(/\d/);
+    }
   });
 
   it('warms exactly one unit: the first card’s target', async () => {
@@ -375,7 +400,7 @@ describe('HomeScreen', () => {
       });
       afterEach(() => vi.unstubAllGlobals());
 
-      it('opens on the stage with a new work, then Continue reading as a row without a lead card', async () => {
+      it('opens on the stage with a new work, then Continue reading as a row without a lead', async () => {
         const api = mockApi(routes([latest()], withLatest));
         const { container } = mount('en');
         expect(await screen.findByRole('heading', { level: 3, name: 'ون بيس' })).toBeInTheDocument();

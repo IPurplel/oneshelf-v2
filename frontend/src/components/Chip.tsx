@@ -42,9 +42,7 @@ export function Chip({
           BASE,
           PRESS,
           'px-3',
-          selected
-            ? 'bg-text font-medium text-bg'
-            : 'border border-border-strong bg-transparent text-text hover:bg-surface-sunk',
+          selected ? 'bg-text font-medium text-bg' : 'bg-fill text-text hover:bg-fill-strong',
           className,
         )}
       >
@@ -53,14 +51,14 @@ export function Chip({
     );
   }
   return (
-    <span className={cx(BASE, 'border border-border-strong ps-3', onRemove ? 'pe-0' : 'pe-3', className)}>
+    <span className={cx(BASE, 'bg-fill ps-3', onRemove ? 'pe-0' : 'pe-3', className)}>
       <bdi>{label}</bdi>
       {onRemove ? (
         <button
           type="button"
           aria-label={removeLabel ?? label}
           onClick={onRemove}
-          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-muted hover:bg-surface-sunk hover:text-text"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-muted hover:bg-fill-strong hover:text-text"
         >
           <X aria-hidden="true" size={16} strokeWidth={1.75} />
         </button>

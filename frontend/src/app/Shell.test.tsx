@@ -126,7 +126,7 @@ describe('Shell desktop top bar', () => {
 });
 
 describe('Shell tablet rail', () => {
-  it('has a rail nav at inline-start with six labelled destinations, Discover after Search, and the profile menu', () => {
+  it('has a rail nav at inline-start with five labelled destinations, Discover after Home, and the profile menu', () => {
     mount(member, 'en');
     const rail = screen.getByRole('navigation', { name: 'Navigation rail' });
     const aside = rail.parentElement as HTMLElement;
@@ -134,23 +134,16 @@ describe('Shell tablet rail', () => {
     expect(aside.className).toContain('lg:hidden');
     expect(aside.className).toContain('sm:w-20');
     const links = within(rail).getAllByRole('link');
-    expect(links.map((l) => l.textContent)).toEqual([
-      'Home',
-      'Search',
-      'Discover',
-      'My shelf',
-      'Updates',
-      'Settings',
-    ]);
+    expect(links.map((l) => l.textContent)).toEqual(['Home', 'Discover', 'Search', 'My shelf', 'Updates']);
     for (const l of links) expect(l.className).toContain('min-h-14');
     expect(within(aside).getAllByRole('button', { name: /Profile menu/ }).length).toBe(1);
     expect(rail).toHaveStyle({ viewTransitionName: 'os-nav' });
   });
 
-  it('the phone bar indicator is one sixth wide, one slot per destination', () => {
+  it('the phone bar indicator is one fifth wide, one slot per destination', () => {
     mount(member, 'en');
     expect((document.querySelector('[data-nav-indicator="bar"]') as HTMLElement).className).toContain(
-      'w-1/6',
+      'w-1/5',
     );
   });
 
@@ -165,7 +158,12 @@ describe('Shell tablet rail', () => {
     const rail = screen.getByRole('navigation', { name: 'Navigation rail' }).parentElement as HTMLElement;
     const buttons = within(rail).getAllByRole('button', { name: 'Profile menu for Omar' });
     await userEvent.click(buttons[0] as HTMLElement);
-    expect(screen.getByRole('menuitem', { name: 'Switch profile' })).toBeInTheDocument();
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Settings',
+      'Downloads',
+      'Following',
+      'Switch profile',
+    ]);
   });
 });
 
@@ -213,11 +211,11 @@ describe('Shell phone bar on scroll', () => {
 });
 
 describe('Shell', () => {
-  it('has the six destinations, a skip link and landmarks', () => {
+  it('has the five destinations, a skip link and landmarks', () => {
     mount(member, 'en');
     const nav = screen.getAllByRole('navigation');
     expect(nav.length).toBeGreaterThan(0);
-    for (const name of ['Home', 'Search', 'Discover', 'My shelf', 'Updates', 'Settings']) {
+    for (const name of ['Home', 'Search', 'Discover', 'My shelf', 'Updates']) {
       expect(screen.getAllByRole('link', { name }).length).toBeGreaterThan(0);
     }
     expect(screen.getByRole('link', { name: 'Skip to content' })).toHaveAttribute('href', '#main');

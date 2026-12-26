@@ -4,15 +4,16 @@ import { Link } from 'react-router';
 import { keys } from '../../api/keys';
 import { fetchLatest } from '../../api/multiSource';
 import type { Listing, ResolveRequest, SourceInfo } from '../../api/types';
+import { BookTile } from '../../components/BookTile';
 import { Button } from '../../components/Button';
+import { COVER_ROW, COVER_ROW_ITEM } from '../../components/coverGrid';
 import { ErrorState } from '../../components/ErrorState';
 import { RowArrows, useRowArrows } from '../../components/RowArrows';
+import { SectionHeader } from '../../components/SectionHeader';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { useResolve } from '../search/hooks';
 import { Pending } from '../shelf/Pending';
-import { HomeTile } from './HomeTile';
-import { SectionHeader } from './SectionHeader';
 
 /** Mirror of backend `LATEST_ROW_LIMIT` (settings/defaults.py): how many of E43's first page the row shows. */
 export const LATEST_ROW_LIMIT = 20;
@@ -62,13 +63,6 @@ export const toResolveRequest = (listing: Listing): ResolveRequest => ({
   ...(listing.languages[0] ? { language: listing.languages[0] } : {}),
 });
 
-/** A row that scrolls sideways at every width. On a desktop it runs past the page's padding to the edge, so a cover is cut
- * there and says there is more; the arrows in its header move it, and it has no scrollbar of its own. */
-export const ROW_CLASS =
-  'os-stagger m-0 flex list-none snap-x snap-mandatory gap-3 overflow-x-auto p-0 pb-2 lg:-mx-8 lg:scroll-px-8 lg:gap-5 lg:px-8 lg:pt-1 lg:[scrollbar-width:none]';
-/** One cover in such a row. */
-export const ROW_TILE = 'w-30 shrink-0 snap-start lg:w-38 xl:w-44';
-
 /** E43 page 1 as cover tiles. A listing opens through E22 (resolve) and then the work page. The row is a
  * shortcut, never the only way to reach anything (UX-MEDIA-003): search finds the same works. */
 export function LatestRow({ source }: { source: SourceInfo }) {
@@ -84,11 +78,10 @@ export function LatestRow({ source }: { source: SourceInfo }) {
   if (latest.isError || (latest.isSuccess && items.length === 0)) return null; // a failure: LatestFailures
 
   const frame = (children: React.ReactNode) => (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
+    <section aria-labelledby={headingId} className="flex flex-col gap-2">
       <SectionHeader
         id={headingId}
         title={t('home.latest.title', { source: source.name })}
-        {...(latest.isSuccess ? { count: items.length } : {})}
         arrows={<RowArrows {...arrows} name={t('home.latest.title', { source: source.name })} />}
         action={
           <Link
@@ -110,7 +103,7 @@ export function LatestRow({ source }: { source: SourceInfo }) {
         {frame(
           <div aria-hidden="true" className="flex gap-3">
             {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="aspect-[2/3] w-30" />
+              <Skeleton key={i} className="aspect-[2/3] w-28 sm:w-32 lg:w-38 xl:w-44" />
             ))}
           </div>,
         )}
@@ -119,10 +112,14 @@ export function LatestRow({ source }: { source: SourceInfo }) {
   }
   return frame(
     <>
-      <ul ref={rowRef} className={ROW_CLASS}>
+      <ul ref={rowRef} className={COVER_ROW}>
         {items.map((item, index) => (
-          <li key={item.source_key} style={{ '--i': index } as React.CSSProperties} className={ROW_TILE}>
-            <HomeTile onOpen={() => open(item)} title={item.title} coverId={item.cover_id} />
+          <li
+            key={item.source_key}
+            style={{ '--i': index } as React.CSSProperties}
+            className={COVER_ROW_ITEM}
+          >
+            <BookTile onOpen={() => open(item)} title={item.title} coverId={item.cover_id} />
           </li>
         ))}
       </ul>

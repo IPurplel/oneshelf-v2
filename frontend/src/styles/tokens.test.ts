@@ -141,7 +141,7 @@ describe('contrast (WCAG 2.x)', () => {
   for (const [name, t] of Object.entries(themes)) {
     const v = (k: string) => t[`--color-${k}`] as string;
     it(`${name}: text on every surface is >= 4.5`, () => {
-      for (const bg of ['bg', 'surface', 'surface-sunk']) {
+      for (const bg of ['bg', 'surface', 'surface-sunk', 'fill', 'fill-strong']) {
         expect(contrast(v('text'), v(bg)), `text/${bg}`).toBeGreaterThanOrEqual(4.5);
         expect(contrast(v('text-muted'), v(bg)), `muted/${bg}`).toBeGreaterThanOrEqual(4.5);
         expect(contrast(v('accent'), v(bg)), `accent/${bg}`).toBeGreaterThanOrEqual(4.5);

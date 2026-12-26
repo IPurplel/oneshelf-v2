@@ -11,6 +11,7 @@ const mount = (language: 'ar' | 'en' = 'en') =>
     path: '/shelf/collections/:collectionId',
     language,
     session: sessionFor(language === 'ar' ? owner : member),
+    routes: [{ path: '/shelf/collections', element: <p>collections reached</p> }],
   });
 const detail = (over = {}) => ({
   method: 'GET' as const,
@@ -143,6 +144,23 @@ describe('CollectionScreen', () => {
     ).toBeInTheDocument();
   });
 
+  it('the header says how many works it has and can rename or delete the collection', async () => {
+    const api = mockApi([detail(), { method: 'DELETE', path: '/api/collections/c-1', status: 204 }]);
+    mount();
+    expect(await screen.findByText('3 works')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Options for .*قبل النوم/ }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Rename' }));
+    expect(within(await screen.findByRole('dialog')).getByLabelText('Name')).toHaveValue('قبل النوم');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(screen.getByRole('button', { name: /Options for .*قبل النوم/ }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete collection' }),
+    );
+    expect(await screen.findByText('collections reached')).toBeInTheDocument();
+    expect(api.calls.some((c) => c.method === 'DELETE' && c.path === '/api/collections/c-1')).toBe(true);
+  });
+
   it('a missing collection is an error state', async () => {
     mockApi([{ method: 'GET', path: '/api/collections/c-1', status: 404, body: problem('NOT_FOUND', 404) }]);
     mount();
@@ -154,6 +172,6 @@ describe('CollectionScreen', () => {
     const { container } = mount(language);
     await screen.findByRole('heading', { name: 'قبل النوم' });
     expect(await axeViolations(container)).toEqual([]);
-    expect(within(container).getByRole('list')).toBeInTheDocument();
+    expect(within(container).getAllByRole('list').length).toBeGreaterThan(0);
   });
 });

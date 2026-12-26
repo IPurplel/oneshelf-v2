@@ -8,6 +8,7 @@ export const job = (over: Partial<FileJob> = {}): FileJob => ({
   wait_reason: null,
   unit_id: 'u-op-1',
   work_id: 'w-op',
+  cover_id: null,
   work_title: 'ون بيس',
   unit_label: 'الفصل 1',
   source_id: '3asq',

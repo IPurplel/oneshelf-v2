@@ -24,6 +24,7 @@ from oneshelf.library.catalog_read import rating_allowed
 from oneshelf.library.shelf_repo import EntryRow
 from oneshelf.profiles.models import ProfileRow
 from oneshelf.profiles.settings_repo import allowed_ratings, get_hidden_sources
+from oneshelf.settings import defaults
 
 router = APIRouter()
 
@@ -51,6 +52,7 @@ def list_shelf(
     view: Literal["all", "reading", "completed", "favorites"] = "all",
     q: str = Query("", max_length=100),
     sort: Literal["recent", "title", "added"] = "recent",
+    limit: int | None = Query(None, ge=1, le=defaults.SHELF_LIMIT_MAX),
     me: ProfileRow = Depends(require_profile),
     conn: LazyConnection = Depends(get_conn),
 ) -> ShelfList:
@@ -62,6 +64,7 @@ def list_shelf(
         sort=sort,
         allowed=allowed_ratings(conn, me.id, "mangadex"),
         hidden=get_hidden_sources(conn, me.id),
+        limit=limit,
     )
     return ShelfList(
         items=[

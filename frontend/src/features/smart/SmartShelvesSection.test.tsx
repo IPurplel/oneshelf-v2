@@ -16,12 +16,12 @@ const routes = (extra: Parameters<typeof mockApi>[0] = []) =>
     {
       method: 'GET',
       path: '/api/smart-shelves/s-unread/items',
-      body: { smart_shelf_id: 's-unread', items: matchItems, truncated: false },
+      body: { smart_shelf_id: 's-unread', items: matchItems, truncated: false, total: 2 },
     },
     {
       method: 'GET',
       path: '/api/smart-shelves/s-fav/items',
-      body: { smart_shelf_id: 's-fav', items: matchItems.slice(0, 1), truncated: false },
+      body: { smart_shelf_id: 's-fav', items: matchItems.slice(0, 1), truncated: false, total: 1 },
     },
     { method: 'GET', path: '/api/tags', body: { items: tags } },
     { method: 'GET', path: '/api/collections', body: { items: collections } },
@@ -48,6 +48,14 @@ describe('SmartShelvesSection', () => {
     expect(link).toHaveAttribute('href', '/shelf/smart/s-fav');
     expect(await screen.findByText('2 works')).toBeInTheDocument();
     expect(await screen.findByText('1 work')).toBeInTheDocument();
+  });
+
+  it('shows what is on each shelf as a run of covers', async () => {
+    routes();
+    mount();
+    const link = await screen.findByRole('link', { name: /مانغا لم أبدأها/ });
+    const row = link.closest('li') as HTMLElement;
+    await waitFor(() => expect(within(row).getAllByRole('img', { hidden: true })).toHaveLength(2));
   });
 
   it('says what a smart shelf is when there are none', async () => {

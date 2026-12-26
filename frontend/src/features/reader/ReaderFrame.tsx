@@ -5,30 +5,45 @@ import { ProgressLine } from '../../components/ProgressLine';
 import { Spinner } from '../../components/Spinner';
 import { useT } from '../../i18n';
 import { errorText } from '../../i18n/errors';
-import { ChromeButton, ChromeIconLink } from './ChromeControls';
+import { ChromeButton, ChromeLink } from './ChromeControls';
 import './reader.css';
 
-/** The full-screen black canvas every reader state sits on (no shell, DESIGN §7). */
-export function ReaderFrame({ children, backTo }: { children: ReactNode; backTo?: string }) {
+/** The full-screen black canvas every reader state sits on (no shell, DESIGN §7): the way back in its corner,
+ * what is happening in the middle. */
+export function ReaderFrame({
+  children,
+  backTo,
+  backLabel,
+}: {
+  children: ReactNode;
+  backTo?: string;
+  /** where `backTo` leads, when it is not the work */
+  backLabel?: string;
+}) {
   const { t } = useT();
   return (
     <div className="reader-ink fixed inset-0 flex flex-col bg-reader-canvas text-reader-chrome-text">
       {backTo ? (
-        <div className="reader-top">
-          <ChromeIconLink to={backTo} label={t('reader.back')} icon={ArrowLeft} mirrorInRtl />
+        <div className="reader-top absolute inset-x-0 top-0">
+          <ChromeLink to={backTo} className="my-1 border-0 text-reader-chrome-muted no-underline">
+            <ArrowLeft aria-hidden="true" size={20} strokeWidth={1.75} className="rtl:-scale-x-100" />
+            {backLabel ?? t('reader.back')}
+          </ChromeLink>
         </div>
       ) : null}
-      <main className="reader-safe flex min-h-0 flex-1 flex-col">
-        <div className="flex flex-col items-start gap-4 p-6">{children}</div>
+      <main className="reader-safe flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto">
+        <div className="flex w-full max-w-sm flex-col items-start gap-4 p-6">{children}</div>
       </main>
     </div>
   );
 }
 
-export function ReaderLoading() {
+export function ReaderLoading({ backTo }: { backTo?: string }) {
   return (
-    <ReaderFrame>
-      <Spinner />
+    <ReaderFrame backTo={backTo}>
+      <span className="self-center">
+        <Spinner />
+      </span>
     </ReaderFrame>
   );
 }
@@ -56,7 +71,7 @@ export function PreparingView({ preparing, backTo }: { preparing: BookPreparing;
         });
   return (
     <ReaderFrame backTo={backTo}>
-      <div className="flex w-full max-w-sm flex-col gap-3">
+      <div className="flex w-full flex-col gap-3">
         <p role="status" className="text-body">
           {text}
         </p>

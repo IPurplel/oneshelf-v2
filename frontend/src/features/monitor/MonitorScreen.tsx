@@ -7,6 +7,7 @@ import { NotFoundScreen } from '../../app/RouteFallback';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { ErrorState } from '../../components/ErrorState';
+import { PageHeader } from '../../components/PageHeader';
 import { Sheet } from '../../components/Sheet';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
@@ -40,14 +41,16 @@ export default function MonitorScreen() {
   return (
     <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-6 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
       <header className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-title-2 font-semibold">{title}</h1>
-          {monitor.data && !locked ? (
-            <Button icon={Lock} loading={lock.isPending} onClick={() => lock.mutate()}>
-              {t('monitor.lock')}
-            </Button>
-          ) : null}
-        </div>
+        <PageHeader
+          title={title}
+          actions={
+            monitor.data && !locked ? (
+              <Button icon={Lock} loading={lock.isPending} onClick={() => lock.mutate()}>
+                {t('monitor.lock')}
+              </Button>
+            ) : null
+          }
+        />
         {locked ? null : <p className="max-w-prose text-small text-text-muted">{t('monitor.lead')}</p>}
         {lock.isError ? <ErrorState error={lock.error} /> : null}
       </header>
@@ -64,15 +67,27 @@ export default function MonitorScreen() {
   );
 }
 
-function Figure({ label, children, note }: { label: string; children: ReactNode; note?: ReactNode }) {
+/** One large number with what it is over it; a meter only where there is a limit. */
+function Figure({
+  label,
+  children,
+  note,
+  meter,
+}: {
+  label: string;
+  children: ReactNode;
+  note?: ReactNode;
+  meter?: ReactNode;
+}) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 border-b border-border py-3">
+    <div className="flex min-w-0 flex-col gap-1">
       <dt className="text-small text-text-muted">{label}</dt>
-      <dd className="m-0 flex flex-col gap-2 text-title-3 font-semibold tabular-nums">
+      <dd className="m-0 flex flex-col gap-2 tabular-nums">
         <span>
-          <bdi>{children}</bdi>
-          {note ? <span className="ms-2 text-small font-normal text-text-muted">{note}</span> : null}
+          <bdi className="text-title-2 font-semibold">{children}</bdi>
+          {note ? <span className="ms-2 text-small text-text-muted">{note}</span> : null}
         </span>
+        {meter}
       </dd>
     </div>
   );
@@ -99,7 +114,7 @@ function Opened({ data }: { data: Monitor }) {
 
   return (
     <>
-      <dl className="m-0 grid border-t border-border sm:grid-cols-3 sm:gap-x-6">
+      <dl className="m-0 grid gap-6 sm:grid-cols-3 sm:gap-x-8">
         <Figure
           label={t('monitor.free')}
           note={
@@ -111,13 +126,9 @@ function Opened({ data }: { data: Monitor }) {
           {data.disk_free_bytes === null ? t('monitor.free.unknown') : formatBytes(data.disk_free_bytes)}
         </Figure>
         <Figure label={t('monitor.saved')}>{formatBytes(data.saved_bytes)}</Figure>
-        <div className="flex flex-col gap-1 border-b border-border py-3">
-          <dt className="text-small text-text-muted">{t('monitor.others')}</dt>
-          <dd className="m-0 flex flex-col gap-2 text-title-3 font-semibold tabular-nums">
-            <bdi>{t('monitor.of', { used: formatBytes(data.others_bytes), limit: formatBytes(total) })}</bdi>
-            <Meter value={data.others_bytes} limit={total} />
-          </dd>
-        </div>
+        <Figure label={t('monitor.others')} meter={<Meter value={data.others_bytes} limit={total} />}>
+          {t('monitor.of', { used: formatBytes(data.others_bytes), limit: formatBytes(total) })}
+        </Figure>
       </dl>
       {data.downloads_paused ? (
         <p className="text-body">
@@ -129,7 +140,7 @@ function Opened({ data }: { data: Monitor }) {
         <h2 id="monitor-accounts" className="text-title-3 font-semibold">
           {t('monitor.accounts')}
         </h2>
-        <ul className="m-0 flex list-none flex-col divide-y divide-border border-y border-border p-0">
+        <ul className="m-0 flex list-none flex-col divide-y divide-border border-t border-border p-0">
           {data.accounts.map((a) => (
             <AccountRow key={a.id} account={a} defaults={defaults} onManage={() => setManaging(a.id)} />
           ))}

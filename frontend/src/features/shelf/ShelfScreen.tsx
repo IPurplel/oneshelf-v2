@@ -1,25 +1,31 @@
 import { useQuery } from '@tanstack/react-query';
-import { Search } from 'lucide-react';
-import { type CSSProperties, useEffect, useId, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { ArrowUpDown, Search } from 'lucide-react';
+import { type CSSProperties, memo, useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
 import { api } from '../../api/client';
 import { keys } from '../../api/keys';
 import type { ShelfItem, ShelfList } from '../../api/types';
 import { useToast } from '../../app/toast';
+import { BookTile } from '../../components/BookTile';
 import { Button } from '../../components/Button';
+import { Chip } from '../../components/Chip';
 import { COVER_GRID } from '../../components/coverGrid';
 import { Dialog } from '../../components/Dialog';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
+import { IconButton } from '../../components/IconButton';
+import { PageHeader } from '../../components/PageHeader';
+import { SearchField } from '../../components/SearchField';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
+import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useNewUnits } from '../follows/useFollowSummary';
 import { ShelfSectionNav } from '../organise/ShelfSectionNav';
+import { Creator } from './Creator';
 import { useShelfActions } from './hooks';
 import { ItemMenu } from './ItemMenu';
 import { Pending } from './Pending';
-import { WorkTile } from './WorkTile';
 
 const VIEWS = ['all', 'reading', 'completed', 'favorites'] as const;
 const SORTS = ['recent', 'title', 'added'] as const;
@@ -39,8 +45,13 @@ export default function ShelfScreen() {
   const q = params.get('q') ?? '';
   const [draft, setDraft] = useState(q);
   const written = useRef(q); // the q this box last put in the URL
-  const filterId = useId();
-  const sortId = useId();
+  // On a phone the search field takes a line only while it is open (or holds a word), behind an icon in the header;
+  // wider screens always show it, with the sort beside it.
+  const wide = useMediaQuery('(min-width: 768px)');
+  const [opened, setOpened] = useState(false);
+  const searching = opened || draft !== ''; // the draft starts as, and follows, the URL's q
+  const field = useRef<HTMLInputElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
   const [removing, setRemoving] = useState<ShelfItem | null>(null);
 
   const update = (patch: Record<string, string | null>) => {
@@ -70,76 +81,85 @@ export default function ShelfScreen() {
     return () => clearTimeout(id);
   }, [draft, q, params]);
 
+  useEffect(() => {
+    if (opened) field.current?.focus();
+  }, [opened]);
+
+  const clearSearch = () => {
+    written.current = '';
+    setDraft('');
+    if (q !== '') update({ q: null });
+  };
+  const closeSearch = () => {
+    clearSearch();
+    setOpened(false);
+    toggle.current?.focus();
+  };
+
   const list = useQuery({
     queryKey: keys.shelf(view, q, sort),
     queryFn: ({ signal }) =>
       api.get<ShelfList>('/api/shelf', { query: { view, sort, q: q || undefined }, signal }),
   });
   const items = list.data?.items ?? [];
-
-  const emptyText =
-    q !== '' ? t('shelf.empty.filtered', { q }) : t(`shelf.empty.${view}` as 'shelf.empty.all');
+  const sortSelect = (
+    <SortSelect value={sort} onChange={(next) => update({ sort: next === 'recent' ? null : next })} />
+  );
 
   return (
-    <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
-      <h1 className="text-title-2 font-semibold">{t('shelf.title')}</h1>
+    <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-3 px-4 py-4 md:px-5 lg:px-8 lg:py-7">
+      <PageHeader
+        account
+        title={t('shelf.title')}
+        actions={
+          wide ? null : (
+            <>
+              <IconButton
+                ref={toggle}
+                label={t('shelf.search.open')}
+                icon={Search}
+                aria-expanded={searching}
+                className={cx(searching && 'bg-fill')}
+                onClick={() => (searching ? closeSearch() : setOpened(true))}
+              />
+              {sortSelect}
+            </>
+          )
+        }
+      />
       <ShelfSectionNav />
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <nav aria-label={t('shelf.view.label')} className="-mx-1 flex gap-1 overflow-x-auto">
+      <div className="flex flex-wrap items-center gap-2">
+        {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would add a box and a legend around four chips */}
+        <div
+          role="group"
+          aria-label={t('shelf.view.label')}
+          className="-m-1 flex max-w-[calc(100%+0.5rem)] gap-1.5 overflow-x-auto p-1 [scrollbar-width:none] *:shrink-0 sm:gap-2"
+        >
           {VIEWS.map((v) => (
-            <Link
+            <Chip
               key={v}
-              to={{ search: new URLSearchParams({ ...Object.fromEntries(params), view: v }).toString() }}
-              replace
-              aria-current={v === view ? 'page' : undefined}
-              className={cx(
-                'inline-flex min-h-11 items-center whitespace-nowrap border-b-2 px-3 no-underline',
-                v === view ? 'border-text font-medium text-text' : 'border-transparent text-text-muted',
-              )}
-            >
-              {t(`shelf.view.${v}` as 'shelf.view.all')}
-            </Link>
+              label={t(`shelf.view.${v}` as 'shelf.view.all')}
+              selected={v === view}
+              onToggle={() => update({ view: v === 'all' ? null : v })}
+            />
           ))}
-        </nav>
-        <div className="flex items-end gap-3">
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <label htmlFor={filterId} className="text-small text-text-muted">
-              {t('shelf.filter.label')}
-            </label>
-            <div className="relative">
-              <span className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-text-muted">
-                <Search aria-hidden="true" size={20} strokeWidth={1.75} />
-              </span>
-              <input
-                id={filterId}
-                type="search"
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-                className="min-h-11 w-full rounded-control border border-border-strong bg-surface-sunk ps-10 pe-3"
-              />
-            </div>
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor={sortId} className="text-small text-text-muted">
-              {t('shelf.sort.label')}
-            </label>
-            <select
-              id={sortId}
-              value={sort}
-              onChange={(event) =>
-                update({ sort: event.target.value === 'recent' ? null : event.target.value })
-              }
-              className="min-h-11 rounded-control border border-border-strong bg-surface-sunk px-3"
-            >
-              {SORTS.map((s) => (
-                <option key={s} value={s}>
-                  {t(`shelf.sort.${s}` as 'shelf.sort.recent')}
-                </option>
-              ))}
-            </select>
-          </div>
         </div>
+        <SearchField
+          ref={field}
+          label={t('shelf.filter.label')}
+          clearLabel={t('shelf.search.clear')}
+          value={draft}
+          onChange={setDraft}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') closeSearch();
+          }}
+          className={cx(
+            'w-full md:ms-auto md:w-auto md:min-w-40 md:max-w-72 md:flex-1',
+            !wide && !searching && 'hidden',
+          )}
+        />
+        {wide ? sortSelect : null}
       </div>
 
       {list.isPending ? (
@@ -155,19 +175,27 @@ export default function ShelfScreen() {
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : items.length === 0 ? (
         <EmptyState
-          title={emptyText}
+          title={q !== '' ? t('shelf.empty.filtered', { q }) : t(`shelf.empty.${view}` as 'shelf.empty.all')}
           action={
-            view === 'all' && q === '' ? (
+            q !== '' ? (
+              <Button
+                onClick={() => {
+                  clearSearch();
+                  setOpened(true); // this button goes away: the field takes the focus
+                  field.current?.focus();
+                }}
+              >
+                {t('shelf.search.clear')}
+              </Button>
+            ) : view !== 'all' ? (
+              <Button onClick={() => update({ view: null })}>{t('shelf.empty.showAll')}</Button>
+            ) : (
               <Button onClick={() => navigate('/search')}>{t('shelf.empty.all.action')}</Button>
-            ) : undefined
+            )
           }
         />
       ) : (
-        <ul className={`os-stagger ${COVER_GRID}`}>
-          {items.map((item, index) => (
-            <ShelfCell key={item.work.id} item={item} index={index} onRemove={() => setRemoving(item)} />
-          ))}
-        </ul>
+        <ShelfGrid items={items} onRemove={setRemoving} />
       )}
 
       <RemoveDialog item={removing} onClose={() => setRemoving(null)} />
@@ -175,24 +203,85 @@ export default function ShelfScreen() {
   );
 }
 
-function ShelfCell({ item, index, onRemove }: { item: ShelfItem; index: number; onRemove: () => void }) {
+/** The sort as a quiet button that says the current choice: a native select, so the phone brings its own picker. Under
+ * 360 px only its icon shows (the name and the choice stay for screen readers). */
+function SortSelect({ value, onChange }: { value: Sort; onChange: (value: Sort) => void }) {
+  const { t } = useT();
+  return (
+    <span className="relative inline-flex min-w-0 items-center">
+      <span className="pointer-events-none absolute start-3 flex text-text">
+        <ArrowUpDown aria-hidden="true" size={20} strokeWidth={1.75} />
+      </span>
+      <select
+        aria-label={t('shelf.sort.label')}
+        value={value}
+        onChange={(event) => onChange(event.target.value as Sort)}
+        className="min-h-11 cursor-pointer appearance-none field-sizing-content rounded-control bg-fill ps-10 pe-3 text-small font-medium text-text hover:bg-fill-strong max-[22.4375rem]:w-11 max-[22.4375rem]:text-transparent"
+      >
+        {SORTS.map((s) => (
+          <option key={s} value={s} className="bg-surface text-text">
+            {t(`shelf.sort.${s}` as 'shelf.sort.recent')}
+          </option>
+        ))}
+      </select>
+    </span>
+  );
+}
+
+/** A shelf longer than this draws only the books near the screen and skips the entrance animation. */
+const LONG_SHELF = 60;
+/** The paint reaches the gap's half each side (the board); the last book's board runs to the page's side and an open menu
+ * leaves its cell, so those two are always drawn. */
+const OFF_SCREEN =
+  '[content-visibility:auto] [contain-intrinsic-size:auto_16rem] [overflow-clip-margin:20px] last:[content-visibility:visible] has-aria-expanded:[content-visibility:visible]';
+
+/** Kept apart from the screen so that typing in the search box does not redraw hundreds of books. */
+const ShelfGrid = memo(function ShelfGrid({
+  items,
+  onRemove,
+}: {
+  items: ShelfItem[];
+  onRemove: (item: ShelfItem) => void;
+}) {
+  const long = items.length > LONG_SHELF;
+  return (
+    <ul className={cx(!long && 'os-stagger', COVER_GRID)}>
+      {items.map((item, index) => (
+        <ShelfCell key={item.work.id} item={item} index={index} long={long} onRemove={onRemove} />
+      ))}
+    </ul>
+  );
+});
+
+function ShelfCell({
+  item,
+  index,
+  long,
+  onRemove,
+}: {
+  item: ShelfItem;
+  index: number;
+  long: boolean;
+  onRemove: (item: ShelfItem) => void;
+}) {
   const { t } = useT();
   const { patch } = useShelfActions(item.work.id);
   const newUnits = useNewUnits(item.work.id);
   const { read_units: read, total_units: total } = item.progress;
   const fraction = total > 0 ? read / total : 0;
-  const inProgress = read > 0 && read < total && item.entry.completed_at === null;
   return (
-    <li className="relative" style={{ '--i': index } as CSSProperties}>
-      <WorkTile
+    <li
+      className={cx('relative has-aria-expanded:z-(--layer-overlay)', long && OFF_SCREEN)}
+      style={{ '--i': index } as CSSProperties}
+    >
+      <BookTile
         to={`/works/${item.work.id}`}
         title={item.work.title}
         coverId={item.work.cover_id}
-        ribbon={inProgress}
         newUnits={newUnits}
         fraction={fraction}
         progressLabel={t('shelf.progress', { read, total })}
-        caption={item.work.creator ? <bdi>{item.work.creator}</bdi> : undefined}
+        caption={item.work.creator ? <Creator name={item.work.creator} /> : undefined}
         action={
           <ItemMenu
             label={t('shelf.item.menu', { title: item.work.title })}
@@ -207,7 +296,7 @@ function ShelfCell({ item, index, onRemove }: { item: ShelfItem; index: number; 
                 label: t(item.entry.completed_at ? 'shelf.item.uncomplete' : 'shelf.item.complete'),
                 onSelect: () => patch.mutate({ completed: item.entry.completed_at === null }),
               },
-              { key: 'remove', label: t('shelf.item.remove'), onSelect: onRemove, danger: true },
+              { key: 'remove', label: t('shelf.item.remove'), onSelect: () => onRemove(item), danger: true },
             ]}
           />
         }

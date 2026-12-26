@@ -91,8 +91,8 @@ describe('WorkScreen', () => {
         ],
       });
       mount('ar');
-      const open = await screen.findByRole('button', { name: 'حذف ملفات هذا العمل' });
-      await userEvent.click(open);
+      await userEvent.click(await screen.findByRole('button', { name: 'خيارات التنزيل' }));
+      await userEvent.click(screen.getByRole('menuitem', { name: 'حذف ملفات هذا العمل' }));
       expect(await screen.findByText('لا يمكن تنزيله مرة أخرى.')).toBeInTheDocument();
     });
 
@@ -190,7 +190,8 @@ describe('WorkScreen', () => {
         .getAllByRole('link', { name: /^Chapter \d/ })
         .map((a) => a.textContent?.match(/Chapter \d/)?.[0]);
     expect(order()).toEqual(['Chapter 3', 'Chapter 2', 'Chapter 1']);
-    await userEvent.click(screen.getByRole('button', { name: 'Oldest first' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Newest first' }));
+    expect(screen.getByRole('button', { name: 'Oldest first' })).toBeInTheDocument();
     expect(order()).toEqual(['Chapter 1', 'Chapter 2', 'Chapter 3']);
   });
 
@@ -529,7 +530,8 @@ describe('WorkScreen', () => {
       ],
     });
     mount('en');
-    await userEvent.click(await screen.findByRole('button', { name: 'Add language' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Options' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Add language' }));
     const sheet = await screen.findByRole('dialog');
     await userEvent.click(await within(sheet).findByRole('radio', { name: 'English' }));
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add' }));
@@ -742,10 +744,13 @@ describe('WorkScreen downloads (phase 3)', () => {
       units?: Unit[];
       jobList?: unknown[];
       extra?: object[];
+      /** routes that win over the usual ones */
+      first?: object[];
       localUnits?: number;
     } = {},
   ) {
     const a = mockApi([
+      ...((opts.first ?? []) as never[]),
       {
         method: 'GET',
         path: '/api/works/w-op',
@@ -800,8 +805,10 @@ describe('WorkScreen downloads (phase 3)', () => {
       ],
     });
     mountAs(member);
-    await userEvent.click(await screen.findByRole('button', { name: 'Download all' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Download unread' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Download options' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Download all' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Download options' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Download unread' }));
     await vi.waitFor(() => {
       const bodies = a.calls
         .filter((c) => c.method === 'POST' && c.path === '/api/files/downloads')
@@ -899,13 +906,31 @@ describe('WorkScreen downloads (phase 3)', () => {
       extra: [{ method: 'DELETE', path: '/api/files/works/w-op', body: { deleted: 2 } }],
     });
     mountAs(owner);
-    await userEvent.click(await screen.findByRole('button', { name: "Delete this work's files" }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Download options' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: "Delete this work's files" }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(/2 saved files/)).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete files' }));
     await vi.waitFor(() =>
       expect(a.calls.some((c) => c.method === 'DELETE' && c.path === '/api/files/works/w-op')).toBe(true),
     );
+  });
+
+  it('saved files can still be deleted when the chapter list does not load', async () => {
+    setup({
+      localUnits: 2,
+      first: [
+        {
+          method: 'GET',
+          path: '/api/tracks/t-op/units',
+          status: 502,
+          body: problem('SOURCE_UNAVAILABLE', 502),
+        },
+      ],
+    });
+    mountAs(owner);
+    await userEvent.click(await screen.findByRole('button', { name: 'Download options' }));
+    expect(screen.getByRole('menuitem', { name: "Delete this work's files" })).toBeInTheDocument();
   });
 
   it('a member sees no delete', async () => {
@@ -919,9 +944,11 @@ describe('WorkScreen downloads (phase 3)', () => {
   it('links to the downloads screen while this work has jobs, and renders Arabic', async () => {
     setup({ jobList: [job({ unit_id: 'u-op-1', state: 'queued' })] });
     mountAs(owner, 'ar');
-    expect(await screen.findByRole('link', { name: 'التنزيلات' })).toHaveAttribute('href', '/downloads');
     expect(await screen.findByRole('button', { name: 'تنزيل الفصل 2' })).toBeInTheDocument();
     expect(await screen.findByText('في الانتظار')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'خيارات التنزيل' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'التنزيلات' }));
+    expect(await screen.findByText('downloads reached')).toBeInTheDocument();
   });
 
   it('the summary updates when a job finishes', async () => {
@@ -1053,7 +1080,8 @@ describe('WorkScreen downloads (phase 3)', () => {
       session: sessionFor(owner),
       routes: [{ path: '/shelf', element: <p>shelf reached</p> }],
     });
-    await userEvent.click(await screen.findByRole('button', { name: "Delete this work's files" }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Download options' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: "Delete this work's files" }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(/this work are removed from My files/i)).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete files' }));
@@ -1094,13 +1122,13 @@ describe('WorkScreen downloads (phase 3)', () => {
     expect(view.container.textContent).not.toMatch(/My files|Imported files/);
   });
 
-  it("Delete this work's files is a quiet danger link on its own line", async () => {
+  it("Delete this work's files is the last, marked item of the downloads menu", async () => {
     setup({ units: [unit(1, { local: 'ready' }), unit(2), unit(3)], localUnits: 1 });
     mountAs(owner);
-    const del = await screen.findByRole('button', { name: "Delete this work's files" });
-    expect(del.className).toContain('text-danger');
-    expect(del.className).not.toContain('border');
-    expect(screen.getByRole('button', { name: 'Download all' }).parentElement).not.toContainElement(del);
+    await userEvent.click(await screen.findByRole('button', { name: 'Download options' }));
+    const items = screen.getAllByRole('menuitem');
+    expect(items.at(-1)).toHaveTextContent("Delete this work's files");
+    expect(items.at(-1)).toHaveClass('text-danger');
   });
 });
 
@@ -1117,7 +1145,7 @@ describe('WorkScreen on a desktop', () => {
     );
   afterEach(() => vi.restoreAllMocks());
 
-  it('leads with the title and the way in, beside the cover', async () => {
+  it('leads with the title and the way in, on the stage with the cover', async () => {
     screenWidth(1440);
     api();
     mount('en');
@@ -1125,7 +1153,7 @@ describe('WorkScreen on a desktop', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(title.closest('aside')).toBeNull();
     expect((await screen.findByRole('button', { name: 'Start' })).closest('aside')).toBeNull();
-    expect(document.querySelector('aside [style*="os-cover"]')).not.toBeNull();
+    expect(document.querySelector('.os-stage [style*="os-cover"]')).not.toBeNull();
   });
 
   it('lists many chapters in two columns on a wide screen', async () => {
@@ -1134,5 +1162,119 @@ describe('WorkScreen on a desktop', () => {
     mount('en');
     const link = await screen.findByRole('link', { name: /Chapter 30\b/ });
     expect(link.closest('ul')).toHaveClass('grid-cols-2');
+  });
+});
+
+describe('WorkScreen layout (rework)', () => {
+  it('says the source and language once, and offers no track choice when there is only one', async () => {
+    api();
+    mount('en');
+    await screen.findByRole('link', { name: /Chapter 3/ });
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(screen.getAllByText(/3asq/)).toHaveLength(1);
+    expect(screen.getAllByText(/Arabic/)).toHaveLength(1);
+  });
+
+  it('offers the choice in the chapters section when there are two tracks', async () => {
+    api({ work: workDetail({ tracks: [track({ id: 't-op' }), track({ id: 't-en', language: 'en' })] }) });
+    mount('en');
+    const group = await screen.findByRole('radiogroup', { name: 'Language and source' });
+    expect(within(group).getByRole('radio', { name: 'Arabic' })).toHaveAttribute('aria-checked', 'true');
+    expect(within(group).getByRole('radio', { name: 'English' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add language' })).toBeInTheDocument();
+  });
+
+  it('marks an adult-rated work', async () => {
+    api({ work: workDetail({ content_rating: 'erotica' }) });
+    mount('en');
+    expect(await screen.findByText('Adults only')).toBeInTheDocument();
+  });
+
+  it('marks the chapter being read, in words and as current', async () => {
+    api({ progress: wp({ 'u-op-2': { state: 'partial', fraction: 0.4 } }, 'u-op-2') });
+    mount('en');
+    const row = await screen.findByRole('link', { name: /Chapter 2/ });
+    expect(row).toHaveAttribute('aria-current', 'true');
+    expect(within(row).getByText('You are here')).toBeInTheDocument();
+  });
+
+  it('a long list can be jumped to a chapter number (Arabic digits too)', async () => {
+    api({ units: unitList(Array.from({ length: 60 }, (_, i) => unit(i + 1))) });
+    mount('en');
+    const field = await screen.findByRole('textbox', { name: 'Go to chapter' });
+    await userEvent.type(field, '\u0661\u0662{Enter}');
+    await vi.waitFor(() => expect(screen.getByRole('link', { name: /Chapter 12\b/ })).toHaveFocus());
+    await userEvent.clear(field);
+    await userEvent.type(field, '999{Enter}');
+    expect(await screen.findByText('No chapter with that number.')).toBeInTheDocument();
+  });
+
+  it('the jump also finds a chapter that opens elsewhere, or cannot be opened', async () => {
+    api({
+      units: unitList(
+        Array.from({ length: 60 }, (_, i) =>
+          unit(i + 1, {
+            ...(i === 11 ? { availability: 'external', external_url: 'https://publisher.example/c12' } : {}),
+            ...(i === 12 ? { availability: 'unavailable' } : {}),
+          }),
+        ),
+      ),
+    });
+    mount('en');
+    const field = await screen.findByRole('textbox', { name: 'Go to chapter' });
+    for (const n of ['12', '13']) {
+      await userEvent.clear(field);
+      await userEvent.type(field, `${n}{Enter}`);
+      await vi.waitFor(() => expect(document.activeElement).toHaveAttribute('data-unit-row', `u-op-${n}`));
+    }
+  });
+
+  it('a short list has no jump field', async () => {
+    api();
+    mount('en');
+    await screen.findByRole('link', { name: /Chapter 3/ });
+    expect(screen.queryByRole('textbox', { name: 'Go to chapter' })).toBeNull();
+  });
+
+  it('a book says what it is instead of leaving the page empty', async () => {
+    mockApi([
+      {
+        method: 'GET',
+        path: '/api/works/w-op',
+        body: workDetail({
+          content_type: 'book',
+          description: null,
+          tracks: [track({ source_url: 'https://3asq.org/b' })],
+        }),
+      },
+      {
+        method: 'GET',
+        path: '/api/tracks/t-op/units',
+        body: unitList([unit(1, { number: null, unit_type: 'one_shot', groups: [] })]),
+      },
+      {
+        method: 'GET',
+        path: '/api/progress/works/w-op',
+        body: wp({ 'u-op-1': { state: 'partial', fraction: 0.44 } }, 'u-op-1'),
+      },
+      { method: 'GET', path: '/api/shelf/w-op', body: { entry: null } },
+      { method: 'GET', path: '/api/sources', body: { items: sources } },
+      { method: 'GET', path: '/api/me/settings', body: settings },
+      {
+        method: 'GET',
+        path: /\/api\/reader\/units\/.+/,
+        body: { kind: 'epub', page_source: null },
+      },
+    ]);
+    mount('en');
+    const about = await screen.findByRole('region', { name: 'Details' });
+    expect(within(about).getByText('Book')).toBeInTheDocument();
+    expect(await within(about).findByText('EPUB')).toBeInTheDocument();
+    expect(within(about).getByRole('link', { name: /Open on/ })).toHaveAttribute(
+      'href',
+      'https://3asq.org/b',
+    );
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument();
+    expect(screen.getByText('44% read')).toBeInTheDocument();
   });
 });

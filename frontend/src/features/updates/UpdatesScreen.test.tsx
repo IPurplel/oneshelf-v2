@@ -39,7 +39,7 @@ describe('UpdatesScreen', () => {
     expect(screen.getByRole('heading', { name: /^Dec 10, 2026$/ })).toBeInTheDocument();
     const row = screen.getByRole('link', { name: /Vagabond/ });
     expect(within(row).getByText('3 new chapters')).toBeInTheDocument();
-    expect(within(row).getByText('326, 327, 328')).toBeInTheDocument();
+    expect(within(row).getByText('326 to 328')).toBeInTheDocument();
     expect(
       within(screen.getByRole('link', { name: /أرض الأحلام/ })).getByText('1 new chapter'),
     ).toBeInTheDocument();
@@ -147,8 +147,7 @@ describe('UpdatesScreen', () => {
     mount('ar');
     const row = await screen.findByRole('link', { name: /Vagabond/ });
     expect(within(row).getByText('3 فصول جديدة')).toBeInTheDocument();
-    expect(within(row).getByText('326، 327، 328').tagName).toBe('BDI');
-    expect(within(row).getByText('الفصول')).toBeInTheDocument();
+    expect(within(row).getByText('326 إلى 328').tagName).toBe('BDI');
     expect(within(row).getByText('غير مقروء')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'اليوم' })).toBeInTheDocument();
     expect(
@@ -157,12 +156,26 @@ describe('UpdatesScreen', () => {
     expect(row).toMatchSnapshot();
   });
 
-  it('Arabic: one chapter number reads in the singular', async () => {
+  it('Arabic: one new chapter names its number alone', async () => {
     mockApi([list(page([solo]))]);
     mount('ar');
     const row = await screen.findByRole('link', { name: /أرض الأحلام/ });
-    expect(within(row).getByText('الفصل')).toBeInTheDocument();
     expect(within(row).getByText('45').tagName).toBe('BDI');
+  });
+
+  it('Read opens the first new chapter and marks that row read', async () => {
+    const api = mockApi([
+      list(page([vagabond])),
+      { method: 'POST', path: '/api/notifications/read', body: { updated: 1, unread: 0 } },
+    ]);
+    mount();
+    const read = await screen.findByRole('link', { name: 'Read ch. 326' });
+    expect(read).toHaveAttribute('href', '/read/u-1');
+    expect(read).toHaveAccessibleDescription(/Vagabond/);
+    await userEvent.click(read);
+    await vi.waitFor(() =>
+      expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({ ids: ['n-3'] }),
+    );
   });
 
   it('has no axe violations', async () => {

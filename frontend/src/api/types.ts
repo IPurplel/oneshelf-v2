@@ -745,6 +745,8 @@ export interface SmartShelfItems {
   smart_shelf_id: Id | null;
   items: SmartShelfItem[];
   truncated: boolean;
+  /** how many the shelf holds, also when `limit` asked for fewer */
+  total: number;
 }
 
 // ---- phase 3: files, downloads, import, backup (phase-3 plan §4.5) ----
@@ -765,6 +767,7 @@ export interface FileJob {
   unit_id: Id | null;
   work_id: Id | null;
   work_title: string | null;
+  cover_id: string | null;
   unit_label: string | null;
   source_id: string | null;
   pages_done: number | null;

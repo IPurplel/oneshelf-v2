@@ -1,30 +1,32 @@
 import type { ReactNode } from 'react';
-import { useT } from '../../i18n';
+import { useT } from '../i18n';
+import { cx } from '../lib/cx';
 
-/** Title, muted count and an optional "all" link on one line at inline-end, a hairline under; on a desktop bigger, with
- * the row's arrows after the link and no hairline (DESIGN §7 Home). */
+/** The name of a section: title, muted count, and at the end its link or button and the row's arrows. */
 export function SectionHeader({
   id,
   title,
   count,
   action,
   arrows,
+  className,
 }: {
   id: string;
-  title: string;
+  title: ReactNode;
   count?: number;
   action?: ReactNode;
   /** RowArrows of a row that scrolls sideways (desktop) */
   arrows?: ReactNode;
+  className?: string;
 }) {
   const { formatNumber } = useT();
   return (
-    <div className="flex items-baseline gap-2 border-b border-border pb-2 lg:min-h-11 lg:items-center lg:gap-3 lg:border-0 lg:pb-0">
+    <div className={cx('flex min-h-11 items-center gap-2 lg:gap-3', className)}>
       <h2 id={id} className="min-w-0 text-title-3 font-semibold lg:text-title-2">
         {title}
       </h2>
       {count !== undefined ? (
-        <span className="text-small text-text-muted">
+        <span className="text-small text-text-muted tabular-nums">
           <bdi>{formatNumber(count)}</bdi>
         </span>
       ) : null}

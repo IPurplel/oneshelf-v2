@@ -179,8 +179,8 @@ export function ProfileForm({
   if (variant === 'settings') {
     return (
       <form onSubmit={submit} noValidate className="flex flex-col gap-5">
-        <SettingGroup title={t('settingsProfile.group.identity')}>
-          <div className="py-3">
+        <SettingGroup>
+          <div className="pb-3">
             <Field
               label={t('profiles.setup.name')}
               value={name}
@@ -200,7 +200,7 @@ export function ProfileForm({
               </Button>
             </div>
           </SettingRow>
-          <SettingRow label={t('profiles.setup.color')} labelId={colorLabelId}>
+          <SettingRow stack label={t('profiles.setup.color')} labelId={colorLabelId}>
             <ColorSwatches value={color} onChange={setColor} labelId={colorLabelId} />
           </SettingRow>
           <SettingRow

@@ -28,10 +28,8 @@ describe('phase-5 routes (P5-0)', () => {
   });
 
   it.each([
-    [CollectionsScreen, 'Collections', 'المجموعات'],
     [CollectionScreen, 'Collections', 'المجموعات'],
     [SmartShelfScreen, 'Smart shelves', 'الرفوف الذكية'],
-    [HistoryScreen, 'Reading history', 'سجل القراءة'],
     [WorkAnnotationsScreen, 'Bookmarks and highlights', 'العلامات والتمييزات'],
     [NoteScreen, 'Note', 'ملاحظة'],
   ])('the stub screen has its title in both languages', (Screen, en, ar) => {
@@ -40,5 +38,20 @@ describe('phase-5 routes (P5-0)', () => {
     view.unmount();
     renderWithProviders(<Screen />, { language: 'ar' });
     expect(screen.getByRole('heading', { level: 1, name: ar })).toBeInTheDocument();
+  });
+
+  it.each([
+    [CollectionsScreen, 'Collections', 'المجموعات'],
+    [HistoryScreen, 'History', 'السجل'],
+  ])('a page of the shelf is headed by it and marked in its tabs', (Screen, en, ar) => {
+    for (const [language, title, tab] of [
+      ['en', 'My shelf', en],
+      ['ar', 'رفّي', ar],
+    ] as const) {
+      const view = renderWithProviders(<Screen />, { language });
+      expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: tab })).toBeInTheDocument();
+      view.unmount();
+    }
   });
 });

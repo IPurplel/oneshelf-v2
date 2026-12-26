@@ -38,6 +38,17 @@ const latest = (id: string, p: number, body: unknown) => ({
     Number(url.searchParams.get('page')) === p ? { body } : { status: 404, body: problem('NOT_FOUND', 404) },
 });
 
+/** A book of the open site that the stage holds. */
+const onStage = (name: string) => screen.findByRole('heading', { level: 3, name });
+const touchScreen = () =>
+  vi
+    .spyOn(window, 'matchMedia')
+    .mockImplementation(
+      (query: string) =>
+        ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }) as never,
+    );
+const many = Array.from({ length: 9 }, (_, i) => `Book ${i + 1}`);
+
 const mount = (route = '/discover', language: 'ar' | 'en' = 'en') =>
   renderWithProviders(<DiscoverScreen />, {
     route,
@@ -48,16 +59,35 @@ const mount = (route = '/discover', language: 'ar' | 'en' = 'en') =>
   });
 
 describe('DiscoverScreen', () => {
-  it('on a phone there is no stage, only the list', async () => {
+  it('on a phone the newest book has a stage with the title and the sites; the grid goes on from the second', async () => {
+    touchScreen();
+    const api = mockApi(routesFor(null, [latest('3asq', 1, page('3asq', 1, many, null))]));
+    mount();
+    expect(await onStage('Book 1')).toBeInTheDocument();
+    const stage = screen.getByRole('region', { name: /New on/ });
+    expect(within(stage).getByRole('heading', { level: 1, name: 'Discover' })).toBeInTheDocument();
+    expect(within(stage).getByRole('group', { name: 'Site' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Book/ })).toHaveLength(8);
+    expect(screen.queryByRole('button', { name: /^Book 1$/ })).not.toBeInTheDocument();
+    expect(api.calls.filter((c) => c.path === '/api/sources/3asq/latest')).toHaveLength(1);
+  });
+
+  it('on a wide desktop the stage holds six and the grid the rest: no book twice, none lost', async () => {
     vi.spyOn(window, 'matchMedia').mockImplementation(
       (query: string) =>
-        ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }) as never,
+        ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} }) as never,
     );
-    mockApi(routesFor(null, [latest('3asq', 1, page('3asq', 1, ['ون بيس'], null))]));
-    const { container } = mount();
-    expect(await screen.findByRole('button', { name: /ون بيس/ })).toBeInTheDocument();
-    expect(container.querySelector('.os-stage')).toBeNull();
-    expect(screen.getByRole('heading', { level: 1, name: 'Discover' })).toBeInTheDocument();
+    mockApi(routesFor(null, [latest('3asq', 1, page('3asq', 1, many, null))]));
+    mount();
+    await onStage('Book 1');
+    const stage = screen.getByRole('region', { name: /New on/ });
+    expect(within(stage).getByText('1 of 6')).toBeInTheDocument();
+    expect(within(stage).getAllByRole('button', { name: /^Show/ })).toHaveLength(5);
+    // a tile is named by its title; the stage's queue by "Show …"
+    for (const name of ['Book 7', 'Book 8', 'Book 9'])
+      expect(screen.getByRole('button', { name: new RegExp(`^${name}`) })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Book/ })).toHaveLength(3);
+    expect(screen.queryByRole('button', { name: /^Book 6$/ })).not.toBeInTheDocument();
   });
 
   it('on a desktop the open site has the stage, with the title and the sites on it; another site changes it', async () => {
@@ -95,7 +125,7 @@ describe('DiscoverScreen', () => {
     expect(chips.map((c) => c.textContent)).toEqual(['العاشق', 'MangaDex']);
     expect(chips[0]).toHaveAttribute('aria-pressed', 'true');
     expect(chips[1]).toHaveAttribute('aria-pressed', 'false');
-    expect(await screen.findByRole('button', { name: /ون بيس/ })).toBeInTheDocument();
+    expect(await onStage('ون بيس')).toBeInTheDocument();
   });
 
   it('keeps the chosen order and ignores ids that cannot be shown', async () => {
@@ -112,7 +142,7 @@ describe('DiscoverScreen', () => {
         .getAllByRole('button')
         .map((c) => c.textContent),
     ).toEqual(['MangaDex', 'العاشق']);
-    expect(await screen.findByRole('button', { name: /Vagabond/ })).toBeInTheDocument();
+    expect(await onStage('Vagabond')).toBeInTheDocument();
   });
 
   it('?source= picks the active chip; clicking another updates the URL and the list', async () => {
@@ -123,11 +153,11 @@ describe('DiscoverScreen', () => {
       ]),
     );
     const { router } = mount('/discover?source=mangadex');
-    expect(await screen.findByRole('button', { name: /Vagabond/ })).toBeInTheDocument();
+    expect(await onStage('Vagabond')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'العاشق' }));
-    expect(await screen.findByRole('button', { name: /ون بيس/ })).toBeInTheDocument();
+    expect(await onStage('ون بيس')).toBeInTheDocument();
     expect(router.state.location.search).toBe('?source=3asq');
-    expect(screen.queryByRole('button', { name: /Vagabond/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Vagabond' })).not.toBeInTheDocument();
   });
 
   it('load more fetches page 2 and the button goes away when next_page is null', async () => {
@@ -149,10 +179,10 @@ describe('DiscoverScreen', () => {
       ),
     );
     mount();
-    await screen.findByRole('button', { name: /ون بيس/ });
+    await onStage('ون بيس');
     await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
     expect(await screen.findByRole('button', { name: /بليتش/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /ون بيس/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'ون بيس' })).toBeInTheDocument();
     expect(
       api.calls
         .filter((c) => c.path === '/api/sources/3asq/latest')
@@ -183,7 +213,7 @@ describe('DiscoverScreen', () => {
     expect(screen.queryByText('Nothing new on this site right now.')).not.toBeInTheDocument();
     fail = false;
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('button', { name: /ون بيس/ })).toBeInTheDocument();
+    expect(await onStage('ون بيس')).toBeInTheDocument();
   });
 
   it('an empty list says so', async () => {
@@ -203,7 +233,8 @@ describe('DiscoverScreen', () => {
       ),
     );
     mount();
-    await userEvent.click(await screen.findByRole('button', { name: /ون بيس/ }));
+    await onStage('ون بيس');
+    await userEvent.click(screen.getByRole('button', { name: 'Open its page' }));
     expect(await screen.findByText('work reached')).toBeInTheDocument();
     expect(api.calls.find((c) => c.path === '/api/works/resolve')?.body).toEqual({
       source_id: '3asq',
@@ -233,7 +264,7 @@ describe('DiscoverScreen', () => {
       ),
     );
     mount();
-    await screen.findByRole('button', { name: /ون بيس/ });
+    await onStage('ون بيس');
     await userEvent.click(screen.getByRole('button', { name: 'Choose sites' }));
     const dialog = await screen.findByRole('dialog', { name: 'Choose sites' });
     expect(within(dialog).getByRole('checkbox', { name: 'العاشق' })).toBeChecked();
@@ -258,7 +289,7 @@ describe('DiscoverScreen', () => {
       ),
     );
     mount();
-    await screen.findByRole('button', { name: /ون بيس/ });
+    await onStage('ون بيس');
     await userEvent.click(screen.getByRole('button', { name: 'Choose sites' }));
     const dialog = await screen.findByRole('dialog', { name: 'Choose sites' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
@@ -278,7 +309,7 @@ describe('DiscoverScreen', () => {
       ),
     );
     mount();
-    await screen.findByRole('button', { name: /ون بيس/ });
+    await onStage('ون بيس');
     await userEvent.click(screen.getByRole('button', { name: 'Choose sites' }));
     const dialog = await screen.findByRole('dialog', { name: 'Choose sites' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Use all sites' }));
@@ -290,7 +321,7 @@ describe('DiscoverScreen', () => {
   it.each(['ar', 'en'] as const)('renders and passes axe (%s)', async (language) => {
     mockApi(routesFor(null, [latest('3asq', 1, page('3asq', 1, ['ون بيس'], 2))]));
     const { container } = mount('/discover', language);
-    await screen.findByRole('button', { name: /ون بيس/ });
+    await onStage('ون بيس');
     expect(await axeViolations(container)).toEqual([]);
   });
 });

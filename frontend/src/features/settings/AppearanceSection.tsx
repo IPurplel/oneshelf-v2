@@ -9,7 +9,7 @@ export function AppearanceSection() {
   const { theme, setTheme } = useTheme();
   return (
     <SettingGroup>
-      <SettingRow label={t('settings.profile.theme')} description={t('settingsProfile.theme.hint')}>
+      <SettingRow stack label={t('settings.profile.theme')} description={t('settingsProfile.theme.hint')}>
         <Segmented<ThemeChoice>
           label={t('settings.profile.theme')}
           className="[&>span:first-child]:sr-only"
