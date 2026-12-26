@@ -81,4 +81,17 @@ describe('BookTile', () => {
     expect(named()).toBe(1); // a plain click names exactly one cover (the page stays mounted: same-route link)
     await waitFor(() => expect(named()).toBe(0), { timeout: 1500 });
   });
+
+  it('keeps the caption clear of the menu button wherever there is no mouse, also with no pointer at all', () => {
+    renderWithProviders(
+      <BookTile
+        to="/works/w"
+        title="Dune"
+        coverId={null}
+        caption="Herbert"
+        action={<button type="button">More</button>}
+      />,
+    );
+    expect(screen.getByText('Herbert')).toHaveClass('not-pointer-fine:pe-9');
+  });
 });

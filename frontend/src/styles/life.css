@@ -139,6 +139,16 @@
 .os-shelf {
   overflow-x: clip;
 }
+
+/* A page's grid also takes the page's margin at its start, because a title written against the page's direction hangs its
+ * "…" there. Its boards then reach over the gap at their end only, so the shelf still begins with the first cover. */
+.os-shelf-grid {
+  margin-inline-start: -1rem;
+  padding-inline-start: 1rem;
+}
+.os-shelf-grid .os-plank::before {
+  inset-inline: 0 calc(var(--shelf-gap) * -1);
+}
 .os-shelf > :last-child .os-plank::before {
   inset-inline-end: -100vw;
 }
