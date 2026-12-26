@@ -93,7 +93,7 @@ export function BookTile({
           dir="auto"
           className={cx(
             'os-title line-clamp-2 font-read text-body font-medium',
-            Boolean(action) && 'pointer-coarse:min-h-[2lh]',
+            Boolean(action) && 'not-pointer-fine:min-h-[2lh]',
           )}
         >
           {title}
@@ -104,7 +104,7 @@ export function BookTile({
           <span
             className={cx(
               'line-clamp-1 text-caption text-text-muted',
-              Boolean(action) && 'min-h-[1lh] pointer-coarse:pe-9',
+              Boolean(action) && 'min-h-[1lh] not-pointer-fine:pe-9',
             )}
           >
             {caption}
@@ -133,9 +133,9 @@ export function BookTile({
         </button>
       )}
       {action ? (
-        // touch: centred on the label's last line. A mouse: on its own small surface in the cover's corner, shown for the
+        // touch, or no pointer at all: centred on the label's last line. A mouse: on its own small surface in the cover's corner, shown for the
         // pointer or the keyboard, so it reads on any cover
-        <div className="absolute -end-2 -bottom-3 pointer-coarse:[&_button[aria-haspopup]]:text-text-muted pointer-fine:end-0 pointer-fine:top-0 pointer-fine:bottom-auto pointer-fine:before:absolute pointer-fine:before:inset-2 pointer-fine:before:rounded-control pointer-fine:before:bg-surface pointer-fine:not-group-hover/tile:not-focus-within:not-has-aria-expanded:opacity-0">
+        <div className="absolute -end-2 -bottom-3 not-pointer-fine:[&_button[aria-haspopup]]:text-text-muted pointer-fine:end-0 pointer-fine:top-0 pointer-fine:bottom-auto pointer-fine:before:absolute pointer-fine:before:inset-2 pointer-fine:before:rounded-control pointer-fine:before:bg-surface pointer-fine:not-group-hover/tile:not-focus-within:not-has-aria-expanded:opacity-0">
           {action}
         </div>
       ) : null}
