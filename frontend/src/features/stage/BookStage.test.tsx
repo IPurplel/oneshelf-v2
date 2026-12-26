@@ -104,6 +104,16 @@ describe('BookStage', () => {
     expect(box?.style.maxWidth).toBe('220px');
   });
 
+  it('the author and the site are cut at their own end, in either language', () => {
+    mount('ar', {
+      items: [{ ...(items[1] as (typeof items)[number]), creator: 'U.S. Department of Agriculture' }],
+      sourceName: () => 'UNT Comics',
+    });
+    // dir="auto" takes no notice of text inside a <bdi>, so the text has to be the element's own
+    for (const text of ['U.S. Department of Agriculture', 'UNT Comics'])
+      expect(screen.getByText(text)).toHaveAttribute('dir', 'auto');
+  });
+
   it('a long title takes a smaller size instead of being cut', () => {
     const title = 'The Ravages of Time: Records of the Three Kingdoms';
     mount('en', { items: [{ ...(items[0] as (typeof items)[number]), title }] });

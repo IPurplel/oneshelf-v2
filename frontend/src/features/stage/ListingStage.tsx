@@ -74,8 +74,8 @@ export function ListingStage({ top, heading, item, pending, sourceName, step, co
             {item.title}
           </h3>
           {item.creator ? (
-            <p className="line-clamp-1 text-body">
-              <bdi>{item.creator}</bdi>
+            <p dir="auto" className="os-title truncate text-body">
+              {item.creator}
             </p>
           ) : null}
           {resolve.isError ? (

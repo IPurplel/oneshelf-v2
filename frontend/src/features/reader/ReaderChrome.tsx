@@ -72,8 +72,8 @@ export function BackToWork({ to, title, chapter }: { to: string; title: string; 
           {title}
         </span>
         {chapter ? (
-          <span id={chapterId} className="truncate text-small text-reader-chrome-muted">
-            <bdi>{chapter}</bdi>
+          <span id={chapterId} dir="auto" className="os-title truncate text-small text-reader-chrome-muted">
+            {chapter}
           </span>
         ) : null}
       </span>
