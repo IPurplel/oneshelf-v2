@@ -40,17 +40,17 @@ export function Scrubber({ value, count, dir, label, valueText, onChange }: Scru
     >
       <div
         aria-hidden="true"
-        className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-reader-chrome-muted/40"
+        className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-round bg-reader-chrome-muted/40"
       />
       <div
         aria-hidden="true"
-        className="absolute start-0 top-1/2 h-0.5 -translate-y-1/2 bg-reader-chrome-accent"
+        className="absolute start-0 top-1/2 h-1 -translate-y-1/2 rounded-round bg-reader-chrome-accent"
         style={{ inlineSize: `${fraction * 100}%` }}
       />
       <div
         aria-hidden="true"
-        className="absolute top-1/2 size-4 -translate-y-1/2 rounded-round bg-reader-chrome-text"
-        style={{ insetInlineStart: `calc((100% - 1rem) * ${fraction})` }}
+        className="absolute top-1/2 size-5 -translate-y-1/2 rounded-round bg-reader-chrome-text"
+        style={{ insetInlineStart: `calc((100% - 1.25rem) * ${fraction})` }}
       />
       <input
         type="range"

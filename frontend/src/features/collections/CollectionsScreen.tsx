@@ -1,13 +1,12 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router';
-import { coverUrl } from '../../api/client';
 import type { CollectionSummary } from '../../api/types';
 import { useToast } from '../../app/toast';
 import { Button } from '../../components/Button';
-import { Dialog } from '../../components/Dialog';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
+import { PageHeader } from '../../components/PageHeader';
+import { SectionHeader } from '../../components/SectionHeader';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { ShelfSectionNav } from '../organise/ShelfSectionNav';
@@ -15,16 +14,18 @@ import { ItemMenu, type MenuAction } from '../shelf/ItemMenu';
 import { Pending } from '../shelf/Pending';
 import { SmartShelvesSection } from '../smart/SmartShelvesSection';
 import { CollectionForm } from './CollectionForm';
+import { CoverRun, RUN_GRID } from './CoverRun';
+import { DeleteCollectionDialog } from './DeleteCollectionDialog';
 import { useCollectionActions, useCollections } from './hooks';
 
 type Form = { collection?: CollectionSummary } | null;
 
-/** /shelf/collections (DESIGN §7): a list, not a card grid. Smart shelves follow as their own section. */
+/** /shelf/collections (DESIGN §7): each collection is a short shelf of its covers. Smart shelves follow in the same way. */
 export default function CollectionsScreen() {
   const { t, tn } = useT();
   const toast = useToast();
   const list = useCollections();
-  const { remove, order } = useCollectionActions();
+  const { order } = useCollectionActions();
   const [form, setForm] = useState<Form>(null);
   const [deleting, setDeleting] = useState<CollectionSummary | null>(null);
   const items = list.data?.items ?? [];
@@ -38,27 +39,32 @@ export default function CollectionsScreen() {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
-      <h1 className="text-title-2 font-semibold">{t('collections.title')}</h1>
+    <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-3 px-4 py-4 md:px-5 lg:px-8 lg:py-7">
+      <PageHeader account title={t('shelf.title')} />
       <ShelfSectionNav />
 
-      <div className="flex flex-col gap-4">
-        {items.length === 0 ? null : (
-          <div>
-            <Button icon={Plus} onClick={() => setForm({})}>
-              {t('collections.new')}
-            </Button>
-          </div>
-        )}
+      <section aria-labelledby="collections-heading" className="mt-2 flex flex-col gap-3">
+        <SectionHeader
+          id="collections-heading"
+          title={t('collections.list.label')}
+          count={items.length > 0 ? items.length : undefined}
+          action={
+            items.length === 0 ? null : (
+              <Button icon={Plus} onClick={() => setForm({})}>
+                {t('collections.new')}
+              </Button>
+            )
+          }
+        />
 
         {order.isError ? <ErrorState error={order.error} /> : null}
 
         {list.isPending ? (
           <Pending>
-            <div aria-hidden="true" className="flex flex-col gap-3">
-              {Array.from({ length: 3 }, (_, i) => (
+            <div aria-hidden="true" className={RUN_GRID}>
+              {Array.from({ length: 2 }, (_, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
-                <Skeleton key={i} className="h-16" />
+                <Skeleton key={i} className="h-40" />
               ))}
             </div>
           </Pending>
@@ -74,10 +80,7 @@ export default function CollectionsScreen() {
             }
           />
         ) : (
-          <ul
-            aria-label={t('collections.list.label')}
-            className="m-0 flex list-none flex-col p-0 xl:grid xl:grid-cols-2 xl:gap-x-8"
-          >
+          <ul aria-label={t('collections.list.label')} className={RUN_GRID}>
             {items.map((collection, index) => {
               const actions: MenuAction[] = [
                 {
@@ -101,52 +104,27 @@ export default function CollectionsScreen() {
               actions.push({
                 key: 'delete',
                 label: t('collections.menu.delete'),
-                onSelect: () => {
-                  remove.reset();
-                  setDeleting(collection);
-                },
+                onSelect: () => setDeleting(collection),
                 danger: true,
               });
               return (
-                <li key={collection.id} className="flex items-center gap-2 border-b border-border">
-                  <Link
+                <li key={collection.id} className="min-w-0">
+                  <CoverRun
                     to={`/shelf/collections/${collection.id}`}
-                    className="flex min-h-16 min-w-0 flex-1 items-center gap-4 py-3 text-text no-underline"
-                  >
-                    <span className="flex min-w-0 flex-1 flex-col gap-1">
-                      <span className="text-lead font-medium">
-                        <bdi>{collection.name}</bdi>
-                      </span>
-                      <span className="text-small text-text-muted">
-                        {tn('collections.count', collection.item_count)}
-                      </span>
-                      {collection.description ? (
-                        <span dir="auto" className="line-clamp-1 text-small text-text-muted">
-                          {collection.description}
-                        </span>
-                      ) : null}
-                    </span>
-                    <span aria-hidden="true" className="flex gap-1">
-                      {collection.cover_ids.map((id) => (
-                        <img
-                          key={id}
-                          src={coverUrl(id)}
-                          alt=""
-                          loading="lazy"
-                          decoding="async"
-                          draggable={false}
-                          className="aspect-[2/3] w-10 rounded-cover border border-border bg-surface-sunk object-cover"
-                        />
-                      ))}
-                    </span>
-                  </Link>
-                  <ItemMenu label={t('collections.menu', { name: collection.name })} actions={actions} />
+                    name={collection.name}
+                    count={tn('collections.count', collection.item_count)}
+                    description={collection.description}
+                    covers={collection.cover_ids.map((id) => ({ id, title: '' }))}
+                    menu={
+                      <ItemMenu label={t('collections.menu', { name: collection.name })} actions={actions} />
+                    }
+                  />
                 </li>
               );
             })}
           </ul>
         )}
-      </div>
+      </section>
 
       <SmartShelvesSection />
 
@@ -160,34 +138,7 @@ export default function CollectionsScreen() {
         />
       ) : null}
 
-      <Dialog
-        open={deleting !== null}
-        onClose={() => setDeleting(null)}
-        title={t('collections.delete.title')}
-      >
-        <p className="text-body">{t('collections.delete.confirm', { name: deleting?.name ?? '' })}</p>
-        {remove.isError ? <ErrorState error={remove.error} /> : null}
-        <div className="flex justify-end gap-2">
-          <Button variant="quiet" onClick={() => setDeleting(null)}>
-            {t('common.cancel')}
-          </Button>
-          <Button
-            variant="danger"
-            loading={remove.isPending}
-            onClick={() =>
-              deleting &&
-              remove.mutate(deleting.id, {
-                onSuccess: () => {
-                  toast.confirm(t('collections.toast.deleted'));
-                  setDeleting(null);
-                },
-              })
-            }
-          >
-            {t('collections.delete.action')}
-          </Button>
-        </div>
-      </Dialog>
+      <DeleteCollectionDialog collection={deleting} onClose={() => setDeleting(null)} />
     </div>
   );
 }

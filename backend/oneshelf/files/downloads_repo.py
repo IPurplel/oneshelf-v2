@@ -20,6 +20,7 @@ class UnitInfo:
     unit_number: str | None = None
     unit_volume: str | None = None
     unit_title: str | None = None
+    content_rating: str | None = None
 
 
 def has_active_download(conn: Any, unit_id: str) -> bool:
@@ -42,6 +43,7 @@ def unit_infos(conn: Any, unit_ids: Iterable[str]) -> dict[str, UnitInfo]:
         marks = ",".join("?" * len(chunk))
         rows = conn.execute(
             "SELECT u.id AS unit_id, w.id AS work_id, w.title AS work_title, u.title AS utitle, u.number AS unumber, u.volume AS uvolume,"  # noqa: S608
+            " w.content_rating,"
             " t.source_id AS source_id, t.id AS track_id"
             f" FROM units u JOIN tracks t ON t.id = u.track_id JOIN works w ON w.id = t.work_id WHERE u.id IN ({marks})",
             chunk,
@@ -58,6 +60,7 @@ def unit_infos(conn: Any, unit_ids: Iterable[str]) -> dict[str, UnitInfo]:
                 r["unumber"],
                 r["uvolume"],
                 r["utitle"],
+                r["content_rating"],
             )
     return out
 

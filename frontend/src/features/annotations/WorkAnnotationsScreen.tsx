@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
+import { ChevronLeft } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 import { api } from '../../api/client';
 import { keys } from '../../api/keys';
 import type { WorkAnnotations } from '../../api/types';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
+import { PageHeader } from '../../components/PageHeader';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { unitLabel } from '../reader/unitLabel';
@@ -26,11 +28,13 @@ export default function WorkAnnotationsScreen() {
       <div className="flex flex-col gap-1">
         <Link
           to={`/works/${workId}`}
-          className="inline-flex min-h-11 w-fit items-center text-body underline underline-offset-3"
+          viewTransition
+          className="-ms-1 inline-flex min-h-11 w-fit items-center gap-1 text-small text-text-muted no-underline hover:text-text"
         >
+          <ChevronLeft aria-hidden="true" size={20} strokeWidth={1.75} className="rtl:-scale-x-100" />
           {t('annotations.back')}
         </Link>
-        <h1 className="text-title-2 font-semibold">{t('annotations.title')}</h1>
+        <PageHeader title={t('annotations.title')} />
       </div>
       {mutations.error ? <ErrorState error={mutations.error} /> : null}
       {query.isError ? (

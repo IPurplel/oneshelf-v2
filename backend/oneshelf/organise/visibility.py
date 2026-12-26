@@ -32,6 +32,11 @@ class Visibility:
         visible, visible_args = shelf_repo.hidden_sources_sql(self.hidden, alias)
         return f"({rating} AND {visible})", [*rating_args, *visible_args]
 
+    def allowed_ids(self, conn: Any, work_ids: list[str]) -> set[str]:
+        """``allows`` for many works in one statement."""
+        sql, args = self.sql("w")
+        return shelf_repo.visible_work_ids(conn, work_ids, sql, args)
+
     def allows(self, conn: Any, work_id: str) -> bool:
         exists, rating = shelf_repo.work_rating(conn, work_id)
         return (

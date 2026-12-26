@@ -87,7 +87,9 @@ export function AccountSheet({
               <span className="text-small text-text-muted">
                 <bdi>{formatBytes(account.used_bytes)}</bdi>
               </span>
-              <Button onClick={onDeleteFiles}>{t('monitor.files.delete')}</Button>
+              <Button variant="quiet" className="text-danger" onClick={onDeleteFiles}>
+                {t('monitor.files.delete')}
+              </Button>
             </div>
           ) : null}
         </div>

@@ -326,147 +326,145 @@ language the source gives, isolated with `<bdi>`. Logical CSS only [DS-PATTERN-0
   While a page has a stage the bar takes the stage's colour. Anything sticky below it starts at `--header-h`.
 - Skip link ("تخطَّ إلى المحتوى" / "Skip to content") and landmarks on every screen.
 
-**Setup (first run)** — the one place with a stepped flow [UX-NAV-007]. Centred single column, max 420 px. Step 1:
-name, avatar (a small grid of 24 emoji + "two letters" option), colour swatches, language. Step 2: choose PIN,
-confirm PIN (PIN pad below), one sentence on what it protects and the reset command. Step indicator as text
-"1 من 2" / "Step 1 of 2" (Arabic UI digits: see §8.3). No illustration.
+**Setup (first run)** — the one place with a stepped flow [UX-NAV-007]. One column, max 420 px, no box. Step 1: the
+title, "1 من 2" under it, then the book being made standing on a board (it takes the colour, avatar and name as they
+are chosen), then name, avatar, colour, language. Step 2: choose and repeat the PIN over one keypad (the field it types
+into has a border), what the PIN protects and the reset command. No illustration.
 
-**Profile picker** ("مين يقرأ؟" / "Who's reading?") [FEAT-PERS-006]
-- Phone: a vertical list of large rows (avatar 56 px, name `--text-lead`, lock icon + "محمي برمز" / "PIN" for the
-  owner), full-width 64 px targets, centred block max 420 px.
-- Desktop: a single row (wrapping) of 96 px avatars with names below, centred — the one screen where centring is
-  the content. Arrow keys move focus in visual order (RTL-aware), Enter selects.
+**Profile picker** ("مين يقرأ؟" / "Who's reading?") [FEAT-PERS-006] — each person is a book standing on the shelf:
+a 2:3 binding in their profile colour with a hinge line, the avatar on the front and the name under a rule in the
+reading face. One board runs the width of the screen under each row. The PIN note ("محمي برمز", lock icon) sits under
+the board. 1–2 people stand large, 4 two by two on a phone, otherwise three to a shelf; on a desktop one row of up to
+eight. Centred: the choice is the content. Arrow keys move focus in visual order (RTL-aware).
 - The owner sees "إدارة الملفات" / "Manage profiles" as a quiet text link below.
 - With accounts on (ARCHITECTURE §4.6) it lists only who signed in on this device, with a secondary button
   "الدخول بحساب آخر" / "Sign in with another account" and one muted line saying so.
 
-**Sign-in** (accounts on; also what a new device shows first) — start-aligned column, max 420 px (360 px on desktop):
-title "تسجيل الدخول" / "Sign in", username, password, one full-width primary button, a "نسيت كلمة المرور؟" / "Forgot
-your password?" disclosure. It names nobody. While the owner allows it, a
+**Sign-in** (accounts on; also what a new device shows first) — one column, max 420 px (400 px on desktop), the title
+standing on a board (`AuthShell`, shared with change password): username, password, one full-width primary button, a
+"نسيت كلمة المرور؟" / "Forgot your password?" disclosure. It names nobody. While the owner allows it, a
 secondary button "إنشاء حساب" / "Create an account" swaps the form for name, username, password and repeat, nothing
-more; picture and colour are chosen for the person and changed later in Settings. Settings › Profiles then lists the people the current person added, with
-the username as the muted line and "هذه القائمة لك وحدك." / "Only you see this list." above it.
+more; picture and colour are chosen for the person and changed later in Settings. Settings › Profiles then lists the
+people the current person added, with the username as the muted line and "هذه القائمة لك وحدك." / "Only you see this
+list." above it.
 
-**PIN pad** [UX-FORM-011/012] — phone: a bottom sheet; desktop: a 360 px dialog. Masked dots (4–8) in a row
-inside `<bdi dir="ltr">`; the 3×4 keypad (1–9, then empty · 0 · backspace) in LTR order in both languages
-(a keypad is a physical convention, not text — S-12); keys 64 px tall, `--radius-control`, sunk surface; real
-`<input inputmode="numeric">` so a hardware keyboard and paste work. Error line under the dots in
-`--color-danger` with an icon. Locked state: keys disabled, countdown text in a polite live region.
-"نسيت الرمز؟" / "Forgot the PIN?" disclosure at the bottom.
+**PIN pad** [UX-FORM-011/012] — phone: a bottom sheet; desktop: a dialog. Masked dots (4–8) on a fill inside
+`<bdi dir="ltr">`; the 3×4 keypad (1–9, then empty · 0 · backspace) in LTR order in both languages (S-12); keys are
+fills 64 px tall; real `<input inputmode="numeric">` so a hardware keyboard and paste work. A wrong PIN turns the dots
+and their edge `--color-danger`, with an icon and the tries left. Locked: keys disabled, and between the dots and the
+keys a lock icon with the countdown in a polite live region. "نسيت الرمز؟" / "Forgot the PIN?" disclosure below.
 
 **Home** [LIB-UX-001, FEAT-MEDIA-001/002/005]
-- Screen title: the profile's name, not a greeting (S-8): e.g. "سارة" with the date-free subtitle "تابع
-  القراءة" as the first section heading.
-- *Continue reading*: phone — a horizontal row with scroll-snap, each item a 120 px cover with the bookmark
-  ribbon (a 6 × 16 px accent tab on the cover's top inline-end corner when in progress) and below it the title
-  (reading face, 2 lines max), "الفصل 12 · ص 40" / "Ch. 12 · p. 40" in muted caption and a 2 px progress line.
-  Desktop — a 4–6 column grid of the same items, no row scrolling. One tap opens the reader at the saved position.
-- *Recently on your shelf*: same item without the ribbon, up to 12, then "عرض الرف" / "Open shelf".
-- Nothing else on Home in phase 1 (no Discover, no banners, S-9).
-- *New on {source}* rows (one per site of the profile's Discover, 2026-12): a site whose list fails has no row. All
-  the failed ones are named in one muted line after the rows, with one retry; Discover itself shows each site's error.
-  A site whose last request failed is still asked: "unavailable" is a result, not a reason to leave it out.
-- *ui-refresh (2026-12-20, "too silent")*: the first *Continue reading* item is the **lead item** — on desktop a
-  wide row (cover 160 px, title `--text-title-3` reading face, chapter line, progress line with its percentage,
-  and the screen's one primary button «تابع: الفصل 12» / "Continue: Ch. 12") set on an `.os-tint` band coloured from
-  its cover (§6.1); on phones the same, stacked, full width. It is a functional resume card, not a hero (S-9: no
-  carousel, no rotation, no marketing copy). The rest of the row follows as before. Section headers carry the count
-  and their "all" link at inline-end on one line with a hairline under them. Rows enter with `.os-stagger`; covers
-  use `.os-lift` / `.os-press` and the shared `os-cover` transition into the work page. Empty states keep one
-  sentence + one action.
+- *Phone and tablet*: the first *Continue reading* item is the page's **stage**, at the very top: the profile's name (the
+  `h1`, not a greeting, S-8) and the avatar, the title in the reading face, chapter and percentage, a progress line, the one
+  primary button «تابع: الفصل 12» / "Continue: Ch. 12" (full width on a phone), and the cover standing on the stage's lower
+  edge (under the words on a phone, beside them on a tablet). Nothing else on it.
+- With nothing in progress the stage holds one pick from the profile's sites (the desktop stage's list), stepped by two
+  arrows with "1 من 12"; it never moves by itself. With no picks there is no stage: the name, then the empty state.
+- The other Continue items are a shelf row below (`COVER_ROW` + `BookTile`, progress on the board, "chapter · percent").
+- *Desktop*: the stage holds the picks (below), then *Continue reading* as a shelf row that is half as tall: each small
+  cover stands on the board with its title and "chapter · percent" beside it, and the board under both shows how far it is
+  read, so the next row is in sight. The name is a heading for screen readers.
+- *Recently on your shelf* (up to 12, "عرض الرف" / "Open shelf") and one *New on {source}* row per site of the profile's
+  Discover are `COVER_ROW` rows at every width. Section headers carry no counts.
+- A site whose list fails has no row. All the failed ones are named in one muted line after the rows, with one retry;
+  Discover itself shows each site's error. A site whose last request failed is still asked: "unavailable" is a result,
+  not a reason to leave it out.
 
-- *Desktop, 2026-12-25 (owner's choice of three previews)*: the **stage**, then *Continue reading* as a row of cards (small
-  cover, title, chapter and percentage, progress line; no lead item), then the shelf and the *New on {source}* rows as
-  sideways rows. A row runs to the page's edge so its last cover is cut, and carries two arrows side by side above it,
-  always visible, dimmed at an end, absent when everything fits. The profile's name stays as a heading for screen readers.
-
-**Stage** (desktop only, `features/stage`) — one large work: cover (`--stage-h`), what the list is, title, author, three lines of
+**Stage** (`features/stage`) — *desktop*: one large work: cover (`--stage-h`), what the list is, title, author, three lines of
 description, one primary button «افتح صفحته» / "Open its page" and the site's name; beside it the next covers, each
-smaller, which are buttons too; "1 من 12" and two arrows at the end. On Home: up to 12 works with covers from the
-profile's Discover sites, in turns, «اقتراحات من مواقعك» / "Picks from your sites"; what is shown never moves while slow
-sites answer. A cover with enough pixels opens it (`coverQuality.ts`), small ones follow, strips on a plain card come only
-when there is nothing else; works rated above "safe" and testimony of violence stay in the rows, not here. A small cover is
-drawn at most 1.25× its own pixels, never blurred to fill the space. On Discover: the open site's newest, smaller (`--stage-h-compact`), under the title and one row of
-site chips, and the full list follows. It never moves by itself, asks for no list the rows do not, and is not there when no
-site has anything.
+smaller, which are buttons too (only whole covers: one that does not fit is left out, the arrows still reach it); "1 من 12"
+and two arrows at the end. On Home: up to 12 works with covers from the profile's Discover sites, in turns, «اقتراحات من
+مواقعك» / "Picks from your sites"; what is shown never moves while slow sites answer. A cover with enough pixels opens it
+(`coverQuality.ts`), small ones follow, strips on a plain card come only when there is nothing else; works rated above
+"safe" and testimony of violence stay in the rows, not here. A small cover is drawn at most 1.25× its own pixels. It never
+moves by itself, asks for no list the rows do not, and is not there when no site has anything. *Phone and tablet*: one
+book, its title, author and button, the cover standing on the lower edge.
+
+**Discover** — the title, «اختر المواقع» / "Choose sites" as a quiet button, and one row of site chips (sideways on a phone)
+are on the open site's stage, followed by its newest: one book on a phone or tablet, up to six on a desktop (four below
+1280 px), smaller (`--stage-h-compact`). The grid goes on from there, so no book is shown twice.
 
 **Search** [UX-SEARCH-009/010, UX-CM-005]
-- One field at the top (sticky on scroll, sunk surface, visible label "ابحث" / "Search", search icon at
-  inline-start, clear button at inline-end). Search runs **on submit**, not per keystroke — the Arabic sources are
-  HTML sites with small budgets (ARCHITECTURE §7.3). A pasted link to a MangaDex, 3asq, Noor Book or Gutenberg
-  work resolves directly.
-- Results: one section per source, stacked in a fixed order (العاشق، MangaDex، نور بوك، غوتنبرغ for an
-  Arabic profile; MangaDex, Gutenberg, 3asq, Noor Book for English — the profile's first content language
-  first; a query typed in Arabic always takes the Arabic order), each with its own header row (source name + result count or status) and its own loading/error state
-  [UX-ERROR-005]. Results are a **list**, not a card grid: 56 × 80 px cover, title (reading face), creator,
-  language chips; rows separated by hairlines. Sources that did not answer sink below the ones that did, their
-  message and "try again" on one line. Desktop: a sticky 14rem index of the sources (count, or "لم يُجب" / "No answer")
-  beside the results, which take as many 22rem columns as fit. A failed "More" keeps the rows already shown.
-  Sources that found nothing have no section: one line at the end names them (above three, their number,
-  which opens to the names).
+- One large `SearchField` at the top, sticky; a submit button appears only while the words differ from what was searched.
+  Search runs **on submit**, not per keystroke (ARCHITECTURE §7.3). A pasted link from a supported site opens the book.
+- *Before a search*: this profile's recent searches (kept on the device, newest first, 8 at most, each removable, «امسح
+  الكل»), then the sites asked, as fills that lead to their newest on Discover (a site Discover cannot show is plain
+  text), then one line about links.
+- *«الأقرب لبحثك»* comes first: the titles closest to the words (no Arabic marks or article, أإآ as ا, ى as ي, ة as ه,
+  no case). One board, the first book tall and the others shorter, each with title, author and site beside it. Its place
+  is held while sites answer; after 2.5 s (at once for an exact title) it shows what is in and only adds at the end.
+  With no close title by 6 s it gives the place up and stays away.
+- Then one shelf per site (`SectionHeader` with count and arrows, `COVER_ROW` of `BookTile`s; author, and the language
+  only when it is not the profile's first), in the fixed order of `sourceOrder` (the profile's first content language;
+  Arabic words take the Arabic order). «المزيد من {source}» is the last thing on the board.
+- Above them, quiet chips الكل · مانغا وقصص مصورة · كتب, only when the sites asked hold both, and one line «جاوب 12 من
+  27 موقعًا» (announced when the search starts and ends).
+- Sites that did not answer sink below, each with its message and retry; sites that found nothing are named in one line
+  at the end. Desktop: a sticky 12rem index of the sites with their counts.
 - `/` moves to the search field from any screen, on Latin and Arabic keyboard layouts.
-- "المزيد من {source}" / "More from {source}" loads the next page inside that section [UX-SEARCH-010].
 
-**Work page**
-- Phone: cover (112 px) at inline-start beside the title block (title `--text-title-1` reading face, original
-  title, creator, source + attribution line [LIB-UX-024]); below it the primary action — one full-width accent
-  button "ابدأ القراءة" / "Start" or "تابع: الفصل 12" / "Continue: Ch. 12"; then a row of secondary text
-  buttons (إلى الرف / Add to shelf, مفضّل / Favourite, أُكمل / Completed); language chips per source; the
-  description collapsed to 4 lines with "المزيد" / "More".
-- Desktop: a 280 px sticky inline-start column (cover, attribution, organise) and a main column that leads with the
-  title, the description, the primary action, then tracks and follow, then the chapters, in two columns at wide when
-  no chapter has several uploads.
-- Chapter list = a printed table of contents: each row is number (tabular, muted, fixed width) · title · groups
-  (caption, muted) · date at inline-end; read rows show a check icon + "مقروء" in the accessible name, partial
-  rows a 2 px progress line under the row; external rows show an "external link" icon and the label "عند الناشر" /
-  "On publisher's site". Newest-first / oldest-first toggle; the list is virtualised over 200 rows
-  [PERF-FRONTEND-013]. Progressive catalogue (3asq): rows appear as they arrive with a muted line "نحمّل
-  الفصول الأقدم… (50 حتى الآن)" at the end of the list.
+**Work page** (rework 2026-12-26)
+- Stage at the top at every width (§7.0), on the cover's colour. Phone: cover (128 px) centred, then title (reading
+  face, smaller for very long titles), original title, creator, one line of facts, the primary button full width
+  ("تابع: الفصل 41" / "ابدأ القراءة"), then one row of actions, icon over word: الرف · مفضّل · أُكمل · متابعة · خيارات.
+  Pressed is a filled tile behind the glyph (hearts and bells fill in) and heavier words, never colour alone. From a
+  tablet the cover stands on the stage's lower edge beside the text; on a desktop the title is display size and the
+  actions sit beside their words.
+- Facts are said once: source (attribution [LIB-UX-024]), language, chapter count, «للبالغين فقط», and for a book how
+  much is read. With more than one track the language is said by the choice in the chapters' header instead.
+- Under the stage: the description (2 lines on a phone, 3 wider, "المزيد"), new chapters, then the chapters at once.
+  The header is one line: title and "حُدّثت قبل …", order, refresh, and one downloads `Menu` (all, unread, the
+  Downloads page, delete files). Then, only when they apply: the language choice, the preferred group.
+- Chapter rows (56 px): number or title, a caption with date, group and state. The chapter being read is filled and
+  says «أنت هنا»; read ones are muted with a check; new ones say «جديد». Above 30 rows a "اذهب إلى فصل" field jumps to
+  a number. Two columns at wide when no chapter has several uploads; windowed over 200 rows [PERF-FRONTEND-013].
+  External rows show the external-link icon and «عند الناشر». Progressive catalogue (3asq): rows appear as they arrive.
+- A book has no list: "التفاصيل" says type, format, language, its page at the source and the server copy.
+- Organise is last on a phone and a side column on a desktop.
 
 **Shelf** ("رفّي" / "My shelf")
-- Text tabs with a 2 px underline: الكل · أقرأ الآن · مكتملة · المفضّلة / All · Reading · Completed · Favourites;
-  sort as a compact select at inline-end; a local filter field.
-- Grid of covers, `minmax(104px, 1fr)` on phones (3 columns at 390 px), `minmax(152px, 1fr)` on desktop; cover
-  2 px radius + hairline, no shadow; title below in the reading face (2 lines); a 2 px progress line under the
-  cover; the bookmark ribbon when in progress. The "⋯" sits on its own small surface in the cover's end corner (always
-  on touch; on hover or focus with a mouse), and the ribbon then moves to the start corner. Long-press / right-click / a "⋯" icon button opens the row menu
-  (keyboard reachable) [UX-CM-004]. A followed work with new chapters carries the `new` Badge ("12 جديد" / "12 new")
-  on its cover (phase 4); the same tile on Home shows it too.
+- Three lines before the books: `PageHeader` «رفّي», the section tabs, then the view as four `Chip`s (الكل · أقرأ الآن ·
+  مكتملة · المفضّلة; pressed = ink). The sort is a quiet button that says the current choice (a native select; under
+  360 px its icon only). Phone: search is an icon in the header that opens the `SearchField` on its own line (Escape
+  closes and clears). From 768 px the field and the sort stand at the end of the chips' line.
+- `BookTile` on boards in `COVER_GRID`; title two lines, author one. The "⋯" never covers a cover on touch: it sits at
+  the end of the author's line, under the board, and titles keep two lines so one row's buttons line up. With a mouse it
+  appears on the cover's end corner on hover or focus. A followed work with new chapters carries the `new` Badge.
+- Empty views say what is missing and offer one action (search, show all works, clear search).
+- Over 60 works, books off screen are not drawn (`content-visibility`) and nothing animates in.
 
-**Updates** ("التحديثات" / "Updates", `/updates`, phase 4) — the notification inbox [UX-FB-010]. Single column,
-two at wide; the header row holds the title and a quiet link "المتابَعة" / "Following". Notifications are
-grouped by local day under `--text-title-3` headings ("اليوم" · "أمس" · "17 ديسمبر 2026", Western digits), each a
-hairline-separated row: cover (56 × 80 px), the work title in the reading face, one line of what arrived ("3 فصول
-جديدة" with the first chapter numbers in `<bdi>`, "…" when cut) and the time at inline-end. Unread is bold + a small
-dot + the word "غير مقروء" / "Unread" (never the dot alone, S-14). A tap opens the work and marks that row read; a
-quiet "تعليم الكل كمقروء" / "Mark all read" sits in the header. "المزيد" / "More" loads the next page. Empty state:
-one sentence and one action (no illustration).
+**Updates** ("التحديثات" / "Updates", `/updates`) — the inbox [UX-FB-010]. `PageHeader` (with the avatar on phones) and a
+quiet link "المتابَعة". By local day under section headers (اليوم · أمس · date); "تعليم الكل كمقروء" sits at the end of the
+first header. A row: cover, title in the reading face, what arrived in words ("3 فصول جديدة: 60 إلى 62"; a broken run lists
+the first three and "…"), and one direct action "اقرأ الفصل 60" (under the words on a phone, at the end from tablet). Unread
+is a bold title + dot + the word "غير مقروء" (never colour alone, S-14). The row opens the work; reading marks that row read.
+One column, two or three on wide screens. Empty: `EmptyState` with "المتابَعة" (the header link is then left out).
 
-**Following** ("المتابَعة" / "Following", `/following`, phase 4) — reached from the Updates header and from Settings,
-not from the nav (O-24). Same column as Updates. One hairline row per followed track: cover, title, "{source} ·
-{language}" in `<bdi>`, and the check state as one quiet line in words ("آخر فحص قبل 3 ساعات", "بانتظار الفحص الأول",
-"القائمة تبدو ناقصة — نتحقق", "تعذّر الفحص"). A '⋯' `Menu` per row: notifications on/off, "افحص الآن" / "Check now",
-"إلغاء المتابعة" / "Unfollow". An unfollowed row stays as an "تراجع" / "Undo" row until the undo window ends; the toast
-offers the same Undo (its button is 44 px on phones).
+**Following** ("المتابَعة" / "Following", `/following`) — reached from Updates and Settings (O-24). Same rows: cover, title,
+"{source} · {language}", new chapters in words when there are any, the check state as a line with an icon, "الإشعارات
+متوقفة" when off. A '⋯' `Menu` per row: notifications, "افحص الآن", "إلغاء المتابعة". An unfollowed row stays with "تراجع"
+until the undo window ends.
 
-**Work page, follow panel** (phase 4) — under the header actions, one secondary button per followable track: "متابعة"
-/ "Follow"; when following it reads "تتابعه" / "Following" and opens a `Menu` (notifications on/off; "تنزيل الفصول
-الجديدة" / "Download new chapters" only when the household allows downloads of that source, INV-9; unfollow with
-Undo). Nothing renders for a work that cannot be followed (O-22). New chapters are listed in the main column above
-the chapter list ("3 فصول جديدة" with links that open the reader).
+**Work page, follow** (phase 4) — one of the stage's actions: "متابعة" / "Follow", then "تتابعه" / "Following" with a
+`Menu` (notifications; "تنزيل الفصول الجديدة" only when the household allows downloads of that source, INV-9; unfollow
+with Undo). Several followable tracks open a `Sheet` with one row each. One line under the actions says what following
+means now. Nothing renders for a work that cannot be followed (O-22). New chapters are listed above the chapter list.
 
 **Reader** — full screen, no shell (§11 for ergonomics).
-- Chrome hidden by default after the first page shows; tap the middle zone, press `m`/Enter, or move the mouse to
-  show it. Top bar (52 px): back (to the work), work title + chapter in one line, and the settings button. Bottom
-  bar: chapter-previous · scrubber [UX-MEDIA-002] · page counter "3 / 18" in `<bdi>` · chapter-next. Hidden
+- Chrome hidden by default after the first page shows; tap the middle zone, press `m`/Enter, or move the mouse to show it.
+  Both bars keep their content in a centred 45rem column. Top: the way back, named by where it goes (chevron, work title,
+  chapter under it, one wide target), and full screen where the browser has it. Bottom, under the thumb: the place in words
+  ("صفحة 3 من 18"), the scrubber [UX-MEDIA-002], then tools as glyph + word: previous chapter · bookmark · highlights ·
+  settings · next chapter, in the work's direction. A book has a progress line instead of a scrubber, and contents. Hidden
   chrome is `inert`.
-- Settings sheet: mode (صفحة صفحة / شريط متصل — Paged / Long strip), direction (تلقائي / من اليمين / من اليسار —
-  Auto / Right to left / Left to right), fit (عرض / الصفحة كاملة / الحجم الأصلي — Width / Whole page / Original);
-  for EPUB: theme swatches (ورق / سيبيا / ليلي), font (نسخ / بلا زوائد — Naskh/Literata vs Plex), size, line height.
-  [LIB-UX-017]
-- End of chapter: a full-height card on the canvas: "انتهى الفصل 12" / "End of chapter 12", the next chapter's
-  title, primary "الفصل التالي" / "Next chapter" (focused), secondary "تعليمه كمقروء" / "Mark as read". Moving past
-  it opens the next chapter in place [LIB-UX-018].
+- Settings sheet: page mode as three small diagrams; direction and side-by-side only when pages are turned; fit. For EPUB:
+  a sample of the page that follows every choice, size and line spacing as sliders with a step button at each end, theme
+  swatches "ص Aa" on their paper, font, width. No second close button. [LIB-UX-017]
+- End of chapter: the one book on the colour of its cover (`.os-stage`): cover, title, "انتهى الفصل 12", one large button
+  "الفصل التالي" with the chapter under it (focused), then "تعليمه كمقروء", "العودة إلى العمل" and the credit line (source and
+  groups, required by MangaDex). With no next chapter it says so and offers "تابع لتعرف بالفصول الجديدة". [LIB-UX-018]
+- Waiting and error states stand in the middle of the black canvas with a worded way back in the corner.
 
 **Settings** (redesigned 2026-12-20, ui-refresh; owner: "make the settings more organised") — the old single
 6,700 px page becomes a **hub of short pages** [UX-NAV-001, UX-NAV-009, UX-NAV-003]. Routes `/settings` and
@@ -476,22 +474,25 @@ the chapter list ("3 فصول جديدة" with links that open the reader).
   (members see Sources read-only only when a source offers a choice); **الخادم / Server** (owner) — التخزين والنسخ
   الاحتياطي / Storage and backup · الاستيراد / Import; **روابط / Shortcuts** — التنزيلات / Downloads · المتابَعة /
   Following (plain links to their screens, external-arrow-free).
-- *Index row*: a 20 px Lucide icon that names the section, the name (`--text-body` 500), and **one muted line
-  summarising the current state** ("سارة · العربية", "حسب الجهاز", "العربية، الإنجليزية · فصل واحد مسبقًا",
-  "3 ملفات", "8 من 11 تعمل", "متاح 412 GB") so the hub answers questions without opening anything; a chevron at
-  inline-end (mirrored in RTL). 56 px rows, hairlines between, no cards.
+- *Phone hub*: it starts with the person (96 px avatar, name in the reading face, "ملفي، العربية"), which opens My
+  profile. Then the groups under small muted headings: one row each, a 20 px muted icon, the name, **the current value
+  at the row's end** ("حسب الجهاز", "3 ملفات", "8 من 11 تعمل", "متاح 412 GB") and a chevron. 56 px, hairlines between
+  rows only, no boxes.
 - *Phone* (< 1024): `/settings` is the index; a section is its own page with a back link «الإعدادات» above the
-  section title. *Desktop* (≥ 1024): two panes inside the content area — the index as a 264 px column at
-  inline-start (the current row marked by an accent 2 px rule at inline-start + `aria-current="page"`, summaries
-  hidden) and the open section beside it, max 640 px; `/settings` opens «ملفي».
+  section title. *Desktop* (≥ 1024): two panes inside the content area — the index as a 256 px column at
+  inline-start (quiet 44 px names with icons; the current one on a fill with an accent 2 px rule at inline-start and
+  `aria-current="page"`, values hidden) and the open section beside it, max 720 px; `/settings` opens «ملفي».
 - *Inside a section*: `SettingGroup`s of `SettingRow`s (`features/settings/SettingRow.tsx`): label + one muted
   line at inline-start, the control at inline-end (stacked under the text on phones for wide controls). Toggles are
   real switches [UX-PERS-007]. Long editors move out of the page: the avatar grid opens in a `Sheet` from an
   "تغيير" / "Change" row; changing the PIN opens a `Dialog` from a row; a profile's content filter and hidden
   sources open in a `Sheet` from that profile's row. A save shows the inline success state (§6.1), not a toast.
-- Source rows keep name, status in words ("يعمل" / "Working", "الموقع يمنع الوصول الآلي" / "The site blocks
-  automated access", "لا يمكن الوصول إليه من هذا الخادم" / "Not reachable from this server") and the attribution
-  line; the detailed controls of a source open on demand (disclosure per row, UX-NAV-010), never all at once.
+- Source rows keep name, status in words with an icon ("يعمل" / "Working", "الموقع يمنع الوصول الآلي" / "The site blocks
+  automated access", "لا يمكن الوصول إليه من هذا الخادم" / "Not reachable from this server") and the attribution line
+  when it says more than the name, in one bounded line; the detailed controls of a source open on demand (disclosure per
+  row, UX-NAV-010), never all at once. Sources that need attention come first (warning colour and words), those that are
+  off last; the order holds for the visit. Above 8 sources: a search box by name and two filter chips, "تحتاج انتباهًا
+  (n)" / "Needs attention" and "موقوفة (n)" / "Off". The hidden-sources sheet has the same search.
 
 **Monitoring** ("المراقبة" / "Monitoring", `/monitor`, owner only, ARCHITECTURE §4.7) — its own page, reached from
 Settings › Shortcuts (the row exists for the owner only; anyone else gets the not-found screen). First the PIN pad, in
@@ -504,17 +505,15 @@ also say), and the downloads of the last 24 hours, which have no limit and so no
 rule, cancelling and deleting; deleting files asks in a `Dialog` that says what stays. The people an account added are
 one line with a number, never a name.
 
-**Downloads** ("التنزيلات" / "Downloads", `/downloads`, phase 3) — single column, the two sections side by side at wide, reached from Settings and
-from the work page when the profile has jobs. Two sections with `--text-title-3` headings, "جارٍ" / "Active" and
-"انتهى" / "Finished", each a hairline-separated list (no cards, no shadows): work title in the reading face, chapter
-label, source name, state in words (never colour alone), a 2 px progress line under a running row, quiet "إلغاء" /
-"Cancel" and "إعادة المحاولة" / "Retry" buttons. A job that waits says why in one muted line (source asked us to slow
-down, paused while reading, disk not connected, no space). The owner also sees each requester's name; a paused queue
-shows one line with a "استئناف" / "Resume" button. Empty state: one sentence, no illustration.
+**Downloads** ("التنزيلات" / "Downloads", `/downloads`) — reached from Settings and the work page. Two sections, "جارٍ" and
+"انتهى", side by side at wide. A row: cover (from the shelf; the title stands in otherwise), title, chapter and source, the
+state in words with an icon, a progress line under a running one, why a waiting or failed one is so, and a quiet "إلغاء" or
+"إعادة المحاولة" at the end. The owner also sees who asked; a paused queue is one filled line with "استئناف". Empty:
+`EmptyState` with "رفّي".
 
 **Storage & backup** (Settings section for the owner, "التخزين والنسخ الاحتياطي" / "Storage and backup", phase 3) —
-one row per storage root (database, cache, saved files, backups): name, state in words, free and total space in
-`<bdi>` with Western digits. An unavailable root explains "القرص غير متصل؛ لم يُحذف شيء" / "Disk not connected;
+one block per storage root (database, cache, saved files, backups): name, state in words with an icon at the row's
+end, free and total space in `<bdi>` with Western digits over a 4 px meter. An unavailable root explains "القرص غير متصل؛ لم يُحذف شيء" / "Disk not connected;
 nothing was deleted" and offers "اعتماد هذا القرص" / "Use this disk" behind a confirmation dialog. Below: the pause
 switch, the minimum-free-space field, the backup switch, time and retention fields, the backups list (date, size,
 checked or not) and one secondary button "نسخ احتياطي الآن" / "Back up now". Toggles follow §7 Settings (label at
@@ -524,26 +523,26 @@ inline-start, control at inline-end).
 - *Shelf area*: under the screen title of Shelf, Collections, a smart shelf and History, the same text tabs as the
   shelf views — الرف · المجموعات · السجل / Shelf · Collections · History (`ShelfSectionNav`). The shell's four
   destinations do not change.
-- *Collections*: a **list**, not a card grid: each row the name (`--text-lead`), count, one line of description
-  and up to four 40 px covers in a row; hairlines between rows; a "⋯" menu (rename, move earlier/later, delete).
-  "مجموعة جديدة" / "New collection" is a secondary button. Smart shelves follow as their own section, same rows.
-  A collection's page is the shelf grid; members hidden by the filter are one muted line, never named.
-- *Work page*: an "تنظيم" / "Organise" section at the end of the inline-start column: collections line + "أضف إلى
-  مجموعة" / "Add to collection" (Sheet of toggle chips), tag chips (removable) with an add field, note preview
-  (3 lines, reading face) and its link, "العلامات والتمييزات (n)" / "Bookmarks and highlights (n)", and a quiet
-  "تصحيح البيانات" / "Correct details" (Sheet: title, type, direction). No accent here: the page's one accent stays
-  the read button.
+- *Collections*: each collection is a short shelf: up to four covers on a board, the name, the count, one line of
+  description and a "⋯" (rename, move, delete); one to four shelves a row (`CoverRun`). Smart shelves follow in the same
+  form with what matches now. Each of the two has a `SectionHeader` with its "new" button (in the empty state when there
+  is none). A collection's or smart shelf's page: tabs, name, its actions, count, then the shelf grid; members hidden by
+  the filter are one muted line, never named.
+- *Work page*: "تنظيم" / "Organise", last on a phone (one summary line that opens) and a side column on a desktop:
+  collections and "أضف إلى مجموعة", tags, note preview and link, "العلامات والتمييزات (n)", "تصحيح البيانات". Blocks
+  separated by hairlines, quiet buttons, no boxes, no accent.
 - *Note*: a single column (max 720 px), one large `Field` in the reading face, Save as the one primary action.
 - *Reader*: a bookmark toggle in the top bar (the ribbon icon, filled in the chrome accent when set); a list
   Sheet of this chapter's bookmarks and highlights. EPUB selection shows a small action bar above the selection
   (Highlight · Highlight with note), in the chrome colours; page images offer "Highlight this page" and, with a
   pointer, a drawn rectangle.
-- *History* (redesigned 2026-12-23; owner: the old one was cluttered): one figure, **time read**, in words at
-  `--text-title-1` — 24 hours of actual reading make one day, so "يومان و5 ساعات و12 دقيقة" — with the same total in
+- *History* (redesigned 2026-12-23; owner: the old one was cluttered): one figure, **time read**, in words in
+  `--text-display` — 24 hours of actual reading make one day, so "يومان و5 ساعات و12 دقيقة" — with the same total in
   minutes on one muted line. No streaks, days read, chapters finished, top works, periods or charts. Then the days
-  ("اليوم" · "أمس" · date) as headings, beside their rows on desktop; **one row per work per day**: cover, title, the
-  chapter (or "3 فصول، آخرها الفصل 14") and the time. Pausing and clearing sit in the "⋯" beside the screen title; while
-  paused, one line says so with "استئناف السجل" / "Resume history". The clear dialog says what is kept.
+  ("اليوم" · "أمس" · date) as headings over a rule; **one row per work per day**: small cover, title, the chapter (or
+  "3 فصول، آخرها الفصل 14"), the time in a column at the end and a "⋯"; two columns at wide. On desktop the figure stays
+  beside the list. Pausing and clearing sit in the "⋯" of the page header; while paused, one line says so with
+  "استئناف السجل" / "Resume history". The clear dialog says what is kept.
 
 ---
 
@@ -567,7 +566,8 @@ thumb first [UX-NAV-006, UX-A11Y-006, UX-A11Y-012].
   (`transform`, up to the screen width, with resistance at the first/last page) and either completes the turn —
   the next page then appears instantly, no slide animation of the new page — or springs back when the swipe is
   short or slow; vertical movement and pinch never start a drag. On the first open of the reader on a touch device
-  a one-time overlay names the three tap zones for *this work's* direction («السابق · القائمة · التالي»), dismissed
+  a one-time overlay shows the three tap zones for *this work's* direction as panels with arrows
+  («السابق · القائمة · التالي»), mentions swiping and has a «فهمت» button; dismissed
   by any tap and never shown again on that device. Chrome buttons are 48 px on touch and 56 px on tablets; the
   scrubber has a 44 px tall hit area.
 - Grids breathe at tablet widths: shelf/home covers `minmax(132px, 1fr)` from 640 px.

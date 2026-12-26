@@ -12,18 +12,17 @@ import type {
 } from '../../api/types';
 import { Sheet } from '../../components/Sheet';
 import { useT } from '../../i18n';
-import { cx } from '../../lib/cx';
 import { AnnotationsSheet } from '../annotations/AnnotationsSheet';
 import { anchorFromRange, applyHighlights } from '../annotations/anchors';
 import { useAnnotationMutations, useUnitAnnotations } from '../annotations/annotationsApi';
 import { EPUB_BOOKMARK_TOLERANCE, HIGHLIGHT_QUOTE_MAX_CHARS } from '../annotations/constants';
 import { AnnotationsButton, BookmarkToggle } from '../annotations/ReaderButtons';
 import { NoteSheet, SelectionBar } from '../annotations/SelectionBar';
-import { ChromeIconButton, ChromeIconLink } from './ChromeControls';
+import { ChromeIconButton } from './ChromeControls';
 import { ConflictDialog } from './ConflictDialog';
 import { buildReadingCss } from './epubCss';
 import { clampIndex, fractionOf, parseInternalHref, progressionOf, scrollTopFor } from './epubMath';
-import { BottomBar, TopBar } from './ReaderChrome';
+import { BackToWork, BottomBar, TopBar } from './ReaderChrome';
 import { InlineError, PreparingView, ReaderFrame, ReaderLoading } from './ReaderFrame';
 import { fetchBook, isPreparing } from './readerApi';
 import { BookSettingsSheet } from './SettingsSheet';
@@ -82,7 +81,7 @@ export function EpubReader({ ctx, at = null }: { ctx: ReaderContext; at?: Locato
         <InlineError error={book.error} source={sourceName(ctx)} onRetry={() => void book.refetch()} />
       </ReaderFrame>
     );
-  if (book.isPending || !settings.settled) return <ReaderLoading />;
+  if (book.isPending || !settings.settled) return <ReaderLoading backTo={backTo} />;
   if (isPreparing(book.data)) return <PreparingView preparing={book.data} backTo={backTo} />;
   return (
     <EpubViewer
@@ -633,33 +632,47 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
       </div>
 
       <TopBar visible={chrome.visible} onActivity={chrome.touch}>
-        <ChromeIconLink to={backTo} label={t('reader.back')} icon={ChevronLeft} mirrorInRtl />
-        <p className="min-w-0 flex-1 truncate text-body">
-          <bdi className="font-read">{ctx.work.title}</bdi>
-        </p>
-        <BookmarkToggle set={here !== undefined} busy={bookmarkBusy} onToggle={toggleBookmark} />
-        <AnnotationsButton onClick={() => setAnnOpen(true)} />
-        <ChromeIconButton
-          label={t('reader.settings.open')}
-          icon={Settings}
-          onClick={() => setSettingsOpen(true)}
-        />
+        <BackToWork to={backTo} title={ctx.work.title} />
       </TopBar>
 
       <BottomBar visible={chrome.visible} onActivity={chrome.touch}>
-        <div dir={manifest.direction} className="mx-auto flex w-full max-w-180 items-center gap-1">
+        <p className="pt-2 text-center text-small tabular-nums">
+          {t('reader.epub.position', { n: formatNumber(spine + 1), total: formatNumber(count) })}
+        </p>
+        {/* how far into the book, filled from the side the book starts */}
+        <div dir={manifest.direction} aria-hidden="true" className="mx-4 mt-2 mb-1 flex">
+          <span className="h-1 w-full overflow-hidden rounded-round bg-reader-chrome-muted/40">
+            <span
+              className="block h-full bg-reader-chrome-accent"
+              style={{ inlineSize: `${fractionOf(spine, progression, count) * 100}%` }}
+            />
+          </span>
+        </div>
+        <div dir={manifest.direction} className="flex items-stretch gap-1 pb-1">
           <ChromeIconButton
             label={t('reader.epub.prev')}
+            caption={t('reader.epub.prev')}
             icon={prevIcon}
             disabled={spine <= 0}
             onClick={() => step('prev')}
           />
-          <p className={cx('min-w-0 flex-1 truncate text-center text-small tabular-nums')}>
-            {t('reader.epub.position', { n: formatNumber(spine + 1), total: formatNumber(count) })}
-          </p>
-          <ChromeIconButton label={t('reader.epub.toc')} icon={List} onClick={() => setTocOpen(true)} />
+          <ChromeIconButton
+            label={t('reader.epub.toc')}
+            caption={t('reader.epub.toc')}
+            icon={List}
+            onClick={() => setTocOpen(true)}
+          />
+          <BookmarkToggle captioned set={here !== undefined} busy={bookmarkBusy} onToggle={toggleBookmark} />
+          <AnnotationsButton captioned onClick={() => setAnnOpen(true)} />
+          <ChromeIconButton
+            label={t('reader.settings.open')}
+            caption={t('reader.tool.settings')}
+            icon={Settings}
+            onClick={() => setSettingsOpen(true)}
+          />
           <ChromeIconButton
             label={t('reader.epub.next')}
+            caption={t('reader.epub.next')}
             icon={nextIcon}
             disabled={spine >= count - 1}
             onClick={() => step('next')}
@@ -740,6 +753,7 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         book={book}
+        rtl={arabic}
         onChange={changeBook}
       />
       <ConflictDialog

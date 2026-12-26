@@ -6,15 +6,20 @@ import { useSearchParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import type { ErrorCode, ProfileColor, UiLanguage } from '../../api/types';
 import { Avatar } from '../../components/Avatar';
+import { BookTile } from '../../components/BookTile';
 import { Button } from '../../components/Button';
 import { Chip } from '../../components/Chip';
 import { Cover } from '../../components/Cover';
+import { COVER_GRID } from '../../components/coverGrid';
 import { Dialog } from '../../components/Dialog';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
 import { Field } from '../../components/Field';
 import { IconButton } from '../../components/IconButton';
+import { PageHeader } from '../../components/PageHeader';
 import { ProgressLine } from '../../components/ProgressLine';
+import { SearchField } from '../../components/SearchField';
+import { SectionHeader } from '../../components/SectionHeader';
 import { Segmented } from '../../components/Segmented';
 import { Sheet } from '../../components/Sheet';
 import { Skeleton } from '../../components/Skeleton';
@@ -37,6 +42,9 @@ const COPY = {
     feedback: 'التحميل والخطأ والفراغ',
     overlays: 'النوافذ',
     controls: 'عناصر التحكم',
+    shelf: 'الرف وأول الصفحة',
+    shelfTitle: 'رفّي',
+    searchClear: 'مسح',
     primary: 'ابدأ القراءة',
     secondary: 'إلى الرف',
     quiet: 'المزيد',
@@ -96,6 +104,9 @@ const COPY = {
     feedback: 'Loading, error and empty',
     overlays: 'Overlays',
     controls: 'Controls',
+    shelf: 'The shelf and the head of a page',
+    shelfTitle: 'My shelf',
+    searchClear: 'Clear',
     primary: 'Start reading',
     secondary: 'Add to shelf',
     quiet: 'More',
@@ -149,6 +160,9 @@ const TOKEN_SWATCHES = [
   ['text', 'bg-text'],
   ['text-muted', 'bg-text-muted'],
   ['border-strong', 'bg-border-strong'],
+  ['fill', 'bg-fill'],
+  ['fill-strong', 'bg-fill-strong'],
+  ['plank', 'bg-plank'],
   ['accent', 'bg-accent'],
   ['success', 'bg-success'],
   ['warning', 'bg-warning'],
@@ -306,6 +320,10 @@ function Page({
         </Row>
       </Section>
 
+      <Section title={c.shelf}>
+        <ShelfDemo c={c} />
+      </Section>
+
       <Section title={c.feedback}>
         <Row>
           <Spinner delayMs={0} />
@@ -456,6 +474,29 @@ export default function DesignPage() {
 }
 
 type Copy = (typeof COPY)[keyof typeof COPY];
+
+/** PageHeader, SearchField, SectionHeader and BookTile in the shelf's grid. */
+function ShelfDemo({ c }: { c: Copy }) {
+  const [query, setQuery] = useState('');
+  return (
+    <>
+      <PageHeader title={c.shelfTitle} actions={<IconButton icon={Settings} label={c.settingsLabel} />} />
+      <SearchField label={c.searchLabel} value={query} onChange={setQuery} clearLabel={c.searchClear} />
+      <SectionHeader id="design-shelf" title={c.uiSample} count={3} />
+      <ul className={COVER_GRID}>
+        {[
+          { title: c.readSample, fraction: 0.4, caption: c.next },
+          { title: c.motionTitle, fraction: null, newUnits: 3 },
+          { title: 'Vagabond', fraction: 1 },
+        ].map((book) => (
+          <li key={book.title}>
+            <BookTile to="/dev/design" coverId={null} {...book} />
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
 
 /** Phase-5 components: Chip (toggle and removable), Field (input, textarea, error) and the reading highlight. */
 function OrganiseDemo({ c }: { c: Copy }) {

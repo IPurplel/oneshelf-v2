@@ -234,7 +234,9 @@ def last_progress(conn: Any) -> dict[str, str]:
     """When each account last saved a reading position (a time only): a browser now used by someone else no longer
     says who was on it before."""
     rows = conn.execute(
-        "SELECT COALESCE(p.created_by, p.id) AS account_id, max(r.updated_at) AS at"
-        " FROM reading_state r JOIN profiles p ON p.id = r.profile_id GROUP BY 1"
+        # one index seek per profile (reading_state_recent), not a pass over every saved position
+        "SELECT COALESCE(p.created_by, p.id) AS account_id,"
+        " max((SELECT max(r.updated_at) FROM reading_state r WHERE r.profile_id = p.id)) AS at"
+        " FROM profiles p GROUP BY 1 HAVING at IS NOT NULL"
     )
     return {r["account_id"]: r["at"] for r in rows}

@@ -55,9 +55,15 @@ class _Visible:
         self._vis = visibility.for_profile(conn, profile_id)
         self._memo: dict[str, bool] = {}
 
+    def load(self, sessions: list[HistorySession]) -> None:
+        """Ask about every work not yet known in one statement."""
+        new = list({s.work_id for s in sessions} - self._memo.keys())
+        if not new:
+            return
+        seen = self._vis.allowed_ids(self._conn, new)
+        self._memo.update((work_id, work_id in seen) for work_id in new)
+
     def __call__(self, work_id: str) -> bool:
-        if work_id not in self._memo:
-            self._memo[work_id] = self._vis.allows(self._conn, work_id)
         return self._memo[work_id]
 
 
@@ -93,6 +99,7 @@ def list_page(
             if batch:
                 stored_after = (batch[-1].started_at, batch[-1].id)
         candidates += [s for s in batch if s.id not in pending]
+        visible.load(candidates)
         merged = [s for s in _sorted(candidates) if visible(s.work_id)]
         # unfetched stored rows sort after the last fetched one, so only entries up to it are final
         last = stored_after
@@ -172,9 +179,9 @@ def reading_stats(
     stored = history_repo.since(conn, profile_id, None)  # streaks need days outside the range
     pending = {s.id: s for s in _pending(conn, sink, profile_id)}
     visible = _Visible(conn, profile_id)
-    sessions = [
-        s for s in [*(s for s in stored if s.id not in pending), *pending.values()] if visible(s.work_id)
-    ]
+    every = [*(s for s in stored if s.id not in pending), *pending.values()]
+    visible.load(every)
+    sessions = [s for s in every if visible(s.work_id)]
     result = stats.compute(sessions, range_, tz, now)
     cards = history_repo.work_cards(conn, [w for w, _ in result.top_works])
     corrections = store.for_profile(conn, profile_id)

@@ -9,6 +9,7 @@ transaction and never commit.
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -48,14 +49,12 @@ class Assessment:
     final: bool = False  # a complete, non-partial listing: the only kind that may clear a collapse hold
 
 
-def get_state(conn: Any, track_id: str) -> TrustState:
-    row = conn.execute(
-        "SELECT track_id, state, reason, lost_count, known_count, suspicious_since, rebased_at"
-        " FROM catalog_trust WHERE track_id = ?",
-        (track_id,),
-    ).fetchone()
-    if row is None:
-        return TrustState.trusted(track_id)
+_STATE = (
+    "SELECT track_id, state, reason, lost_count, known_count, suspicious_since, rebased_at FROM catalog_trust"
+)
+
+
+def _state(row: Any) -> TrustState:
     return TrustState(
         track_id=row["track_id"],
         state=row["state"],
@@ -65,6 +64,18 @@ def get_state(conn: Any, track_id: str) -> TrustState:
         suspicious_since=row["suspicious_since"],
         rebased_at=row["rebased_at"],
     )
+
+
+def get_state(conn: Any, track_id: str) -> TrustState:
+    row = conn.execute(f"{_STATE} WHERE track_id = ?", (track_id,)).fetchone()  # noqa: S608
+    return TrustState.trusted(track_id) if row is None else _state(row)
+
+
+def get_states(conn: Any, track_ids: Sequence[str]) -> dict[str, TrustState]:
+    """Only tracks with a stored state; any other is trusted."""
+    marks = ",".join("?" for _ in track_ids)
+    rows = conn.execute(f"{_STATE} WHERE track_id IN ({marks})", tuple(track_ids))  # noqa: S608
+    return {r["track_id"]: _state(r) for r in rows}
 
 
 def _lost_hash(lost: frozenset[str]) -> str:

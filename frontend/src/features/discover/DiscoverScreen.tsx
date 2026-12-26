@@ -1,5 +1,5 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { keys } from '../../api/keys';
 import { fetchLatest } from '../../api/multiSource';
@@ -10,20 +10,22 @@ import { Chip } from '../../components/Chip';
 import { COVER_GRID } from '../../components/coverGrid';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
+import { PageHeader } from '../../components/PageHeader';
 import { RowArrows, useRowArrows } from '../../components/RowArrows';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
-import { DESKTOP, useMediaQuery } from '../../lib/useMediaQuery';
+import { DESKTOP, useMediaQuery, WIDE } from '../../lib/useMediaQuery';
 import { latestQuery, toResolveRequest } from '../home/LatestRow';
 import { useResolve } from '../search/hooks';
 import { Pending } from '../shelf/Pending';
 import { BookStage } from '../stage/BookStage';
+import { ListingStage } from '../stage/ListingStage';
 import { mergePicks } from '../stage/picks';
 import { ChooseSitesSheet } from './ChooseSitesSheet';
 import { useDiscoverSources } from './hooks';
 
 /** One source's E43 list, page after page. Pages share cache keys with the Home row (page 1). */
-function Feed({ source }: { source: SourceInfo }) {
+function Feed({ source, staged }: { source: SourceInfo; staged: Set<string> }) {
   const { t } = useT();
   const resolve = useResolve();
   const [pages, setPages] = useState(1);
@@ -44,6 +46,7 @@ function Feed({ source }: { source: SourceInfo }) {
       }
     }
   }
+  const below = items.filter((item) => !staged.has(item.source_key));
   const last = results[results.length - 1];
   const failed = results.find((r) => r.isError);
 
@@ -68,17 +71,19 @@ function Feed({ source }: { source: SourceInfo }) {
 
   return (
     <>
-      <ul className={COVER_GRID}>
-        {items.map((item) => (
-          <li key={item.source_key} className="min-w-0">
-            <BookTile
-              onOpen={() => resolve.mutate(toResolveRequest(item))}
-              title={item.title}
-              coverId={item.cover_id}
-            />
-          </li>
-        ))}
-      </ul>
+      {below.length > 0 ? (
+        <ul className={COVER_GRID}>
+          {below.map((item) => (
+            <li key={item.source_key} className="min-w-0">
+              <BookTile
+                onOpen={() => resolve.mutate(toResolveRequest(item))}
+                title={item.title}
+                coverId={item.cover_id}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {resolve.isError ? <ErrorState error={resolve.error} vars={{ source: source.name }} /> : null}
       {failed ? (
         <ErrorState error={failed.error} vars={{ source: source.name }} onRetry={() => failed.refetch()} />
@@ -95,20 +100,9 @@ function Feed({ source }: { source: SourceInfo }) {
   );
 }
 
-/** The open site's newest works on the stage, under the page's title and sites (the grid's first page, same request). */
-function SiteStage({ source, top }: { source: SourceInfo; top: ReactNode }) {
-  const { t } = useT();
-  const latest = useQuery(latestQuery(source.id));
-  return (
-    <BookStage
-      heading={t('stage.discover', { source: source.name })}
-      items={mergePicks([], [latest.data?.items], true)}
-      pending={latest.isPending}
-      sourceName={() => source.name}
-      top={top}
-    />
-  );
-}
+/** How many of the open site's newest the stage holds; the grid below goes on from there. A desktop shows them all at
+ * once (one large, the rest beside it), a phone or tablet one. */
+const ON_STAGE = { wide: 6, desktop: 4, touch: 1 };
 
 export default function DiscoverScreen() {
   const { t } = useT();
@@ -121,6 +115,16 @@ export default function DiscoverScreen() {
 
   // the row runs sideways on a phone: the open site is in view, also when a "See all" link opened it
   const desktop = useMediaQuery(DESKTOP);
+  const wide = useMediaQuery(WIDE);
+  // the grid's first page: the same request
+  const latest = useQuery({ ...latestQuery(active?.id ?? ''), enabled: settled && active !== undefined });
+  const onStage = mergePicks(
+    [],
+    [latest.data?.items],
+    true,
+    desktop ? (wide ? ON_STAGE.wide : ON_STAGE.desktop) : ON_STAGE.touch,
+  );
+  const staged = new Set(onStage.map((item) => item.source_key));
   const { ref: chips, arrows } = useRowArrows<HTMLDivElement>();
   const activeId = active?.id;
   useEffect(() => {
@@ -135,7 +139,7 @@ export default function DiscoverScreen() {
       <legend className="sr-only">{t('discover.sites.label')}</legend>
       <div
         ref={chips}
-        className="-mx-4 flex scroll-px-4 gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 lg:flex-nowrap lg:overflow-x-auto lg:[scrollbar-width:none]"
+        className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] [&>*]:snap-start sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 lg:flex-nowrap lg:overflow-x-auto lg:[scrollbar-width:none]"
       >
         {chosen.map((source) => (
           <Chip
@@ -165,56 +169,66 @@ export default function DiscoverScreen() {
         />
       );
     }
-    return (
-      <>
-        {desktop ? null : sites}
-        <Feed key={active.id} source={active} />
-      </>
-    );
+    return <Feed key={active.id} source={active} staged={staged} />;
   };
 
   const head = (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-title-2 font-semibold">{t('discover.title')}</h1>
-      {settled && available.length > 0 ? (
-        <Button variant="secondary" onClick={() => setChoosing(true)}>
-          {t('discover.choose')}
-        </Button>
-      ) : null}
+    <PageHeader
+      title={t('discover.title')}
+      account
+      actions={
+        settled && available.length > 0 ? (
+          <Button variant="quiet" size="sm" onClick={() => setChoosing(true)}>
+            {t('discover.choose')}
+          </Button>
+        ) : null
+      }
+    />
+  );
+  const open = settled && active ? active : null;
+  const top = (
+    <div className="flex flex-col gap-3">
+      {head}
+      <div className="flex items-center gap-4">
+        {sites}
+        {desktop ? <RowArrows {...arrows} name={t('discover.sites.label')} /> : null}
+      </div>
     </div>
   );
-  const staged = desktop && settled && active;
+  const heading = open ? t('stage.discover', { source: open.name }) : '';
 
-  const page = (
-    <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
-      {staged ? null : head}
-      {body()}
-      <ChooseSitesSheet
-        open={choosing}
-        onClose={() => setChoosing(false)}
-        available={available}
-        chosenIds={chosenIds}
-      />
-    </div>
-  );
-  return staged ? (
+  return (
     <>
-      <SiteStage
-        key={active.id}
-        source={active}
-        top={
-          <div className="flex flex-col gap-3">
-            {head}
-            <div className="flex items-center gap-4">
-              {sites}
-              <RowArrows {...arrows} name={t('discover.sites.label')} />
-            </div>
-          </div>
-        }
-      />
-      {page}
+      {open ? (
+        desktop ? (
+          <BookStage
+            heading={heading}
+            items={onStage}
+            pending={latest.isPending}
+            sourceName={() => open.name}
+            top={top}
+          />
+        ) : (
+          <ListingStage
+            top={top}
+            heading={heading}
+            item={onStage[0]}
+            pending={latest.isPending}
+            sourceName={() => open.name}
+            compact
+          />
+        )
+      ) : null}
+      <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-5 md:px-5 lg:px-8 lg:py-6">
+        {open ? null : head}
+        {body()}
+        <ChooseSitesSheet
+          open={choosing}
+          onClose={() => setChoosing(false)}
+          available={available}
+          chosenIds={chosenIds}
+        />
+      </div>
     </>
-  ) : (
-    page
   );
 }

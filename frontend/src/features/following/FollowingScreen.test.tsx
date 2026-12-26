@@ -84,7 +84,7 @@ describe('FollowingScreen', () => {
     expect(await screen.findByText('Checked 3 hours ago')).toBeInTheDocument();
     expect(within(rowOf('الأيام')).getByText('Waiting for the first check')).toBeInTheDocument();
     expect(
-      within(rowOf('Solo Leveling')).getByText('The chapter list looks incomplete — re-checking'),
+      within(rowOf('Solo Leveling')).getByText('The chapter list looks incomplete. Checking again'),
     ).toBeInTheDocument();
     expect(within(rowOf('ون بيس')).getByText("Couldn't check")).toBeInTheDocument();
     expect(within(rowOf('Vagabond')).getByRole('link', { name: /Vagabond/ })).toHaveAttribute(

@@ -19,7 +19,8 @@ interface BookTileProps {
   /** followed work with unread new chapters: a badge on the cover's end-bottom corner */
   newUnits?: number;
   className?: string;
-  /** the ⋯ menu button, on the cover's end-top corner */
+  /** the ⋯ menu button: with a mouse on the cover's end-top corner; on touch at the end of the label line, under the board,
+   * so it hides no cover. The title then keeps two lines there, so the buttons of one row line up. */
   action?: ReactNode;
 }
 
@@ -88,11 +89,27 @@ export function BookTile({
         </span>
       )}
       <span className="mt-2 flex min-w-0 flex-col gap-0.5">
-        <span dir="auto" className="os-title line-clamp-2 font-read text-body font-medium">
+        <span
+          dir="auto"
+          className={cx(
+            'os-title line-clamp-2 font-read text-body font-medium',
+            Boolean(action) && 'pointer-coarse:min-h-[2lh]',
+          )}
+        >
           {title}
         </span>
         {newUnits ? <span className="sr-only">{tn('follows.badge.new', newUnits)}</span> : null}
-        {caption ? <span className="line-clamp-1 text-caption text-text-muted">{caption}</span> : null}
+        {caption || action ? (
+          // with a button, the line is there even when empty, and on touch ends before it
+          <span
+            className={cx(
+              'line-clamp-1 text-caption text-text-muted',
+              Boolean(action) && 'min-h-[1lh] pointer-coarse:pe-9',
+            )}
+          >
+            {caption}
+          </span>
+        ) : null}
       </span>
     </>
   );
@@ -116,8 +133,9 @@ export function BookTile({
         </button>
       )}
       {action ? (
-        // on its own small surface inside the full-size target, so it reads on any cover; with a mouse it waits for the pointer or the keyboard
-        <div className="absolute end-0 top-0 before:absolute before:inset-2 before:rounded-control before:bg-surface pointer-fine:not-group-hover/tile:not-focus-within:not-has-aria-expanded:opacity-0">
+        // touch: centred on the label's last line. A mouse: on its own small surface in the cover's corner, shown for the
+        // pointer or the keyboard, so it reads on any cover
+        <div className="absolute -end-2 -bottom-3 pointer-coarse:[&_button[aria-haspopup]]:text-text-muted pointer-fine:end-0 pointer-fine:top-0 pointer-fine:bottom-auto pointer-fine:before:absolute pointer-fine:before:inset-2 pointer-fine:before:rounded-control pointer-fine:before:bg-surface pointer-fine:not-group-hover/tile:not-focus-within:not-has-aria-expanded:opacity-0">
           {action}
         </div>
       ) : null}

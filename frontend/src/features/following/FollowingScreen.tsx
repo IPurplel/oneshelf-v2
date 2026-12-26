@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { BellOff, Check, CircleAlert, Clock } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api } from '../../api/client';
@@ -15,6 +16,7 @@ import { Button } from '../../components/Button';
 import { Cover } from '../../components/Cover';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
+import { PageHeader } from '../../components/PageHeader';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { sourceDisplayName, sourceRemoved } from '../../lib/sourceName';
@@ -36,12 +38,17 @@ export default function FollowingScreen() {
 
   return (
     <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
-      <div className="flex items-baseline justify-between gap-3">
-        <h1 className="text-title-2 font-semibold">{t('following.title')}</h1>
-        <Link to="/updates" className="inline-flex min-h-11 items-center text-body">
-          {t('following.updates.link')}
-        </Link>
-      </div>
+      <PageHeader
+        title={t('following.title')}
+        actions={
+          <Link
+            to="/updates"
+            className="inline-flex min-h-11 items-center rounded-control px-3 text-body text-text no-underline hover:bg-fill"
+          >
+            {t('following.updates.link')}
+          </Link>
+        }
+      />
 
       {list.isPending ? (
         <Pending>
@@ -170,7 +177,7 @@ function FollowRows({
   const live = new Set(items.map((i) => i.track_id));
 
   return (
-    <ul className="m-0 flex list-none flex-col p-0 xl:grid xl:grid-cols-2 xl:gap-x-8">
+    <ul className="m-0 grid list-none grid-cols-1 gap-x-8 p-0 xl:grid-cols-2 2xl:grid-cols-3">
       {items.map((item) => (
         <FollowRow
           key={item.track_id}
@@ -226,6 +233,9 @@ function RemovedFollowRow({
       className="flex flex-col gap-2 border-b border-border py-3"
     >
       <div className="flex items-center gap-3">
+        <span aria-hidden="true" className="shrink-0 opacity-50">
+          <Cover coverId={item.cover_id} title={item.work_title} size="sm" />
+        </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span dir="auto" className="os-title line-clamp-2 font-read text-lead font-medium text-text-muted">
             {item.work_title}
@@ -260,7 +270,10 @@ function FollowRow({
   onCheck: () => void;
   onUnfollow: () => void;
 }) {
-  const { t, lang, formatDate } = useT();
+  const { t, tn, lang, formatDate } = useT();
+  const troubled = item.check_state === 'suspicious' || item.check_state === 'error';
+  const checked = item.check_state === 'ok' && item.last_check_at;
+  const StateIcon = troubled ? CircleAlert : throttled || checked ? Check : Clock;
   let status: string;
   if (throttled) status = t('following.state.throttled');
   else if (item.check_state === 'suspicious') status = t('following.state.suspicious');
@@ -288,9 +301,26 @@ function FollowRow({
             <span className="text-small text-text-muted">
               {t('following.row.source', { source: sourceName, language })}
             </span>
-            <span className="text-small text-text-muted">{status}</span>
+            {item.new_units > 0 ? (
+              <span className="flex items-center gap-2 text-small font-semibold text-text">
+                <span aria-hidden="true" className="size-2 rounded-round bg-accent" />
+                {tn('follows.badge.new', item.new_units)}
+              </span>
+            ) : null}
+            <span className="flex items-start gap-1.5 text-small text-text-muted">
+              <StateIcon
+                aria-hidden="true"
+                size={16}
+                strokeWidth={1.75}
+                className={troubled ? 'mt-1 shrink-0 text-warning' : 'mt-1 shrink-0'}
+              />
+              {status}
+            </span>
             {item.notify ? null : (
-              <span className="text-small text-text-muted">{t('following.notify.off')}</span>
+              <span className="flex items-center gap-1.5 text-small text-text-muted">
+                <BellOff aria-hidden="true" size={16} strokeWidth={1.75} className="shrink-0" />
+                {t('following.notify.off')}
+              </span>
             )}
           </span>
         </Link>

@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { type CSSProperties, type ReactNode, useEffect, useId, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useId, useLayoutEffect, useState } from 'react';
 import type { Listing } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Cover } from '../../components/Cover';
@@ -13,7 +13,7 @@ import { toResolveRequest } from '../home/LatestRow';
 import { useResolve } from '../search/hooks';
 
 /** The next covers get smaller along the row: each one's height as a share of the stage's (the preview's proportions). */
-const QUEUE = [0.58, 0.5, 0.435, 0.385, 0.34, 0.31, 0.28, 0.26];
+const QUEUE = [0.54, 0.47, 0.41, 0.36, 0.32, 0.29, 0.27, 0.25];
 
 /** A small cover is drawn at most this much over its own pixels: a smaller sharp book beats a large blurred one. */
 const MAX_ENLARGE = 1.25;
@@ -34,7 +34,9 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
   const { t, formatNumber } = useT();
   const resolve = useResolve();
   const headingId = useId();
-  const [at, setAt] = useState(0);
+  // another list (Discover's next site) starts at its first book
+  const [place, setPlace] = useState({ at: 0, of: heading });
+  const at = place.of === heading ? place.at : 0;
   const [move, setMove] = useState<'next' | 'prev' | null>(null);
   const [tint, setTint] = useState<string | null>(null);
   // covers in the row load before they come forward, so the size is mostly known by then
@@ -55,13 +57,28 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
     if (!coverId) setTint(null);
   }, [coverId]);
 
+  // only whole covers stand in the row: one that does not fit wraps out of sight and is out of the keyboard's way too
+  const [row, setRow] = useState<HTMLUListElement | null>(null);
+  useLayoutEffect(() => {
+    if (!row) return;
+    const keepWhole = () => {
+      const items = Array.from(row.children) as HTMLElement[];
+      const line = (items[0]?.offsetTop ?? 0) + (items[0]?.offsetHeight ?? 0);
+      for (const li of items) li.inert = li.offsetTop >= line && line > 0;
+    };
+    keepWhole();
+    const observer = new ResizeObserver(keepWhole);
+    observer.observe(row);
+    return () => observer.disconnect();
+  });
+
   const ownWidth = coverId ? widths[coverId] : undefined;
 
   if (!visible) return null;
 
   const go = (step: number) => {
     setMove(step > 0 ? 'next' : 'prev');
-    setAt((((index + step) % count) + count) % count);
+    setPlace({ at: (((index + step) % count) + count) % count, of: heading });
     resolve.reset();
   };
   const queue = item
@@ -102,7 +119,7 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
                   }}
                 />
               </div>
-              <div className="flex h-(--stage-h) w-[clamp(17rem,27vw,26rem)] shrink-0 flex-col gap-2 pb-6">
+              <div className="flex h-(--stage-h) w-[clamp(17rem,24vw,26rem)] shrink-0 flex-col gap-2 pb-6">
                 <h2 id={headingId} className="shrink-0 text-body font-medium">
                   {heading}
                 </h2>
@@ -180,7 +197,10 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
                       />
                     </div>
                   </div>
-                  <ul className="m-0 flex list-none items-end gap-5 p-0">
+                  <ul
+                    ref={setRow}
+                    className="m-0 flex h-[calc(var(--stage-h)*0.54+4px)] list-none flex-wrap content-start items-end gap-x-4 gap-y-8 overflow-hidden p-0 pt-1 pe-[max(2rem,calc((100cqw-var(--page-max))/2+2rem))]"
+                  >
                     {queue.map(({ next, share, step }) => (
                       <li
                         key={`${next.source_id}:${next.source_key}`}

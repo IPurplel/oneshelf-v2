@@ -113,7 +113,13 @@ export const SECTIONS: readonly SettingsSection[] = [
     icon: HardDrive,
     titleKey: 'storage.title',
     ownerOnly: true,
-    render: () => createElement(Fragment, null, createElement(StorageSection), createElement(BackupSection)),
+    render: () =>
+      createElement(
+        'div',
+        { className: 'flex flex-col gap-8' },
+        createElement(StorageSection),
+        createElement(BackupSection),
+      ),
   },
   {
     id: 'import',

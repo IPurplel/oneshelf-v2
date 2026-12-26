@@ -1,18 +1,24 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useParams } from 'react-router';
+import { useState } from 'react';
+import { useNavigate, useParams } from 'react-router';
 import { keys } from '../../api/keys';
 import type { CollectionItem } from '../../api/types';
 import { useToast } from '../../app/toast';
 import { BookTile } from '../../components/BookTile';
+import { Button } from '../../components/Button';
 import { COVER_GRID } from '../../components/coverGrid';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
+import { PageHeader } from '../../components/PageHeader';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { ShelfSectionNav } from '../organise/ShelfSectionNav';
+import { Creator } from '../shelf/Creator';
 import { useShelfActions } from '../shelf/hooks';
 import { ItemMenu, type MenuAction } from '../shelf/ItemMenu';
 import { Pending } from '../shelf/Pending';
+import { CollectionForm } from './CollectionForm';
+import { DeleteCollectionDialog } from './DeleteCollectionDialog';
 import { useCollection, useCollectionItemActions } from './hooks';
 
 /** /shelf/collections/:collectionId (DESIGN §7): the shelf grid of the members. Hidden members are one muted line. */
@@ -22,6 +28,9 @@ export default function CollectionScreen() {
   const query = useCollection(collectionId);
   const { remove, order } = useCollectionItemActions(collectionId);
   const toast = useToast();
+  const navigate = useNavigate();
+  const [renaming, setRenaming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const data = query.data;
 
   const move = (index: number, by: -1 | 1) => {
@@ -34,16 +43,39 @@ export default function CollectionScreen() {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
-      <h1 className="text-title-2 font-semibold">
-        <bdi>{data?.name ?? t('collections.title')}</bdi>
-      </h1>
+    <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-3 px-4 py-4 md:px-5 lg:px-8 lg:py-7">
       <ShelfSectionNav />
-      {data?.description ? (
-        <p dir="auto" className="max-w-prose text-body text-text-muted">
-          {data.description}
-        </p>
-      ) : null}
+      <div className="mt-2 flex flex-col gap-1">
+        <PageHeader
+          title={<bdi>{data?.name ?? t('collections.title')}</bdi>}
+          actions={
+            data ? (
+              <ItemMenu
+                label={t('collections.menu', { name: data.name })}
+                actions={[
+                  { key: 'rename', label: t('collections.menu.rename'), onSelect: () => setRenaming(true) },
+                  {
+                    key: 'delete',
+                    label: t('collections.menu.delete'),
+                    onSelect: () => setDeleting(true),
+                    danger: true,
+                  },
+                ]}
+              />
+            ) : null
+          }
+        />
+        {data ? (
+          <p className="text-small text-text-muted tabular-nums">
+            {tn('collections.count', data.items.length)}
+          </p>
+        ) : null}
+        {data?.description ? (
+          <p dir="auto" className="os-title max-w-prose text-body text-text-muted">
+            {data.description}
+          </p>
+        ) : null}
+      </div>
 
       {order.isError ? <ErrorState error={order.error} /> : null}
       {remove.isError ? <ErrorState error={remove.error} /> : null}
@@ -61,7 +93,14 @@ export default function CollectionScreen() {
         <ErrorState error={query.error} onRetry={() => query.refetch()} />
       ) : (
         <>
-          {data && data.items.length === 0 ? <EmptyState title={t('collections.detail.empty')} /> : null}
+          {data && data.items.length === 0 ? (
+            <EmptyState
+              title={t('collections.detail.empty')}
+              action={
+                <Button onClick={() => navigate('/shelf')}>{t('collections.detail.empty.action')}</Button>
+              }
+            />
+          ) : null}
           {data && data.items.length > 0 ? (
             <ul className={COVER_GRID}>
               {data.items.map((item, index) => (
@@ -85,6 +124,15 @@ export default function CollectionScreen() {
           ) : null}
         </>
       )}
+
+      {renaming && data ? (
+        <CollectionForm collection={data} onClose={() => setRenaming(false)} onSaved={() => {}} />
+      ) : null}
+      <DeleteCollectionDialog
+        collection={deleting && data ? data : null}
+        onClose={() => setDeleting(false)}
+        onDeleted={() => navigate('/shelf/collections')}
+      />
     </div>
   );
 }
@@ -123,14 +171,14 @@ function MemberCell({ item, first, last, onMove, onRemove }: MemberCellProps) {
         }),
     });
   return (
-    <li>
+    <li className="relative has-aria-expanded:z-(--layer-overlay)">
       <BookTile
         to={`/works/${item.work.id}`}
         title={item.work.title}
         coverId={item.work.cover_id}
         fraction={total > 0 ? read / total : 0}
         progressLabel={t('shelf.progress', { read, total })}
-        caption={item.work.creator ? <bdi>{item.work.creator}</bdi> : undefined}
+        caption={item.work.creator ? <Creator name={item.work.creator} /> : undefined}
         action={<ItemMenu label={t('collections.item.menu', { title: item.work.title })} actions={actions} />}
       />
       {add.isError ? <ErrorState error={add.error} className="mt-2" /> : null}

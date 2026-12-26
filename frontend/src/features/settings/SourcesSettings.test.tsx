@@ -280,3 +280,49 @@ describe('Sources: ui-refresh review fixes', () => {
     expect(await screen.findByText('يعمل مصدران من 2')).toBeInTheDocument();
   });
 });
+
+describe('Sources: finding one among many', () => {
+  const many: SourceInfo[] = Array.from({ length: 60 }, (_, i) => ({
+    ...webtoon,
+    id: `s${i}`,
+    name: `Library ${i}`,
+    access_levels: [],
+    status: i === 41 ? 'unavailable' : i === 7 ? 'disabled' : 'ok',
+  }));
+  const names = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+
+  it('puts the ones that need attention first and the ones that are off last', async () => {
+    mockApi(base(many));
+    mount();
+    await screen.findByText('Library 41');
+    expect(names()[0]).toBe('Library 41');
+    expect(names().at(-1)).toBe('Library 7');
+  });
+
+  it('filters by name and says when nothing matches', async () => {
+    mockApi(base(many));
+    mount();
+    const field = await screen.findByRole('textbox', { name: 'Find a source' });
+    await userEvent.type(field, 'library 33');
+    expect(names()).toEqual(['Library 33']);
+    await userEvent.type(field, 'zz');
+    expect(screen.getByText('No source has that name.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(names()).toHaveLength(60);
+  });
+
+  it('can show only the ones that need attention', async () => {
+    mockApi(base(many));
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: 'Needs attention (1)' }));
+    expect(names()).toEqual(['Library 41']);
+    expect(screen.getByRole('button', { name: 'Off (1)' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('has no search box for a handful of sources', async () => {
+    mockApi(base());
+    mount();
+    await screen.findByText('WEBTOON');
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+});

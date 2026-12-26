@@ -78,11 +78,10 @@ export function LatestRow({ source }: { source: SourceInfo }) {
   if (latest.isError || (latest.isSuccess && items.length === 0)) return null; // a failure: LatestFailures
 
   const frame = (children: React.ReactNode) => (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
+    <section aria-labelledby={headingId} className="flex flex-col gap-2">
       <SectionHeader
         id={headingId}
         title={t('home.latest.title', { source: source.name })}
-        {...(latest.isSuccess ? { count: items.length } : {})}
         arrows={<RowArrows {...arrows} name={t('home.latest.title', { source: source.name })} />}
         action={
           <Link
@@ -104,7 +103,7 @@ export function LatestRow({ source }: { source: SourceInfo }) {
         {frame(
           <div aria-hidden="true" className="flex gap-3">
             {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="aspect-[2/3] w-30" />
+              <Skeleton key={i} className="aspect-[2/3] w-28 sm:w-32 lg:w-38 xl:w-44" />
             ))}
           </div>,
         )}

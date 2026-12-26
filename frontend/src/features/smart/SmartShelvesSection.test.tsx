@@ -50,6 +50,14 @@ describe('SmartShelvesSection', () => {
     expect(await screen.findByText('1 work')).toBeInTheDocument();
   });
 
+  it('shows what is on each shelf as a run of covers', async () => {
+    routes();
+    mount();
+    const link = await screen.findByRole('link', { name: /مانغا لم أبدأها/ });
+    const row = link.closest('li') as HTMLElement;
+    await waitFor(() => expect(within(row).getAllByRole('img', { hidden: true })).toHaveLength(2));
+  });
+
   it('says what a smart shelf is when there are none', async () => {
     mockApi([{ method: 'GET', path: '/api/smart-shelves', body: { items: [] } }]);
     mount();

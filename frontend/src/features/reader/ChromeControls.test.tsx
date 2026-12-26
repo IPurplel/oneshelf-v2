@@ -20,6 +20,6 @@ describe('touch targets (DESIGN §7.1)', () => {
     const root = container.querySelector('.reader-scrubber') as HTMLElement;
     expect(root.className).toContain('h-11');
     expect(root.className).toContain('pointer-coarse:h-12');
-    expect(container.querySelector('.h-0\\.5')).not.toBeNull();
+    expect(container.querySelector('.h-1')).not.toBeNull();
   });
 });

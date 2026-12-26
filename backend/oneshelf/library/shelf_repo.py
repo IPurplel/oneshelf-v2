@@ -69,6 +69,14 @@ def work_visible(conn: Any, work_id: str, hidden: frozenset[str]) -> bool:
     )
 
 
+def visible_work_ids(conn: Any, work_ids: list[str], vis_sql: str, vis_args: list[Any]) -> set[str]:
+    """Those of ``work_ids`` passing a visibility fragment over ``works w`` (``organise.visibility``)."""
+    marks = ",".join("?" for _ in work_ids)
+    sql = f"SELECT w.id FROM works w WHERE w.id IN ({marks}) AND {vis_sql}"  # noqa: S608
+    rows = conn.execute(sql, (*work_ids, *vis_args))
+    return {r["id"] for r in rows}
+
+
 def work_rating(conn: Any, work_id: str) -> tuple[bool, str | None]:
     """(exists, content_rating)."""
     r = conn.execute("SELECT content_rating FROM works WHERE id = ?", (work_id,)).fetchone()
@@ -124,14 +132,19 @@ def _like(q: str) -> str:
     return "%" + key.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" if key else ""
 
 
+# Without the hint SQLite (no ANALYZE statistics) counts a work's read units through the primary key, i.e. by reading
+# every row of the profile once per work: most of a second for a shelf of a few hundred works.
+PROGRESS_BY_WORK = "reading_state rs INDEXED BY reading_state_work"
+
+
 _LAST_READ = (  # here and below: a unit marked unread is not reading activity
-    "(SELECT MAX(rs.updated_at) FROM reading_state rs WHERE rs.profile_id = e.profile_id AND rs.work_id = w.id"
+    f"(SELECT MAX(rs.updated_at) FROM {PROGRESS_BY_WORK} WHERE rs.profile_id = e.profile_id AND rs.work_id = w.id"  # noqa: S608  (fixed literal)
     " AND rs.state <> 'unread')"
 )
 _VIEW_SQL: dict[str, str] = {
     "all": "1=1",
     "reading": (
-        "(e.completed_at IS NULL AND EXISTS (SELECT 1 FROM reading_state rs"
+        f"(e.completed_at IS NULL AND EXISTS (SELECT 1 FROM {PROGRESS_BY_WORK}"  # noqa: S608  (fixed literal)
         " WHERE rs.profile_id = e.profile_id AND rs.work_id = w.id AND rs.state <> 'unread'))"
     ),
     "completed": "e.completed_at IS NOT NULL",
@@ -166,9 +179,9 @@ def list_shelf(
         "SELECT e.work_id, e.added_at, e.updated_at, e.is_favorite, e.completed_at,"  # noqa: S608
         " COALESCE(c.title, w.title) AS title, COALESCE(c.content_type, w.content_type) AS content_type, w.creator,"
         f" {_LAST_READ} AS last_read_at,"
-        " (SELECT rs.unit_id FROM reading_state rs WHERE rs.profile_id = e.profile_id AND rs.work_id = w.id"
+        f" (SELECT rs.unit_id FROM {PROGRESS_BY_WORK} WHERE rs.profile_id = e.profile_id AND rs.work_id = w.id"
         "  AND rs.state <> 'unread' ORDER BY rs.updated_at DESC, rs.unit_id LIMIT 1) AS last_unit_id,"
-        " (SELECT count(*) FROM reading_state rs WHERE rs.profile_id = e.profile_id AND rs.work_id = w.id"
+        f" (SELECT count(*) FROM {PROGRESS_BY_WORK} WHERE rs.profile_id = e.profile_id AND rs.work_id = w.id"
         "  AND rs.state = 'read') AS read_units,"
         " (SELECT count(*) FROM units u JOIN tracks t ON t.id = u.track_id WHERE t.work_id = w.id"
         "  AND u.missing_since IS NULL AND u.availability <> 'unavailable') AS total_units,"

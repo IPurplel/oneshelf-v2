@@ -93,7 +93,7 @@ export function ReadingSettings({ isOwner }: { isOwner: boolean }) {
         >
           <Segmented<AutoValue>
             label={t('settings.reading.autoDownload')}
-            className="[&>span:first-child]:sr-only"
+            className="[&>span:first-child]:sr-only [&_button]:px-3 [&_button]:whitespace-nowrap"
             value={String(settings.data.auto_download.next_units) as AutoValue}
             onChange={(value) =>
               update.mutate({ auto_download: { next_units: Number(value) as 0 | 1 | 2 | 3 } })

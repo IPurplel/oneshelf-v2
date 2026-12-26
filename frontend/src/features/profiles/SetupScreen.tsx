@@ -1,16 +1,19 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError, api } from '../../api/client';
 import { keys } from '../../api/keys';
 import type { ProfileColor, SessionState, SetupRequest, UiLanguage } from '../../api/types';
 import { Button } from '../../components/Button';
 import { ErrorState } from '../../components/ErrorState';
+import { Field } from '../../components/Field';
 import { Segmented } from '../../components/Segmented';
 import { I18nProvider, useT } from '../../i18n';
 import { isValidPin, normalizeDigits } from '../../lib/digits';
+import { AuthShell } from './AuthShell';
 import { AVATARS } from './avatars';
 import { Keypad, PinField } from './PinPad';
+import { Board, ProfileBook } from './ProfileBook';
 import { AvatarField, ColorField } from './pickers';
 
 const RESET_COMMAND = 'python -m oneshelf.cli reset-owner-pin';
@@ -31,7 +34,6 @@ function SetupForm({ language, onLanguage }: { language: UiLanguage; onLanguage:
   const { t } = useT();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const nameId = useId();
   const [step, setStep] = useState<1 | 2>(1);
   const [name, setName] = useState('');
   const [avatar, setAvatar] = useState(AVATARS[0] ?? '');
@@ -99,20 +101,16 @@ function SetupForm({ language, onLanguage }: { language: UiLanguage; onLanguage:
   };
 
   return (
-    <main
-      id="main"
-      className="mx-auto flex min-h-dvh w-full max-w-105 flex-col justify-center gap-6 px-4 py-7"
-    >
-      <header className="flex flex-col gap-1">
-        <p className="text-small text-text-muted">
+    <AuthShell
+      board={step === 2}
+      title={t(step === 1 ? 'profiles.setup.title' : 'profiles.setup.pinTitle')}
+      note={
+        <>
           {t('profiles.setup.step', { step: step === 1 ? '1' : '2', total: '2' })}
-        </p>
-        <h1 className="text-title-2 font-semibold">
-          {t(step === 1 ? 'profiles.setup.title' : 'profiles.setup.pinTitle')}
-        </h1>
-        {step === 1 ? <p className="text-body text-text-muted">{t('profiles.setup.intro')}</p> : null}
-      </header>
-
+          {step === 1 ? <span className="mt-1 block">{t('profiles.setup.intro')}</span> : null}
+        </>
+      }
+    >
       {step === 1 ? (
         <form
           className="flex flex-col gap-5"
@@ -122,29 +120,25 @@ function SetupForm({ language, onLanguage }: { language: UiLanguage; onLanguage:
           }}
           noValidate
         >
-          <div className="flex flex-col gap-2">
-            <label htmlFor={nameId} className="text-small font-medium">
-              {t('profiles.setup.name')}
-            </label>
-            <input
-              id={nameId}
-              value={name}
-              maxLength={40}
-              autoComplete="off"
-              aria-invalid={nameError && !name.trim() ? true : undefined}
-              aria-describedby={nameError && !name.trim() ? `${nameId}-err` : undefined}
-              onChange={(event) => {
-                setName(event.target.value);
-                setNameError(false);
-              }}
-              className="min-h-11 rounded-control border border-border-strong bg-surface-sunk px-3"
-            />
-            {nameError && !name.trim() ? (
-              <p id={`${nameId}-err`} role="alert" className="text-small text-danger">
-                {t('profiles.setup.name.required')}
-              </p>
-            ) : null}
+          {/* the book they are making, standing where it will stand on "Who's reading?" */}
+          <div aria-hidden="true" className="overflow-x-clip">
+            <div className="mx-auto w-28">
+              <ProfileBook profile={{ avatar, color }} name={name.trim()} />
+              <Board />
+            </div>
           </div>
+
+          <Field
+            label={t('profiles.setup.name')}
+            value={name}
+            maxLength={40}
+            autoComplete="off"
+            error={nameError && !name.trim() ? t('profiles.setup.name.required') : null}
+            onChange={(v) => {
+              setName(v);
+              setNameError(false);
+            }}
+          />
 
           <AvatarField value={avatar} color={color} onChange={setAvatar} />
           <ColorField value={color} onChange={setColor} />
@@ -184,6 +178,7 @@ function SetupForm({ language, onLanguage }: { language: UiLanguage; onLanguage:
             onFocus={() => setActive('pin')}
             hint={t('profiles.setup.pinHint')}
             error={pinError}
+            active={active === 'pin'}
             autoFocus
           />
           <PinField
@@ -194,6 +189,7 @@ function SetupForm({ language, onLanguage }: { language: UiLanguage; onLanguage:
               setMismatch(false);
             }}
             onFocus={() => setActive('confirm')}
+            active={active === 'confirm'}
             error={mismatch ? t('profiles.setup.mismatch') : null}
           />
           <Keypad
@@ -207,7 +203,7 @@ function SetupForm({ language, onLanguage }: { language: UiLanguage; onLanguage:
             }}
           />
           <p className="text-small text-text-muted">{t('profiles.setup.pinReset')}</p>
-          <code dir="ltr" className="block select-all rounded-control bg-surface-sunk p-3 text-small">
+          <code dir="ltr" className="block select-all rounded-control bg-fill p-3 text-small">
             {RESET_COMMAND}
           </code>
           {failure ? <ErrorState error={failure} /> : null}
@@ -221,6 +217,6 @@ function SetupForm({ language, onLanguage }: { language: UiLanguage; onLanguage:
           </div>
         </form>
       )}
-    </main>
+    </AuthShell>
   );
 }

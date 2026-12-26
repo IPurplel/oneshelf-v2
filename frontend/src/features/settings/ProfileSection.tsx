@@ -54,7 +54,7 @@ export function ProfileSection({ profile }: { profile: Profile }) {
         extra={update.isError ? <ErrorState error={update.error} /> : null}
         onSubmit={(values) => update.mutate(values, { onSuccess: showSaved })}
       />
-      {accountsOn ? <AccountRows profile={profile} /> : <AccountCreated profile={profile} />}
+      {accountsOn ? <AccountRows profile={profile} /> : null}
       <SettingGroup>
         <SettingRow label={t('settingsProfile.switch.label')} description={t('settingsProfile.switch.hint')}>
           <Button variant="secondary" aria-label={t('settings.profile.switch')} onClick={switchProfile}>
@@ -62,6 +62,7 @@ export function ProfileSection({ profile }: { profile: Profile }) {
           </Button>
         </SettingRow>
       </SettingGroup>
+      {accountsOn ? null : <AccountCreated profile={profile} />}
     </div>
   );
 }

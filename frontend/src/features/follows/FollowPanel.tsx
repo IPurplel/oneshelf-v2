@@ -1,24 +1,32 @@
-import { useEffect, useRef } from 'react';
+import { Bell, BellRing } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import type { TrackFollow } from '../../api/types';
 import { useToast } from '../../app/toast';
 import { Button } from '../../components/Button';
 import { ErrorState } from '../../components/ErrorState';
-import { Menu, type MenuItem } from '../../components/Menu';
+import { Menu, type MenuItem, type MenuTriggerProps } from '../../components/Menu';
+import { Sheet } from '../../components/Sheet';
 import { useT } from '../../i18n';
 import { unitLabel } from '../reader/unitLabel';
 import { useSources } from '../search/hooks';
 import { useUnits } from '../work/hooks';
+import { StageAction } from '../work/StageAction';
 import { useFollowActions, useMarkWorkNotificationsRead, useWorkFollows } from './hooks';
 import { useNewUnits } from './useFollowSummary';
 
-/** Follow buttons per followable track and the list of new chapters (phase 4, P4-10). Nothing renders without a followable track (O-22). */
+/**
+ * The follow action among the work page's actions (phase 4, P4-10). One followable track is followed with one press;
+ * with several, the press opens a sheet with one row each. Nothing renders without a followable track (O-22).
+ */
 export function FollowPanel({ workId }: { workId: string }) {
   const { t } = useT();
   const follows = useWorkFollows(workId);
   const sources = useSources();
   const unread = useNewUnits(workId);
   const markRead = useMarkWorkNotificationsRead(workId);
+  const [open, setOpen] = useState(false);
   // the work last marked: a work-to-work navigation can keep this component mounted (frontend review LATER 3)
   const marked = useRef<string | null>(null);
 
@@ -31,25 +39,72 @@ export function FollowPanel({ workId }: { workId: string }) {
   }, [unread, markRead, workId]);
 
   const tracks = (follows.data?.tracks ?? []).filter((x) => x.followable);
-  if (tracks.length === 0) return null;
+  const first = tracks[0];
+  if (!first) return null;
   const sourceName = (id: string) => sources.data?.items.find((s) => s.id === id)?.name ?? id;
 
+  if (tracks.length === 1)
+    return <FollowControl track={first} sourceName={sourceName(first.source_id)} variant="action" />;
+
+  const following = tracks.some((x) => x.following);
   return (
-    <section aria-labelledby={`follow-${workId}`} className="flex flex-col gap-3">
-      <h2 id={`follow-${workId}`} className="sr-only">
-        {t('follows.panel.title')}
-      </h2>
-      <ul className="flex flex-col gap-3">
-        {tracks.map((x) => (
-          <TrackRow key={x.track_id} track={x} sourceName={sourceName(x.source_id)} />
-        ))}
-      </ul>
-    </section>
+    <>
+      <StageAction
+        icon={following ? BellRing : Bell}
+        fillable
+        aria-pressed={following}
+        onClick={() => setOpen(true)}
+      >
+        {t(following ? 'follows.action.following' : 'follows.action.follow')}
+      </StageAction>
+      {/* outside the stage, so the sheet keeps the page's own colours */}
+      {createPortal(
+        <Sheet open={open} onClose={() => setOpen(false)} title={t('follows.panel.title')}>
+          <ul className="m-0 flex list-none flex-col gap-3 p-0">
+            {tracks.map((x) => (
+              <li key={x.track_id}>
+                <FollowControl track={x} sourceName={sourceName(x.source_id)} variant="row" />
+              </li>
+            ))}
+          </ul>
+        </Sheet>,
+        document.body,
+      )}
+    </>
   );
 }
 
-function TrackRow({ track, sourceName }: { track: TrackFollow; sourceName: string }) {
+/** One line under the actions: what following this work means now. */
+export function FollowHint({ workId }: { workId: string }) {
+  const { t } = useT();
+  const follows = useWorkFollows(workId);
+  const tracks = (follows.data?.tracks ?? []).filter((x) => x.followable);
+  if (tracks.length === 0) return null;
+  const on = tracks.flatMap((x) => (x.following ? [x.following] : []));
+  const key =
+    on.length === 0
+      ? 'follows.hint.off'
+      : on.some((f) => f.download_new && f.download_allowed)
+        ? 'follows.hint.download'
+        : on.some((f) => f.notify)
+          ? 'follows.hint.on'
+          : 'follows.hint.silent';
+  return <p className="text-caption text-text-muted">{t(key)}</p>;
+}
+
+function FollowControl({
+  track,
+  sourceName,
+  variant,
+}: {
+  track: TrackFollow;
+  sourceName: string;
+  variant: 'action' | 'row';
+}) {
   const { t, lang } = useT();
+  const toast = useToast();
+  const actions = useFollowActions(track.track_id);
+  const following = track.following;
   const language = (() => {
     try {
       return new Intl.DisplayNames([lang], { type: 'language' }).of(track.language) ?? track.language;
@@ -57,30 +112,7 @@ function TrackRow({ track, sourceName }: { track: TrackFollow; sourceName: strin
       return track.language;
     }
   })();
-  return (
-    <li className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-small text-text-muted">
-          <bdi>{sourceName}</bdi> · {language}
-        </p>
-        <FollowControl track={track} label={`${sourceName} · ${language}`} t={t} />
-      </div>
-    </li>
-  );
-}
-
-function FollowControl({
-  track,
-  label,
-  t,
-}: {
-  track: TrackFollow;
-  label: string;
-  t: ReturnType<typeof useT>['t'];
-}) {
-  const toast = useToast();
-  const actions = useFollowActions(track.track_id);
-  const following = track.following;
+  const label = `${sourceName} · ${language}`;
   // S-18: a failed write, unfollow or Undo is said inline under the control, never only silently.
   const failed = actions.write.error ?? actions.remove.error ?? actions.restore.error;
   const clearErrors = () => {
@@ -95,85 +127,99 @@ function FollowControl({
     const downloadNew = following.download_new && following.download_allowed;
     actions.write.mutate({ notify: following.notify, download_new: downloadNew, ...patch });
   };
+  const follow = () => {
+    clearErrors();
+    actions.write.mutate(
+      { notify: true, download_new: false },
+      { onSuccess: () => toast.confirm(t('follows.toast.followed')) },
+    );
+  };
 
+  const items: MenuItem[] = following
+    ? [
+        {
+          key: 'notify',
+          label: t('follows.menu.notify'),
+          checked: following.notify,
+          onSelect: () => toggle({ notify: !following.notify }),
+        },
+        ...(following.download_allowed
+          ? [
+              {
+                key: 'download',
+                label: t('follows.menu.download'),
+                checked: following.download_new,
+                onSelect: () => toggle({ download_new: !following.download_new }),
+              },
+            ]
+          : []),
+        {
+          key: 'unfollow',
+          label: t('follows.menu.unfollow'),
+          danger: true,
+          onSelect: () => {
+            clearErrors();
+            actions.remove.mutate(undefined, {
+              onSuccess: () =>
+                toast.confirm(t('follows.toast.unfollowed'), {
+                  action: { label: t('follows.toast.undo'), onClick: () => actions.restore.mutate() },
+                }),
+            });
+          },
+        },
+      ]
+    : [];
+
+  const action = following ? 'follows.action.following' : 'follows.action.follow';
+  const name = `${t(action)} · ${label}`;
+  const loading = !following && (actions.write.isPending || actions.restore.isPending);
+  const button = (props: Partial<MenuTriggerProps>) =>
+    variant === 'action' ? (
+      <StageAction
+        icon={following ? BellRing : Bell}
+        fillable
+        aria-pressed={following ? true : undefined}
+        aria-label={name}
+        aria-busy={loading || undefined}
+        disabled={loading}
+        onClick={following ? undefined : follow}
+        {...props}
+      >
+        {t(action)}
+      </StageAction>
+    ) : (
+      <Button aria-label={name} loading={loading} onClick={following ? undefined : follow} {...props}>
+        {t(action)}
+      </Button>
+    );
+  const control = following ? (
+    <Menu label={t('follows.menu.label')} items={items} widthClass="w-64" trigger={button} />
+  ) : (
+    button({})
+  );
   const error = failed ? <ErrorState error={failed} /> : null;
 
-  if (!following) {
+  if (variant === 'row')
     return (
-      <div className="flex flex-col items-end gap-1">
-        <Button
-          variant="secondary"
-          aria-label={`${t('follows.action.follow')} · ${label}`}
-          loading={actions.write.isPending || actions.restore.isPending}
-          onClick={() => {
-            clearErrors();
-            actions.write.mutate(
-              { notify: true, download_new: false },
-              { onSuccess: () => toast.confirm(t('follows.toast.followed')) },
-            );
-          }}
-        >
-          {t('follows.action.follow')}
-        </Button>
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-3">
+          <p className="min-w-0 text-body">
+            <bdi>{sourceName}</bdi> · {language}
+          </p>
+          {control}
+        </div>
         {error}
       </div>
     );
-  }
-
-  const items: MenuItem[] = [
-    {
-      key: 'notify',
-      label: t('follows.menu.notify'),
-      checked: following.notify,
-      onSelect: () => toggle({ notify: !following.notify }),
-    },
-    ...(following.download_allowed
-      ? [
-          {
-            key: 'download',
-            label: t('follows.menu.download'),
-            checked: following.download_new,
-            onSelect: () => toggle({ download_new: !following.download_new }),
-          },
-        ]
-      : []),
-    {
-      key: 'unfollow',
-      label: t('follows.menu.unfollow'),
-      danger: true,
-      onSelect: () => {
-        clearErrors();
-        actions.remove.mutate(undefined, {
-          onSuccess: () =>
-            toast.confirm(t('follows.toast.unfollowed'), {
-              action: { label: t('follows.toast.undo'), onClick: () => actions.restore.mutate() },
-            }),
-        });
-      },
-    },
-  ];
-
   return (
-    <div className="flex flex-col items-end gap-1">
-      <Menu
-        label={t('follows.menu.label')}
-        items={items}
-        widthClass="w-64"
-        trigger={(props) => (
-          <Button variant="secondary" aria-label={`${t('follows.action.following')} · ${label}`} {...props}>
-            {t('follows.action.following')}
-          </Button>
-        )}
-      />
-      {error}
-    </div>
+    <>
+      {control}
+      {error ? <div className="order-last col-span-full basis-full">{error}</div> : null}
+    </>
   );
 }
 
-/**
- * The new-chapter links (DESIGN §7: above the chapter list, so on desktop in the main column, not the sticky
- * aside). Renders nothing without new chapters.
- */
+/** The new-chapter links, above the chapter list. Renders nothing without new chapters. */
 export function NewChapters({ workId }: { workId: string }) {
   const { tn } = useT();
   const follows = useWorkFollows(workId);
@@ -182,7 +228,7 @@ export function NewChapters({ workId }: { workId: string }) {
   const total = tracks.reduce((n, x) => n + x.new_unit_ids.length, 0);
   return (
     <section aria-labelledby={`new-${workId}`} className="flex flex-col gap-2">
-      <h2 id={`new-${workId}`} className="text-body font-medium">
+      <h2 id={`new-${workId}`} className="text-title-3 font-semibold">
         {tn('follows.badge.new', total)}
       </h2>
       {tracks.map((x) => (
@@ -197,14 +243,14 @@ function NewUnits({ track }: { track: TrackFollow }) {
   const units = useUnits(track.track_id);
   const byId = new Map((units.data?.units ?? []).map((u) => [u.id, u]));
   return (
-    <ul className="flex flex-wrap gap-2">
+    <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
       {track.new_unit_ids.map((id) => {
         const unit = byId.get(id);
         return (
           <li key={id}>
             <Link
               to={`/read/${id}`}
-              className="inline-flex min-h-11 items-center rounded-control border border-border-strong px-3 text-small"
+              className="os-press inline-flex min-h-11 items-center rounded-control bg-fill px-3 text-small font-medium no-underline hover:bg-fill-strong"
             >
               {(unit && unitLabel(unit, t)) || t('follows.new.unit')}
             </Link>

@@ -159,7 +159,7 @@ describe('SearchScreen', () => {
       search('gutenberg', page('gutenberg', [])),
     ]);
     mount('/search?q=vagabond');
-    expect(await screen.findByRole('button', { name: /Open Vagabond/ })).toBeInTheDocument();
+    expect((await screen.findAllByRole('button', { name: /Vagabond/ }))[0]).toBeInTheDocument();
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent("Couldn't reach ⁨العاشق⁩ right now");
     expect(within(alert).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
@@ -178,7 +178,7 @@ describe('SearchScreen', () => {
       search('gutenberg', page('gutenberg', [])),
     ]);
     mount('/search?q=vagabond');
-    expect(await screen.findByRole('button', { name: /Open Vagabond/ })).toBeInTheDocument();
+    expect((await screen.findAllByRole('button', { name: /Vagabond/ }))[0]).toBeInTheDocument();
     expect(screen.queryByText(/No results for “vagabond” in .*العاشق/)).not.toBeInTheDocument();
     await act(async () => release());
     expect(await screen.findByText(/No results for “vagabond” in .*العاشق/)).toBeInTheDocument();
@@ -214,7 +214,7 @@ describe('SearchScreen', () => {
       await act(async () => {
         vi.advanceTimersByTime(21_000);
       });
-      expect(await screen.findByRole('button', { name: /Open Pride and Prejudice/ })).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: /Pride and Prejudice/ })).toBeInTheDocument();
       expect(api.calls.filter((c) => c.path.includes('gutenberg/search'))).toHaveLength(2);
     } finally {
       vi.useRealTimers();
@@ -237,7 +237,7 @@ describe('SearchScreen', () => {
       search('gutenberg', page('gutenberg', [])),
     ]);
     mount('/search?q=vagabond');
-    expect(await screen.findByRole('button', { name: /Open Vagabond/ })).toBeInTheDocument();
+    expect((await screen.findAllByRole('button', { name: /Vagabond/ }))[0]).toBeInTheDocument();
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent("Couldn't reach ⁨نور بوك⁩ right now");
     expect(within(alert).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
@@ -301,7 +301,7 @@ describe('SearchScreen', () => {
       search('mangadex', page('mangadex', [listing()], { hidden_by_filter: 2 })),
     ]);
     mount('/search?q=x');
-    expect(await screen.findByRole('button', { name: /Open Vagabond/ })).toBeInTheDocument();
+    expect((await screen.findAllByRole('button', { name: /Vagabond/ }))[0]).toBeInTheDocument();
     const notes = screen.getAllByText("Some results are hidden by this profile's content settings.");
     expect(notes).toHaveLength(1);
     const section = notes[0]?.closest('section');
@@ -337,8 +337,8 @@ describe('SearchScreen', () => {
     ]);
     mount('/search?q=x');
     await userEvent.click(await screen.findByRole('button', { name: 'More from MangaDex' }));
-    expect(await screen.findByRole('button', { name: /Open Berserk/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Open Vagabond/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Berserk/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Vagabond/ })).toBeInTheDocument();
     expect(
       api.calls.filter((c) => c.path.includes('mangadex/search')).map((c) => c.url.searchParams.get('page')),
     ).toEqual(['1', '2']);
@@ -359,7 +359,7 @@ describe('SearchScreen', () => {
       },
     ]);
     mount('/search?q=x');
-    await userEvent.click(await screen.findByRole('button', { name: /Open Vagabond/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Vagabond/ }));
     await screen.findByText('work reached');
     expect(api.calls.find((c) => c.path === '/api/works/resolve')?.body).toEqual({
       source_id: 'mangadex',
@@ -383,7 +383,7 @@ describe('SearchScreen', () => {
       },
     ]);
     mount('/search?q=x');
-    await userEvent.click(await screen.findByRole('button', { name: /Open Vagabond/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Vagabond/ }));
     const sheet = await screen.findByRole('dialog');
     const radios = within(sheet).getAllByRole('radio');
     // profile order first: Arabic, then English; first match is the default
@@ -408,7 +408,7 @@ describe('SearchScreen', () => {
       search('gutenberg', page('gutenberg', [])),
     ]);
     const { container } = mount('/search?q=x', language);
-    await screen.findByRole('button', { name: /Vagabond/ });
+    await screen.findAllByRole('button', { name: /Vagabond/ });
     expect(await axeViolations(container)).toEqual([]);
   });
 
@@ -571,5 +571,115 @@ describe('SearchScreen on a desktop and after failures', () => {
     await userEvent.click(screen.getByRole('button', { name: /More/ }));
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(screen.getAllByText('Result 1').length).toBeGreaterThan(0);
+  });
+});
+
+describe('SearchScreen: recent searches, sites, closest matches and kinds', () => {
+  afterEach(() => localStorage.clear());
+  const empties = (...ids: string[]) => ids.map((id) => search(id, page(id, [])));
+  const hit = (id: string, title: string, extra = {}) =>
+    listing({ source_id: id, source_key: `${id}-${title}`, title, ...extra });
+
+  it('remembers searches per profile, removes one and clears all', async () => {
+    mockApi([...base(['en']), ...empties('3asq', 'mangadex', 'noorbook', 'gutenberg')]);
+    localStorage.setItem(`oneshelf.search.recent.${member.id}`, '["old"]');
+    localStorage.setItem(`oneshelf.search.recent.${owner.id}`, '["not yours"]');
+    const view = mount('/search');
+    expect(await screen.findByRole('button', { name: 'old' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'not yours' })).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Search'), 'dune{Enter}');
+    await act(() => view.router.navigate('/search'));
+    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('dune');
+    await userEvent.click(screen.getByRole('button', { name: 'Remove “old”' }));
+    expect(screen.queryByRole('button', { name: 'old' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(screen.queryByRole('heading', { name: 'Recent searches' })).not.toBeInTheDocument();
+    expect(localStorage.getItem(`oneshelf.search.recent.${member.id}`)).toBe('[]');
+  });
+
+  it('lists the sites asked; those with new releases lead to Discover', async () => {
+    mockApi(
+      base(['en'], [
+        { ...sources[0], id: 'gutenberg', name: 'Gutenberg', capabilities: ['search', 'work', 'latest'] },
+        { ...sources[0], id: 'local', name: 'My files', capabilities: ['search', 'work'] },
+      ] as typeof sources),
+    );
+    mount('/search');
+    expect(await screen.findByRole('link', { name: 'Gutenberg' })).toHaveAttribute(
+      'href',
+      '/discover?source=gutenberg',
+    );
+    expect(screen.getByText('My files')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'My files' })).not.toBeInTheDocument();
+  });
+
+  it('gathers the closest titles first, and only adds later ones at the end', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    mockApi([
+      ...base(['en']),
+      search('mangadex', page('mangadex', [hit('mangadex', 'Dune Messiah'), hit('mangadex', 'Dune')])),
+      { ...search('gutenberg', page('gutenberg', [hit('gutenberg', 'Dune')])), wait: gate },
+      ...empties('3asq', 'noorbook'),
+    ]);
+    mount('/search?q=dune');
+    const closest = await screen.findByRole('region', { name: 'Closest to your search' });
+    const titles = () =>
+      within(closest)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent);
+    expect(titles()).toHaveLength(2);
+    expect(titles()[0]).toMatch(/^DuneDuneTakehiko.*MangaDex/);
+    await act(async () => release());
+    await vi.waitFor(() => expect(titles()).toHaveLength(3));
+    expect(titles()[2]).toContain('Project Gutenberg');
+  });
+
+  it('has no closest section when no title is close', async () => {
+    mockApi([
+      ...base(['en']),
+      search('mangadex', page('mangadex', [hit('mangadex', 'Vagabond')])),
+      ...empties('3asq', 'noorbook', 'gutenberg'),
+    ]);
+    mount('/search?q=dune');
+    await screen.findByText('4 of 4 sites answered', { selector: 'p:not([role])' });
+    expect(screen.queryByRole('region', { name: 'Closest to your search' })).not.toBeInTheDocument();
+  });
+
+  it('counts the sites that answered, not the failed ones', async () => {
+    mockApi([
+      ...base(['en']),
+      search('3asq', problem('SOURCE_UNAVAILABLE', 503), 503),
+      ...empties('mangadex', 'noorbook', 'gutenberg'),
+    ]);
+    mount('/search?q=x');
+    expect(await screen.findByRole('status')).toBeInTheDocument();
+    expect(
+      await screen.findByText('3 of 4 sites answered', { selector: 'p:not([role])' }),
+    ).toBeInTheDocument();
+  });
+
+  it('filters comics and books, only where the sites hold both', async () => {
+    const two = sources.filter((s) => s.id === 'mangadex' || s.id === 'gutenberg');
+    mockApi([
+      ...base(['en'], [
+        { ...two[0], id: 'mangadex', name: 'MangaDex', kinds: ['manga'] },
+        { ...two[1], id: 'gutenberg', name: 'Project Gutenberg', kinds: ['book'] },
+      ] as typeof sources),
+      search(
+        'mangadex',
+        page('mangadex', [hit('mangadex', 'Comic one', { content_type: 'manga' })], { next_page: 2 }),
+      ),
+      search('gutenberg', page('gutenberg', [hit('gutenberg', 'Novel one', { content_type: 'book' })])),
+    ]);
+    mount('/search?q=zzz');
+    await screen.findByRole('button', { name: /Novel one/ });
+    await userEvent.click(screen.getByRole('button', { name: 'Books' }));
+    expect(screen.queryByRole('button', { name: /Comic one/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'MangaDex' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'All' }));
+    expect(screen.getByRole('button', { name: /Comic one/ })).toBeInTheDocument();
   });
 });

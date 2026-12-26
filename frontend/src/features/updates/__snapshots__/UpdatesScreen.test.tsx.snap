@@ -2,7 +2,7 @@
 
 exports[`UpdatesScreen > Arabic row: RTL plural, Western digits, isolated numbers 1`] = `
 <a
-  class="flex min-h-11 items-start gap-3 py-3 text-text no-underline font-semibold"
+  class="flex min-w-0 flex-1 items-start gap-3 text-text no-underline"
   data-discover="true"
   href="/works/w-vg"
 >
@@ -24,36 +24,32 @@ exports[`UpdatesScreen > Arabic row: RTL plural, Western digits, isolated number
     class="flex min-w-0 flex-1 flex-col gap-1"
   >
     <span
-      class="os-title line-clamp-2 font-read text-lead"
+      class="os-title line-clamp-2 font-read text-lead font-semibold"
       dir="auto"
+      id="_r_c_"
     >
       Vagabond
     </span>
     <span
       class="text-small"
     >
-      3 فصول جديدة
-    </span>
-    <span
-      class="text-caption font-normal text-text-muted"
-    >
-      الفصول
-       
-      <bdi>
-        326، 327، 328
+      <span>
+        3 فصول جديدة
+      </span>
+      : 
+      <bdi
+        class="tabular-nums"
+      >
+        326 إلى 328
       </bdi>
     </span>
-  </span>
-  <span
-    class="flex shrink-0 items-center gap-2 pt-1 text-caption text-text-muted"
-  >
     <span
-      aria-hidden="true"
-      class="size-2 rounded-round bg-accent"
-    />
-    <span
-      class="sr-only"
+      class="flex items-center gap-2 text-caption font-semibold"
     >
+      <span
+        aria-hidden="true"
+        class="size-2 rounded-round bg-accent"
+      />
       غير مقروء
     </span>
   </span>

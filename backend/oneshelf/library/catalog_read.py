@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -60,10 +61,11 @@ class UnitRow:
     missing_since: str | None
 
 
-_WORK = (
+_WORK_SELECT = (
     "SELECT id, title, original_title, content_type, creator, description, content_rating, created_at, updated_at"
-    " FROM works WHERE id = ?"
+    " FROM works"
 )
+_WORK = _WORK_SELECT + " WHERE id = ?"
 _TRACK_COLS = (
     "id, work_id, source_id, source_key, language, title, source_url, cover_url, reading_direction,"
     " catalog_fetched_at, catalog_complete, created_at, updated_at"
@@ -134,6 +136,19 @@ def get_track(conn: Any, track_id: str) -> TrackRow | None:
 def get_unit(conn: Any, unit_id: str) -> UnitRow | None:
     r = conn.execute(f"SELECT {_UNIT_COLS} FROM units WHERE id = ?", (unit_id,)).fetchone()  # noqa: S608
     return None if r is None else _unit(r)
+
+
+def get_tracks(conn: Any, track_ids: Sequence[str]) -> dict[str, TrackRow]:
+    marks = ",".join("?" for _ in track_ids)
+    sql = f"SELECT {_TRACK_COLS} FROM tracks WHERE id IN ({marks})"  # noqa: S608
+    rows = conn.execute(sql, tuple(track_ids)).fetchall()
+    return {r["id"]: _track(r) for r in rows}
+
+
+def get_works(conn: Any, work_ids: Sequence[str]) -> dict[str, WorkRow]:
+    marks = ",".join("?" for _ in work_ids)
+    rows = conn.execute(f"{_WORK_SELECT} WHERE id IN ({marks})", tuple(work_ids)).fetchall()  # noqa: S608
+    return {r["id"]: WorkRow(**{k: r[k] for k in r.keys()}) for r in rows}  # noqa: SIM118
 
 
 def list_units(conn: Any, track_id: str) -> list[UnitRow]:

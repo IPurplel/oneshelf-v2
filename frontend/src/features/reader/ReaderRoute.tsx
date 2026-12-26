@@ -21,10 +21,11 @@ export default function ReaderRoute() {
 
 function ReaderForUnit({ unitId }: { unitId: string }) {
   useEffect(() => markOpen(), []);
+  const { t } = useT();
   const ctx = useQuery({ ...readerContextQuery(unitId), refetchOnWindowFocus: false });
   if (ctx.isError)
     return (
-      <ReaderFrame backTo="/">
+      <ReaderFrame backTo="/" backLabel={t('reader.back.home')}>
         <InlineError error={ctx.error} onRetry={() => void ctx.refetch()} />
       </ReaderFrame>
     );
@@ -53,7 +54,7 @@ function ReaderByKind({ ctx }: { ctx: ReaderContext }) {
   const external = ctx.kind === 'external' ? safeUrl(ctx.unit.external_url) : null;
   return (
     <ReaderFrame backTo={backTo}>
-      <div className="flex max-w-sm flex-col items-start gap-4">
+      <div className="flex flex-col items-start gap-4">
         <p className="text-body">
           {ctx.kind === 'external' ? t('reader.external') : <Unavailable sourceId={ctx.track.source_id} />}
         </p>

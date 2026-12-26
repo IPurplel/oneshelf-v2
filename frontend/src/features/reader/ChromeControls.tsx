@@ -13,44 +13,41 @@ interface IconProps {
   icon: LucideIcon;
   /** flip in RTL layouts: chevrons for "back" follow the UI direction (DESIGN §8.2) */
   mirrorInRtl?: boolean;
+  /** a short word under the glyph (the bottom bar); part of the accessible name, which says it in full */
+  caption?: string;
 }
+
+/** A bar tool: glyph over its word, sharing the row's width so one thumb reaches all of them. */
+const TOOL =
+  'flex min-h-14 min-w-0 flex-1 flex-col items-center gap-0.5 rounded-control pt-2 pb-1 text-caption text-reader-chrome-text ' +
+  'transition-colors duration-(--dur-fast) ease-standard hover:bg-reader-chrome-muted/25 ' +
+  'active:bg-reader-chrome-muted/40 disabled:cursor-not-allowed disabled:opacity-40';
 
 /** Chrome icon button: reader tokens only, 24 px glyph in a 44 px target, accessible name required. */
 export function ChromeIconButton({
   label,
   icon: Icon,
   mirrorInRtl,
+  caption,
   className,
   ...rest
 }: IconProps & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label' | 'children'>) {
   return (
-    <button type="button" aria-label={label} title={label} className={cx(ICON_BUTTON, className)} {...rest}>
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className={cx(caption ? TOOL : ICON_BUTTON, className)}
+      {...rest}
+    >
       <Icon
         aria-hidden="true"
         size={24}
         strokeWidth={1.75}
         className={cx(mirrorInRtl && 'rtl:-scale-x-100')}
       />
+      {caption ? <span className="line-clamp-2 max-w-full text-center">{caption}</span> : null}
     </button>
-  );
-}
-
-export function ChromeIconLink({
-  label,
-  icon: Icon,
-  mirrorInRtl,
-  className,
-  ...rest
-}: IconProps & Omit<LinkProps, 'aria-label' | 'children'>) {
-  return (
-    <Link aria-label={label} title={label} className={cx(ICON_BUTTON, className)} {...rest}>
-      <Icon
-        aria-hidden="true"
-        size={24}
-        strokeWidth={1.75}
-        className={cx(mirrorInRtl && 'rtl:-scale-x-100')}
-      />
-    </Link>
   );
 }
 

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from oneshelf.library.catalog_read import cover_id_for
+from oneshelf.library.shelf_repo import PROGRESS_BY_WORK
 
 _COLS = "id, name, description, position, op_id, created_at, updated_at"
 _COVER = (
@@ -272,11 +273,11 @@ def visible_members(
         "SELECT i.work_id, i.added_at, w.title, w.content_type, w.creator,"  # noqa: S608
         f" {_COVER} AS cover,"
         " (e.work_id IS NOT NULL) AS on_shelf,"
-        " (SELECT rs.unit_id FROM reading_state rs WHERE rs.profile_id = i.profile_id AND rs.work_id = w.id"
+        f" (SELECT rs.unit_id FROM {PROGRESS_BY_WORK} WHERE rs.profile_id = i.profile_id AND rs.work_id = w.id"
         "  AND rs.state <> 'unread' ORDER BY rs.updated_at DESC, rs.unit_id LIMIT 1) AS last_unit_id,"
-        " (SELECT MAX(rs.updated_at) FROM reading_state rs WHERE rs.profile_id = i.profile_id"
+        f" (SELECT MAX(rs.updated_at) FROM {PROGRESS_BY_WORK} WHERE rs.profile_id = i.profile_id"
         "  AND rs.work_id = w.id AND rs.state <> 'unread') AS last_read_at,"
-        " (SELECT count(*) FROM reading_state rs WHERE rs.profile_id = i.profile_id AND rs.work_id = w.id"
+        f" (SELECT count(*) FROM {PROGRESS_BY_WORK} WHERE rs.profile_id = i.profile_id AND rs.work_id = w.id"
         "  AND rs.state = 'read') AS read_units,"
         " (SELECT count(*) FROM units u JOIN tracks t ON t.id = u.track_id WHERE t.work_id = w.id"
         "  AND u.missing_since IS NULL AND u.availability <> 'unavailable') AS total_units"

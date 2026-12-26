@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { Bookmark, ChevronDown, ChevronUp, NotebookPen, Pencil, Plus } from 'lucide-react';
 import { Fragment, useId, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../../components/Button';
@@ -7,6 +7,9 @@ import { AddToCollectionSheet } from './AddToCollectionSheet';
 import { CorrectionSheet } from './CorrectionSheet';
 import { useNote, useWorkAnnotations, useWorkCollections, useWorkTags } from './hooks';
 import { TagsEditor } from './TagsEditor';
+
+const ROW =
+  'flex min-h-11 items-center justify-between gap-3 rounded-control text-body no-underline hover:bg-fill';
 
 /**
  * Work page "Organise" section (DESIGN §7): collections line, tags, note preview, bookmarks link and the
@@ -43,24 +46,25 @@ export function WorkOrganiseSlot({ workId }: { workId: string }) {
   return (
     <section
       aria-labelledby={`organise-${workId}`}
-      className="mt-6 flex flex-col gap-3 border-t border-border pt-5"
+      className="flex flex-col border-t border-border pt-5 lg:border-t-0 lg:pt-0"
     >
       <h2 id={`organise-${workId}`} className="text-title-3 font-semibold">
         {t('organise.title')}
       </h2>
 
-      <Button
-        className="w-full justify-between lg:hidden"
+      <button
+        type="button"
+        className="flex min-h-11 w-full items-center justify-between gap-3 text-start text-small text-text-muted lg:hidden"
         aria-expanded={open}
         aria-controls={bodyId}
-        icon={ChevronIcon}
         onClick={() => setOpen((v) => !v)}
       >
         {summary}
-      </Button>
+        <ChevronIcon aria-hidden="true" size={20} strokeWidth={1.75} className="shrink-0" />
+      </button>
 
-      <div id={bodyId} className={`${open ? 'flex' : 'hidden lg:flex'} flex-col gap-5`}>
-        <div className="flex flex-col items-start gap-2">
+      <div id={bodyId} className={`${open ? 'flex' : 'hidden lg:flex'} flex-col divide-y divide-border`}>
+        <div className="flex flex-col items-start gap-1 py-3">
           <p className="text-small text-text-muted">
             {member.length ? (
               <>
@@ -79,38 +83,48 @@ export function WorkOrganiseSlot({ workId }: { workId: string }) {
               t('organise.collections.none')
             )}
           </p>
-          <Button onClick={() => setPicking(true)}>{t('organise.collections.add')}</Button>
+          <Button variant="quiet" icon={Plus} className="-ms-4" onClick={() => setPicking(true)}>
+            {t('organise.collections.add')}
+          </Button>
         </div>
 
-        <TagsEditor workId={workId} />
+        <div className="py-3">
+          <TagsEditor workId={workId} />
+        </div>
 
-        <div className="flex flex-col items-start gap-2">
-          <h3 className="text-small font-medium">{t('organise.note.title')}</h3>
+        <div className="flex flex-col gap-1 py-3">
           {text ? (
             <p dir="auto" className="line-clamp-3 whitespace-pre-line font-read text-body text-text">
               {text}
             </p>
           ) : null}
-          <Link
-            to={`/works/${workId}/note`}
-            className="inline-flex min-h-11 items-center underline underline-offset-3"
-          >
+          <Link to={`/works/${workId}/note`} className={ROW}>
             {text ? t('organise.note.edit') : t('organise.note.write')}
+            <NotebookPen
+              aria-hidden="true"
+              size={20}
+              strokeWidth={1.75}
+              className="shrink-0 text-text-muted"
+            />
           </Link>
+          {annotations.isSuccess ? (
+            <Link to={`/works/${workId}/annotations`} className={ROW}>
+              {t('organise.annotations', { n: count })}
+              <Bookmark
+                aria-hidden="true"
+                size={20}
+                strokeWidth={1.75}
+                className="shrink-0 text-text-muted"
+              />
+            </Link>
+          ) : null}
         </div>
 
-        {annotations.isSuccess ? (
-          <Link
-            to={`/works/${workId}/annotations`}
-            className="inline-flex min-h-11 items-center underline underline-offset-3"
-          >
-            {t('organise.annotations', { n: count })}
-          </Link>
-        ) : null}
-
-        <Button variant="quiet" className="self-start" onClick={() => setCorrecting(true)}>
-          {t('organise.correct.open')}
-        </Button>
+        <div className="py-2">
+          <Button variant="quiet" icon={Pencil} className="-ms-4" onClick={() => setCorrecting(true)}>
+            {t('organise.correct.open')}
+          </Button>
+        </div>
       </div>
 
       <AddToCollectionSheet workId={workId} open={picking} onClose={() => setPicking(false)} />

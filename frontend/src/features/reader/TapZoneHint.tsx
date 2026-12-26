@@ -1,5 +1,7 @@
+import { ChevronLeft, ChevronRight, PanelTop } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n';
+import { cx } from '../../lib/cx';
 import type { PagedDirection } from './direction';
 import { useMediaQuery } from './useMediaQuery';
 
@@ -44,6 +46,11 @@ export function TapZoneHint({ dir }: { dir: PagedDirection }) {
   // physical left-to-right: an RTL work turns forward on the left third (DESIGN §11)
   const zones = dir === 'rtl' ? (['next', 'menu', 'prev'] as const) : (['prev', 'menu', 'next'] as const);
   const summary = `${zones.map((z) => labels[z]).join(' · ')}. ${t('reader.hint.dismiss')}`;
+  const icons = {
+    next: dir === 'rtl' ? ChevronLeft : ChevronRight,
+    menu: PanelTop,
+    prev: dir === 'rtl' ? ChevronRight : ChevronLeft,
+  };
   return (
     <button
       ref={button}
@@ -52,21 +59,36 @@ export function TapZoneHint({ dir }: { dir: PagedDirection }) {
       onClick={dismiss}
       className="reader-ink absolute inset-0 z-(--layer-sticky) flex flex-col bg-reader-chrome-bg/94 text-reader-chrome-text"
     >
-      <span dir="ltr" className="grid min-h-0 flex-1 grid-cols-3">
-        {zones.map((zone, i) => (
-          <span
-            key={zone}
-            data-zone={zone}
-            className={`flex items-center justify-center px-2 text-center text-lead font-medium ${
-              i > 0 ? 'border-s border-reader-chrome-muted/50' : ''
-            }`}
-          >
-            {labels[zone]}
-          </span>
-        ))}
+      <span className="reader-top block">
+        <span className="block px-2 pt-5 pb-4 text-center text-title-3 font-semibold">
+          {t('reader.hint.title')}
+        </span>
       </span>
-      <span className="reader-bottom py-4 text-center text-body text-reader-chrome-muted">
-        {t('reader.hint.dismiss')}
+      <span dir="ltr" className="grid min-h-0 flex-1 grid-cols-3 gap-2 px-2">
+        {zones.map((zone) => {
+          const Icon = icons[zone];
+          return (
+            <span
+              key={zone}
+              data-zone={zone}
+              className={cx(
+                'flex flex-col items-center justify-center gap-3 rounded-control px-2 text-center text-lead font-medium',
+                zone === 'menu' ? 'bg-reader-chrome-muted/10' : 'bg-reader-chrome-muted/25',
+              )}
+            >
+              <Icon aria-hidden="true" size={24} strokeWidth={1.75} />
+              {labels[zone]}
+            </span>
+          );
+        })}
+      </span>
+      <span className="reader-bottom block">
+        <span className="flex flex-col items-center gap-3 py-5">
+          <span className="text-small text-reader-chrome-muted">{t('reader.hint.swipe')}</span>
+          <span className="inline-flex min-h-12 min-w-40 items-center justify-center rounded-control bg-reader-chrome-accent px-6 text-body font-medium text-reader-chrome-bg">
+            {t('reader.hint.dismiss')}
+          </span>
+        </span>
       </span>
     </button>
   );

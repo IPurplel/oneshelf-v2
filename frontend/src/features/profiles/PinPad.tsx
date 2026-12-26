@@ -1,5 +1,5 @@
 import { CircleAlert, Delete } from 'lucide-react';
-import { useId } from 'react';
+import { type ReactNode, useId } from 'react';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
 import { normalizeDigits } from '../../lib/digits';
@@ -21,6 +21,8 @@ interface PinFieldProps {
   error?: string | null;
   hint?: string;
   autoFocus?: boolean;
+  /** the keypad types into this one (setup has two) */
+  active?: boolean;
   /** Setup only: a field beside other fields. */
   id?: string;
 }
@@ -39,6 +41,7 @@ export function PinField({
   error,
   hint,
   autoFocus,
+  active = false,
   id,
 }: PinFieldProps) {
   const auto = useId();
@@ -76,10 +79,10 @@ export function PinField({
         <div
           aria-hidden="true"
           className={cx(
-            'flex min-h-14 items-center justify-center rounded-control border bg-surface-sunk px-4',
+            'flex min-h-16 items-center justify-center rounded-control border-2 bg-fill px-4',
             'peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus',
             'peer-disabled:opacity-50',
-            error ? 'border-danger' : 'border-border-strong',
+            error ? 'border-danger' : active ? 'border-border-strong' : 'border-transparent',
           )}
         >
           <bdi dir="ltr" className="flex items-center gap-4">
@@ -88,7 +91,8 @@ export function PinField({
                 // biome-ignore lint/suspicious/noArrayIndexKey: fixed positional slots
                 key={i}
                 className={cx(
-                  'size-3 rounded-round border border-text',
+                  'size-4 rounded-round border-2',
+                  error ? 'border-danger' : i < value.length ? 'border-text' : 'border-text-muted',
                   i < value.length ? 'bg-text' : 'bg-transparent',
                 )}
               />
@@ -120,8 +124,8 @@ export function Keypad({ value, onChange, disabled }: KeypadProps) {
   const { t } = useT();
   const press = (digit: string) => onChange(cleanPin(value + digit));
   const key =
-    'min-h-16 rounded-control border border-border bg-surface-sunk text-title-3 font-medium text-text tabular-nums ' +
-    'transition-colors duration-(--dur-fast) ease-standard hover:bg-border active:bg-border-strong ' +
+    'os-press min-h-16 rounded-control bg-fill text-title-2 font-medium text-text tabular-nums ' +
+    'hover:bg-fill-strong active:bg-fill-strong ' +
     'disabled:cursor-not-allowed disabled:opacity-50';
   return (
     <div dir="ltr" className="grid grid-cols-3 gap-2">
@@ -150,13 +154,16 @@ export function Keypad({ value, onChange, disabled }: KeypadProps) {
 interface PinPadProps extends Omit<PinFieldProps, 'onChange' | 'value'> {
   value: string;
   onChange: (value: string) => void;
+  /** said between the dots and the keys (the lock countdown) */
+  note?: ReactNode;
 }
 
 /** Field + keypad, the PIN dialog's body. */
-export default function PinPad(props: PinPadProps) {
+export default function PinPad({ note, ...props }: PinPadProps) {
   return (
     <div className="flex flex-col gap-4">
       <PinField {...props} />
+      {note}
       <Keypad value={props.value} onChange={props.onChange} disabled={props.disabled} />
     </div>
   );

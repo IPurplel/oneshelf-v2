@@ -24,7 +24,7 @@ from oneshelf.core.errors import ApiError
 from oneshelf.db.connection import transaction
 from oneshelf.events.types import Event, EventPublisher
 from oneshelf.follows import follows_repo, watch_repo
-from oneshelf.follows.types import FollowRow, ReleaseSink, check_state, is_followable
+from oneshelf.follows.types import FollowRow, ReleaseSink, WatchRow, check_state, is_followable
 from oneshelf.library import catalog_read, catalog_trust
 from oneshelf.library.catalog_read import TrackRow, WorkRow, cover_id_for, rating_allowed
 from oneshelf.profiles import settings_repo
@@ -83,8 +83,26 @@ class FollowService:
 
     # ---- shaping ------------------------------------------------------------------------------
     def _item(self, conn: Any, row: FollowRow, track: TrackRow, work: WorkRow) -> FollowItem:
-        watch = watch_repo.get(conn, track.id)
-        trust = catalog_trust.get_state(conn, track.id)
+        return self._shape(
+            row,
+            track,
+            work,
+            watch_repo.get(conn, track.id),
+            catalog_trust.get_state(conn, track.id),
+            len(follows_repo.new_unit_ids(conn, row.profile_id, track.id)),
+            self.sink.download_allowed(track.source_id),
+        )
+
+    @staticmethod
+    def _shape(
+        row: FollowRow,
+        track: TrackRow,
+        work: WorkRow,
+        watch: WatchRow | None,
+        trust: catalog_trust.TrustState,
+        new_units: int,
+        download_allowed: bool,
+    ) -> FollowItem:
         return FollowItem(
             track_id=track.id,
             work_id=work.id,
@@ -94,9 +112,9 @@ class FollowService:
             language=track.language,
             notify=row.notify,
             download_new=row.download_new,
-            download_allowed=self.sink.download_allowed(track.source_id),
+            download_allowed=download_allowed,
             created_at=row.created_at,
-            new_units=len(follows_repo.new_unit_ids(conn, row.profile_id, track.id)),
+            new_units=new_units,
             check_state=check_state(watch, trust),
             last_check_at=watch.last_check_at if watch else None,
             next_check_at=watch.next_check_at if watch else None,
@@ -178,12 +196,42 @@ class FollowService:
 
     # ---- E60 / E61 (read only) ----------------------------------------------------------------
     def list_for_profile(self, conn: Any, profile_id: str) -> list[FollowItem]:
+        """Every table is read once for the whole list, never once per follow."""
+        rows = follows_repo.list_active(conn, profile_id)
+        ids = [r.track_id for r in rows]
+        tracks = catalog_read.get_tracks(conn, ids)
+        works = catalog_read.get_works(conn, list({t.work_id for t in tracks.values()}))
+        watches = watch_repo.get_many(conn, ids)
+        trust = catalog_trust.get_states(conn, ids)
+        new_units = follows_repo.new_unit_counts(conn, profile_id)
+        hidden = settings_repo.get_hidden_sources(conn, profile_id)
+        allowed: dict[str | None, frozenset[str] | None] = {}
+        downloads: dict[str, bool] = {}  # the sink opens its own connection for each question
         items: list[FollowItem] = []
-        for row in follows_repo.list_active(conn, profile_id):
-            track = catalog_read.get_track(conn, row.track_id)
-            work = self._visible(conn, profile_id, track) if track is not None else None
-            if track is not None and work is not None:
-                items.append(self._item(conn, row, track, work))
+        for row in rows:
+            track = tracks.get(row.track_id)
+            work = works.get(track.work_id) if track is not None else None
+            if track is None or work is None or track.source_id in hidden:
+                continue
+            info = self._info(track.source_id)
+            scheme = info.rating_scheme if info else None
+            if scheme not in allowed:
+                allowed[scheme] = settings_repo.allowed_ratings(conn, profile_id, scheme)
+            if not rating_allowed(work.content_rating, allowed[scheme]):
+                continue
+            if track.source_id not in downloads:
+                downloads[track.source_id] = self.sink.download_allowed(track.source_id)
+            items.append(
+                self._shape(
+                    row,
+                    track,
+                    work,
+                    watches.get(track.id),
+                    trust.get(track.id) or catalog_trust.TrustState.trusted(track.id),
+                    new_units.get(track.id, 0),
+                    downloads[track.source_id],
+                )
+            )
         return items
 
     def for_work(self, conn: Any, profile_id: str, work_id: str) -> WorkFollows:

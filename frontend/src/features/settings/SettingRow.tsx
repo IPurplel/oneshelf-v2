@@ -3,7 +3,7 @@ import { cx } from '../../lib/cx';
 
 /**
  * Settings building blocks (ui-refresh contract, lead-owned; DESIGN §7 Settings).
- * A section page is a stack of SettingGroups; a group is a heading + hairline-separated rows like a printed index.
+ * A section page is a stack of SettingGroups; a group is a heading + rows with hairlines between them, no box around.
  * A row names the setting at inline-start (label + one muted line) and holds its control at inline-end; the control stays
  * beside the text at every width (a switch never drops under its label); a wide control (Segmented, chips, a field)
  * drops under the text with `stack`. Rows live in a 448-640 px pane, so sizes follow the group's container.
@@ -30,7 +30,7 @@ export function SettingGroup({
     <section className={cx('@container flex flex-col gap-2', className)}>
       {title ? <Heading className="text-lead font-semibold">{title}</Heading> : null}
       {description ? <p className="text-small text-text-muted">{description}</p> : null}
-      <div className="flex flex-col divide-y divide-border border-y border-border">{children}</div>
+      <div className="flex flex-col divide-y divide-border">{children}</div>
     </section>
   );
 }

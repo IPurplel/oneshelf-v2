@@ -1,3 +1,4 @@
+import { Lock } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../api/client';
 import type { Profile, SessionState } from '../../api/types';
@@ -100,17 +101,25 @@ export function PinDialog({ profile, onClose, onUnlocked }: PinDialogProps) {
         disabled={locked}
         error={locked ? null : error}
         autoFocus
+        note={
+          // always there, so the countdown is announced when it appears
+          <div aria-live="polite" className={locked ? 'text-body text-danger' : 'sr-only'}>
+            {locked ? (
+              <p className="flex items-start gap-2">
+                <Lock aria-hidden="true" size={20} strokeWidth={1.75} className="mt-0.5 shrink-0" />
+                <span className="tabular-nums">{lockedText}</span>
+              </p>
+            ) : null}
+          </div>
+        }
       />
-      <div aria-live="polite" className="min-h-6 text-small text-danger">
-        {locked ? lockedText : null}
-      </div>
       <Button variant="primary" onClick={submit} loading={select.isPending} disabled={locked}>
         {t('profiles.pin.submit')}
       </Button>
       <details ref={forgotRef} className="text-small">
         <summary className="min-h-11 cursor-pointer py-2 text-text-muted">{t('profiles.pin.forgot')}</summary>
         <p className="mb-2 text-text-muted">{t('profiles.pin.forgotBody')}</p>
-        <code dir="ltr" className="block select-all rounded-control bg-surface-sunk p-3 text-small">
+        <code dir="ltr" className="block select-all rounded-control bg-fill p-3 text-small">
           {RESET_COMMAND}
         </code>
       </details>

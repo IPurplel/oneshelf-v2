@@ -1,14 +1,18 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, CircleAlert, Clock, Download, HardDrive, Pause } from 'lucide-react';
 import { type ReactNode, useEffect, useRef } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
+import { api } from '../../api/client';
 import { keys } from '../../api/keys';
 import { useSession } from '../../api/session';
-import type { FileJob, JobState } from '../../api/types';
+import type { FileJob, JobState, ShelfList } from '../../api/types';
 import { Button } from '../../components/Button';
+import { Cover } from '../../components/Cover';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
+import { PageHeader } from '../../components/PageHeader';
 import { ProgressLine } from '../../components/ProgressLine';
+import { SectionHeader } from '../../components/SectionHeader';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { errorText } from '../../i18n/errors';
@@ -61,6 +65,16 @@ export default function DownloadsScreen() {
   const activeJobs = active.data?.jobs ?? [];
   const finishedJobs = finished.data?.jobs ?? [];
 
+  // A job carries no cover: borrow it from the shelf, where most saved works stand; the title stands in otherwise.
+  const shelf = useQuery({
+    queryKey: keys.shelf('all', '', 'recent'),
+    queryFn: ({ signal }) =>
+      api.get<ShelfList>('/api/shelf', { query: { view: 'all', sort: 'recent' }, signal }),
+    enabled: activeJobs.length + finishedJobs.length > 0,
+  });
+  const covers = new Map((shelf.data?.items ?? []).map((i) => [i.work.id, i.work.cover_id]));
+  const navigate = useNavigate();
+
   // A job that leaves the active list has ended on its own: refetch the finished list, and announce what was saved.
   const seen = useRef<Map<string, FileJob>>(new Map());
   const watching = useRef<Set<string>>(new Set());
@@ -107,11 +121,11 @@ export default function DownloadsScreen() {
 
   return (
     <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-6 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
-      <h1 className="text-title-2 font-semibold">{t('downloads.title')}</h1>
+      <PageHeader title={t('downloads.title')} />
       <LiveAnnouncer message={message} />
 
       {paused ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-fill px-4 py-2">
           <p role="status" className="flex items-center gap-2 text-body text-text-muted">
             <Pause aria-hidden="true" size={20} strokeWidth={1.75} className="shrink-0" />
             {t(isOwner ? 'downloads.wait.pausedOwner' : 'downloads.wait.paused')}
@@ -136,7 +150,10 @@ export default function DownloadsScreen() {
           </div>
         </Pending>
       ) : activeJobs.length === 0 && finishedJobs.length === 0 ? (
-        <EmptyState title={t('downloads.empty')} />
+        <EmptyState
+          title={t('downloads.empty')}
+          action={<Button onClick={() => navigate('/shelf')}>{t('downloads.empty.action')}</Button>}
+        />
       ) : (
         // one column until there is something in both, then side by side on a wide screen
         <div
@@ -151,6 +168,7 @@ export default function DownloadsScreen() {
             {(job) => (
               <JobRow
                 job={job}
+                coverId={covers.get(job.work_id ?? '') ?? null}
                 isOwner={isOwner}
                 sourceName={sourceName(job.source_id)}
                 onActed={(j) => {
@@ -163,6 +181,7 @@ export default function DownloadsScreen() {
             {(job) => (
               <JobRow
                 job={job}
+                coverId={covers.get(job.work_id ?? '') ?? null}
                 isOwner={isOwner}
                 sourceName={sourceName(job.source_id)}
                 onActed={(j) => {
@@ -190,10 +209,8 @@ function Section({
 }) {
   if (jobs.length === 0) return null;
   return (
-    <section aria-labelledby={id} className="flex flex-col">
-      <h2 id={id} className="border-b border-border pb-2 text-title-3 font-semibold">
-        {title}
-      </h2>
+    <section aria-labelledby={id} className="flex flex-col gap-1">
+      <SectionHeader id={id} title={title} />
       <ul className="m-0 list-none p-0">
         {jobs.map((job) => (
           <li
@@ -212,11 +229,13 @@ function Section({
 
 function JobRow({
   job,
+  coverId,
   isOwner,
   sourceName,
   onActed,
 }: {
   job: FileJob;
+  coverId: string | null;
   isOwner: boolean;
   sourceName: string;
   onActed: (job: FileJob) => void;
@@ -240,85 +259,84 @@ function JobRow({
   const label = { title, unit };
 
   return (
-    <div className="relative flex flex-col gap-1 pb-2">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col">
-          {job.work_id ? (
-            <Link to={`/works/${job.work_id}`} className="font-read text-lead font-medium">
-              <bdi dir="auto">{title}</bdi>
-            </Link>
-          ) : (
-            <span className="font-read text-lead font-medium">
-              <bdi dir="auto">{title}</bdi>
-            </span>
-          )}
-          <p className="text-small text-text-muted">
-            {unit ? <bdi dir="auto">{unit}</bdi> : null}
-            {unit && sourceName ? ' · ' : ''}
-            {sourceName ? <bdi dir="auto">{sourceName}</bdi> : null}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {isActiveState(job.state) ? (
-            <Button
-              variant="quiet"
-              loading={cancel.isPending}
-              aria-label={t('downloads.cancel.label', label)}
-              onClick={() => {
-                onActed(job);
-                cancel.mutate(job.id);
-              }}
-            >
-              {t('downloads.cancel')}
-            </Button>
-          ) : null}
-          {canRetry ? (
-            <Button
-              variant="quiet"
-              loading={retry.isPending}
-              aria-label={t('downloads.retry.label', label)}
-              onClick={() => {
-                onActed(job);
-                retry.mutate(job.id);
-              }}
-            >
-              {t('downloads.retry')}
-            </Button>
-          ) : null}
-        </div>
-      </div>
-
-      <p className={cx('flex items-center gap-2 text-small', job.state === 'failed' ? 'text-danger' : '')}>
-        <Icon aria-hidden="true" size={20} strokeWidth={1.75} className="shrink-0" />
-        <span className="font-medium">{t(`downloads.state.${job.state}` as StringKey)}</span>
-        {job.state === 'running' && job.pages_total ? (
-          <span className="text-text-muted tabular-nums">
-            {tn('downloads.progress.pages', job.pages_total, { done: formatNumber(job.pages_done ?? 0) })}
+    <div className="flex items-start gap-3">
+      <span aria-hidden="true" className="shrink-0">
+        <Cover coverId={coverId} title={title} size="sm" />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        {job.work_id ? (
+          <Link to={`/works/${job.work_id}`} className="font-read text-lead font-medium no-underline">
+            <bdi dir="auto">{title}</bdi>
+          </Link>
+        ) : (
+          <span className="font-read text-lead font-medium">
+            <bdi dir="auto">{title}</bdi>
           </span>
+        )}
+        <p className="text-small text-text-muted">
+          {unit ? <bdi dir="auto">{unit}</bdi> : null}
+          {unit && sourceName ? ' · ' : ''}
+          {sourceName ? <bdi dir="auto">{sourceName}</bdi> : null}
+        </p>
+
+        <p className={cx('flex items-center gap-2 text-small', job.state === 'failed' && 'text-danger')}>
+          <Icon aria-hidden="true" size={16} strokeWidth={1.75} className="shrink-0" />
+          <span className="font-medium">{t(`downloads.state.${job.state}` as StringKey)}</span>
+          {job.state === 'running' && job.pages_total ? (
+            <span className="text-text-muted tabular-nums">
+              {tn('downloads.progress.pages', job.pages_total, { done: formatNumber(job.pages_done ?? 0) })}
+            </span>
+          ) : null}
+        </p>
+        {job.state === 'running' ? (
+          <ProgressLine
+            value={fraction}
+            label={t('downloads.progress.label')}
+            className="h-1 rounded-round"
+          />
         ) : null}
-      </p>
-      {job.state === 'waiting' && job.wait_reason ? (
-        <p className="text-small text-text-muted">{t(`downloads.wait.${job.wait_reason}` as StringKey)}</p>
+        {job.state === 'waiting' && job.wait_reason ? (
+          <p className="text-small text-text-muted">{t(`downloads.wait.${job.wait_reason}` as StringKey)}</p>
+        ) : null}
+        {failedText ? <p className="text-small text-text-muted">{failedText}</p> : null}
+        {job.kind === 'import' && job.state === 'failed' && isOwner ? (
+          <Link to="/settings" className="w-fit text-small">
+            {t('downloads.importLink')}
+          </Link>
+        ) : null}
+        {requester ? <p className="text-caption text-text-muted">{requester}</p> : null}
+        {cancel.isError ? (
+          <p className="text-small text-danger">{errorText(cancel.error, t, { source: sourceName })}</p>
+        ) : null}
+        {retry.isError ? (
+          <p className="text-small text-danger">{errorText(retry.error, t, { source: sourceName })}</p>
+        ) : null}
+      </div>
+      {isActiveState(job.state) ? (
+        <Button
+          variant="quiet"
+          loading={cancel.isPending}
+          aria-label={t('downloads.cancel.label', label)}
+          onClick={() => {
+            onActed(job);
+            cancel.mutate(job.id);
+          }}
+        >
+          {t('downloads.cancel')}
+        </Button>
       ) : null}
-      {failedText ? <p className="text-small text-text-muted">{failedText}</p> : null}
-      {job.kind === 'import' && job.state === 'failed' && isOwner ? (
-        <Link to="/settings" className="w-fit text-small">
-          {t('downloads.importLink')}
-        </Link>
-      ) : null}
-      {requester ? <p className="text-caption text-text-muted">{requester}</p> : null}
-      {cancel.isError ? (
-        <p className="text-small text-danger">{errorText(cancel.error, t, { source: sourceName })}</p>
-      ) : null}
-      {retry.isError ? (
-        <p className="text-small text-danger">{errorText(retry.error, t, { source: sourceName })}</p>
-      ) : null}
-      {job.state === 'running' ? (
-        <ProgressLine
-          value={fraction}
-          label={t('downloads.progress.label')}
-          className="absolute inset-x-0 bottom-0"
-        />
+      {canRetry ? (
+        <Button
+          variant="quiet"
+          loading={retry.isPending}
+          aria-label={t('downloads.retry.label', label)}
+          onClick={() => {
+            onActed(job);
+            retry.mutate(job.id);
+          }}
+        >
+          {t('downloads.retry')}
+        </Button>
       ) : null}
     </div>
   );

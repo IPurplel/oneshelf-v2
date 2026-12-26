@@ -1,20 +1,22 @@
 import { useQueries } from '@tanstack/react-query';
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router';
 import { api } from '../../api/client';
 import { keys } from '../../api/keys';
 import type { SmartShelf, SmartShelfItems } from '../../api/types';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
+import { SectionHeader } from '../../components/SectionHeader';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
+import { CoverRun, RUN_GRID } from '../collections/CoverRun';
 import { ItemMenu } from '../shelf/ItemMenu';
 import { Pending } from '../shelf/Pending';
 import { useSmartMutations, useSmartShelves } from './hooks';
 import { SmartShelfEditor } from './SmartShelfEditor';
 
-/** The smart-shelf list shown under the collections (DESIGN §7 "Collections"): rows, not cards. */
+/** The smart shelves under the collections (DESIGN §7 "Collections"), shown the same way: a short shelf of what matches now. */
 export function SmartShelvesSection() {
   const { t, tn } = useT();
   const list = useSmartShelves();
@@ -37,28 +39,33 @@ export function SmartShelvesSection() {
     order.mutate(ids);
   };
 
+  const create = (
+    <Button icon={Plus} onClick={() => setEditing('new')}>
+      {t('smart.new')}
+    </Button>
+  );
+
   return (
-    <section aria-labelledby="smart-shelves-heading" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="smart-shelves-heading" className="text-title-3 font-semibold">
-          {t('smart.title')}
-        </h2>
-        <Button onClick={() => setEditing('new')}>{t('smart.new')}</Button>
-      </div>
+    <section aria-labelledby="smart-shelves-heading" className="mt-4 flex flex-col gap-3">
+      <SectionHeader
+        id="smart-shelves-heading"
+        title={t('smart.title')}
+        action={shelves.length > 0 ? create : null}
+      />
 
       {list.isPending ? (
         <Pending>
-          <div aria-hidden="true" className="flex flex-col gap-2">
-            <Skeleton className="h-16" />
-            <Skeleton className="h-16" />
+          <div aria-hidden="true" className={RUN_GRID}>
+            <Skeleton className="h-40" />
+            <Skeleton className="h-40" />
           </div>
         </Pending>
       ) : list.isError ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : shelves.length === 0 ? (
-        <EmptyState title={t('smart.empty.title')} body={t('smart.empty.body')} />
+        <EmptyState title={t('smart.empty.title')} body={t('smart.empty.body')} action={create} />
       ) : (
-        <ul className="m-0 flex list-none flex-col p-0 xl:grid xl:grid-cols-2 xl:gap-x-8">
+        <ul className={RUN_GRID}>
           {shelves.map((shelf, index) => {
             const items = counts[index]?.data;
             const count = items
@@ -67,27 +74,34 @@ export function SmartShelvesSection() {
                 : tn('smart.row.count', items.items.length)
               : null;
             return (
-              <li key={shelf.id} className="flex items-center gap-2 border-b border-border">
-                <Link
+              <li key={shelf.id} className="min-w-0">
+                <CoverRun
                   to={`/shelf/smart/${shelf.id}`}
-                  className="flex min-h-16 min-w-0 flex-1 flex-col justify-center gap-1 py-3 text-text no-underline"
-                >
-                  <span className="truncate text-lead font-medium">
-                    <bdi>{shelf.name}</bdi>
-                  </span>
-                  {count ? <span className="text-small text-text-muted">{count}</span> : null}
-                </Link>
-                <ItemMenu
-                  label={t('smart.row.menu', { name: shelf.name })}
-                  actions={[
-                    { key: 'edit', label: t('smart.edit'), onSelect: () => setEditing(shelf) },
-                    ...(index > 0
-                      ? [{ key: 'earlier', label: t('smart.moveEarlier'), onSelect: () => move(index, -1) }]
-                      : []),
-                    ...(index < shelves.length - 1
-                      ? [{ key: 'later', label: t('smart.moveLater'), onSelect: () => move(index, 1) }]
-                      : []),
-                  ]}
+                  name={shelf.name}
+                  count={count}
+                  covers={(items?.items ?? [])
+                    .slice(0, 4)
+                    .map(({ work }) => ({ id: work.cover_id, title: work.title }))}
+                  menu={
+                    <ItemMenu
+                      label={t('smart.row.menu', { name: shelf.name })}
+                      actions={[
+                        { key: 'edit', label: t('smart.edit'), onSelect: () => setEditing(shelf) },
+                        ...(index > 0
+                          ? [
+                              {
+                                key: 'earlier',
+                                label: t('smart.moveEarlier'),
+                                onSelect: () => move(index, -1),
+                              },
+                            ]
+                          : []),
+                        ...(index < shelves.length - 1
+                          ? [{ key: 'later', label: t('smart.moveLater'), onSelect: () => move(index, 1) }]
+                          : []),
+                      ]}
+                    />
+                  }
                 />
               </li>
             );

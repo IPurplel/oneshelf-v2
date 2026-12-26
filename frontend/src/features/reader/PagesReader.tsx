@@ -12,13 +12,13 @@ import type { Region } from '../annotations/anchors';
 import { useAnnotationMutations, useUnitAnnotations } from '../annotations/annotationsApi';
 import { AnnotationsButton, BookmarkToggle } from '../annotations/ReaderButtons';
 import { RegionLayer } from '../annotations/RegionLayer';
-import { ChromeIconButton, ChromeIconLink } from './ChromeControls';
+import { ChromeIconButton } from './ChromeControls';
 import { ConflictDialog } from './ConflictDialog';
 import { type FitMode, keyAction, latinKey, pagedDirection, resolveFit, resolveMode } from './direction';
 import { EndCard } from './EndCard';
 import { PagedView } from './PagedView';
 import { debugEnabled, measureFirstPage } from './perf';
-import { BottomBar, TopBar } from './ReaderChrome';
+import { BackToWork, BottomBar, TopBar } from './ReaderChrome';
 import { InlineError, PreparingView, ReaderFrame, ReaderLoading } from './ReaderFrame';
 import { fetchBook, fetchPages, isPreparing, readerContextQuery } from './readerApi';
 import { Scrubber } from './Scrubber';
@@ -72,7 +72,7 @@ export function PagesReader({ ctx, at = null }: { ctx: ReaderContext; at?: Locat
       </ReaderFrame>
     );
   }
-  if (pages.isPending || !settings.settled) return <ReaderLoading />;
+  if (pages.isPending || !settings.settled) return <ReaderLoading backTo={backTo} />;
   if (isPreparing(pages.data)) return <PreparingView preparing={pages.data} backTo={backTo} />;
   return (
     <PagesViewer
@@ -434,23 +434,22 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
   const nextLabel = nextCtx.data ? unitLabel(nextCtx.data.unit, t) : null;
   const endCard = (
     <EndCard
+      work={ctx.work}
+      trackId={ctx.track.id}
+      source={sourceName(ctx)}
       title={
         pdf
           ? t('reader.end.titleBook')
           : t('reader.end.title', { chapter: ctx.unit.number ?? ctx.unit.title ?? '' })
       }
-      upNext={nextLabel}
+      nextLabel={nextLabel}
       onNext={ctx.next_unit_id ? () => openUnit(ctx.next_unit_id) : null}
       onMarkRead={() => markRead.mutate()}
       marked={marked}
       markPending={markRead.isPending}
       backTo={backTo}
       attribution={ctx.attribution}
-      error={
-        markRead.isError ? (
-          <InlineError error={markRead.error} source={sourceName(ctx)} onRetry={() => markRead.mutate()} />
-        ) : null
-      }
+      markError={markRead.isError ? markRead.error : null}
     />
   );
 
@@ -520,13 +519,7 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
       </div>
 
       <TopBar visible={chrome.visible} onActivity={chrome.touch}>
-        <ChromeIconLink to={backTo} label={t('reader.back')} icon={ChevronLeft} mirrorInRtl />
-        <p className="min-w-0 flex-1 truncate text-body">
-          <bdi className="font-read">{ctx.work.title}</bdi>
-          {chapterLabel ? <span className="text-reader-chrome-muted"> · {chapterLabel}</span> : null}
-        </p>
-        <BookmarkToggle set={here !== undefined} busy={bookmarkBusy} onToggle={toggleBookmark} />
-        <AnnotationsButton onClick={() => setAnnOpen(true)} />
+        <BackToWork to={backTo} title={ctx.work.title} chapter={chapterLabel} />
         {fullscreen.available ? (
           <ChromeIconButton
             label={t(fullscreen.on ? 'reader.fullscreen.exit' : 'reader.fullscreen.enter')}
@@ -534,22 +527,14 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
             onClick={toggleFullscreen}
           />
         ) : null}
-        <ChromeIconButton
-          label={t('reader.settings.open')}
-          icon={Settings}
-          onClick={() => setSettingsOpen(true)}
-        />
       </TopBar>
 
-      <BottomBar visible={chrome.visible} onActivity={chrome.touch} className="[&>div]:px-1">
-        <div dir={layoutDir} className="mx-auto flex w-full max-w-180 items-center gap-1">
-          {ctx.prev_unit_id ? (
-            <ChromeIconButton
-              label={t('reader.chapter.prev')}
-              icon={prevIcon}
-              onClick={() => openUnit(ctx.prev_unit_id)}
-            />
-          ) : null}
+      {/* the thumb's half: where you are, the scrubber, then the tools. Chapters and scrubber run the work's way. */}
+      <BottomBar visible={chrome.visible} onActivity={chrome.touch}>
+        <p className="pt-2 text-center text-small tabular-nums">
+          <bdi>{t('reader.page.alt', { n: pageNumbers, total: formatNumber(count) })}</bdi>
+        </p>
+        <div dir={layoutDir} className="flex px-2">
           <Scrubber
             value={current}
             count={count}
@@ -558,16 +543,36 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
             valueText={t('reader.page.alt', { n: pageNumbers, total: formatNumber(count) })}
             onChange={jump}
           />
-          <bdi dir="ltr" className="min-w-14 text-center text-small tabular-nums">
-            {t('reader.page.counter', { n: pageNumbers, total: formatNumber(count) })}
-          </bdi>
+        </div>
+        <div dir={layoutDir} className="flex items-stretch gap-1 pb-1">
+          {ctx.prev_unit_id ? (
+            <ChromeIconButton
+              label={t('reader.chapter.prev')}
+              caption={t('reader.chapter.prev')}
+              icon={prevIcon}
+              onClick={() => openUnit(ctx.prev_unit_id)}
+            />
+          ) : (
+            <span className="flex-1" />
+          )}
+          <BookmarkToggle captioned set={here !== undefined} busy={bookmarkBusy} onToggle={toggleBookmark} />
+          <AnnotationsButton captioned onClick={() => setAnnOpen(true)} />
+          <ChromeIconButton
+            label={t('reader.settings.open')}
+            caption={t('reader.tool.settings')}
+            icon={Settings}
+            onClick={() => setSettingsOpen(true)}
+          />
           {ctx.next_unit_id ? (
             <ChromeIconButton
               label={t('reader.chapter.next')}
+              caption={t('reader.chapter.next')}
               icon={nextIcon}
               onClick={() => openUnit(ctx.next_unit_id)}
             />
-          ) : null}
+          ) : (
+            <span className="flex-1" />
+          )}
         </div>
       </BottomBar>
 
@@ -578,7 +583,7 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
         {notice}
       </div>
       {drawing ? (
-        <p className="pointer-events-none absolute inset-x-0 bottom-16 z-(--layer-reader-chrome) mx-auto w-fit max-w-[90%] rounded-control bg-reader-chrome-bg/94 px-3 py-2 text-small text-reader-chrome-text">
+        <p className="pointer-events-none absolute inset-x-0 bottom-44 z-(--layer-reader-chrome) mx-auto w-fit max-w-[90%] rounded-control bg-reader-chrome-bg/94 px-3 py-2 text-small text-reader-chrome-text">
           {t('annotations.page.drawing')}
         </p>
       ) : null}
@@ -596,6 +601,7 @@ function PagesViewer({ ctx, at, list, stored, patch, sync }: ViewerProps) {
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         mode={local.mode ?? base.mode}
+        strip={mode === 'strip'}
         direction={local.direction ?? base.direction}
         fit={local.fit ?? base.fit}
         spread={spreadPref}

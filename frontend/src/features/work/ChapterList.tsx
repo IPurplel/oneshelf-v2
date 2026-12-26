@@ -9,7 +9,16 @@ import {
   Pause,
   Unplug,
 } from 'lucide-react';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import {
+  type FormEvent,
+  Fragment,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { Link } from 'react-router';
 import type { Unit, WorkProgress } from '../../api/types';
 import { Button } from '../../components/Button';
@@ -17,6 +26,7 @@ import { IconButton } from '../../components/IconButton';
 import { ProgressLine } from '../../components/ProgressLine';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
+import { normalizeDigits } from '../../lib/digits';
 import { useMediaQuery, WIDE } from '../../lib/useMediaQuery';
 import { jobFraction } from '../downloads/hooks';
 import { ItemMenu } from '../shelf/ItemMenu';
@@ -60,6 +70,10 @@ interface Props {
   rows: UploadRow[];
   progress: WorkProgress | undefined;
   onMark: (unit: Unit, read: boolean) => void;
+  /** the chapter the reader is in: marked in words */
+  currentId?: string;
+  /** chapters that arrived since the last visit (a followed work) */
+  newIds?: ReadonlySet<string>;
   /** phase 3: download state and actions per row; absent when the work page has none */
   downloads?: {
     state: WorkDownloads;
@@ -70,18 +84,60 @@ interface Props {
   };
 }
 
-export function ChapterList({ rows, progress, onMark, downloads }: Props) {
+/** From here a list is long enough to need a way to jump into it. */
+const JUMP_AFTER = 30;
+
+export function ChapterList({ rows, progress, onMark, currentId, newIds, downloads }: Props) {
   const { t, tn, formatDate } = useT();
   const listRef = useRef<HTMLUListElement>(null);
   // The Download button unmounts when its job appears: focus moves to the row's state text (review S5).
   const focusUnit = useRef<string | null>(null);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const [query, setQuery] = useState('');
+  const [missed, setMissed] = useState(false);
+  // the row a jump goes to: focused as soon as it is mounted (a windowed list mounts it after the scroll)
+  const jumpUnit = useRef<string | null>(null);
+  const jumpId = useId();
   // Rows with other uploads are taller than ROW, so windowing is for lists without them (the long 3asq ones).
   const duplicates = rows.some((r) => r.others.length > 0);
   const windowed = rows.length > WINDOW_AFTER && !duplicates;
   // Two columns on a wide screen; a row that can open downwards needs the full width of one.
   const columns = useMediaQuery(WIDE) && !duplicates && rows.length > 12 ? 2 : 1;
   const { start, end } = useWindow(windowed ? rows.length : 0, columns, listRef);
+
+  useEffect(() => {
+    const id = jumpUnit.current;
+    if (!id) return;
+    const el = listRef.current?.querySelector<HTMLElement>(`[data-unit-row="${CSS.escape(id)}"]`);
+    if (el) {
+      jumpUnit.current = null;
+      el.focus({ preventScroll: true });
+      el.scrollIntoView?.({ block: 'center' });
+    }
+  });
+
+  const jump = (event: FormEvent) => {
+    event.preventDefault();
+    const wanted = Number(normalizeDigits(query).trim().replace(',', '.'));
+    const index = query.trim() ? rows.findIndex((r) => Number(r.rep.number ?? Number.NaN) === wanted) : -1;
+    setMissed(index < 0);
+    const found = rows[index];
+    if (!found) return;
+    jumpUnit.current = found.rep.id;
+    if (windowed && listRef.current) {
+      const top = listRef.current.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo({ top: top + Math.floor(index / columns) * ROW - window.innerHeight / 3 });
+    }
+    // the same number again must still move: no state changes then
+    requestAnimationFrame(() => {
+      const el = listRef.current?.querySelector<HTMLElement>(`[data-unit-row="${CSS.escape(found.rep.id)}"]`);
+      if (el && jumpUnit.current === found.rep.id) {
+        jumpUnit.current = null;
+        el.focus({ preventScroll: true });
+        el.scrollIntoView?.({ block: 'center' });
+      }
+    });
+  };
 
   useEffect(() => {
     const id = focusUnit.current;
@@ -114,61 +170,83 @@ export function ChapterList({ rows, progress, onMark, downloads }: Props) {
     const job = downloads?.state.jobsByUnit.get(u.id);
     const canDownload = downloads ? isDownloadable(u, downloads.state, downloads.state.jobsByUnit) : false;
     const canDelete = Boolean(downloads?.state.isOwner) && u.local !== 'none' && !u.missing;
+    const current = u.id === currentId;
+    const status = u.missing
+      ? t('work.unit.missing')
+      : external
+        ? t('work.unit.external')
+        : u.availability === 'unavailable'
+          ? t('work.unit.unavailable')
+          : null;
+    const facts: ReactNode[] = [];
+    if (current)
+      facts.push(<span className="shrink-0 font-semibold text-accent">{t('work.unit.current')}</span>);
+    if (newIds?.has(u.id) && state === 'unread')
+      facts.push(<span className="shrink-0 font-semibold text-text">{t('work.unit.new')}</span>);
+    if (status) facts.push(<span className="min-w-0 truncate">{status}</span>);
+    if (job || u.local !== 'none')
+      facts.push(
+        <span
+          tabIndex={-1}
+          data-unit-state={u.id}
+          className="inline-flex shrink-0 items-center gap-1 outline-none"
+        >
+          {job ? (
+            job.state === 'queued' ? (
+              <Clock aria-hidden="true" size={14} strokeWidth={1.75} />
+            ) : job.state === 'waiting' ? (
+              <Pause aria-hidden="true" size={14} strokeWidth={1.75} />
+            ) : (
+              <Download aria-hidden="true" size={14} strokeWidth={1.75} />
+            )
+          ) : u.local === 'ready' ? (
+            <HardDrive aria-hidden="true" size={14} strokeWidth={1.75} />
+          ) : (
+            <Unplug aria-hidden="true" size={14} strokeWidth={1.75} />
+          )}
+          {job
+            ? t(`downloads.state.${job.state}` as 'downloads.state.queued')
+            : u.local === 'ready'
+              ? t('work.local.ready')
+              : t('work.local.unavailable')}
+        </span>,
+      );
+    if (u.published_at)
+      facts.push(<span className="shrink-0 tabular-nums">{formatDate(u.published_at, 'short')}</span>);
+    if (!status && u.groups.length > 0)
+      facts.push(
+        <bdi dir="auto" className="min-w-0 truncate">
+          {u.groups.join(' · ')}
+        </bdi>,
+      );
     const body = (
       <>
-        {nested ? null : (
-          <span aria-hidden="true" className="w-12 shrink-0 text-end text-small text-text-muted tabular-nums">
-            {u.number ?? ''}
-          </span>
-        )}
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-body">
-            {u.title && u.number ? (
-              <span className="sr-only">{t('work.chapter', { n: u.number })}: </span>
+          <span
+            className={cx(
+              'truncate text-body',
+              current && 'font-semibold',
+              state === 'read' && 'text-text-muted',
+            )}
+          >
+            {u.title && u.number && !nested ? (
+              <>
+                <span aria-hidden="true" className="me-2 text-text-muted tabular-nums">
+                  {u.number}
+                </span>
+                <span className="sr-only">{t('work.chapter', { n: u.number })}: </span>
+              </>
             ) : null}
             <bdi>{text}</bdi>
             {u.volume ? (
               <span className="text-text-muted"> · {t('work.volume', { n: u.volume })}</span>
             ) : null}
-          </span>
-          <span className="flex min-w-0 items-center gap-2 text-caption text-text-muted">
-            <span className="min-w-0 truncate">
-              {u.missing ? (
-                t('work.unit.missing')
-              ) : external ? (
-                t('work.unit.external')
-              ) : u.availability === 'unavailable' ? (
-                t('work.unit.unavailable')
-              ) : u.groups.length > 0 ? (
-                <bdi dir="auto">{u.groups.join(' · ')}</bdi>
-              ) : null}
-            </span>
-            {job || u.local !== 'none' ? (
-              <span
-                tabIndex={-1}
-                data-unit-state={u.id}
-                className="inline-flex shrink-0 items-center gap-1 outline-none"
-              >
-                {job ? (
-                  job.state === 'queued' ? (
-                    <Clock aria-hidden="true" size={14} strokeWidth={1.75} />
-                  ) : job.state === 'waiting' ? (
-                    <Pause aria-hidden="true" size={14} strokeWidth={1.75} />
-                  ) : (
-                    <Download aria-hidden="true" size={14} strokeWidth={1.75} />
-                  )
-                ) : u.local === 'ready' ? (
-                  <HardDrive aria-hidden="true" size={14} strokeWidth={1.75} />
-                ) : (
-                  <Unplug aria-hidden="true" size={14} strokeWidth={1.75} />
-                )}
-                {job
-                  ? t(`downloads.state.${job.state}` as 'downloads.state.queued')
-                  : u.local === 'ready'
-                    ? t('work.local.ready')
-                    : t('work.local.unavailable')}
-              </span>
-            ) : null}
+          </span>{' '}
+          <span className="flex min-w-0 items-center gap-3 text-caption text-text-muted">
+            {facts.map((fact, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: a row's facts are positional
+              <Fragment key={i}>{fact} </Fragment>
+            ))}
           </span>
         </span>
         {state === 'read' ? (
@@ -186,16 +264,12 @@ export function ChapterList({ rows, progress, onMark, downloads }: Props) {
             className="shrink-0 text-text-muted"
           />
         ) : null}
-        {u.published_at ? (
-          <span className="shrink-0 text-caption text-text-muted tabular-nums">
-            {formatDate(u.published_at, 'short')}
-          </span>
-        ) : null}
       </>
     );
     const rowClass = cx(
-      'flex h-full min-w-0 flex-1 items-center gap-3 text-text no-underline',
-      readable || external ? 'hover:bg-surface-sunk' : 'text-text-muted',
+      'flex h-full min-w-0 flex-1 items-center gap-3 rounded-control px-2 text-text no-underline',
+      readable || external ? 'hover:bg-fill' : 'text-text-muted',
+      current && 'bg-fill',
     );
     return (
       <div className="relative flex h-14 items-center">
@@ -204,7 +278,12 @@ export function ChapterList({ rows, progress, onMark, downloads }: Props) {
             {body}
           </a>
         ) : readable ? (
-          <Link to={`/read/${u.id}`} className={rowClass}>
+          <Link
+            to={`/read/${u.id}`}
+            data-unit-row={u.id}
+            aria-current={current ? 'true' : undefined}
+            className={rowClass}
+          >
             {body}
           </Link>
         ) : (
@@ -271,7 +350,7 @@ export function ChapterList({ rows, progress, onMark, downloads }: Props) {
     );
   };
 
-  return (
+  const list = (
     <ul
       ref={listRef}
       className={cx('m-0 list-none p-0', columns === 2 && 'grid grid-cols-2 gap-x-10')}
@@ -291,7 +370,7 @@ export function ChapterList({ rows, progress, onMark, downloads }: Props) {
           <li key={rep.id} className="border-b border-border">
             {row(rep, false)}
             {others.length > 0 ? (
-              <div className="flex flex-col ps-15">
+              <div className="flex flex-col ps-4">
                 <Button
                   variant="quiet"
                   size="sm"
@@ -330,5 +409,33 @@ export function ChapterList({ rows, progress, onMark, downloads }: Props) {
         );
       })}
     </ul>
+  );
+
+  if (rows.length <= JUMP_AFTER) return list;
+  return (
+    <>
+      <form onSubmit={jump} className="flex flex-wrap items-center gap-2 py-2">
+        <label htmlFor={jumpId} className="text-small text-text-muted">
+          {t('work.jump.label')}
+        </label>
+        <input
+          id={jumpId}
+          value={query}
+          inputMode="decimal"
+          dir="ltr"
+          autoComplete="off"
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setMissed(false);
+          }}
+          className="min-h-11 w-24 rounded-control border border-border-strong bg-surface px-3 text-center tabular-nums"
+        />
+        <Button type="submit">{t('work.jump.go')}</Button>
+        <p role="status" className="text-small text-text-muted">
+          {missed ? t('work.jump.missing') : ''}
+        </p>
+      </form>
+      {list}
+    </>
   );
 }

@@ -112,24 +112,29 @@ def continue_rows(
         marks = ",".join("?" for _ in hidden)
         on_visible = (
             "NOT EXISTS (SELECT 1 FROM units hu JOIN tracks ht ON ht.id = hu.track_id"  # noqa: S608  (bound ids)
-            f" WHERE hu.id = reading_state.unit_id AND ht.source_id IN ({marks}))"
+            f" WHERE hu.id = x.unit_id AND ht.source_id IN ({marks}))"
         )
         on_visible_args = sorted(hidden)
     visible, visible_args = hidden_sources_sql(hidden, "w")
+    # One index seek per work (reading_state_work is in exactly this order) rather than a window over every row the
+    # profile has. CROSS JOIN keeps SQLite from turning the loop around.
     return list(
         conn.execute(
             "SELECT rs.unit_id, rs.work_id, rs.state, rs.fraction, rs.updated_at,"  # noqa: S608
             " w.title AS w_title, w.content_type, w.creator,"
             " u.track_id, u.title AS u_title, u.number AS u_number, t.source_id, t.cover_url"
-            " FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY work_id ORDER BY updated_at DESC, unit_id) AS rn"
-            f"       FROM reading_state WHERE profile_id = ? AND state != 'unread' AND {on_visible}) rs"
+            " FROM (SELECT DISTINCT work_id FROM reading_state WHERE profile_id = ?) d"
+            " CROSS JOIN reading_state rs ON rs.profile_id = ? AND rs.unit_id ="
+            "  (SELECT x.unit_id FROM reading_state x INDEXED BY reading_state_work"
+            f"   WHERE x.profile_id = ? AND x.work_id = d.work_id AND x.state != 'unread' AND {on_visible}"
+            "   ORDER BY x.updated_at DESC, x.unit_id LIMIT 1)"
             " JOIN works w ON w.id = rs.work_id"
             " JOIN units u ON u.id = rs.unit_id"
             " JOIN tracks t ON t.id = u.track_id"
             " LEFT JOIN shelf_entries se ON se.profile_id = ? AND se.work_id = rs.work_id"
-            f" WHERE rs.rn = 1 AND se.completed_at IS NULL AND {cond} AND {visible}"
+            f" WHERE se.completed_at IS NULL AND {cond} AND {visible}"
             " ORDER BY rs.updated_at DESC, rs.unit_id",
-            [profile_id, *on_visible_args, profile_id, *params, *visible_args],
+            [profile_id, profile_id, profile_id, *on_visible_args, profile_id, *params, *visible_args],
         ).fetchall()
     )
 

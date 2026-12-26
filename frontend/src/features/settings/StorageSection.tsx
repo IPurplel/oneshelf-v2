@@ -1,3 +1,4 @@
+import { CircleAlert, CircleCheck, CircleDashed } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError } from '../../api/client';
 import type { RootKind, StorageRoot } from '../../api/types';
@@ -7,7 +8,9 @@ import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import type { StringKey } from '../../i18n/strings';
+import { cx } from '../../lib/cx';
 import { normalizeDigits } from '../../lib/digits';
+import { Meter } from '../monitor/Meter';
 import { useAdoptRoot, useFilesSettings, useSaveFilesSettings, useStorage } from './filesHooks';
 import { SettingGroup, SettingRow } from './SettingRow';
 import { SwitchControl } from './Switch';
@@ -16,6 +19,7 @@ const SAVED_MS = 1500;
 
 const MIN_FREE_RANGE = [1, 10_000] as const;
 const ROOT_ORDER: RootKind[] = ['data', 'cache', 'content', 'backup'];
+const STATE_ICON = { ok: CircleCheck, unavailable: CircleAlert, unadopted: CircleDashed } as const;
 
 /** Owner: one row per storage root (state in words, free/total in <bdi>), content totals, the downloads pause switch
  * and the free-space floor (DESIGN §7 "Storage & backup"). */
@@ -45,42 +49,43 @@ export function StorageSection() {
     );
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <SettingGroup title={t('settingsServer.group.disks')}>
         <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
           {roots.map((root) => {
-            const used =
-              root.state === 'ok' && root.free_bytes !== null && root.total_bytes
-                ? Math.min(1, Math.max(0, 1 - root.free_bytes / root.total_bytes))
-                : null;
+            const measured = root.state === 'ok' && root.free_bytes !== null && root.total_bytes;
+            const StateIcon = STATE_ICON[root.state];
             return (
-              <li key={root.kind} className="flex flex-col pb-3">
-                <SettingRow
-                  label={t(`storage.root.${root.kind}`)}
-                  description={
-                    root.state === 'ok'
-                      ? space(root)
-                      : root.state === 'unavailable'
-                        ? t('storage.unavailable.note')
-                        : t('storage.unadopted.note')
-                  }
-                >
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span className="text-small">{t(`storage.state.${root.state}`)}</span>
-                    {root.state === 'unavailable' ? (
-                      <Button variant="secondary" size="sm" onClick={() => setAdopting(root.kind)}>
-                        {t('storage.adopt')}
-                      </Button>
-                    ) : null}
-                  </div>
-                </SettingRow>
-                {used !== null ? (
-                  <div aria-hidden="true" className="h-0.5 w-full overflow-hidden bg-progress-track">
-                    <div
-                      className="os-fill h-full w-full bg-text-muted"
-                      style={{ transform: `scaleX(${used})` }}
-                    />
-                  </div>
+              <li key={root.kind} className="flex flex-col gap-2 py-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <span className="text-body font-medium">{t(`storage.root.${root.kind}`)}</span>
+                  <span
+                    className={cx(
+                      'flex items-center gap-1.5 text-small',
+                      root.state === 'unavailable' ? 'font-medium text-danger' : 'text-text-muted',
+                    )}
+                  >
+                    <StateIcon aria-hidden="true" size={16} strokeWidth={1.75} className="shrink-0" />
+                    {t(`storage.state.${root.state}`)}
+                  </span>
+                </div>
+                {root.state === 'ok' ? (
+                  <p className="text-lead tabular-nums">{space(root)}</p>
+                ) : (
+                  <p className="max-w-prose text-small text-text-muted">
+                    {t(root.state === 'unavailable' ? 'storage.unavailable.note' : 'storage.unadopted.note')}
+                  </p>
+                )}
+                {measured ? (
+                  <Meter
+                    value={(root.total_bytes ?? 0) - (root.free_bytes ?? 0)}
+                    limit={root.total_bytes ?? 0}
+                  />
+                ) : null}
+                {root.state === 'unavailable' ? (
+                  <Button variant="secondary" className="w-fit" onClick={() => setAdopting(root.kind)}>
+                    {t('storage.adopt')}
+                  </Button>
                 ) : null}
               </li>
             );
@@ -200,6 +205,7 @@ function DownloadControls() {
         />
       </SettingRow>
       <SettingRow
+        stack
         label={<label htmlFor={fieldId}>{t('storage.minFree')}</label>}
         description={
           <span id={`${fieldId}-hint`} className={invalid ? 'text-danger' : undefined}>

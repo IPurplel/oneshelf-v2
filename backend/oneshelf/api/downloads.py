@@ -63,22 +63,18 @@ class _Viewer:
     def __init__(self, conn: LazyConnection, registry: SourceRegistry, me: ProfileRow) -> None:
         self._conn, self._registry, self._me = conn, registry, me
         self._hidden = settings_repo.get_hidden_sources(conn, me.id)
-        self._work: dict[str, bool] = {}
+        self._allowed: dict[str | None, frozenset[str] | None] = {}  # by rating scheme
 
     def sees(self, info: downloads_repo.UnitInfo) -> bool:
         if info.source_id in self._hidden:
             return False
-        ok = self._work.get(info.work_id)
-        if ok is None:
-            work = catalog_read.get_work(self._conn, info.work_id)
-            try:
-                scheme = self._registry.info(info.source_id).rating_scheme
-            except KeyError:
-                scheme = None
-            allowed = settings_repo.allowed_ratings(self._conn, self._me.id, scheme)
-            ok = work is not None and catalog_read.rating_allowed(work.content_rating, allowed)
-            self._work[info.work_id] = ok
-        return ok
+        try:
+            scheme = self._registry.info(info.source_id).rating_scheme
+        except KeyError:
+            scheme = None
+        if scheme not in self._allowed:
+            self._allowed[scheme] = settings_repo.allowed_ratings(self._conn, self._me.id, scheme)
+        return catalog_read.rating_allowed(info.content_rating, self._allowed[scheme])
 
 
 def _schema(

@@ -325,7 +325,7 @@ describe('EpubReader keyboard', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).not.toHaveTextContent('SOURCE_UNAVAILABLE');
     expect(screen.queryByTitle('Book text')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Back to the work' })).toBeInTheDocument(); // the bars are up: a way out
+    expect(screen.getByRole('link', { name: /^Back to the work/ })).toBeInTheDocument(); // the bars are up: a way out
     broken = false;
     await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
     expect(await screen.findByTitle('Book text')).toBeInTheDocument();

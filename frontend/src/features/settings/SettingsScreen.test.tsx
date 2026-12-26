@@ -529,3 +529,14 @@ describe('the way to the monitor (ARCHITECTURE §4.7)', () => {
     expect(screen.queryByText('Monitoring')).toBeNull();
   });
 });
+
+describe('the phone hub starts with the person', () => {
+  it('shows their name as the way into My profile, before the groups', async () => {
+    mockApi(ownerRoutes);
+    mount();
+    const link = await screen.findByRole('link', { name: /^My profile/ });
+    expect(within(link).getByText(owner.name)).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Settings sections' });
+    expect(nav.querySelector('a')).toBe(link);
+  });
+});
