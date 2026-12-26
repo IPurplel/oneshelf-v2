@@ -86,6 +86,8 @@ COVER_WORKERS_PER_SOURCE = 4
 COVER_QUEUE_MAX = 300
 COVER_TOUCH_BATCH = 20
 COVER_FAILURE_TTL_S = 30
+# a cover the site says it lacks (archive.org's placeholder) is often there minutes later: ask again less and less
+COVER_NOT_FOUND_BACKOFF_S = (120, 600, 3600, 86400)
 LISTED_MEMO_MAX = (
     2000  # listings a work can be opened from at once, without waiting for the source's work page
 )

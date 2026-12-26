@@ -120,6 +120,43 @@ def test_a_failure_is_remembered_for_a_while_then_asked_again(rig: Rig) -> None:
     assert rig.wait("a") is not None
 
 
+def test_a_cover_the_site_says_it_lacks_is_asked_again_less_and_less_often(rig: Rig) -> None:
+    # live, 2026-12-26: archive.org answers a placeholder for a while, then the real thumbnail
+    rig.site.fail = SourceError("not_found", "placeholder")
+    steps = defaults.COVER_NOT_FOUND_BACKOFF_S
+    assert steps == tuple(sorted(steps)) and steps[0] > defaults.COVER_FAILURE_TTL_S
+    for n, step in enumerate(steps, 1):
+        with pytest.raises(SourceError):
+            rig.wait("a")
+        assert len(rig.site.calls) == n
+        rig.now += step - 1
+        with pytest.raises(SourceError):
+            rig.wait("a")  # still remembered: no request
+        assert len(rig.site.calls) == n
+        rig.now += 1
+    with pytest.raises(SourceError):
+        rig.wait("a")  # past the last step, the last one repeats
+    rig.now += steps[-1]
+    rig.site.fail = None
+    assert rig.wait("a") is not None
+    rig.site.fail = SourceError("not_found", "placeholder")
+    rig.now += 1
+    assert rig.wait("a") is not None  # stored: a success forgets the back-off
+
+
+def test_a_new_kind_of_failure_starts_from_the_short_wait(rig: Rig) -> None:
+    rig.site.fail = SourceError("not_found", "placeholder")
+    with pytest.raises(SourceError):
+        rig.wait("a")
+    rig.now += defaults.COVER_NOT_FOUND_BACKOFF_S[0]
+    rig.site.fail = SourceError("unavailable", "down")
+    with pytest.raises(SourceError):
+        rig.wait("a")
+    rig.now += defaults.COVER_FAILURE_TTL_S
+    rig.site.fail = None
+    assert rig.wait("a") is not None
+
+
 def test_the_newest_listing_goes_first_and_the_queue_is_bounded(
     rig: Rig, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -8,7 +8,8 @@ is a task on its source's own lane: ``warm`` queues the covers of a listing as s
 - single-flight per cover; a request raises its task's ticket in place, never duplicates it (PERF-CACHE-004);
 - a cover goes after every other request of its priority (``Ticket.after_peers``): opening a book first;
 - one lane per source, so a slow site only delays its own covers; budgets stay the governor's;
-- a failure is remembered for ``COVER_FAILURE_TTL_S``: asking again costs the source nothing;
+- a failure is remembered for ``COVER_FAILURE_TTL_S`` (a "not found" for ``COVER_NOT_FOUND_BACKOFF_S``, growing
+  while the site keeps saying it): asking again costs the source nothing;
 - a cover over ``COVER_SHRINK_OVER_BYTES`` is stored at display size (``core/coverthumb.py``); one cached before
   that rule is replaced in the background the first time it is asked for;
 - the ``covers`` bookkeeping is written here, off the request path, several rows per commit (P-7).
@@ -71,7 +72,8 @@ class CoverLoader:
         self._lock = threading.Lock()
         self._lanes: dict[str, _Lane] = {}
         self._tasks: dict[str, _Task] = {}
-        self._failed: dict[str, tuple[float, Exception]] = {}
+        self._failed: dict[str, tuple[float, Exception, float]] = {}  # when, what, how long it is kept
+        self._misses: dict[str, int] = {}  # "not found" answers in a row, per cover
         self._batch = 0
         self._closed = False
         self._threads: list[threading.Thread] = []
@@ -131,10 +133,20 @@ class CoverLoader:
         got = self._failed.get(cover_id)
         if got is None:
             return None
-        if self._clock() - got[0] < defaults.COVER_FAILURE_TTL_S:
+        if self._clock() - got[0] < got[2]:
             return got[1]
         del self._failed[cover_id]
         return None
+
+    def _wait_after(self, cover_id: str, error: Exception) -> float:
+        """How long a failure is remembered: short, or growing while the site keeps saying it has no cover."""
+        if not (isinstance(error, SourceError) and error.code == "not_found"):
+            self._misses.pop(cover_id, None)
+            return defaults.COVER_FAILURE_TTL_S
+        steps = defaults.COVER_NOT_FOUND_BACKOFF_S
+        n = self._misses.get(cover_id, 0)
+        self._misses[cover_id] = n + 1
+        return steps[min(n, len(steps) - 1)]
 
     def _submit(
         self, source_id: str, cover_id: str, url: str, priority: Priority, order: tuple[int, int]
@@ -210,11 +222,15 @@ class CoverLoader:
                 log.warning("cover %s of %s failed", task.cover_id, source_id, exc_info=True)
         with self._lock:
             if error is not None:
-                self._failed[task.cover_id] = (self._clock(), error)
+                self._failed[task.cover_id] = (self._clock(), error, self._wait_after(task.cover_id, error))
                 while len(self._failed) > defaults.COVER_QUEUE_MAX:
                     self._failed.pop(next(iter(self._failed)))
-            elif fetched and result is not None:
-                lane.fetched.append((task.cover_id, result))
+                while len(self._misses) > defaults.COVER_QUEUE_MAX:
+                    self._misses.pop(next(iter(self._misses)))
+            else:
+                self._misses.pop(task.cover_id, None)
+                if fetched and result is not None:
+                    lane.fetched.append((task.cover_id, result))
             self._finish(task, result, error)
 
     def _store(self, cover_id: str, data: bytes) -> CachedFile:
