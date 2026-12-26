@@ -434,8 +434,8 @@ export default function WorkScreen() {
 
             {book ? null : (
               <section aria-labelledby="work-chapters" className="flex flex-col">
-                <div className="flex flex-wrap items-center gap-x-1 gap-y-2 border-b border-border pb-2">
-                  <div className="min-w-0 flex-1 basis-24">
+                <div className="flex items-center border-b border-border pb-2 sm:gap-x-1">
+                  <div className="min-w-0 flex-1">
                     <h2 id="work-chapters" className="text-title-3 font-semibold lg:text-title-2">
                       {t('work.chapters.title')}
                     </h2>
@@ -452,6 +452,7 @@ export default function WorkScreen() {
                       variant="quiet"
                       size="sm"
                       icon={ArrowDownUp}
+                      className="max-sm:px-1.5"
                       onClick={() => setNewestFirst((v) => !v)}
                     >
                       {t(newestFirst ? 'work.sort.newest' : 'work.sort.oldest')}
