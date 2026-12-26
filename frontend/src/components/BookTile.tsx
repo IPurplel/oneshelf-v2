@@ -103,7 +103,7 @@ export function BookTile({
           // with a button, the line is there even when empty, and on touch ends before it
           <span
             className={cx(
-              'line-clamp-1 text-caption text-text-muted',
+              'line-clamp-1 text-caption text-text-muted lg:text-small',
               Boolean(action) && 'min-h-[1lh] not-pointer-fine:pe-9',
             )}
           >

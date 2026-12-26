@@ -364,9 +364,10 @@ keys a lock icon with the countdown in a polite live region. "نسيت الرم�
 - With nothing in progress the stage holds one pick from the profile's sites (the desktop stage's list), stepped by two
   arrows with "1 من 12"; it never moves by itself. With no picks there is no stage: the name, then the empty state.
 - The other Continue items are a shelf row below (`COVER_ROW` + `BookTile`, progress on the board, "chapter · percent").
-- *Desktop*: the stage holds the picks (below), then *Continue reading* as a shelf row that is half as tall: each small
-  cover stands on the board with its title and "chapter · percent" beside it, and the board under both shows how far it is
-  read, so the next row is in sight. The name is a heading for screen readers.
+- *Desktop*: the stage holds the picks (below), then *Continue reading* as a shelf row that is half as tall: each item
+  is a panel (a fill) that holds the small cover with its title and "chapter · percent" beside it, and the panel's lower edge
+  is the board that shows how far it is read. Sections stand 48 px apart, rows 24 px between covers. Two site rows of one or
+  two books stand side by side. The first five sites have rows; «الجديد في بقية مواقعك» / "New on your other sites" opens the rest. The name is a heading for screen readers.
 - *Recently on your shelf* (up to 12, "عرض الرف" / "Open shelf") and one *New on {source}* row per site of the profile's
   Discover are `COVER_ROW` rows at every width. Section headers carry no counts.
 - A site whose list fails has no row. All the failed ones are named in one muted line after the rows, with one retry;
@@ -374,9 +375,10 @@ keys a lock icon with the countdown in a polite live region. "نسيت الرم�
   not a reason to leave it out.
 
 **Stage** (`features/stage`) — *desktop*: one large work: cover (`--stage-h`), what the list is, title, author, three lines of
-description (fewer where the title leaves less room, never half a line), one primary button «افتح صفحته» / "Open its page" and the site's name; beside it the next covers, each
-smaller, which are buttons too (only whole covers: one that does not fit is left out, the arrows still reach it); "1 من 12"
-and two arrows at the end. On Home: up to 12 works with covers from the profile's Discover sites, in turns, «اقتراحات من
+description (fewer where the title leaves less room, never half a line), one primary button «افتح صفحته» / "Open its page" and the site's name; the words and the
+button keep together, centred against the cover. At the end stand up to five next covers, small and all one size
+(`--stage-next`), so one book asks for attention; they are buttons too (only whole covers: one that does not fit is left out,
+the arrows still reach it), with "1 من 12" and the two arrows right above them. On Home: up to 12 works with covers from the profile's Discover sites, in turns, «اقتراحات من
 مواقعك» / "Picks from your sites"; what is shown never moves while slow sites answer. A cover with enough pixels opens it
 (`coverQuality.ts`), small ones follow, strips on a plain card come only when there is nothing else; works rated above
 "safe" and testimony of violence stay in the rows, not here. A small cover is drawn at most 1.25× its own pixels. A long

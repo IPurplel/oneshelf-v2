@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { type CSSProperties, type ReactNode, useEffect, useId, useLayoutEffect, useState } from 'react';
+import { type ReactNode, useEffect, useId, useLayoutEffect, useState } from 'react';
 import type { Listing } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Cover } from '../../components/Cover';
@@ -13,8 +13,8 @@ import { joinedWords } from '../../lib/joinedWords';
 import { toResolveRequest } from '../home/LatestRow';
 import { useResolve } from '../search/hooks';
 
-/** The next covers get smaller along the row: each one's height as a share of the stage's (the preview's proportions). */
-const QUEUE = [0.54, 0.47, 0.41, 0.36, 0.32, 0.29, 0.27, 0.25];
+/** The next covers are all one size, so the large book is the only one that asks for attention. No more than this many. */
+const QUEUE_MAX = 5;
 
 /** A small cover is drawn at most this much over its own pixels: a smaller sharp book beats a large blurred one. */
 const MAX_ENLARGE = 1.25;
@@ -87,8 +87,7 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
     resolve.reset();
   };
   const queue = item
-    ? QUEUE.slice(0, count - 1).map((share, k) => ({
-        share,
+    ? Array.from({ length: Math.min(QUEUE_MAX, count - 1) }, (_, k) => ({
         step: k + 1,
         next: items[(index + k + 1) % count] as Listing,
       }))
@@ -104,7 +103,12 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
         <div className="px-[max(2rem,calc((100cqw-var(--page-max))/2+2rem))] pt-5 pb-2">{top}</div>
       ) : null}
       {item || pending ? (
-        <div className="flex h-[calc(var(--stage-h)+1.5rem)] items-end ps-[max(2rem,calc((100cqw-var(--page-max))/2+2rem))] gap-8 pt-5 xl:gap-12">
+        <div
+          className={cx(
+            'flex items-end gap-8 ps-[max(2rem,calc((100cqw-var(--page-max))/2+2rem))] xl:gap-12',
+            top ? 'h-[calc(var(--stage-h)+1.5rem)] pt-4' : 'h-[calc(var(--stage-h)+2.5rem)] pt-8',
+          )}
+        >
           {item ? (
             <>
               <div
@@ -124,14 +128,14 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
                   }}
                 />
               </div>
-              <div className="flex h-(--stage-h) w-[clamp(17rem,24vw,26rem)] shrink-0 flex-col gap-2 pb-6">
+              <div className="flex h-(--stage-h) w-[clamp(17rem,28vw,32rem)] shrink-0 flex-col justify-center gap-2 pb-6">
                 <h2 id={headingId} className="shrink-0 text-body font-medium">
                   {heading}
                 </h2>
                 <div
                   key={`text-${index}`}
                   data-move={move}
-                  className="os-stage-text flex min-h-0 flex-1 flex-col gap-2 pt-3"
+                  className="os-stage-text flex min-h-0 flex-col gap-2 pt-2"
                 >
                   <h3
                     dir="auto"
@@ -150,7 +154,7 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
                     </p>
                   ) : null}
                   {item.description ? (
-                    <div className="os-stage-blurb min-h-0 flex-1 text-body">
+                    <div className="os-stage-blurb min-h-0 shrink basis-[3lh] text-body @4xl:text-lead">
                       <p dir="auto" className="os-title line-clamp-3">
                         {item.description}
                       </p>
@@ -159,7 +163,7 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
                   {resolve.isError ? (
                     <ErrorState error={resolve.error} vars={{ source: sourceName(item.source_id) }} />
                   ) : null}
-                  <div className="mt-auto flex shrink-0 items-center gap-4 pt-2">
+                  <div className="mt-3 flex shrink-0 items-center gap-4">
                     <Button
                       variant="primary"
                       className="shrink-0 px-6"
@@ -175,7 +179,7 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
                 </div>
               </div>
               {count > 1 ? (
-                <div className="flex h-(--stage-h) min-w-0 flex-1 flex-col justify-between">
+                <div className="flex h-(--stage-h) min-w-0 flex-1 flex-col justify-end gap-5">
                   <div className="flex items-center justify-end gap-3 pe-[max(2rem,calc((100cqw-var(--page-max))/2+2rem))]">
                     <span aria-live="polite" className="whitespace-nowrap text-small tabular-nums">
                       <span className="sr-only">
@@ -206,13 +210,12 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
                   </div>
                   <ul
                     ref={setRow}
-                    className="m-0 flex h-[calc(var(--stage-h)*0.54+4px)] list-none flex-wrap content-start items-end gap-x-4 gap-y-8 overflow-hidden p-0 pt-1 pe-[max(2rem,calc((100cqw-var(--page-max))/2+2rem))]"
+                    className="m-0 flex h-[calc(var(--stage-h)*var(--stage-next)+4px)] list-none flex-wrap content-start items-end justify-end gap-x-4 gap-y-8 overflow-hidden p-0 pt-1 pe-[max(2rem,calc((100cqw-var(--page-max))/2+2rem))]"
                   >
-                    {queue.map(({ next, share, step }) => (
+                    {queue.map(({ next, step }) => (
                       <li
                         key={`${next.source_id}:${next.source_key}`}
-                        style={{ '--share': share } as CSSProperties}
-                        className="w-[calc(var(--stage-h)*var(--share)*2/3)] shrink-0"
+                        className="w-[calc(var(--stage-h)*var(--stage-next)*2/3)] shrink-0"
                       >
                         <button
                           type="button"
