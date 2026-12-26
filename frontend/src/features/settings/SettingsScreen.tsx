@@ -2,12 +2,11 @@ import { useEffect } from 'react';
 import { Navigate, useLocation, useParams } from 'react-router';
 import { useSession } from '../../api/session';
 import { useT } from '../../i18n';
+import { DESKTOP } from '../../lib/useMediaQuery';
 import { useMediaQuery } from '../reader/useMediaQuery';
 import { useSources } from '../search/hooks';
 import { SettingsLayout } from './SettingsLayout';
 import { LEGACY_HASH, SECTIONS, type SectionId, type SettingsSection } from './sections';
-
-const DESKTOP = '(min-width: 1024px)';
 
 /** What the profile may open. A member sees Sources (read-only) only when some source offers a choice (O-11). */
 function useVisibleSections(

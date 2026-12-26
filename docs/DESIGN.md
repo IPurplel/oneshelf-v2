@@ -222,8 +222,10 @@ sheets, menus and the toast — things that truly float.
 
 ### 5.6 Breakpoints [DS-PATTERN-010, DS-PATTERN-017]
 
-Tailwind 4 defaults, read from the same tokens [DS-TOKEN-013]: phone < 640 · tablet 640–1023 · desktop ≥ 1024
-(top bar appears) · wide ≥ 1280. Components prefer
+Read from the same tokens [DS-TOKEN-013]: phone < 640 · tablet 640–1023 · desktop ≥ 1024 (top bar appears) · wide ≥ 1280.
+A window from 768 px used with a mouse (`pointer: fine`) is a desktop too: half a laptop's screen shows the same design as
+the whole of it, and a tablet keeps its own layout. The `lg` variant (`styles/index.css`) and `DESKTOP`
+(`lib/useMediaQuery.ts`) hold that one condition. Components prefer
 container queries for their own layout.
 
 **A desktop is not a wide phone** (owner request 2026-12-22: «كل شيء ضيق»). Every screen shares one page width,

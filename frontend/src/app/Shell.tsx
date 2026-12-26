@@ -60,7 +60,7 @@ function useSearchShortcut() {
   }, [navigate]);
 }
 
-/** DESIGN §7, §7.1: bottom bar below 640 px, an 80 px rail from 640, a top bar from 1024 px. Five
+/** DESIGN §7, §7.1: bottom bar below 640 px, an 80 px rail from 640, a top bar on a desktop. Five
  * destinations, always labelled; Updates carries the unread count.
  * Settings and what else belongs to the person are behind the avatar (AccountMenu; PageHeader on phones). */
 export default function Shell() {

@@ -28,7 +28,7 @@ dialog.os-dialog[open]::backdrop {
 dialog.os-sheet[open] {
   animation: os-fade-in var(--dur-slow) var(--ease-enter);
 }
-@media (width < 64rem) {
+@media not ((width >= 64rem) or ((width >= 48rem) and (pointer: fine))) {
   dialog.os-sheet[open] {
     animation-name: os-sheet-in;
   }

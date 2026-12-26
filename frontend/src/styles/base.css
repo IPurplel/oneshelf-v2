@@ -15,7 +15,7 @@
   }
 
   /* anything scrolled to (a focused link, an anchor) stops below the desktop top bar */
-  @media (min-width: 1024px) {
+  @media (min-width: 1024px), (min-width: 768px) and (pointer: fine) {
     html {
       scroll-padding-top: var(--header-h);
     }
