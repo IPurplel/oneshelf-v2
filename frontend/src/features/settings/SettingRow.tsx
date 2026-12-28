@@ -28,8 +28,8 @@ export function SettingGroup({
   const Heading = useContext(GroupLevelContext) === 2 ? 'h2' : 'h3';
   return (
     <section className={cx('@container flex flex-col gap-2', className)}>
-      {title ? <Heading className="text-lead font-semibold">{title}</Heading> : null}
-      {description ? <p className="text-small text-text-muted">{description}</p> : null}
+      {title ? <Heading className="font-title text-title-3 font-semibold">{title}</Heading> : null}
+      {description ? <p className="max-w-prose text-small text-text-muted">{description}</p> : null}
       <div className="flex flex-col divide-y divide-border">{children}</div>
     </section>
   );
@@ -55,10 +55,10 @@ export function SettingRow({
       data-setting-row=""
       className={cx(
         'flex min-h-14 gap-x-3 gap-y-3 py-3 @sm:gap-x-4',
-        stack ? 'flex-col' : 'flex-row items-center justify-between',
+        stack ? 'flex-col' : 'flex-row items-center justify-between large-text:flex-wrap',
       )}
     >
-      <div className={cx('flex min-w-0 flex-col gap-0.5', stack ? '' : 'flex-1')}>
+      <div className={cx('flex min-w-0 flex-col gap-0.5', stack ? '' : 'flex-1 large-text:basis-full')}>
         <span id={labelId} className="text-body font-medium">
           {label}
         </span>

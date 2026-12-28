@@ -49,58 +49,62 @@ export function StorageSection() {
     );
 
   return (
-    <div className="flex flex-col gap-4">
-      <SettingGroup title={t('settingsServer.group.disks')}>
-        <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
-          {roots.map((root) => {
-            const measured = root.state === 'ok' && root.free_bytes !== null && root.total_bytes;
-            const StateIcon = STATE_ICON[root.state];
-            return (
-              <li key={root.kind} className="flex flex-col gap-2 py-4">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                  <span className="text-body font-medium">{t(`storage.root.${root.kind}`)}</span>
-                  <span
-                    className={cx(
-                      'flex items-center gap-1.5 text-small',
-                      root.state === 'unavailable' ? 'font-medium text-danger' : 'text-text-muted',
-                    )}
-                  >
-                    <StateIcon aria-hidden="true" size={16} strokeWidth={1.75} className="shrink-0" />
-                    {t(`storage.state.${root.state}`)}
-                  </span>
-                </div>
-                {root.state === 'ok' ? (
-                  <p className="text-lead tabular-nums">{space(root)}</p>
-                ) : (
-                  <p className="max-w-prose text-small text-text-muted">
-                    {t(root.state === 'unavailable' ? 'storage.unavailable.note' : 'storage.unadopted.note')}
-                  </p>
-                )}
-                {measured ? (
-                  <Meter
-                    value={(root.total_bytes ?? 0) - (root.free_bytes ?? 0)}
-                    limit={root.total_bytes ?? 0}
-                  />
-                ) : null}
-                {root.state === 'unavailable' ? (
-                  <Button variant="secondary" className="w-fit" onClick={() => setAdopting(root.kind)}>
-                    {t('storage.adopt')}
-                  </Button>
-                ) : null}
-              </li>
-            );
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-2">
+        <SettingGroup title={t('settingsServer.group.disks')}>
+          <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
+            {roots.map((root) => {
+              const measured = root.state === 'ok' && root.free_bytes !== null && root.total_bytes;
+              const StateIcon = STATE_ICON[root.state];
+              return (
+                <li key={root.kind} className="flex flex-col gap-1.5 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-x-4">
+                    <span className="text-body font-medium">{t(`storage.root.${root.kind}`)}</span>
+                    <span
+                      className={cx(
+                        'flex items-center gap-1.5 text-small',
+                        root.state === 'unavailable' ? 'font-medium text-danger' : 'text-text-muted',
+                      )}
+                    >
+                      <StateIcon aria-hidden="true" size={16} strokeWidth={1.75} className="shrink-0" />
+                      {t(`storage.state.${root.state}`)}
+                    </span>
+                  </div>
+                  {root.state === 'ok' ? (
+                    <p className="text-small text-text-muted tabular-nums">{space(root)}</p>
+                  ) : (
+                    <p className="max-w-prose text-small text-text-muted">
+                      {t(
+                        root.state === 'unavailable' ? 'storage.unavailable.note' : 'storage.unadopted.note',
+                      )}
+                    </p>
+                  )}
+                  {measured ? (
+                    <Meter
+                      value={(root.total_bytes ?? 0) - (root.free_bytes ?? 0)}
+                      limit={root.total_bytes ?? 0}
+                    />
+                  ) : null}
+                  {root.state === 'unavailable' ? (
+                    <Button variant="secondary" className="w-fit" onClick={() => setAdopting(root.kind)}>
+                      {t('storage.adopt')}
+                    </Button>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </SettingGroup>
+        <p className="text-small text-text-muted">
+          {t('storage.content.totals', {
+            files: formatNumber(status.content_files),
+            size: formatBytes(status.content_bytes),
           })}
-        </ul>
-      </SettingGroup>
-      <p className="text-small text-text-muted">
-        {t('storage.content.totals', {
-          files: formatNumber(status.content_files),
-          size: formatBytes(status.content_bytes),
-        })}
-      </p>
-      {status.strays > 0 ? (
-        <p className="text-small text-text-muted">{tn('storage.strays', status.strays)}</p>
-      ) : null}
+        </p>
+        {status.strays > 0 ? (
+          <p className="text-small text-text-muted">{tn('storage.strays', status.strays)}</p>
+        ) : null}
+      </div>
       <DownloadControls />
       <Dialog
         open={adopting !== null}
@@ -223,7 +227,7 @@ function DownloadControls() {
             aria-invalid={invalid || undefined}
             aria-describedby={`${fieldId}-hint`}
             onChange={(event) => setDraft(event.target.value)}
-            className="min-h-11 w-24 rounded-control border border-border-strong bg-surface-sunk px-3"
+            className="min-h-11 w-24 rounded-control border border-border-strong bg-surface px-3 tabular-nums"
           />
           <Button
             variant="secondary"

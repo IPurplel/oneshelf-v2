@@ -5,13 +5,13 @@ import { useToast } from '../../app/toast';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
-import { PageHeader } from '../../components/PageHeader';
-import { SectionHeader } from '../../components/SectionHeader';
+import { IconButton } from '../../components/IconButton';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
-import { ShelfSectionNav } from '../organise/ShelfSectionNav';
+import { useMediaQuery } from '../../lib/useMediaQuery';
 import { ItemMenu, type MenuAction } from '../shelf/ItemMenu';
 import { Pending } from '../shelf/Pending';
+import { ShelfHeader } from '../shelf/ShelfHeader';
 import { SmartShelvesSection } from '../smart/SmartShelvesSection';
 import { CollectionForm } from './CollectionForm';
 import { CoverRun, RUN_GRID } from './CoverRun';
@@ -20,7 +20,7 @@ import { useCollectionActions, useCollections } from './hooks';
 
 type Form = { collection?: CollectionSummary } | null;
 
-/** /shelf/collections (DESIGN §7): each collection is a short shelf of its covers. Smart shelves follow in the same way. */
+/** /shelf/collections (DESIGN §7): each collection is a short run of its covers. Smart shelves follow in the same way. */
 export default function CollectionsScreen() {
   const { t, tn } = useT();
   const toast = useToast();
@@ -29,6 +29,8 @@ export default function CollectionsScreen() {
   const [form, setForm] = useState<Form>(null);
   const [deleting, setDeleting] = useState<CollectionSummary | null>(null);
   const items = list.data?.items ?? [];
+  // on a phone the action is an icon at the end of the title line, so no line of its own stands before the books
+  const wide = useMediaQuery('(min-width: 768px)');
 
   const move = (index: number, by: -1 | 1) => {
     const ids = items.map((c) => c.id);
@@ -40,23 +42,19 @@ export default function CollectionsScreen() {
 
   return (
     <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-3 px-4 py-4 md:px-5 lg:px-8 lg:py-7">
-      <PageHeader account title={t('shelf.title')} />
-      <ShelfSectionNav />
+      <ShelfHeader
+        actions={
+          items.length === 0 ? null : wide ? (
+            <Button icon={Plus} onClick={() => setForm({})}>
+              {t('collections.new')}
+            </Button>
+          ) : (
+            <IconButton label={t('collections.new')} icon={Plus} tipAtEnd onClick={() => setForm({})} />
+          )
+        }
+      />
 
-      <section aria-labelledby="collections-heading" className="mt-2 flex flex-col gap-3">
-        <SectionHeader
-          id="collections-heading"
-          title={t('collections.list.label')}
-          count={items.length > 0 ? items.length : undefined}
-          action={
-            items.length === 0 ? null : (
-              <Button icon={Plus} onClick={() => setForm({})}>
-                {t('collections.new')}
-              </Button>
-            )
-          }
-        />
-
+      <section aria-label={t('collections.title')} className="mt-1 flex flex-col gap-3">
         {order.isError ? <ErrorState error={order.error} /> : null}
 
         {list.isPending ? (

@@ -72,7 +72,7 @@
 .os-lift {
   transition: transform var(--dur-moderate) var(--ease-expressive);
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .os-lift:hover,
   a:focus-visible > .os-lift,
   a:hover > .os-lift {
@@ -120,37 +120,74 @@
 }
 
 /*
- * The shelf (DESIGN §7): covers stand on one board that runs on under the gaps between them, and how far a book is read
- * is drawn on the board under it. The list sets --shelf-gap to its own gap; .os-shelf is a grid, where the last board of
- * an unfinished row runs to the page's side.
+ * The ribbon (DESIGN §1): the tongue of cloth that marks a place in a book. It says "you are here" and nothing else: the
+ * page reached on a reading line, the open destination in the navigation, the current chapter in a list.
+ * .os-ribbon hangs down from a line; .os-ribbon-side comes in from the start edge of a vertical list.
  */
-.os-plank {
-  position: relative;
+.os-ribbon,
+.os-ribbon-side {
   display: block;
-  height: var(--plank-h);
+  background: var(--color-accent);
 }
-.os-plank::before {
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  inset-inline: calc(var(--shelf-gap) / -2);
-  background: var(--color-plank);
+.os-ribbon {
+  width: var(--ribbon-w);
+  height: var(--ribbon-h);
+  clip-path: polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%);
 }
-.os-shelf {
-  overflow-x: clip;
+.os-ribbon-side {
+  width: var(--ribbon-h);
+  height: var(--ribbon-w);
+  clip-path: polygon(0 0, 62% 0, 100% 50%, 62% 100%, 0 100%);
+  transform: scaleX(var(--dir-sign));
+}
+@media (forced-colors: active) {
+  .os-ribbon,
+  .os-ribbon-side {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
 }
 
-/* A page's grid also takes the page's margin at its start, because a title written against the page's direction hangs its
- * "…" there. Its boards then reach over the gap at their end only, so the shelf still begins with the first cover. */
-.os-shelf-grid {
-  margin-inline-start: -1rem;
-  padding-inline-start: 1rem;
+/* The words under the phone bar's icons grow with the reader's text size only as far as a fifth of the window holds them. */
+.os-bar-label {
+  font-size: min(var(--text-caption), 4.2vw);
+  white-space: nowrap;
 }
-.os-shelf-grid .os-plank::before {
-  inset-inline: 0 calc(var(--shelf-gap) * -1);
+
+/*
+ * The reading line (DESIGN §1, component PlaceLine): what is read of a book, drawn along the foot of its cover, with the
+ * ribbon at the page reached (--at: 0..1). A book not begun has no line, only its room, so titles in a row stay level.
+ */
+.os-place {
+  position: relative;
+  display: block;
+  height: var(--place-h);
 }
-.os-shelf > :last-child .os-plank::before {
-  inset-inline-end: -100vw;
+.os-place[data-begun] {
+  background: var(--color-progress-track);
+}
+.os-place-read {
+  position: absolute;
+  inset: 0;
+  background: var(--color-accent);
+  transform: scaleX(var(--at));
+  transform-origin: calc(50% - 50% * var(--dir-sign));
+}
+.os-place > .os-ribbon {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: calc(var(--at) * (100% - var(--ribbon-w)));
+}
+
+/* A menu opens out of its button; Menu sets the origin. */
+@keyframes os-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+.os-menu {
+  animation: os-menu-in var(--dur-moderate) var(--ease-enter);
 }
 
 /*
@@ -159,9 +196,17 @@
  * stage's values, so buttons, chips and focus rings need no second look. The lightness is fixed, so the text is
  * readable on every cover's colour (tokens.test.ts).
  */
+/* The second selector: a stage that stays dark inside a light page (the reader's end card, on the black canvas). */
 @supports (color: oklch(from red l c h)) {
-  :root[style*="--stage-tint"] {
+  :root[style*="--stage-tint"],
+  :root[style*="--stage-tint"] [data-theme="dark"] {
     --color-stage: oklch(from rgb(var(--stage-tint)) var(--stage-lightness) min(c, var(--stage-chroma)) h);
+    --color-on-stage: oklch(
+      from rgb(var(--stage-tint)) var(--stage-ink-lightness) min(c, var(--stage-ink-chroma)) h
+    );
+    --color-on-stage-muted: oklch(
+      from rgb(var(--stage-tint)) var(--stage-muted-lightness) min(c, var(--stage-muted-chroma)) h
+    );
   }
 }
 .os-stage,
@@ -172,15 +217,14 @@
 :root[data-stage] .os-stage-head {
   --color-bg: var(--color-stage);
   --color-surface: var(--color-stage);
-  --color-surface-sunk: color-mix(in oklab, var(--color-stage) 72%, black);
+  --color-surface-sunk: color-mix(in oklab, var(--color-stage) 92%, var(--color-on-stage));
   --color-text: var(--color-on-stage);
   --color-text-muted: var(--color-on-stage-muted);
-  --color-border: color-mix(in oklab, var(--color-stage) 72%, black);
+  --color-border: color-mix(in oklab, var(--color-stage) 86%, var(--color-on-stage));
   --color-border-strong: color-mix(in oklab, var(--color-on-stage) 65%, var(--color-stage));
-  --color-fill: color-mix(in oklab, var(--color-stage) 72%, black);
-  --color-fill-strong: color-mix(in oklab, var(--color-stage) 58%, black);
-  --color-plank: color-mix(in oklab, var(--color-stage) 60%, black);
-  --color-progress-track: color-mix(in oklab, var(--color-on-stage) 30%, var(--color-stage));
+  --color-fill: color-mix(in oklab, var(--color-stage) 91%, var(--color-on-stage));
+  --color-fill-strong: color-mix(in oklab, var(--color-stage) 83%, var(--color-on-stage));
+  --color-progress-track: color-mix(in oklab, var(--color-stage) 80%, var(--color-on-stage));
   --color-accent: var(--color-on-stage);
   --color-on-accent: var(--color-stage);
   --color-focus: var(--color-on-stage);
@@ -263,6 +307,7 @@
   }
   .os-stagger > *,
   .os-enter,
+  .os-menu,
   .os-enter-fade {
     animation-name: os-fade-in;
     animation-duration: var(--feedback-dur);

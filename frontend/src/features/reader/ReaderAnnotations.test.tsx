@@ -99,14 +99,14 @@ describe('reader bookmarks (pages)', () => {
     expect(server.posted[1]?.body.op_id).toBe(server.posted[0]?.body.op_id);
   });
 
-  it('the set bookmark ribbon is drawn in the chrome accent', async () => {
+  it('a set bookmark is a filled mark of its own, not in the ribbon’s colour (DESIGN §1)', async () => {
     pagesApp({ bookmarks: [bookmarkRow('b9', { type: 'pages', page_index: 0, page_count: 18 })] });
     open();
     await shown();
     showChrome();
     const button = await screen.findByRole('button', { name: 'Remove bookmark' });
-    // the colour goes on the icon itself, so the button's own text colour cannot win over it
-    expect(button.className).toContain('[&_svg]:text-reader-chrome-accent');
+    // the accent is for the ribbon, the reading line and the primary button only
+    expect(button.className).not.toContain('accent');
     expect(button.className).toContain('[&_svg]:fill-current');
   });
 

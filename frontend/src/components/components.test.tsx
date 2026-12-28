@@ -199,14 +199,14 @@ describe.each(languages)('Cover (%s)', (language) => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
-  it('falls back to the title in the reading face when there is no cover', async () => {
+  it('falls back to the title in the title face when there is no cover', async () => {
     const { container } = renderWithProviders(<Cover coverId={null} title="ثلاثية غرناطة" size="sm" />, {
       language,
     });
     const box = screen.getByRole('img', { name: 'ثلاثية غرناطة' });
     expect(box.tagName).not.toBe('IMG');
-    expect(box.className).toContain('font-read');
-    expect(box.className).toContain('bg-surface-sunk');
+    expect(box.className).toContain('font-title');
+    expect(box.className).toContain('bg-fill');
     expect(await axeViolations(container)).toEqual([]);
   });
 

@@ -220,6 +220,10 @@ describe('WorkOrganiseSlot', () => {
     });
     mount();
     expect(await screen.findByText('Isekai')).toBeInTheDocument();
+    // reading comes first: the chips and the field wait for "Edit tags"
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove tag Isekai' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit tags' }));
     await userEvent.type(screen.getByLabelText('Add a tag'), 'Pirates{Enter}');
     await waitFor(() => expect(puts).toEqual([['Isekai', 'Pirates']]));
     await screen.findByRole('button', { name: 'Remove tag Pirates' });
@@ -256,6 +260,7 @@ describe('WorkOrganiseSlot', () => {
     });
     mount();
     await screen.findByText('Isekai');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit tags' }));
     await userEvent.type(screen.getByLabelText('Add a tag'), 'Pirates{Enter}');
     await userEvent.type(screen.getByLabelText('Add a tag'), 'Sea{Enter}');
     release();
@@ -273,6 +278,7 @@ describe('WorkOrganiseSlot', () => {
     mount();
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Add a tag')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add a tag' })).toBeNull();
     expect(m.calls.some((c) => c.method === 'PUT')).toBe(false);
   });
 
@@ -281,7 +287,8 @@ describe('WorkOrganiseSlot', () => {
       extra: [{ method: 'PUT', path: '/api/works/w-op/tags', status: 503, body: problem('INTERNAL', 503) }],
     });
     mount();
-    const field = await screen.findByLabelText('Add a tag');
+    await userEvent.click(await screen.findByRole('button', { name: /^(Add a tag|Edit tags)$/ }));
+    const field = screen.getByLabelText('Add a tag');
     await userEvent.type(field, 'Pirates{Enter}');
     await waitFor(() => expect(screen.getByLabelText('Add a tag')).toHaveValue('Pirates'));
   });

@@ -7,12 +7,17 @@ export interface RunCover {
   title: string;
 }
 
-/** How many shelves sit side by side: the list of collections and of smart shelves. */
+/** The list of collections and of smart shelves: one to a row on a phone, two to four on a desktop. A lone one or two take
+ * the room of the columns they do not fill. */
 export const RUN_GRID =
-  'm-0 grid list-none grid-cols-1 gap-x-8 gap-y-6 p-0 md:grid-cols-2 xl:grid-cols-3 min-[110rem]:grid-cols-4';
+  'm-0 grid list-none grid-cols-1 gap-x-8 gap-y-8 p-0 md:grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))]';
 
-/** A shelf seen as a whole: up to four of its covers standing on a board, its name and count under it, and its menu at the
- * end of the name. Four places always, so shelves of one row line up and an empty one is an empty board. */
+/** How many covers make a handful. */
+const PLACES = [0, 1, 2, 3];
+
+/** A collection seen as a handful of its own books: up to four covers in reading order, the first on top and each next one
+ * tucked a little behind it, then its name and count, with its menu at the end of the name. Every cover has the same share
+ * of the width, so runs line up; an empty one is an empty place. No line under them: a line under a cover is reading. */
 export function CoverRun({
   to,
   name,
@@ -29,20 +34,27 @@ export function CoverRun({
   menu: ReactNode;
 }) {
   return (
-    <div className="relative flex min-w-0 flex-col has-aria-expanded:z-(--layer-overlay)">
-      <span aria-hidden="true" className="grid grid-cols-4 items-end gap-2 px-2">
-        {[0, 1, 2, 3].map((place) => {
-          const cover = covers[place];
-          return cover ? (
-            <Cover key={place} coverId={cover.id} title={cover.title} size="lg" className="border-b-0" />
-          ) : (
-            <span key={place} className="aspect-[2/3]" />
-          );
-        })}
+    <div className="relative flex min-w-0 max-w-[36rem] flex-col has-aria-expanded:z-(--layer-overlay)">
+      {/* its own layer, so the link stretched over the run stays above the covers */}
+      <span aria-hidden="true" className="relative z-0 flex">
+        {PLACES.slice(0, covers.length).map((place) => (
+          <span
+            key={place}
+            className="relative w-[28%] not-first:-ms-[4%]"
+            style={{ zIndex: PLACES.length - place }}
+          >
+            <Cover
+              coverId={covers[place]?.id ?? null}
+              title={covers[place]?.title ?? ''}
+              size="lg"
+              className="outline-2 outline-bg"
+            />
+          </span>
+        ))}
+        {covers.length === 0 ? <span className="aspect-[2/3] w-[28%] rounded-cover bg-surface-sunk" /> : null}
       </span>
-      <span aria-hidden="true" className="os-plank" />
-      <div className="mt-2 flex items-start gap-2">
-        {/* one link, stretched over the whole shelf; the menu stays above it */}
+      <div className="mt-3 flex items-start gap-2">
+        {/* one link, stretched over the whole run; the menu stays above it */}
         <Link
           to={to}
           className="flex min-w-0 flex-1 flex-col text-text no-underline after:absolute after:inset-0"

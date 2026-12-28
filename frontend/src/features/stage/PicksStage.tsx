@@ -35,7 +35,11 @@ export function PicksStage({
       sourceName={(id) => sources.find((s) => s.id === id)?.name ?? ''}
       step={
         count > 1 ? (
-          <div className="flex w-full items-center justify-center gap-3 sm:ms-auto sm:w-auto">
+          <div className="flex w-full items-center gap-2">
+            {/* said once: the heading carries the name for assistive technology */}
+            <span aria-hidden="true" className="min-w-0 flex-1 text-small text-text-muted">
+              {t('stage.home')}
+            </span>
             <IconButton
               label={t('stage.prev')}
               icon={ChevronLeft}
@@ -43,7 +47,7 @@ export function PicksStage({
               className="bg-fill"
               onClick={() => go(-1)}
             />
-            <span aria-live="polite" className="min-w-16 text-center text-small tabular-nums">
+            <span aria-live="polite" className="min-w-14 text-center text-small tabular-nums">
               <span className="sr-only">
                 <bdi>{items[index]?.title}</bdi>
               </span>
@@ -53,6 +57,7 @@ export function PicksStage({
               label={t('stage.next')}
               icon={ChevronRight}
               mirrorInRtl
+              tipAtEnd
               className="bg-fill"
               onClick={() => go(1)}
             />

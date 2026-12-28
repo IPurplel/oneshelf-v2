@@ -8,6 +8,8 @@ interface SegmentedProps<V extends string> {
   onChange: (value: V) => void;
   /** visible label above the control (DESIGN S-15) */
   label: string;
+  /** only where a heading or a row right beside it already shows the same words */
+  hideLabel?: boolean;
   className?: string;
 }
 
@@ -17,6 +19,7 @@ export function Segmented<V extends string>({
   value,
   onChange,
   label,
+  hideLabel = false,
   className,
 }: SegmentedProps<V>) {
   const { dir } = useT();
@@ -29,10 +32,10 @@ export function Segmented<V extends string>({
 
   const group = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLSpanElement>(null);
-  const [thumbBox, setThumbBox] = useState<{ x: number; w: number } | null>(null);
+  const [thumbBox, setThumbBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [animate, setAnimate] = useState(false);
 
-  // The thumb is one 1 px element behind the segments, moved with translateX and stretched with scaleX (only
+  // The thumb is one 1 px dot behind the segments, moved and stretched to the chosen one, on whatever row it is (only
   // transform animates, DESIGN §6). Offsets are relative to the thumb's own unmoved position, so this is the same
   // in LTR and RTL. jsdom measures 0: no thumb then, and the selected segment keeps a plain fill (see below).
   useLayoutEffect(() => {
@@ -40,7 +43,12 @@ export function Segmented<V extends string>({
       const seg = refs.current[selected];
       const el = thumb.current;
       if (!seg || !el || seg.offsetWidth === 0) return;
-      setThumbBox({ x: seg.offsetLeft - el.offsetLeft, w: seg.offsetWidth });
+      setThumbBox({
+        x: seg.offsetLeft - el.offsetLeft,
+        y: seg.offsetTop - el.offsetTop,
+        w: seg.offsetWidth,
+        h: seg.offsetHeight,
+      });
     };
     measure();
     if (typeof ResizeObserver === 'undefined' || !group.current) return;
@@ -79,25 +87,31 @@ export function Segmented<V extends string>({
 
   return (
     <div className={cx('flex flex-col gap-1', className)}>
-      <span id={labelId} className="text-small font-medium">
+      <span id={labelId} className={hideLabel ? 'sr-only' : 'text-small font-medium'}>
         {label}
       </span>
       <div
         ref={group}
         role="radiogroup"
         aria-labelledby={labelId}
-        className="inline-flex w-fit relative overflow-hidden rounded-control bg-fill"
+        className="relative flex w-fit max-w-full flex-wrap overflow-hidden rounded-control bg-fill"
       >
         <span
           ref={thumb}
           data-segmented-thumb
           aria-hidden="true"
           className={cx(
-            'absolute inset-y-0 w-px origin-[0_0] bg-text',
+            'absolute top-0 size-px origin-[0_0] bg-text',
             animate && 'transition-transform duration-(--dur-moderate) ease-expressive',
             !thumbBox && 'invisible', // not display:none, which would lose the offset it is measured from
           )}
-          style={thumbBox ? { transform: `translateX(${thumbBox.x}px) scaleX(${thumbBox.w})` } : undefined}
+          style={
+            thumbBox
+              ? {
+                  transform: `translate(${thumbBox.x}px, ${thumbBox.y}px) scale(${thumbBox.w}, ${thumbBox.h})`,
+                }
+              : undefined
+          }
         />
         {options.map((option, index) => {
           const checked = index === selected;

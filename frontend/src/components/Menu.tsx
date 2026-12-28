@@ -5,6 +5,7 @@ import {
   type Ref,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -32,6 +33,8 @@ export interface MenuTriggerProps {
 interface MenuProps {
   /** Accessible name of the menu itself. */
   label?: string;
+  /** one muted line over the items: what the choices below add up to now */
+  note?: string;
   items: MenuItem[];
   trigger: (props: MenuTriggerProps) => ReactNode;
   /** Tailwind width class of the panel. */
@@ -61,6 +64,7 @@ function placePanel(button: HTMLElement, panel: HTMLElement, align: 'start' | 'e
   const left = sides.find((x) => x >= EDGE && x <= last) ?? sides[0] ?? EDGE;
   return {
     x: Math.max(EDGE, Math.min(left, last)),
+    origin: `${Math.round(at.left + at.width / 2 - Math.max(EDGE, Math.min(left, last)))}px ${up ? '100%' : '0'}`,
     y: up ? over : Math.max(EDGE, Math.min(under, floor - EDGE - height)),
   };
 }
@@ -69,8 +73,16 @@ function placePanel(button: HTMLElement, panel: HTMLElement, align: 'start' | 'e
  * WAI-ARIA menu button: ArrowUp/Down (wrapping), Home/End, Escape closes and returns focus, Tab closes,
  * an outside press closes. The panel is a popover: in the top layer, so no list, stage or bar clips or covers it. Opening focuses the first item; ArrowDown/ArrowUp on the trigger opens too.
  */
-export function Menu({ label, items, trigger, widthClass = 'w-56', align = 'end' }: MenuProps): ReactNode {
+export function Menu({
+  label,
+  note,
+  items,
+  trigger,
+  widthClass = 'w-56',
+  align = 'end',
+}: MenuProps): ReactNode {
   const [open, setOpen] = useState(false);
+  const noteId = useId();
   const root = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -90,7 +102,8 @@ export function Menu({ label, items, trigger, widthClass = 'w-56', align = 'end'
     if (!open || !panel || !button) return;
     panel.showPopover?.();
     const place = () => {
-      const { x, y } = placePanel(button, panel, align);
+      const { x, y, origin } = placePanel(button, panel, align);
+      panel.style.transformOrigin = origin;
       panel.style.left = `${x}px`;
       panel.style.top = `${y}px`;
     };
@@ -153,12 +166,19 @@ export function Menu({ label, items, trigger, widthClass = 'w-56', align = 'end'
           popover="manual"
           role="menu"
           aria-label={label}
+          aria-describedby={note ? noteId : undefined}
           onKeyDown={onMenuKey}
           className={cx(
-            'os-enter fixed inset-auto z-(--layer-overlay) m-0 max-w-[calc(100vw-1rem)] rounded-control border border-border bg-surface p-1 text-text shadow-overlay',
+            'os-menu fixed inset-auto z-(--layer-overlay) m-0 max-w-[calc(100vw-1rem)] rounded-control border border-border bg-surface p-1 text-text shadow-overlay',
             widthClass,
           )}
         >
+          {note ? (
+            // a menu may hold only its items: the line is read as the menu's description
+            <p id={noteId} aria-hidden="true" className="px-3 pt-2 pb-1 text-small text-text-muted">
+              {note}
+            </p>
+          ) : null}
           {items.map((item) => {
             const checkbox = item.checked !== undefined;
             return (

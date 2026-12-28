@@ -118,7 +118,8 @@ export function OwnAccountForm({ username, mustChange = false, submitLabel, onDo
           {at('form')}
         </p>
       ) : null}
-      <div className="flex justify-end gap-2">
+      {/* with nothing to cancel it is the screen's one action: full width, as on the other sign-in screens */}
+      <div className={onCancel ? 'flex justify-end gap-2' : 'flex flex-col'}>
         {onCancel ? (
           <Button variant="quiet" onClick={onCancel}>
             {t('common.cancel')}

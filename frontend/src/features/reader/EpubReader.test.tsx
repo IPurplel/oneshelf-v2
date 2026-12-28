@@ -113,6 +113,9 @@ describe('EpubReader', () => {
       'aria-current',
       'location',
     );
+    const ribbons = document.querySelectorAll('dialog .os-ribbon-side');
+    expect(ribbons).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'المقدمة' })).toContainElement(ribbons[0] as HTMLElement);
     await userEvent.click(screen.getByRole('button', { name: 'الليلة الأولى' }));
     await waitFor(() =>
       expect(screen.getByTitle('Book text').getAttribute('src')).toBe('/api/reader/units/u1/book/spine/1'),

@@ -140,4 +140,14 @@ describe('SetupScreen', () => {
     await userEvent.click(screen.getByRole('button', { name: language === 'ar' ? 'متابعة' : 'Continue' }));
     expect(await axeViolations(container)).toEqual([]);
   });
+
+  it('leads with the name and keeps every picture and colour behind one line', async () => {
+    mount();
+    const fold = screen.getByText('Picture and colour').closest('details');
+    expect(fold).not.toHaveAttribute('open');
+    await userEvent.click(screen.getByText('Picture and colour'));
+    expect(fold).toHaveAttribute('open');
+    expect(fold).toContainElement(screen.getByRole('button', { name: 'Choose 🌿' }));
+    expect(fold).toContainElement(screen.getByRole('radio', { name: 'Clay' }));
+  });
 });

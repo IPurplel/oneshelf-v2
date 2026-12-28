@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { FilesSettings, UiLanguage } from '../../api/types';
+import type { BackupList as Backups, FilesSettings, UiLanguage } from '../../api/types';
 import { Button } from '../../components/Button';
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
@@ -21,12 +21,17 @@ export const normalizeTime = (input: string): string | null => {
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 };
 const SAVED_MS = 1500;
+/** the backups in sight; the older ones are behind one line */
+const SHOWN = 5;
+const LIST = 'm-0 flex list-none flex-col divide-y divide-border p-0';
 const DAILY = [1, 60] as const;
 const WEEKLY = [0, 52] as const;
 const inRange = (value: string, [lo, hi]: readonly [number, number]) => {
   const n = Number(normalizeDigits(value.trim()));
   return value.trim() !== '' && Number.isInteger(n) && n >= lo && n <= hi ? n : null;
 };
+
+type BackupItem = Backups['items'][number];
 
 const dateTime = (lang: UiLanguage) =>
   new Intl.DateTimeFormat(LOCALE[lang], {
@@ -119,7 +124,7 @@ function BackupSettings({ current }: { current: FilesSettings }) {
         aria-invalid={invalid || undefined}
         aria-describedby={invalid ? errorId : undefined}
         onChange={(event) => set(event.target.value)}
-        className="min-h-11 w-28 rounded-control border border-border-strong bg-surface-sunk px-3"
+        className="min-h-11 w-28 rounded-control border border-border-strong bg-surface px-3 tabular-nums"
       />
     </SettingRow>
   );
@@ -183,13 +188,23 @@ function BackupSettings({ current }: { current: FilesSettings }) {
 }
 
 function BackupList() {
-  const { t, lang, formatBytes } = useT();
+  const { t, lang, formatBytes, formatNumber } = useT();
   const formatWhen = (iso: string) => dateTime(lang).format(new Date(iso));
   const backups = useBackups();
   const run = useRunBackup();
   const list = backups.data;
   if (!list) return null;
   const running = list.running || run.isPending;
+  const row = (item: BackupItem) => (
+    <li key={item.name} className="flex flex-wrap items-baseline justify-between gap-x-3 py-3 text-small">
+      <bdi className="tabular-nums">
+        {t('storage.backup.item', { date: formatWhen(item.created_at), size: formatBytes(item.size_bytes) })}
+      </bdi>
+      <span className="text-text-muted">
+        {item.verified ? t('storage.backup.verified') : t('storage.backup.unverified')}
+      </span>
+    </li>
+  );
   return (
     <>
       {list.location_state === 'unavailable' ? (
@@ -218,23 +233,17 @@ function BackupList() {
       {list.items.length === 0 ? (
         <p className="py-3 text-body text-text-muted">{t('storage.backup.empty')}</p>
       ) : (
-        <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
-          {list.items.map((item) => (
-            <li key={item.name} className="flex items-baseline justify-between gap-3 py-3 text-small">
-              <span>
-                <bdi>
-                  {t('storage.backup.item', {
-                    date: formatWhen(item.created_at),
-                    size: formatBytes(item.size_bytes),
-                  })}
-                </bdi>
-              </span>
-              <span className="text-text-muted">
-                {item.verified ? t('storage.backup.verified') : t('storage.backup.unverified')}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <div>
+          <ul className={LIST}>{list.items.slice(0, SHOWN).map(row)}</ul>
+          {list.items.length > SHOWN ? (
+            <details className="border-t border-border">
+              <summary className="min-h-11 cursor-pointer py-3 text-small text-text-muted">
+                {t('storage.backup.older', { n: formatNumber(list.items.length - SHOWN) })}
+              </summary>
+              <ul className={LIST}>{list.items.slice(SHOWN).map(row)}</ul>
+            </details>
+          ) : null}
+        </div>
       )}
     </>
   );

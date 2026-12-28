@@ -23,3 +23,14 @@ describe('touch targets (DESIGN §7.1)', () => {
     expect(container.querySelector('.h-1')).not.toBeNull();
   });
 });
+
+describe('the reading line as the scrubber (DESIGN §1)', () => {
+  it.each([0, 4])('keeps the ribbon as its thumb at page index %i, the two ends included', (value) => {
+    const { container } = render(
+      <Scrubber value={value} count={5} dir="rtl" label="Page" valueText="" onChange={() => {}} />,
+    );
+    const line = container.querySelector('.os-place') as HTMLElement;
+    expect(line.querySelector('.os-ribbon')).not.toBeNull();
+    expect(line.style.getPropertyValue('--at')).toBe(String(value / 4));
+  });
+});

@@ -38,25 +38,32 @@ export default function MonitorScreen() {
 
   if (!isOwner) return <NotFoundScreen />;
   const locked = isLocked(monitor.error); // even if an earlier answer is still in memory
+  if (locked)
+    // one question in a column of its own, as on the other PIN screens
+    return (
+      <div className="mx-auto flex w-full max-w-105 flex-col gap-4 px-4 py-6 lg:py-8">
+        <PageHeader title={title} className="text-center" />
+        {lock.isError ? <ErrorState error={lock.error} /> : null}
+        <UnlockForm />
+      </div>
+    );
   return (
     <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-6 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
       <header className="flex flex-col gap-2">
         <PageHeader
           title={title}
           actions={
-            monitor.data && !locked ? (
+            monitor.data ? (
               <Button icon={Lock} loading={lock.isPending} onClick={() => lock.mutate()}>
                 {t('monitor.lock')}
               </Button>
             ) : null
           }
         />
-        {locked ? null : <p className="max-w-prose text-small text-text-muted">{t('monitor.lead')}</p>}
+        <p className="max-w-prose text-small text-text-muted">{t('monitor.lead')}</p>
         {lock.isError ? <ErrorState error={lock.error} /> : null}
       </header>
-      {locked ? (
-        <UnlockForm />
-      ) : monitor.data ? (
+      {monitor.data ? (
         <Opened data={monitor.data} />
       ) : monitor.isError ? (
         <ErrorState error={monitor.error} onRetry={() => monitor.refetch()} />
@@ -67,7 +74,8 @@ export default function MonitorScreen() {
   );
 }
 
-/** One large number with what it is over it; a meter only where there is a limit. */
+/** One figure: on a phone its name and number share a line, so the three leave room for the accounts; from a tablet up
+ * the number stands large under its name. A meter only where there is a limit. */
 function Figure({
   label,
   children,
@@ -79,16 +87,15 @@ function Figure({
   note?: ReactNode;
   meter?: ReactNode;
 }) {
+  // one div around each dt and its dd: a definition list allows no deeper wrapper
   return (
-    <div className="flex min-w-0 flex-col gap-1">
+    <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-2 py-3 sm:flex-col sm:flex-nowrap sm:items-stretch sm:justify-start sm:gap-y-1 sm:py-0">
       <dt className="text-small text-text-muted">{label}</dt>
-      <dd className="m-0 flex flex-col gap-2 tabular-nums">
-        <span>
-          <bdi className="text-title-2 font-semibold">{children}</bdi>
-          {note ? <span className="ms-2 text-small text-text-muted">{note}</span> : null}
-        </span>
-        {meter}
+      <dd className="m-0 flex flex-wrap items-baseline gap-x-2 tabular-nums">
+        <bdi className="text-title-3 font-semibold sm:text-title-2">{children}</bdi>
+        {note ? <span className="text-small text-text-muted">{note}</span> : null}
       </dd>
+      {meter ? <dd className="m-0 w-full sm:pt-1">{meter}</dd> : null}
     </div>
   );
 }
@@ -114,7 +121,7 @@ function Opened({ data }: { data: Monitor }) {
 
   return (
     <>
-      <dl className="m-0 grid gap-6 sm:grid-cols-3 sm:gap-x-8">
+      <dl className="m-0 flex flex-col divide-y divide-border border-y border-border sm:grid sm:grid-cols-3 sm:gap-x-8 sm:divide-y-0 sm:border-0">
         <Figure
           label={t('monitor.free')}
           note={
@@ -136,56 +143,60 @@ function Opened({ data }: { data: Monitor }) {
         </p>
       ) : null}
 
-      <section aria-labelledby="monitor-accounts" className="flex flex-col gap-2">
-        <h2 id="monitor-accounts" className="text-title-3 font-semibold">
-          {t('monitor.accounts')}
-        </h2>
-        <ul className="m-0 flex list-none flex-col divide-y divide-border border-t border-border p-0">
-          {data.accounts.map((a) => (
-            <AccountRow key={a.id} account={a} defaults={defaults} onManage={() => setManaging(a.id)} />
-          ))}
-        </ul>
-        {data.accounts.every((a) => a.is_owner) ? (
-          <p className="text-body">{t('monitor.accounts.empty')}</p>
-        ) : null}
-        {gone.files > 0 ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 py-2">
-            <p className="text-body">
-              {tn('monitor.deleted', gone.files, { size: formatBytes(gone.bytes) })}
-            </p>
-            <Button onClick={() => setDeleting({ accountId: null })}>{t('monitor.deleted.delete')}</Button>
+      {/* the accounts lead; on a wide screen the general limits are a narrow second column */}
+      <div className="flex flex-col gap-8 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
+        <section aria-labelledby="monitor-accounts" className="flex flex-col gap-2">
+          <h2 id="monitor-accounts" className="text-title-3 font-semibold">
+            {t('monitor.accounts')}
+          </h2>
+          <ul className="m-0 flex list-none flex-col divide-y divide-border border-t border-border p-0">
+            {data.accounts.map((a) => (
+              <AccountRow key={a.id} account={a} defaults={defaults} onManage={() => setManaging(a.id)} />
+            ))}
+          </ul>
+          {data.accounts.every((a) => a.is_owner) ? (
+            <p className="text-body">{t('monitor.accounts.empty')}</p>
+          ) : null}
+          {gone.files > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 py-2">
+              <p className="text-body">
+                {tn('monitor.deleted', gone.files, { size: formatBytes(gone.bytes) })}
+              </p>
+              <Button onClick={() => setDeleting({ accountId: null })}>{t('monitor.deleted.delete')}</Button>
+            </div>
+          ) : null}
+        </section>
+
+        <div className="flex flex-col gap-6 lg:max-w-160">
+          <div className="flex flex-col gap-3">
+            <SettingGroup title={t('monitor.defaults')} description={t('monitor.defaults.hint')}>
+              <SettingRow label={t('monitor.defaults.space')}>
+                <bdi className="tabular-nums">{formatBytes(defaults.storage_gib * GIB)}</bdi>
+              </SettingRow>
+              <SettingRow label={t('monitor.defaults.total')}>
+                <bdi className="tabular-nums">{formatBytes(total)}</bdi>
+              </SettingRow>
+            </SettingGroup>
+            <Button
+              className="w-fit"
+              onClick={() => {
+                saveDefaults.reset();
+                setEditing(true);
+              }}
+            >
+              {t('monitor.defaults.change')}
+            </Button>
           </div>
-        ) : null}
-      </section>
-
-      <div className="flex flex-col gap-3 lg:max-w-160">
-        <SettingGroup title={t('monitor.defaults')} description={t('monitor.defaults.hint')}>
-          <SettingRow label={t('monitor.defaults.space')}>
-            <bdi className="tabular-nums">{formatBytes(defaults.storage_gib * GIB)}</bdi>
-          </SettingRow>
-          <SettingRow label={t('monitor.defaults.total')}>
-            <bdi className="tabular-nums">{formatBytes(total)}</bdi>
-          </SettingRow>
-        </SettingGroup>
-        <Button
-          className="w-fit"
-          onClick={() => {
-            saveDefaults.reset();
-            setEditing(true);
-          }}
-        >
-          {t('monitor.defaults.change')}
-        </Button>
+          <nav aria-label={t('settingsNav.group.shortcuts')} className="flex flex-wrap gap-x-6 text-body">
+            <Link to="/settings/profiles" className="inline-flex min-h-11 items-center">
+              {t('monitor.links.signUp')}
+            </Link>
+            <Link to="/downloads" className="inline-flex min-h-11 items-center">
+              {t('monitor.links.downloads')}
+            </Link>
+          </nav>
+        </div>
       </div>
-
-      <nav aria-label={t('settingsNav.group.shortcuts')} className="flex flex-wrap gap-x-6 text-body">
-        <Link to="/settings/profiles" className="inline-flex min-h-11 items-center">
-          {t('monitor.links.signUp')}
-        </Link>
-        <Link to="/downloads" className="inline-flex min-h-11 items-center">
-          {t('monitor.links.downloads')}
-        </Link>
-      </nav>
 
       <Sheet open={account !== undefined} onClose={() => setManaging(null)} title={account?.name ?? ''}>
         {account ? (

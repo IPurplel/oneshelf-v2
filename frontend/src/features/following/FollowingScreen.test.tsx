@@ -300,4 +300,30 @@ describe('FollowingScreen', () => {
     expect(screen.getByRole('heading', { name: 'المتابَعة' })).toBeInTheDocument();
     expect(await axeViolations(container)).toEqual([]);
   });
+
+  it('says once for the whole list that nothing has been checked yet', async () => {
+    mockApi([list(rows.map((r) => ({ ...r, check_state: 'pending', last_check_at: null })))]);
+    mount();
+    expect(await screen.findByText('All are waiting for their first check')).toBeInTheDocument();
+    expect(screen.queryByText('Waiting for the first check')).not.toBeInTheDocument();
+  });
+
+  it('says on each row what following does, in the words of the work page', async () => {
+    mockApi([list(rows)]);
+    mount();
+    await screen.findByText('Checked 3 hours ago');
+    expect(
+      within(rowOf('Vagabond')).getByText('You are told when a new chapter is out.'),
+    ).toBeInTheDocument();
+    expect(
+      within(rowOf('ون بيس')).getByText('New chapters are downloaded, without notifications.'),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps Updates one tap away', async () => {
+    mockApi([list(rows)]);
+    mount();
+    expect(screen.getByRole('link', { name: 'Updates' })).toHaveAttribute('href', '/updates');
+    expect(screen.getByRole('link', { name: 'Following' })).toHaveAttribute('aria-current', 'page');
+  });
 });

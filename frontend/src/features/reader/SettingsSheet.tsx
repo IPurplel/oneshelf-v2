@@ -1,5 +1,5 @@
 import { AArrowDown, AArrowUp, Check, type LucideIcon, Minus, Plus } from 'lucide-react';
-import { type ReactNode, useId } from 'react';
+import { useId } from 'react';
 import type { ProfileSettings } from '../../api/types';
 import { IconButton } from '../../components/IconButton';
 import { Segmented } from '../../components/Segmented';
@@ -14,89 +14,6 @@ type Book = ProfileSettings['reader_book'];
 type Common = { open: boolean; onClose: () => void };
 
 const tk = (key: string) => key as StringKey;
-
-/** Choices with a picture of what each does: native radios, so arrows and focus come with them. */
-function PictureChoice<V extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: V;
-  options: { value: V; label: string; picture: ReactNode }[];
-  onChange: (value: V) => void;
-}) {
-  const labelId = useId();
-  const name = useId();
-  return (
-    <div className="flex flex-col gap-1">
-      <span id={labelId} className="text-small font-medium">
-        {label}
-      </span>
-      <div role="radiogroup" aria-labelledby={labelId} className="grid grid-cols-3 gap-2">
-        {options.map((option) => (
-          <label
-            key={option.value}
-            className="flex cursor-pointer flex-col items-center gap-2 rounded-control border-2 border-transparent bg-fill p-2 text-center text-small has-checked:border-text has-checked:font-medium has-focus-visible:outline-(length:--focus-width) has-focus-visible:outline-offset-2 has-focus-visible:outline-focus"
-          >
-            <input
-              type="radio"
-              name={name}
-              value={option.value}
-              checked={option.value === value}
-              onChange={() => onChange(option.value)}
-              className="sr-only"
-            />
-            <span aria-hidden="true" className="flex h-12 items-center justify-center gap-1">
-              {option.picture}
-            </span>
-            {option.label}
-          </label>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** a page in a diagram: a sheet with a bit of its panels */
-function MiniPage({ className }: { className?: string }) {
-  return (
-    <span className={cx('flex h-11 w-8 flex-col gap-0.5 rounded-cover bg-surface p-1', className)}>
-      <span className="h-3 bg-text-muted" />
-      <span className="flex flex-1 gap-0.5">
-        <span className="flex-1 bg-border-strong" />
-        <span className="flex-1 bg-border-strong" />
-      </span>
-    </span>
-  );
-}
-
-const MODE_PICTURE = {
-  auto: (
-    <>
-      <MiniPage />
-      <span className="flex h-12 w-4 flex-col rounded-cover bg-surface px-0.5">
-        <span className="h-4 bg-text-muted" />
-        <span className="h-4 bg-border-strong" />
-        <span className="flex-1 bg-text-muted" />
-      </span>
-    </>
-  ),
-  paged: (
-    <>
-      <MiniPage className="opacity-50" />
-      <MiniPage />
-    </>
-  ),
-  vertical: (
-    <span className="flex h-12 w-8 flex-col overflow-hidden rounded-cover bg-surface px-1">
-      <span className="h-4 shrink-0 bg-text-muted" />
-      <span className="h-5 shrink-0 bg-border-strong" />
-      <span className="h-4 shrink-0 bg-text-muted" />
-    </span>
-  ),
-} as const;
 
 export function PagesSettingsSheet({
   open,
@@ -119,14 +36,13 @@ export function PagesSettingsSheet({
   const { t } = useT();
   return (
     <Sheet open={open} onClose={onClose} title={t('reader.settings.title')}>
-      <PictureChoice
+      <Segmented
         label={t('reader.settings.mode')}
         value={mode}
         onChange={(value) => onChange({ mode: value })}
         options={(['auto', 'paged', 'vertical'] as const).map((value) => ({
           value,
           label: t(tk(`reader.settings.mode.${value === 'vertical' ? 'strip' : value}`)),
-          picture: MODE_PICTURE[value],
         }))}
       />
       {strip ? null : (
@@ -142,8 +58,8 @@ export function PagesSettingsSheet({
       )}
       <Segmented
         label={t('reader.settings.fit')}
-        // four choices have to fit a 320 px phone
-        className="[&_[role=radio]]:px-3 max-[23rem]:[&_[role=radio]]:px-2"
+        // four choices have to share the width of a phone, in either language, each on one line
+        className="[&_[role=radio]]:px-2 sm:[&_[role=radio]]:px-3"
         value={fit}
         onChange={(value) => onChange({ fit: value })}
         options={(['auto', 'width', 'height', 'original'] as const).map((value) => ({
@@ -198,10 +114,18 @@ function Stepper({
   const move = (by: number) =>
     onChange(Math.round(Math.min(max, Math.max(min, value + by * step)) * 100) / 100);
   return (
-    <div className="flex items-end gap-2">
-      <IconButton label={less.label} icon={less.icon} disabled={value <= min} onClick={() => move(-1)} />
-      <label htmlFor={inputId} className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="flex items-baseline justify-between text-small font-medium">
+    // the label's line runs the whole width; under it the slider between its two buttons, which lean into the sheet's
+    // padding so that their glyphs keep to its edge
+    <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1 gap-y-1">
+      <IconButton
+        label={less.label}
+        icon={less.icon}
+        disabled={value <= min}
+        onClick={() => move(-1)}
+        className="-ms-3 row-start-2"
+      />
+      <label htmlFor={inputId} className="contents">
+        <span className="col-span-3 col-start-1 row-start-1 flex items-baseline justify-between text-small font-medium">
           {label}
           <bdi dir="ltr" className="text-text-muted tabular-nums">
             {format ? format(value) : formatNumber(Math.round(value * 100) / 100)}
@@ -215,7 +139,7 @@ function Stepper({
           step={step}
           value={value}
           onChange={(event) => onChange(Number(event.target.value))}
-          className="h-11 w-full accent-accent"
+          className="col-start-2 row-start-2 h-11 w-full accent-accent"
         />
       </label>
       <IconButton
@@ -224,6 +148,7 @@ function Stepper({
         tipAtEnd
         disabled={value >= max}
         onClick={() => move(1)}
+        className="-me-3 row-start-2"
       />
     </div>
   );
@@ -274,16 +199,6 @@ export function BookSettingsSheet({
         more={{ label: t('reader.settings.size.bigger'), icon: AArrowUp }}
         onChange={(font_scale) => onChange({ font_scale })}
       />
-      <Stepper
-        label={t('reader.settings.lineHeight')}
-        value={book.line_height}
-        min={1.2}
-        max={2.2}
-        step={0.1}
-        less={{ label: t('reader.settings.lineHeight.less'), icon: Minus }}
-        more={{ label: t('reader.settings.lineHeight.more'), icon: Plus }}
-        onChange={(line_height) => onChange({ line_height })}
-      />
       <div className="flex flex-col gap-1">
         <span id="reader-theme-label" className="text-small font-medium">
           {t('reader.settings.theme')}
@@ -301,7 +216,7 @@ export function BookSettingsSheet({
                 data-reading-theme={theme}
                 onClick={() => onChange({ theme })}
                 className={cx(
-                  'flex min-h-20 flex-1 flex-col items-center justify-center gap-1 rounded-control border-2 bg-reading-bg p-2 text-reading-text',
+                  'flex min-h-18 flex-1 flex-col items-center justify-center gap-1 rounded-control border-2 bg-reading-bg p-2 text-reading-text',
                   checked ? 'border-text' : 'border-border',
                 )}
               >
@@ -325,6 +240,16 @@ export function BookSettingsSheet({
           { value: 'serif', label: t('reader.settings.font.serif') },
           { value: 'sans', label: t('reader.settings.font.sans') },
         ]}
+      />
+      <Stepper
+        label={t('reader.settings.lineHeight')}
+        value={book.line_height}
+        min={1.2}
+        max={2.2}
+        step={0.1}
+        less={{ label: t('reader.settings.lineHeight.less'), icon: Minus }}
+        more={{ label: t('reader.settings.lineHeight.more'), icon: Plus }}
+        onChange={(line_height) => onChange({ line_height })}
       />
       {/* only where the screen is wider than the normal column */}
       <div className="hidden lg:block">

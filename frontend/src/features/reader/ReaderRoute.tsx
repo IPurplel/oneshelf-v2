@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { ExternalLink } from 'lucide-react';
 import { useEffect } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import type { ReaderContext } from '../../api/types';
@@ -54,13 +55,15 @@ function ReaderByKind({ ctx }: { ctx: ReaderContext }) {
   const external = ctx.kind === 'external' ? safeUrl(ctx.unit.external_url) : null;
   return (
     <ReaderFrame backTo={backTo}>
-      <div className="flex flex-col items-start gap-4">
-        <p className="text-body">
+      <div className="flex flex-col items-start gap-5">
+        {/* one sentence in the title face and the one way on, as an empty page has them (DESIGN §9) */}
+        <p className="text-balance font-title text-title-2 font-semibold">
           {ctx.kind === 'external' ? t('reader.external') : <Unavailable sourceId={ctx.track.source_id} />}
         </p>
         {external ? (
           <ChromeAnchor variant="primary" href={external}>
             {t('reader.external.open')}
+            <ExternalLink aria-hidden="true" size={20} strokeWidth={1.75} />
           </ChromeAnchor>
         ) : null}
       </div>

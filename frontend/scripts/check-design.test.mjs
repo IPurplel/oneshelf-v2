@@ -9,6 +9,7 @@ const rules = (file, text) => checkSource(file, text).map((v) => v.rule);
 
 const BANNED = [
   // [description, file, text, expected rule]
+  ['the reading face on an interface title', tsx, '<h2 className="font-read text-title-2" />', 'S-16'],
   ['hex colour in a component', tsx, "const c = '#ff0000';", 'DS-ANTI-001'],
   ['short hex colour', tsx, 'const c = "#fff";', 'DS-ANTI-001'],
   ['hex colour in css', css, '.a { color: #1f1a14; }', 'DS-ANTI-001'],
@@ -94,6 +95,11 @@ describe('check-design: clean code passes', () => {
     expect(checkSource(tsx, 'const t = "The Left Hand of Darkness";')).toEqual([]);
   });
 
+  it("allows the reading face where there is book text or a reader's own note", () => {
+    const text = '<p className="font-read" />';
+    for (const area of ['reader', 'annotations', 'organise'])
+      expect(rules(`src/features/${area}/Example.tsx`, text)).toEqual([]);
+  });
   it('exempts src/styles from everything except lorem, and tests from everything except lorem', () => {
     expect(checkSource('src/styles/tokens.css', ':root { --a: #fff; }')).toEqual([]);
     expect(checkSource('src/components/Button.test.tsx', "const c = '#fff';")).toEqual([]);

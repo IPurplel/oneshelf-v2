@@ -29,6 +29,17 @@ describe('BackupSection', () => {
     expect(within(items[1] as HTMLElement).getByText('Not checked')).toBeInTheDocument();
   });
 
+  it('keeps the five newest in sight and the older ones behind one line that says how many', async () => {
+    const item = backupList().items[0] as ReturnType<typeof backupList>['items'][number];
+    const items = Array.from({ length: 8 }, (_, i) => ({ ...item, name: `b${i}` }));
+    mockApi(routes(backupList({ items })));
+    mount();
+    const older = (await screen.findByText('Older backups (3)')).closest('details') as HTMLDetailsElement;
+    expect(older.open).toBe(false);
+    expect(within(older).getAllByRole('listitem', { hidden: true })).toHaveLength(3);
+    expect(screen.getAllByRole('listitem', { hidden: true })).toHaveLength(8);
+  });
+
   it('says so when there are no backups', async () => {
     mockApi(routes(backupList({ items: [] })));
     mount();

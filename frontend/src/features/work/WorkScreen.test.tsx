@@ -108,6 +108,41 @@ describe('WorkScreen', () => {
     });
   });
 
+  it('gives prose its own direction, so More starts where its lines start', async () => {
+    api({ work: workDetail({ description: `"${'A young pirate sails on. '.repeat(12)}"` }) });
+    mount('ar');
+    const more = await screen.findByRole('button', { name: 'المزيد' });
+    expect(more.parentElement).toHaveAttribute('dir', 'ltr');
+    await userEvent.click(more);
+    expect(screen.getByRole('button', { name: 'أقل' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('a short description has no More', async () => {
+    api({ work: workDetail({ description: 'Short.' }) });
+    mount('en');
+    await screen.findByText('Short.');
+    expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
+  });
+
+  it('draws how much of the chapters is read along the foot of the stage, and nothing before reading', async () => {
+    api({
+      progress: wp(
+        { 'u-op-1': { state: 'read', fraction: 1 }, 'u-op-2': { state: 'partial', fraction: 0.5 } },
+        'u-op-2',
+      ),
+    });
+    const { unmount } = mount('en');
+    expect(await screen.findByRole('progressbar', { name: "How much you've read" })).toHaveAttribute(
+      'aria-valuenow',
+      '50',
+    );
+    unmount();
+    api();
+    mount('en');
+    await screen.findByRole('link', { name: /Chapter 3/ });
+    expect(screen.queryByRole('progressbar', { name: "How much you've read" })).toBeNull();
+  });
+
   it('lays an Arabic description out right-to-left even in the English UI (dir=auto)', async () => {
     const text = 'قصة قرصان يبحث عن الكنز العظيم.';
     api({ work: workDetail({ description: text }) });
@@ -133,6 +168,19 @@ describe('WorkScreen', () => {
     expect(await screen.findAllByRole('listitem')).not.toHaveLength(0);
     expect(screen.getByText('العاشق · 3asq.org')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Chapter 3/ })).toHaveAttribute('href', '/read/u-op-3');
+  });
+
+  it('names the chapter it opens when others were read but none can be continued here', async () => {
+    api({
+      units: unitList([
+        unit(1, { availability: 'external', external_url: 'https://publisher.example/c1' }),
+        unit(2),
+      ]),
+      progress: wp({ 'u-op-1': { state: 'read', fraction: 1 } }, 'u-op-1'),
+    });
+    mount();
+    expect(await screen.findByRole('button', { name: 'Read Ch. 2' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument();
   });
 
   it('Start opens the oldest chapter when nothing is read, and warms exactly that unit', async () => {
@@ -576,6 +624,8 @@ describe('WorkScreen', () => {
       preferred_groups: preferred,
       groups: [A, dawn],
     });
+    const openPreferences = async () =>
+      userEvent.click(await screen.findByRole('button', { name: /^Preferred group/ }));
     const prefRoute = (state: { preferred: string[] }) => [
       {
         method: 'GET' as const,
@@ -596,7 +646,8 @@ describe('WorkScreen', () => {
       const state = { preferred: [] as string[] };
       const a = api({ units: unitList(dup), extra: prefRoute(state) });
       mount('en');
-      const select = await screen.findByRole('combobox', { name: 'Preferred group' });
+      await openPreferences();
+      const select = screen.getByRole('combobox', { name: 'Preferred group' });
       expect(
         within(select)
           .getAllByRole('option')
@@ -616,6 +667,7 @@ describe('WorkScreen', () => {
       const a = api();
       mount('en');
       await screen.findByRole('link', { name: /Chapter 3/ });
+      expect(screen.queryByRole('button', { name: /Preferred group/ })).not.toBeInTheDocument();
       expect(screen.queryByRole('combobox', { name: 'Preferred group' })).not.toBeInTheDocument();
       expect(a.calls.some((c) => c.path.endsWith('/preferences'))).toBe(false);
     });
@@ -638,12 +690,24 @@ describe('WorkScreen', () => {
       api({ units: unitList(dup), extra: prefRoute({ preferred: [] }) });
       mount('en');
       await screen.findByRole('link', { name: /Chapter 3/ });
+      await openPreferences();
       const toggle = screen.getByRole('switch', { name: 'Show all uploads' });
       await userEvent.click(toggle);
       expect(screen.getAllByRole('link', { name: /^Chapter \d/ })).toHaveLength(4);
       expect(screen.queryByRole('button', { name: /more upload/ })).not.toBeInTheDocument();
       await userEvent.click(toggle);
       expect(screen.getAllByRole('link', { name: /^Chapter \d/ })).toHaveLength(3);
+    });
+
+    it('the settings stand behind one button, which names what is set', async () => {
+      api({ units: unitList(dup), extra: prefRoute({ preferred: [dawn] }) });
+      mount('en');
+      // the name is isolated inside the sentence, so it is matched around the isolate marks
+      const button = await screen.findByRole('button', { name: new RegExp(`^Preferred group: .*${dawn}`) });
+      expect(screen.queryByRole('combobox', { name: 'Preferred group' })).not.toBeInTheDocument();
+      expect(button).toHaveTextContent(dawn);
+      await userEvent.click(button);
+      expect(screen.getByRole('combobox', { name: 'Preferred group' })).toHaveValue(dawn);
     });
 
     it('group names are laid out by their own script (dir=auto)', async () => {
@@ -672,7 +736,8 @@ describe('WorkScreen', () => {
     it('the choice is Arabic-labelled in Arabic and passes axe', async () => {
       api({ units: unitList(dup), extra: prefRoute({ preferred: [dawn] }) });
       const { container } = mount('ar');
-      expect(await screen.findByRole('combobox', { name: 'المجموعة المفضلة' })).toBeInTheDocument();
+      await userEvent.click(await screen.findByRole('button', { name: /^المجموعة المفضلة/ }));
+      expect(screen.getByRole('combobox', { name: 'المجموعة المفضلة' })).toBeInTheDocument();
       expect(await axeViolations(container)).toEqual([]);
     });
   });
@@ -1275,6 +1340,10 @@ describe('WorkScreen layout (rework)', () => {
       'https://3asq.org/b',
     );
     expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument();
-    expect(screen.getByText('44% read')).toBeInTheDocument();
+    // how far it is read is the line under the cover, not a second sentence
+    expect(screen.getByRole('progressbar', { name: "How much you've read" })).toHaveAttribute(
+      'aria-valuenow',
+      '44',
+    );
   });
 });

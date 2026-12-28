@@ -2,6 +2,7 @@
 export const en = {
   'follows.action.follow': 'Follow',
   'follows.action.following': 'Following',
+  'follows.action.silent': 'Following, muted',
   'follows.badge.short.one': '{n} new',
   'follows.badge.short.two': '{n} new',
   'follows.badge.short.few': '{n} new',
@@ -21,15 +22,16 @@ export const en = {
   'follows.menu.unfollow': 'Unfollow',
   'follows.menu.label': 'Following options',
   'follows.new.unit': 'New chapter',
-  'follows.hint.off': 'Follow it to hear when a new chapter is out.',
-  'follows.hint.on': 'You will be told when a new chapter is out.',
-  'follows.hint.download': 'You will be told, and new chapters are downloaded.',
-  'follows.hint.silent': 'Following without notifications.',
+  'follows.hint.on': 'You are told when a new chapter is out.',
+  'follows.hint.download': 'You are told, and new chapters are downloaded.',
+  'follows.hint.silent': 'You follow it without notifications.',
+  'follows.hint.silentDownload': 'New chapters are downloaded, without notifications.',
 } as const;
 
 export const ar: { [K in keyof typeof en]: string } = {
   'follows.action.follow': 'متابعة',
   'follows.action.following': 'تتابعه',
+  'follows.action.silent': 'تتابعه بصمت',
   'follows.badge.short.one': 'فصل جديد',
   'follows.badge.short.two': 'فصلان جديدان',
   'follows.badge.short.few': '{n} جديدة',
@@ -49,8 +51,8 @@ export const ar: { [K in keyof typeof en]: string } = {
   'follows.menu.unfollow': 'إلغاء المتابعة',
   'follows.menu.label': 'خيارات المتابعة',
   'follows.new.unit': 'فصل جديد',
-  'follows.hint.off': 'تابعه لننبّهك عند صدور فصل جديد.',
-  'follows.hint.on': 'سننبّهك عند صدور فصل جديد.',
-  'follows.hint.download': 'سننبّهك وننزّل الفصول الجديدة.',
+  'follows.hint.on': 'ننبّهك عند صدور فصل جديد.',
+  'follows.hint.download': 'ننبّهك وننزّل الفصول الجديدة.',
   'follows.hint.silent': 'تتابعه دون إشعارات.',
+  'follows.hint.silentDownload': 'ننزّل الفصول الجديدة دون إشعارات.',
 };

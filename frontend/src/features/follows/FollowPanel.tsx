@@ -1,4 +1,4 @@
-import { Bell, BellRing } from 'lucide-react';
+import { Bell, BellOff, BellRing } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import type { TrackFollow } from '../../api/types';
@@ -45,16 +45,18 @@ export function FollowPanel({ workId }: { workId: string }) {
   if (tracks.length === 1)
     return <FollowControl track={first} sourceName={sourceName(first.source_id)} variant="action" />;
 
-  const following = tracks.some((x) => x.following);
+  const on = tracks.flatMap((x) => (x.following ? [x.following] : []));
+  const following = on.length > 0;
+  const silent = following && on.every((f) => !f.notify);
   return (
     <>
       <StageAction
-        icon={following ? BellRing : Bell}
-        fillable
+        icon={silent ? BellOff : following ? BellRing : Bell}
+        fillable={!silent}
         aria-pressed={following}
         onClick={() => setOpen(true)}
       >
-        {t(following ? 'follows.action.following' : 'follows.action.follow')}
+        {t(actionKey(following, silent))}
       </StageAction>
       <Sheet open={open} onClose={() => setOpen(false)} title={t('follows.panel.title')}>
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
@@ -75,23 +77,16 @@ export function FollowPanel({ workId }: { workId: string }) {
   );
 }
 
-/** One line under the actions: what following this work means now. */
-export function FollowHint({ workId }: { workId: string }) {
-  const { t } = useT();
-  const follows = useWorkFollows(workId);
-  const tracks = (follows.data?.tracks ?? []).filter((x) => x.followable);
-  if (tracks.length === 0) return null;
-  const on = tracks.flatMap((x) => (x.following ? [x.following] : []));
-  const key =
-    on.length === 0
-      ? 'follows.hint.off'
-      : on.some((f) => f.download_new && f.download_allowed)
-        ? 'follows.hint.download'
-        : on.some((f) => f.notify)
-          ? 'follows.hint.on'
-          : 'follows.hint.silent';
-  return <p className="text-caption text-text-muted">{t(key)}</p>;
-}
+/** The word on the button. Following without notifications is said on it: it looks the same otherwise. */
+const actionKey = (following: boolean, silent: boolean) =>
+  !following ? 'follows.action.follow' : silent ? 'follows.action.silent' : 'follows.action.following';
+
+/** What following this work does now, in one line: in the menu that changes it, and in the sheet's rows. */
+const hintKey = (f: NonNullable<TrackFollow['following']>) => {
+  if (f.download_new && f.download_allowed)
+    return f.notify ? 'follows.hint.download' : 'follows.hint.silentDownload';
+  return f.notify ? 'follows.hint.on' : 'follows.hint.silent';
+};
 
 function FollowControl({
   track,
@@ -115,7 +110,7 @@ function FollowControl({
       return track.language;
     }
   })();
-  const label = `${sourceName} · ${language}`;
+  const label = lang === 'ar' ? `${sourceName}، ${language}` : `${sourceName}, ${language}`;
   // S-18: a failed write, unfollow or Undo is said inline under the control, never only silently.
   const failed = actions.write.error ?? actions.remove.error ?? actions.restore.error;
   const clearErrors = () => {
@@ -175,14 +170,16 @@ function FollowControl({
       ]
     : [];
 
-  const action = following ? 'follows.action.following' : 'follows.action.follow';
+  const silent = following !== null && following !== undefined && !following.notify;
+  const action = actionKey(Boolean(following), silent);
+  const hint = following ? t(hintKey(following)) : undefined;
   const name = `${t(action)} · ${label}`;
   const loading = !following && (actions.write.isPending || actions.restore.isPending);
   const button = (props: Partial<MenuTriggerProps>) =>
     variant === 'action' ? (
       <StageAction
-        icon={following ? BellRing : Bell}
-        fillable
+        icon={silent ? BellOff : following ? BellRing : Bell}
+        fillable={!silent}
         aria-pressed={following ? true : undefined}
         aria-label={name}
         aria-busy={loading || undefined}
@@ -198,7 +195,13 @@ function FollowControl({
       </Button>
     );
   const control = following ? (
-    <Menu label={t('follows.menu.label')} items={items} widthClass="w-64" trigger={button} />
+    <Menu
+      label={t('follows.menu.label')}
+      {...(variant === 'action' && hint ? { note: hint } : {})}
+      items={items}
+      widthClass="w-64"
+      trigger={button}
+    />
   ) : (
     button({})
   );
@@ -208,8 +211,10 @@ function FollowControl({
     return (
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
-          <p className="min-w-0 text-body">
-            <bdi>{sourceName}</bdi> · {language}
+          <p className="flex min-w-0 flex-col">
+            <bdi className="text-body">{sourceName}</bdi>
+            <span className="text-small text-text-muted">{language}</span>
+            {hint ? <span className="text-small text-text-muted">{hint}</span> : null}
           </p>
           {control}
         </div>

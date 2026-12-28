@@ -7,22 +7,15 @@ import {
   ExternalLink,
   HardDrive,
   Pause,
+  Search,
   Unplug,
 } from 'lucide-react';
-import {
-  type FormEvent,
-  Fragment,
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from 'react';
+import { type FormEvent, Fragment, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import type { Unit, WorkProgress } from '../../api/types';
 import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
+import { PlaceLine } from '../../components/PlaceLine';
 import { ProgressLine } from '../../components/ProgressLine';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
@@ -74,6 +67,9 @@ interface Props {
   currentId?: string;
   /** chapters that arrived since the last visit (a followed work) */
   newIds?: ReadonlySet<string>;
+  /** what stands at the start and the end of the one line of controls above the list */
+  toolbar?: ReactNode;
+  actions?: ReactNode;
   /** phase 3: download state and actions per row; absent when the work page has none */
   downloads?: {
     state: WorkDownloads;
@@ -87,8 +83,18 @@ interface Props {
 /** From here a list is long enough to need a way to jump into it. */
 const JUMP_AFTER = 30;
 
-export function ChapterList({ rows, progress, onMark, currentId, newIds, downloads }: Props) {
-  const { t, tn, formatDate } = useT();
+export function ChapterList({
+  rows,
+  progress,
+  onMark,
+  currentId,
+  newIds,
+  toolbar,
+  actions,
+  downloads,
+}: Props) {
+  const { t, tn, lang, formatDate } = useT();
+  const groupList = new Intl.ListFormat(lang, { style: 'narrow', type: 'unit' });
   const listRef = useRef<HTMLUListElement>(null);
   // The Download button unmounts when its job appears: focus moves to the row's state text (review S5).
   const focusUnit = useRef<string | null>(null);
@@ -97,7 +103,6 @@ export function ChapterList({ rows, progress, onMark, currentId, newIds, downloa
   const [missed, setMissed] = useState(false);
   // the row a jump goes to: focused as soon as it is mounted (a windowed list mounts it after the scroll)
   const jumpUnit = useRef<string | null>(null);
-  const jumpId = useId();
   // Rows with other uploads are taller than ROW, so windowing is for lists without them (the long 3asq ones).
   const duplicates = rows.some((r) => r.others.length > 0);
   const windowed = rows.length > WINDOW_AFTER && !duplicates;
@@ -180,7 +185,8 @@ export function ChapterList({ rows, progress, onMark, currentId, newIds, downloa
           : null;
     const facts: ReactNode[] = [];
     if (current)
-      facts.push(<span className="shrink-0 font-semibold text-accent">{t('work.unit.current')}</span>);
+      facts.push(<span className="shrink-0 font-semibold text-text">{t('work.unit.current')}</span>);
+    if (u.volume) facts.push(<span className="shrink-0">{t('work.volume', { n: u.volume })}</span>);
     if (newIds?.has(u.id) && state === 'unread')
       facts.push(<span className="shrink-0 font-semibold text-text">{t('work.unit.new')}</span>);
     if (status) facts.push(<span className="min-w-0 truncate">{status}</span>);
@@ -216,7 +222,7 @@ export function ChapterList({ rows, progress, onMark, currentId, newIds, downloa
     if (!status && u.groups.length > 0)
       facts.push(
         <bdi dir="auto" className="min-w-0 truncate">
-          {u.groups.join(' · ')}
+          {groupList.format(u.groups)}
         </bdi>,
       );
     const body = (
@@ -224,25 +230,25 @@ export function ChapterList({ rows, progress, onMark, currentId, newIds, downloa
         <span className="flex min-w-0 flex-1 flex-col">
           <span
             className={cx(
-              'truncate text-body',
+              'flex min-w-0 items-baseline gap-2 text-body',
               current && 'font-semibold',
               state === 'read' && 'text-text-muted',
             )}
           >
             {u.title && u.number && !nested ? (
               <>
-                <span aria-hidden="true" className="me-2 text-text-muted tabular-nums">
+                <span aria-hidden="true" dir="ltr" className="shrink-0 text-text-muted tabular-nums">
                   {u.number}
                 </span>
                 <span className="sr-only">{t('work.chapter', { n: u.number })}: </span>
               </>
             ) : null}
-            <bdi>{text}</bdi>
-            {u.volume ? (
-              <span className="text-text-muted"> · {t('work.volume', { n: u.volume })}</span>
-            ) : null}
+            {/* cut at the end of the title's own language, not at the page's */}
+            <bdi dir="auto" className="min-w-0 truncate">
+              {text}
+            </bdi>
           </span>{' '}
-          <span className="flex min-w-0 items-center gap-3 text-caption text-text-muted">
+          <span className="flex min-w-0 items-center gap-3 overflow-hidden text-caption text-text-muted">
             {facts.map((fact, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: a row's facts are positional
               <Fragment key={i}>{fact} </Fragment>
@@ -269,10 +275,16 @@ export function ChapterList({ rows, progress, onMark, currentId, newIds, downloa
     const rowClass = cx(
       'flex h-full min-w-0 flex-1 items-center gap-3 rounded-control px-2 text-text no-underline',
       readable || external ? 'hover:bg-fill' : 'text-text-muted',
-      current && 'bg-fill',
     );
     return (
       <div className="relative flex h-14 items-center">
+        {current ? (
+          <span
+            aria-hidden="true"
+            data-ribbon=""
+            className="os-ribbon-side absolute -start-4 inset-y-0 my-auto"
+          />
+        ) : null}
         {external ? (
           <a
             href={u.external_url as string}
@@ -318,6 +330,7 @@ export function ChapterList({ rows, progress, onMark, currentId, newIds, downloa
         {readable || canDelete ? (
           <ItemMenu
             label={t('work.unit.menu', { title: text })}
+            tipAtEnd
             actions={[
               ...(readable
                 ? [
@@ -348,11 +361,10 @@ export function ChapterList({ rows, progress, onMark, currentId, newIds, downloa
             className="absolute inset-x-0 bottom-0"
           />
         ) : state === 'partial' && fraction !== null ? (
-          <ProgressLine
-            value={fraction}
-            label={t('work.unit.partial')}
-            className="absolute inset-x-0 bottom-0"
-          />
+          // the reading line without its ribbon: in a list the ribbon comes in from the side, once
+          <div className="pointer-events-none absolute inset-x-0 bottom-0">
+            <PlaceLine value={fraction} label={t('work.unit.partial')} ribbon={false} />
+          </div>
         ) : null}
       </div>
     );
@@ -419,30 +431,36 @@ export function ChapterList({ rows, progress, onMark, currentId, newIds, downloa
     </ul>
   );
 
-  if (rows.length <= JUMP_AFTER) return list;
+  const jumpable = rows.length > JUMP_AFTER;
   return (
     <>
-      <form onSubmit={jump} className="flex flex-wrap items-center gap-2 py-2">
-        <label htmlFor={jumpId} className="text-small text-text-muted">
-          {t('work.jump.label')}
-        </label>
-        <input
-          id={jumpId}
-          value={query}
-          inputMode="decimal"
-          dir="ltr"
-          autoComplete="off"
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setMissed(false);
-          }}
-          className="min-h-11 w-24 rounded-control border border-border-strong bg-surface px-3 text-center tabular-nums"
-        />
-        <Button type="submit">{t('work.jump.go')}</Button>
-        <p role="status" className="text-small text-text-muted">
-          {missed ? t('work.jump.missing') : ''}
-        </p>
-      </form>
+      <div className="flex min-h-11 flex-wrap items-center gap-x-1 gap-y-1 border-b border-border pb-1">
+        {toolbar}
+        {jumpable ? (
+          <form onSubmit={jump} className="flex items-center gap-1">
+            <input
+              aria-label={t('work.jump.label')}
+              placeholder={t('work.jump.field')}
+              value={query}
+              inputMode="decimal"
+              dir="auto"
+              autoComplete="off"
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setMissed(false);
+              }}
+              className="min-h-11 w-18 rounded-control border border-border-strong bg-surface px-1 text-center tabular-nums"
+            />
+            <IconButton type="submit" label={t('work.jump.label')} icon={Search} />
+          </form>
+        ) : null}
+        <div className="ms-auto flex min-w-0 flex-wrap items-center justify-end">{actions}</div>
+        {jumpable ? (
+          <p role="status" className={missed ? 'basis-full text-small text-text-muted' : 'sr-only'}>
+            {missed ? t('work.jump.missing') : ''}
+          </p>
+        ) : null}
+      </div>
       {list}
     </>
   );

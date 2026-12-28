@@ -75,6 +75,16 @@ describe('ReadingSettings: languages', () => {
     }),
   };
 
+  it('keeps the chosen and common languages in sight, the others behind one line that says how many', async () => {
+    mockApi(routes());
+    mount();
+    const french = await screen.findByRole('button', { name: 'French' });
+    expect(french.closest('details')).toBeNull();
+    const more = screen.getByText(/^More languages \(\d+\)$/).closest('details') as HTMLDetailsElement;
+    expect(more.open).toBe(false);
+    expect(screen.getByRole('button', { name: 'Urdu', hidden: true }).closest('details')).toBe(more);
+  });
+
   it('shows toggle chips with the saved languages pressed and names the primary one', async () => {
     mockApi(routes());
     mount();
@@ -173,7 +183,9 @@ describe('ReadingSettings: ui-refresh review fixes', () => {
     mockApi(routes());
     mount();
     const group = await screen.findByRole('radiogroup', { name: 'Download the next chapters automatically' });
-    expect(group.parentElement?.className).toContain('first-child]:sr-only');
+    expect(
+      within(group.parentElement as HTMLElement).getByText('Download the next chapters automatically'),
+    ).toHaveClass('sr-only');
   });
 
   it('labels the filter row with the ratings as its description (F3)', async () => {

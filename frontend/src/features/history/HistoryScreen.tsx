@@ -6,13 +6,13 @@ import { Cover } from '../../components/Cover';
 import { Dialog } from '../../components/Dialog';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
-import { PageHeader } from '../../components/PageHeader';
 import { Skeleton } from '../../components/Skeleton';
 import { type I18n, useT } from '../../i18n';
-import { ShelfSectionNav } from '../organise/ShelfSectionNav';
+import { cx } from '../../lib/cx';
 import { unitLabel } from '../reader/unitLabel';
 import { ItemMenu } from '../shelf/ItemMenu';
 import { Pending } from '../shelf/Pending';
+import { ShelfHeader } from '../shelf/ShelfHeader';
 import { useHistoryActions, useHistoryList, useHistorySettings, useStats } from './hooks';
 
 /** The short form of a list row: "1 h 20 min". */
@@ -101,11 +101,12 @@ function TimeRead() {
           <p className="m-0 max-w-[14ch] text-balance text-display font-semibold tabular-nums max-[22.4375rem]:text-title-1">
             {readingTime(minutes, i18n)}
           </p>
-          <p className="m-0 text-small tabular-nums text-text-muted">
-            {minutes >= 60
-              ? t('history.time.total', { minutes: tn('history.minute', minutes) })
-              : t('history.time.hint')}
-          </p>
+          {/* only a figure with days in it needs saying what a day is */}
+          {minutes >= 1440 ? (
+            <p className="m-0 text-small tabular-nums text-text-muted">
+              {t('history.time.total', { minutes: tn('history.minute', minutes) })}
+            </p>
+          ) : null}
         </>
       )}
     </section>
@@ -171,10 +172,10 @@ function Row({
       >
         <Cover coverId={work.cover_id} title={work.title} size="sm" className="os-lift os-press" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span dir="auto" className="os-title line-clamp-2 font-read text-body font-medium">
+          <span dir="auto" className="os-title line-clamp-2 text-body font-medium">
             {work.title}
           </span>
-          {what ? <span className="line-clamp-1 text-small text-text-muted">{what}</span> : null}
+          {what ? <span className="line-clamp-2 text-small text-text-muted">{what}</span> : null}
         </span>
         {/* the times stand in one column at the end, to run the eye down */}
         {seconds > 0 ? (
@@ -184,6 +185,7 @@ function Row({
       <span className="-me-2">
         <ItemMenu
           label={t('history.row.menu', { title: work.title })}
+          tipAtEnd
           actions={[
             { key: 'day', label: t('history.row.removeDay'), onSelect: onRemoveDay },
             { key: 'work', label: t('history.row.removeWork'), onSelect: onRemoveWork },
@@ -204,15 +206,16 @@ export default function HistoryScreen() {
   const actions = useHistoryActions();
   const days = useMemo(() => groupByDay((list.data?.pages ?? []).flatMap((p) => p.items)), [list.data]);
   const paused = settings.data?.enabled === false;
+  // with nothing listed there is no time to show either
+  const nothing = list.data !== undefined && days.length === 0 && !list.isError;
 
   return (
     <div className="mx-auto flex w-full max-w-(--page-max) flex-col overflow-x-clip gap-3 px-4 py-4 md:px-5 lg:px-8 lg:py-7">
-      <PageHeader
-        account
-        title={t('shelf.title')}
+      <ShelfHeader
         actions={
           <ItemMenu
             label={t('history.menu')}
+            tipAtEnd
             actions={[
               ...(settings.data
                 ? [
@@ -236,7 +239,6 @@ export default function HistoryScreen() {
           />
         }
       />
-      <ShelfSectionNav />
 
       {actions.setEnabled.isError ? <ErrorState error={actions.setEnabled.error} /> : null}
       {paused ? (
@@ -249,9 +251,15 @@ export default function HistoryScreen() {
       ) : null}
 
       {/* on a desktop the figure stays beside the list as it scrolls */}
-      <div className="mt-2 flex flex-col gap-6 lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-10">
-        <TimeRead />
-        <div className="flex min-w-0 flex-col gap-6">
+      <div
+        className={cx(
+          'mt-2 flex flex-col gap-8',
+          !nothing && 'lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-12',
+        )}
+      >
+        {nothing ? null : <TimeRead />}
+        {/* two rows side by side where there is room, so a time and its menu stay near their title */}
+        <div className="flex min-w-0 max-w-[36rem] flex-col gap-6 xl:max-w-[80rem]">
           {actions.removeEntries.isError ? <ErrorState error={actions.removeEntries.error} /> : null}
           {list.isError && days.length === 0 ? (
             <ErrorState error={list.error} onRetry={() => list.refetch()} />
@@ -260,10 +268,13 @@ export default function HistoryScreen() {
               <Skeleton className="h-40 w-full" />
             </Pending>
           ) : days.length === 0 ? (
-            <EmptyState
-              title={t('history.list.empty')}
-              action={<Button onClick={() => navigate('/shelf')}>{t('history.list.empty.action')}</Button>}
-            />
+            // while paused the line above says why, and opening a chapter would add nothing here
+            paused ? null : (
+              <EmptyState
+                title={t('history.list.empty')}
+                action={<Button onClick={() => navigate('/shelf')}>{t('history.list.empty.action')}</Button>}
+              />
+            )
           ) : (
             <>
               {days.map((day) => (
@@ -274,7 +285,7 @@ export default function HistoryScreen() {
                   >
                     <DayLabel iso={day.iso} />
                   </h2>
-                  <ul className="os-stagger m-0 flex list-none flex-col gap-4 p-0 xl:grid xl:grid-cols-2 xl:gap-x-10">
+                  <ul className="os-stagger m-0 grid list-none gap-x-12 gap-y-4 p-0 xl:grid-cols-2">
                     {day.works.map((row, i) => (
                       <Row
                         key={row.work.id}

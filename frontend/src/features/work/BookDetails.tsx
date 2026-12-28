@@ -58,7 +58,7 @@ export function BookDetails({
   if (copy) rows.push([t('work.details.copy'), copy]);
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-title-3 font-semibold">
+      <h2 id={id} className="text-title-3 font-semibold lg:text-title-2">
         {t('work.details.title')}
       </h2>
       {picker}

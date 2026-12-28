@@ -16,8 +16,10 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <div className={cx('flex min-h-11 items-center gap-2', className)}>
-      <h1 className="min-w-0 flex-1 text-title-2 font-semibold">{title}</h1>
+    <div className={cx('flex min-h-11 items-center gap-2 large-text:flex-wrap', className)}>
+      <h1 className="min-w-0 flex-1 text-title-2 font-semibold large-text:flex-auto large-text:text-title-3 lg:text-title-1">
+        {title}
+      </h1>
       {actions}
       {account ? (
         <div className="sm:hidden">

@@ -1,6 +1,6 @@
 /*
  * OneShelf design tokens: DESIGN.md §3-§6. The only file that defines a colour, size, radius, shadow or
- * duration. Owned by P0-FE; read-only for P4/P5 (changes go through the lead).
+ * duration. Changes go through the lead.
  *
  * Structure (tokens.test.ts parses these selectors, keep them):
  *   @theme static                       light UI theme + paper reading theme + everything theme-independent
@@ -21,56 +21,58 @@
   --text-*: initial;
   --ease-*: initial;
 
-  /* §4.1 interface colours, light (paper) */
-  --color-bg: #f4efe6;
-  --color-surface: #fbf8f2;
-  --color-surface-sunk: #eae3d6;
-  --color-text: #1f1a14;
-  --color-text-muted: #5c5246;
-  --color-border: #dcd2c2;
-  --color-border-strong: #8e8170;
-  --color-accent: #9e3f1c;
-  --color-on-accent: #fff8ef;
-  --color-focus: #1f1a14;
-  --color-success: #356338;
-  --color-warning: #7f5300;
-  --color-danger: #a1262a;
+  /* §4.1 interface colours, light (sage paper) */
+  --color-bg: #ebf0e8;
+  --color-surface: #f8fbf6;
+  --color-surface-sunk: #e1e8de;
+  --color-text: #15231c;
+  --color-text-muted: #47574d;
+  --color-border: #cdd8ca;
+  --color-border-strong: #6f8075;
+  --color-accent: #a3195b;
+  --color-on-accent: #fff5f8;
+  --color-focus: #15231c;
+  --color-success: #1f6a3c;
+  --color-warning: #7a4e00;
+  --color-danger: #a8320f;
   /* quiet controls (secondary buttons, chips, search) are a fill, not an outline */
-  --color-fill: #e7dece;
-  --color-fill-strong: #e0d5c3;
-  /* the shelf board that covers stand on */
-  --color-plank: #cbbda6;
-  --color-scrim: rgb(22 20 15 / 48%);
-  --color-progress-track: #dcd2c2;
+  --color-fill: #dce4d9;
+  --color-fill-strong: #cfd9cc;
+  /* a rule that has to be seen: heavier than a border */
+  --color-scrim: rgb(13 20 16 / 48%);
+  --color-progress-track: #cdd8ca;
 
-  /* §4.1a the stage: the ground without a cover colour, its text (the same in both themes), and how a cover's colour is
-     turned into a ground: its hue at this lightness, no more colourful than the cap */
-  --color-stage: #3b3127;
-  --color-on-stage: #fff8ef;
-  --color-on-stage-muted: #dcd3c6;
-  --stage-lightness: 0.36;
-  --stage-chroma: 0.075;
+  /* §4.1a the stage: the ground without a cover colour, its text, and how a cover's colour is turned into a ground: its
+     hue at this lightness, no more colourful than the cap */
+  --color-stage: #dce4d9;
+  --color-on-stage: #15231c;
+  --color-on-stage-muted: #3a4a40;
+  --stage-lightness: 0.87;
+  --stage-chroma: 0.036;
+  /* its text: the same hue, dark on the light ground (and the reverse in the dark theme) */
+  --stage-ink-lightness: 0.29;
+  --stage-ink-chroma: 0.07;
+  --stage-muted-lightness: 0.36;
+  --stage-muted-chroma: 0.06;
   /* §7 the height of the large cover: about half a laptop window, and its size in a tall one */
   /* the last value: in a narrow desktop window the book gives way, so that the next one still stands whole beside it */
   --stage-h: min(clamp(24rem, 52vh, 29.25rem), max(20rem, 60vw - 9rem));
-  /* how tall the next covers are beside it, as a share of its height */
-  --stage-next: 0.42;
   --stage-h-compact: min(clamp(21rem, 40vh, 25rem), max(20rem, 60vw - 9rem));
 
   /* §4.2 reading themes: "light" (paper) is the default; sepia and dark override below */
-  --color-reading-bg: #faf7f0;
-  --color-reading-text: #1f1a14;
-  --color-reading-muted: #5c5246;
-  --color-reading-link: #8a3615;
+  --color-reading-bg: #f6f8f3;
+  --color-reading-text: #17211b;
+  --color-reading-muted: #4d5c52;
+  --color-reading-link: #8f1550;
   /* phase 5: the one highlight style (a solid marker behind the text, plus an underline in reading-muted) */
-  --color-reading-highlight: #ecd9ae;
+  --color-reading-highlight: #f3d3df;
 
-  /* §4.2 reader canvas and chrome (identical in every theme). Chrome is used at 94 % opacity: bg-reader-chrome-bg/94 */
+  /* §4.2 reader canvas and chrome (identical in every theme). Chrome is solid (S-2) */
   --color-reader-canvas: #000000;
-  --color-reader-chrome-bg: #0b0a09;
-  --color-reader-chrome-text: #f2eee6;
-  --color-reader-chrome-muted: #a8a093;
-  --color-reader-chrome-accent: #e58a5c;
+  --color-reader-chrome-bg: #0b0f0d;
+  --color-reader-chrome-text: #edf2eb;
+  --color-reader-chrome-muted: #a3afa6;
+  --color-reader-chrome-accent: #f28db2;
 
   /* §4.3 profile colours; names are the ProfileColor contract */
   --color-profile-forest: #2f5d46;
@@ -79,10 +81,13 @@
   --color-profile-sky: #2d5f80;
   --color-profile-plum: #6b3a5e;
   --color-profile-sand: #80622a;
-  --color-on-profile: #fff8ef;
+  --color-on-profile: #f8fbf6;
 
   /* §3.1 families (Arabic faces first: unicode-range subsets make the browser pick per script) */
-  --font-ui: "IBM Plex Sans Arabic", "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-ui: "IBM Plex Sans Arabic", "Segoe UI", system-ui, sans-serif;
+  /* titles of works and screens, and the wordmark. Without its "liga" set the final yeh keeps its usual shape («رفّي»). */
+  --font-title: "Kufam", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-title--font-feature-settings: "liga" 0;
   --font-read: "Noto Naskh Arabic", "Literata", "Iowan Old Style", Georgia, serif;
 
   /* §3.2 type scale, Latin values; :lang(ar) overrides below */
@@ -98,35 +103,35 @@
   --text-title-3--line-height: 1.75rem;
   --text-title-2: 1.625rem;
   --text-title-2--line-height: 2rem;
-  --text-title-1: 2rem;
-  --text-title-1--line-height: 2.5rem;
-  --text-display: 2.75rem;
-  --text-display--line-height: 3.25rem;
+  --text-title-1: 2.125rem;
+  --text-title-1--line-height: 2.625rem;
+  --text-display: 3rem;
+  --text-display--line-height: 3.5rem;
 
   /* §5.2 radius */
-  --radius-cover: 3px;
-  --radius-control: 8px;
-  --radius-sheet: 16px;
+  --radius-cover: 2px;
+  --radius-control: 10px;
+  --radius-sheet: 20px;
   --radius-round: 999px;
 
   /* §5.4 elevation: two levels. --shadow-overlay is the utility, --elev-overlay the raw value (dark overrides it) */
-  --elev-overlay: 0 1px 0 rgb(31 26 20 / 6%), 0 16px 40px rgb(31 26 20 / 18%);
+  --elev-overlay: 0 1px 2px rgb(13 20 16 / 10%), 0 18px 44px rgb(13 20 16 / 20%);
   --shadow-overlay: var(--elev-overlay);
 
   /* §6 motion */
   --dur-fast: 110ms;
-  --dur-moderate: 150ms;
+  --dur-moderate: 180ms;
   --dur-slow: 240ms;
   --ease-standard: cubic-bezier(0.2, 0, 0.38, 0.9);
-  --ease-enter: cubic-bezier(0, 0, 0.38, 0.9);
-  --ease-exit: cubic-bezier(0.2, 0, 1, 0.9);
+  --ease-enter: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-exit: cubic-bezier(0.2, 0, 0.6, 1);
   /* non-spatial opacity feedback stays perceivable under reduced motion (§6) */
   --feedback-dur: 110ms;
   /* §6.1 "calm, but alive" (owner request 2026-12-20). Carbon expressive curves [MOT §6]. */
   --dur-route: 200ms;
   --dur-settle: 400ms;
-  --ease-expressive: cubic-bezier(0.4, 0.14, 0.3, 1);
-  --ease-enter-expressive: cubic-bezier(0, 0, 0.3, 1);
+  --ease-expressive: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-enter-expressive: cubic-bezier(0.23, 1, 0.32, 1);
   --rise: 8px;
   --lift: -3px;
   --stage-shift: 40px;
@@ -146,9 +151,10 @@
   --space-7: 48px;
   --space-8: 64px;
 
-  /* §7 the shelf: the board's thickness, and the gap between covers it has to bridge */
-  --plank-h: 4px;
-  --shelf-gap: 12px;
+  /* §1 the reading line under a cover, and the ribbon that marks a place on it */
+  --place-h: 4px;
+  --ribbon-w: 12px;
+  --ribbon-h: 14px;
 
   /* §5.6 the content column: it fills a desktop window up to this width */
   --page-max: 1760px;
@@ -169,53 +175,58 @@
 
 [data-theme="dark"] {
   --tint-lightness: 0.27;
-  --color-stage: #2a231b;
-  --stage-lightness: 0.28;
-  --stage-chroma: 0.06;
-  --color-bg: #16140f;
-  --color-surface: #201d17;
-  --color-surface-sunk: #100f0c;
-  --color-text: #ece4d6;
-  --color-text-muted: #b0a592;
-  --color-border: #2e2a23;
-  --color-border-strong: #7a6f5f;
-  --color-accent: #e58a5c;
-  --color-on-accent: #1a0f08;
-  --color-focus: #ece4d6;
-  --color-success: #8cc48a;
-  --color-warning: #e0b45c;
-  --color-danger: #f08a80;
-  --color-fill: #2a261e;
-  --color-fill-strong: #38332a;
-  --color-plank: #453d30;
-  --color-scrim: rgb(0 0 0 / 60%);
-  --color-progress-track: #38322a;
-  --elev-overlay: 0 16px 40px rgb(0 0 0 / 55%);
+  --color-stage: #25322b;
+  --stage-lightness: 0.29;
+  --stage-chroma: 0.05;
+  --color-bg: #131c17;
+  --color-surface: #1d2822;
+  --color-surface-sunk: #0d1410;
+  --color-text: #e4ebe2;
+  --color-text-muted: #a9b8ad;
+  --color-border: #2a3830;
+  --color-border-strong: #75877b;
+  --color-accent: #f28db2;
+  --color-on-accent: #2a0615;
+  --color-focus: #e4ebe2;
+  --color-success: #84cc98;
+  --color-warning: #e3b65a;
+  --color-danger: #ff9a78;
+  --color-fill: #25322b;
+  --color-fill-strong: #324139;
+  --color-scrim: rgb(4 7 5 / 64%);
+  --color-progress-track: #34443b;
+  --elev-overlay: 0 18px 44px rgb(4 7 5 / 60%);
+  --color-on-stage: #e4ebe2;
+  --color-on-stage-muted: #b9c6bc;
+  --stage-ink-lightness: 0.94;
+  --stage-ink-chroma: 0.02;
+  --stage-muted-lightness: 0.8;
+  --stage-muted-chroma: 0.035;
 }
 
 /* the paper values again, for a sample of paper inside a book that is read in another theme */
 [data-reading-theme="light"] {
-  --color-reading-bg: #faf7f0;
-  --color-reading-text: #1f1a14;
-  --color-reading-muted: #5c5246;
-  --color-reading-link: #8a3615;
-  --color-reading-highlight: #ecd9ae;
+  --color-reading-bg: #f6f8f3;
+  --color-reading-text: #17211b;
+  --color-reading-muted: #4d5c52;
+  --color-reading-link: #8f1550;
+  --color-reading-highlight: #f3d3df;
 }
 
 [data-reading-theme="sepia"] {
-  --color-reading-bg: #f0e4cc;
-  --color-reading-text: #3a2d1e;
-  --color-reading-muted: #6a5741;
-  --color-reading-link: #7e3212;
-  --color-reading-highlight: #e2c994;
+  --color-reading-bg: #efe3cb;
+  --color-reading-text: #35291b;
+  --color-reading-muted: #665340;
+  --color-reading-link: #8a1a45;
+  --color-reading-highlight: #ebc4b4;
 }
 
 [data-reading-theme="dark"] {
-  --color-reading-bg: #100f0d;
-  --color-reading-text: #d6cdbd;
-  --color-reading-muted: #9c927f;
-  --color-reading-link: #e39a72;
-  --color-reading-highlight: #3d3322;
+  --color-reading-bg: #0f1512;
+  --color-reading-text: #cfd8cc;
+  --color-reading-muted: #93a296;
+  --color-reading-link: #ee95b5;
+  --color-reading-highlight: #4a2535;
 }
 
 /* Arabic: one step larger for x-height parity (§3.2). Components never pick a script-specific size. */
@@ -228,14 +239,14 @@
   --text-body--line-height: 1.75rem;
   --text-lead: 1.1875rem;
   --text-lead--line-height: 1.875rem;
-  --text-title-3: 1.3125rem;
+  --text-title-3: 1.375rem;
   --text-title-3--line-height: 2rem;
   --text-title-2: 1.75rem;
-  --text-title-2--line-height: 2.5rem;
-  --text-title-1: 2.125rem;
-  --text-title-1--line-height: 3.125rem;
-  --text-display: 3rem;
-  --text-display--line-height: 4rem;
+  --text-title-2--line-height: 2.625rem;
+  --text-title-1: 2.25rem;
+  --text-title-1--line-height: 3.375rem;
+  --text-display: 3.125rem;
+  --text-display--line-height: 4.5rem;
 }
 
 /* §6: logical sign for directional translates */

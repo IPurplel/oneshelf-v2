@@ -61,7 +61,26 @@ describe('SmartShelvesSection', () => {
   it('says what a smart shelf is when there are none', async () => {
     mockApi([{ method: 'GET', path: '/api/smart-shelves', body: { items: [] } }]);
     mount();
-    expect(await screen.findByText('No smart shelves yet.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('A smart shelf fills itself with the works that match your conditions.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'New smart shelf' })).toBeInTheDocument();
+  });
+
+  it('sends the order chosen at the end of the editor', async () => {
+    const api = routes([
+      previewRoute,
+      { method: 'POST', path: '/api/smart-shelves', status: 201, body: shelves[0] },
+    ]);
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: 'New smart shelf' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Name'), 'By title');
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Order by' }), 'title');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    const posted = () => api.calls.find((c) => c.method === 'POST' && c.path === '/api/smart-shelves');
+    await waitFor(() => expect(posted()).toBeDefined());
+    expect(posted()?.body).toMatchObject({ query: { sort: 'title' } });
   });
 
   it('moves a shelf later with the menu', async () => {

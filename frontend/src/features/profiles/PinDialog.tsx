@@ -119,7 +119,7 @@ export function PinDialog({ profile, onClose, onUnlocked }: PinDialogProps) {
       <details ref={forgotRef} className="text-small">
         <summary className="min-h-11 cursor-pointer py-2 text-text-muted">{t('profiles.pin.forgot')}</summary>
         <p className="mb-2 text-text-muted">{t('profiles.pin.forgotBody')}</p>
-        <code dir="ltr" className="block select-all rounded-control bg-fill p-3 text-small">
+        <code dir="ltr" className="block select-all rounded-control bg-fill p-3 text-caption">
           {RESET_COMMAND}
         </code>
       </details>

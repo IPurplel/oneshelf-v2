@@ -18,13 +18,14 @@ import { useAnnotationMutations, useUnitAnnotations } from '../annotations/annot
 import { EPUB_BOOKMARK_TOLERANCE, HIGHLIGHT_QUOTE_MAX_CHARS } from '../annotations/constants';
 import { AnnotationsButton, BookmarkToggle } from '../annotations/ReaderButtons';
 import { NoteSheet, SelectionBar } from '../annotations/SelectionBar';
-import { ChromeIconButton } from './ChromeControls';
+import { ChromeIconButton, ChromeStepButton } from './ChromeControls';
 import { ConflictDialog } from './ConflictDialog';
 import { buildReadingCss } from './epubCss';
 import { clampIndex, fractionOf, parseInternalHref, progressionOf, scrollTopFor } from './epubMath';
-import { BackToWork, BottomBar, TopBar } from './ReaderChrome';
+import { BackToWork, BottomBar, PlaceRow, ToolRow, TopBar } from './ReaderChrome';
 import { InlineError, PreparingView, ReaderFrame, ReaderLoading } from './ReaderFrame';
 import { fetchBook, isPreparing } from './readerApi';
+import { ReaderLine } from './Scrubber';
 import { BookSettingsSheet } from './SettingsSheet';
 import { sourceName } from './unitLabel';
 import { useBookResource } from './useBookResource';
@@ -636,26 +637,36 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
       </TopBar>
 
       <BottomBar visible={chrome.visible} onActivity={chrome.touch}>
-        <p className="pt-2 text-center text-small tabular-nums">
-          {t('reader.epub.position', { n: formatNumber(spine + 1), total: formatNumber(count) })}
-        </p>
-        {/* how far into the book, filled from the side the book starts */}
-        <div dir={manifest.direction} aria-hidden="true" className="mx-4 mt-2 mb-1 flex">
-          <span className="h-1 w-full overflow-hidden rounded-round bg-reader-chrome-muted/40">
-            <span
-              className="block h-full bg-reader-chrome-accent"
-              style={{ inlineSize: `${fractionOf(spine, progression, count) * 100}%` }}
+        <PlaceRow
+          dir={manifest.direction}
+          prev={
+            <ChromeStepButton
+              label={t('reader.epub.prev')}
+              icon={prevIcon}
+              disabled={spine <= 0}
+              onClick={() => step('prev')}
             />
-          </span>
-        </div>
-        <div dir={manifest.direction} className="flex items-stretch gap-1 pb-1">
-          <ChromeIconButton
-            label={t('reader.epub.prev')}
-            caption={t('reader.epub.prev')}
-            icon={prevIcon}
-            disabled={spine <= 0}
-            onClick={() => step('prev')}
-          />
+          }
+          words={
+            <bdi>{t('reader.epub.position', { n: formatNumber(spine + 1), total: formatNumber(count) })}</bdi>
+          }
+          line={
+            // how far into the book, filled from the side the book starts
+            <div className="h-7 pt-1.5">
+              <ReaderLine at={fractionOf(spine, progression, count)} />
+            </div>
+          }
+          next={
+            <ChromeStepButton
+              label={t('reader.epub.next')}
+              icon={nextIcon}
+              iconAtEnd
+              disabled={spine >= count - 1}
+              onClick={() => step('next')}
+            />
+          }
+        />
+        <ToolRow dir={manifest.direction}>
           <ChromeIconButton
             label={t('reader.epub.toc')}
             caption={t('reader.epub.toc')}
@@ -670,14 +681,7 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
             icon={Settings}
             onClick={() => setSettingsOpen(true)}
           />
-          <ChromeIconButton
-            label={t('reader.epub.next')}
-            caption={t('reader.epub.next')}
-            icon={nextIcon}
-            disabled={spine >= count - 1}
-            onClick={() => step('next')}
-          />
-        </div>
+        </ToolRow>
       </BottomBar>
 
       {selected ? (
@@ -729,7 +733,7 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
           <p className="text-body text-text-muted">{t('reader.epub.tocEmpty')}</p>
         ) : (
           <ol className="-mx-5 flex max-h-[60dvh] flex-col overflow-y-auto">
-            {manifest.toc.map((entry, i) => (
+            {manifest.toc.map((entry, i, toc) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: the table of contents is static and may repeat labels
               <li key={i}>
                 <button
@@ -740,8 +744,12 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
                     goToSpine(entry.spine_index, entry.fragment);
                   }}
                   style={{ paddingInlineStart: `calc(var(--space-5) + ${entry.depth} * var(--space-4))` }}
-                  className="min-h-11 w-full pe-5 text-start text-body hover:bg-surface-sunk aria-[current=location]:font-semibold"
+                  className="relative min-h-11 w-full pe-5 text-start text-body hover:bg-surface-sunk focus-visible:-outline-offset-2 aria-[current=location]:font-semibold"
                 >
+                  {/* one place, one ribbon: a file may hold several entries, and the first is its chapter */}
+                  {entry.spine_index === spine && toc.findIndex((e) => e.spine_index === spine) === i ? (
+                    <span aria-hidden="true" className="os-ribbon-side absolute inset-y-0 start-0 my-auto" />
+                  ) : null}
                   <bdi>{entry.label}</bdi>
                 </button>
               </li>

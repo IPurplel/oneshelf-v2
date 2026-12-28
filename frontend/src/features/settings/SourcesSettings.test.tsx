@@ -68,6 +68,20 @@ describe('Sources: summary and disclosure', () => {
     expect(within(row).getByText('Working')).toBeInTheDocument();
   });
 
+  it('shows the credit line only when it says something the name does not', async () => {
+    mockApi(
+      base([
+        { ...webtoon, attribution: 'WEBTOON' },
+        { ...tapas, attribution: 'Comics by their authors' },
+      ]),
+    );
+    mount();
+    const row = async (name: string) =>
+      (await screen.findByRole('heading', { name })).closest('li') as HTMLElement;
+    expect(within(await row('Tapas')).getByText('Comics by their authors')).toBeInTheDocument();
+    expect(within(await row('WEBTOON')).getAllByText('WEBTOON')).toHaveLength(1);
+  });
+
   it('opens with the keyboard', async () => {
     mockApi(base());
     mount();

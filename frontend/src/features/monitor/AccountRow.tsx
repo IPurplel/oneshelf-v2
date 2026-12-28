@@ -10,7 +10,7 @@ import { Meter } from './Meter';
 function Usage({ label, value, meter }: { label: string; value: ReactNode; meter?: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <span className="flex items-baseline justify-between gap-3 text-small lg:flex-col lg:items-start lg:gap-0.5">
+      <span className="flex flex-col items-start gap-0.5 text-small">
         <span className="text-text-muted">{label}</span>
         <bdi className="font-medium tabular-nums">{value}</bdi>
       </span>
@@ -40,9 +40,9 @@ export function AccountRow({
         <Avatar profile={account} size="sm" />
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-            <bdi className="truncate text-body font-medium">{account.name}</bdi>
+            <bdi className="text-body font-medium [overflow-wrap:anywhere]">{account.name}</bdi>
             {account.username ? (
-              <bdi className="truncate text-small text-text-muted">{account.username}</bdi>
+              <bdi className="text-small text-text-muted [overflow-wrap:anywhere]">{account.username}</bdi>
             ) : null}
           </span>
           {state ? (
@@ -52,11 +52,13 @@ export function AccountRow({
             </span>
           ) : null}
           {mine ? <span className="text-small text-text-muted">{t('monitor.you')}</span> : null}
-          <span className="text-small text-text-muted">
-            {account.last_active_at
-              ? t('monitor.active', { when: formatDate(account.last_active_at, 'relative') })
-              : t('monitor.never')}
-            {account.devices > 0 ? t('settingsNav.sep') + tn('monitor.devices', account.devices) : null}
+          <span className="flex flex-wrap gap-x-3 text-small text-text-muted">
+            <span>
+              {account.last_active_at
+                ? t('monitor.active', { when: formatDate(account.last_active_at, 'relative') })
+                : t('monitor.never')}
+            </span>
+            {account.devices > 0 ? <span>{tn('monitor.devices', account.devices)}</span> : null}
           </span>
           {mine ? null : (
             <span className="text-small text-text-muted">
@@ -68,16 +70,19 @@ export function AccountRow({
           ) : null}
         </div>
       </div>
-      <Usage
-        label={t('monitor.space')}
-        value={
-          mine
-            ? formatBytes(account.used_bytes)
-            : t('monitor.of', { used: formatBytes(account.used_bytes), limit: formatBytes(space) })
-        }
-        meter={mine ? null : <Meter value={account.used_bytes} limit={space} />}
-      />
-      <Usage label={t('monitor.downloads')} value={formatNumber(account.downloads_24h)} />
+      {/* side by side on a phone, two of the row's columns on a desktop */}
+      <div className="grid grid-cols-2 items-start gap-4 lg:contents">
+        <Usage
+          label={t('monitor.space')}
+          value={
+            mine
+              ? formatBytes(account.used_bytes)
+              : t('monitor.of', { used: formatBytes(account.used_bytes), limit: formatBytes(space) })
+          }
+          meter={mine ? null : <Meter value={account.used_bytes} limit={space} />}
+        />
+        <Usage label={t('monitor.downloads')} value={formatNumber(account.downloads_24h)} />
+      </div>
       {mine ? (
         <span aria-hidden="true" className="hidden lg:block" />
       ) : (

@@ -99,9 +99,9 @@ export function TurnOnAccounts() {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   return (
-    <SettingGroup>
-      <SettingRow label={t('accounts.on.title')} description={t('accounts.on.body')} stack>
-        <Button variant="primary" onClick={() => setOpen(true)}>
+    <SettingGroup className="border-t border-border pt-1">
+      <SettingRow label={t('accounts.on.title')} description={t('accounts.on.body')}>
+        <Button variant="secondary" onClick={() => setOpen(true)}>
           {t('accounts.on.button')}
         </Button>
       </SettingRow>

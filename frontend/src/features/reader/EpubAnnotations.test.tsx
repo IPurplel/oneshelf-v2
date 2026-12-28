@@ -198,7 +198,8 @@ describe('EPUB bookmarks', () => {
     fireEvent.keyDown(window, { key: 'm' });
     await userEvent.click(screen.getByRole('button', { name: 'Bookmarks and highlights' }));
     const dialog = await screen.findByRole('dialog');
-    expect(await within(dialog).findByText('Section 1 · 50%')).toBeInTheDocument();
+    expect(await within(dialog).findByText('At 50%')).toBeInTheDocument();
+    expect(within(dialog).getByText('Section 1')).toBeInTheDocument();
   });
 });
 

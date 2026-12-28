@@ -14,7 +14,7 @@ import { useFilesSettings, useSaveFilesSettings } from './filesHooks';
 import { useAllSources, usePatchSource, useRebuildCatalog } from './hooks';
 import { GroupLevelContext, SettingGroup } from './SettingRow';
 import { Switch } from './Switch';
-import { matchesName, needsAttention, SEARCH_FROM, sortByState } from './sourceList';
+import { matchesName, needsAttention, SEARCH_FROM, saysMore, sortByState } from './sourceList';
 
 /** The level the source runs at: `settings.access` when offered, a stored `read` (not built) as `catalog` (what the
  * server runs it as), else the first (most conservative) choice. */
@@ -70,7 +70,7 @@ function SourceList({ items, readOnly }: { items: SourceInfo[]; readOnly: boolea
     ) : null;
 
   const list = (
-    <ul className="m-0 flex list-none flex-col divide-y divide-border p-0 lg:max-w-lg">
+    <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
       {shown.map((source) => (
         <SourceRow
           key={source.id}
@@ -159,8 +159,8 @@ function SourceRow({
 
   if (readOnly) {
     return (
-      <li className="flex flex-col gap-1 py-4">
-        <Heading className="text-lead font-medium">
+      <li className="flex flex-col gap-1 py-3">
+        <Heading className="font-ui text-body font-medium [font-feature-settings:normal]">
           <bdi>{labels.name}</bdi>
         </Heading>
         <p className="text-body">{t(`settings.access.${level}`)}</p>
@@ -174,14 +174,16 @@ function SourceRow({
   return (
     <li className="flex flex-col">
       <div data-source-header className="relative flex min-h-14 items-center py-2">
-        <div className="flex min-w-0 max-w-lg flex-1 items-center gap-3">
+        <div className="flex min-w-0 max-w-xl flex-1 items-center gap-3">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <Heading className="text-body font-medium">
+            <Heading className="font-ui text-body font-medium [font-feature-settings:normal]">
               <bdi>{labels.name}</bdi>
             </Heading>
+            {/* a working site needs no line of its own: the count above says so, and a screen reader is still told */}
             <p
               className={cx(
-                'flex items-center gap-1.5 text-small',
+                'text-small',
+                source.status === 'ok' ? 'sr-only' : 'flex items-center gap-1.5',
                 needsAttention(source) ? 'font-medium text-warning' : 'text-text-muted',
               )}
             >
@@ -193,11 +195,11 @@ function SourceRow({
                 {t(`settings.sources.status.${source.status_detail}`)}
               </p>
             ) : null}
-            {labels.attribution === labels.name ? null : (
+            {saysMore(labels.name, labels.attribution) ? (
               <p className="text-caption text-text-muted">
                 <bdi>{labels.attribution}</bdi>
               </p>
-            )}
+            ) : null}
           </div>
           {/* the button's ::after covers the whole header, so the name, status and chevron are one target */}
           <button

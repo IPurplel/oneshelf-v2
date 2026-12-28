@@ -4,6 +4,7 @@ import { member, mockApi, owner, renderWithProviders, sessionFor } from '../../t
 import { axeViolations } from '../../test/axe';
 import { listing } from '../shelf/testdata';
 import { BookStage } from './BookStage';
+import { standingTitle } from './StandingBook';
 
 const items = ['حيّ بن يقظان', 'Moby-Dick', 'كليلة ودمنة'].map((title, i) =>
   listing({
@@ -112,6 +113,34 @@ describe('BookStage', () => {
     // dir="auto" takes no notice of text inside a <bdi>, so the text has to be the element's own
     for (const text of ['U.S. Department of Agriculture', 'UNT Comics'])
       expect(screen.getByText(text)).toHaveAttribute('dir', 'auto');
+  });
+
+  it('the list is named beside the counter and each book says its site, once', () => {
+    mount('en', { items: [items[0], items[1]] as typeof items });
+    // the heading names the region and is read before the title; the eye gets the name beside the counter
+    expect(screen.getByRole('heading', { level: 2, name: 'Picks from your sites' })).toHaveClass('sr-only');
+    expect(screen.getByText('Picks from your sites', { selector: 'span' })).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+    expect(screen.getByText('العاشق')).toBeInTheDocument();
+  });
+
+  it('under Discover’s strip neither the list’s name nor the site is written again', () => {
+    mount('en', { top: <p>sites</p> });
+    expect(screen.getByRole('region', { name: 'Picks from your sites' })).toBeInTheDocument();
+    expect(screen.queryByText('Picks from your sites', { selector: 'span' })).toBeNull();
+    expect(screen.queryByText('العاشق')).toBeNull();
+  });
+
+  it('a site named after its author is not said twice', () => {
+    mount('en', { items: items.slice(1, 2), sourceName: () => 'Herman Melville' });
+    expect(screen.getAllByText('Herman Melville')).toHaveLength(1);
+  });
+
+  it('beside a cover on a phone too, a long title takes the next size down', () => {
+    expect(standingTitle('Billy Bat')).toContain('text-title-2');
+    expect(standingTitle('Outdoor Pastimes of an American Hunter')).toContain('text-title-3');
   });
 
   it('a long title takes a smaller size instead of being cut', () => {

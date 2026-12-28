@@ -1,7 +1,8 @@
 // The Updates inbox (phase 4: P4-0 skeleton; P4-8 owns this file).
 export const en = {
   'updates.title': 'Updates',
-  'updates.following': 'Following',
+  'updates.sections': 'Updates and following',
+  'updates.new': 'New',
   'updates.markAll': 'Mark all as read',
   'updates.more': 'More',
   'updates.today': 'Today',
@@ -17,12 +18,13 @@ export const en = {
   'updates.read': 'Read ch. {number}',
   'updates.read.unnumbered': 'Read',
   'updates.empty': 'No updates yet. Follow a work to hear about its new chapters.',
-  'updates.empty.action': 'Following',
+  'updates.empty.action': 'Search',
 } as const;
 
 export const ar: { [K in keyof typeof en]: string } = {
   'updates.title': 'التحديثات',
-  'updates.following': 'المتابَعة',
+  'updates.sections': 'التحديثات والمتابَعة',
+  'updates.new': 'جديد',
   'updates.markAll': 'تعليم الكل كمقروء',
   'updates.more': 'المزيد',
   'updates.today': 'اليوم',
@@ -38,5 +40,5 @@ export const ar: { [K in keyof typeof en]: string } = {
   'updates.read': 'اقرأ الفصل {number}',
   'updates.read.unnumbered': 'اقرأ',
   'updates.empty': 'لا تحديثات بعد. تابع عملًا لتعرف بفصوله الجديدة.',
-  'updates.empty.action': 'المتابَعة',
+  'updates.empty.action': 'ابحث',
 };

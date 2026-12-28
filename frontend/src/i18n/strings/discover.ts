@@ -14,7 +14,6 @@ export const en = {
   'discover.empty': 'Nothing new on this site right now.',
   'discover.noneChosen': 'You haven’t chosen any sites for Discover.',
   'discover.noSites': 'No site lists new releases yet, so there is nothing to discover.',
-  'discover.failed': 'Couldn’t save your sites.',
 } as const;
 
 export const ar: { [K in keyof typeof en]: string } = {
@@ -33,5 +32,4 @@ export const ar: { [K in keyof typeof en]: string } = {
   'discover.empty': 'لا جديد على هذا الموقع الآن.',
   'discover.noneChosen': 'لم تختر أي موقع لـ«اكتشف».',
   'discover.noSites': 'لا موقع يعرض إصدارات جديدة بعد، فلا شيء لاكتشافه.',
-  'discover.failed': 'تعذّر حفظ المواقع.',
 };

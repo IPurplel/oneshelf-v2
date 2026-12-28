@@ -3,7 +3,6 @@ import { Link } from 'react-router';
 import type { Profile } from '../../api/types';
 import { PageHeader } from '../../components/PageHeader';
 import { useT } from '../../i18n';
-import { cx } from '../../lib/cx';
 import { GroupLevelContext } from './SettingRow';
 import { SettingsIndex } from './SettingsIndex';
 import { SECTIONS, type SectionId, type SettingsSection } from './sections';
@@ -39,7 +38,7 @@ export function SettingsLayout({ profile, isOwner, visible, sectionId, desktop }
     <section
       key={open.id}
       aria-labelledby="settings-section-h"
-      className={cx('os-enter flex min-w-0 flex-col', desktop ? 'gap-6' : 'gap-4')}
+      className="os-enter flex min-w-0 flex-col gap-4"
     >
       {desktop ? null : (
         <Link
@@ -52,7 +51,7 @@ export function SettingsLayout({ profile, isOwner, visible, sectionId, desktop }
         </Link>
       )}
       {desktop ? (
-        <h2 id="settings-section-h" className="text-title-2 font-semibold">
+        <h2 id="settings-section-h" className="flex min-h-11 items-center text-title-2 font-semibold">
           {t(open.titleKey)}
         </h2>
       ) : (
@@ -64,7 +63,7 @@ export function SettingsLayout({ profile, isOwner, visible, sectionId, desktop }
 
   if (desktop) {
     return (
-      <div className="mx-auto grid w-full max-w-(--page-max) grid-cols-[16rem_minmax(0,45rem)] items-start gap-12 px-5 py-7 lg:px-6">
+      <div className="mx-auto grid w-full max-w-(--page-max) grid-cols-[16rem_minmax(0,36rem)] items-baseline gap-12 px-5 py-7 lg:px-6">
         <div className="flex flex-col gap-5">
           <PageHeader title={t('settingsNav.title')} />
           {index}

@@ -132,6 +132,7 @@ describe('tokens.css presence', () => {
     for (const n of ['fast', 'moderate', 'slow']) expect(all[`--dur-${n}`], n).toBeTruthy();
     for (const n of ['standard', 'enter', 'exit']) expect(all[`--ease-${n}`], n).toBeTruthy();
     expect(all['--font-ui']).toContain('IBM Plex Sans Arabic');
+    expect(all['--font-title']).toContain('Kufam');
     expect(all['--font-read']).toContain('Noto Naskh Arabic');
   });
 });
@@ -159,9 +160,9 @@ describe('contrast (WCAG 2.x)', () => {
   }
 
   it('matches the ratios documented in DESIGN.md §4.1 (to 0.05)', () => {
-    expect(contrast(LIGHT['--color-text'] as string, LIGHT['--color-bg'] as string)).toBeCloseTo(15.08, 1);
-    expect(contrast(DARK['--color-text'] as string, DARK['--color-bg'] as string)).toBeCloseTo(14.58, 1);
-    expect(contrast(LIGHT['--color-accent'] as string, LIGHT['--color-bg'] as string)).toBeCloseTo(5.76, 1);
+    expect(contrast(LIGHT['--color-text'] as string, LIGHT['--color-bg'] as string)).toBeCloseTo(14.09, 1);
+    expect(contrast(DARK['--color-text'] as string, DARK['--color-bg'] as string)).toBeCloseTo(14.33, 1);
+    expect(contrast(LIGHT['--color-accent'] as string, LIGHT['--color-bg'] as string)).toBeCloseTo(6.38, 1);
   });
 
   for (const [name, t] of Object.entries(READING)) {
@@ -191,8 +192,9 @@ describe('contrast (WCAG 2.x)', () => {
     }
   });
 
-  // The stage takes its hue from any cover, at one lightness and a capped chroma: check every hue at the cap, as the
-  // browser computes it (OKLCH to linear sRGB, clipped).
+  // The stage and its text take their hue from any cover, at fixed lightnesses and capped chromas: check every hue at the
+  // cap, as the browser computes it (OKLCH to linear sRGB, clipped).
+  const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
   const oklch = (l: number, c: number, degrees: number): number => {
     const h = (degrees * Math.PI) / 180;
     const [a, b] = [c * Math.cos(h), c * Math.sin(h)];
@@ -210,15 +212,17 @@ describe('contrast (WCAG 2.x)', () => {
     ['light', LIGHT],
     ['dark', DARK],
   ] as const)('stage text is readable on every cover colour (%s)', (_name, t) => {
-    for (const k of ['on-stage', 'on-stage-muted']) {
-      const text = luminance(LIGHT[`--color-${k}`] as string);
-      expect(
-        contrast(LIGHT[`--color-${k}`] as string, t['--color-stage'] as string),
-        k,
-      ).toBeGreaterThanOrEqual(7);
+    for (const [k, part] of [
+      ['on-stage', 'ink'],
+      ['on-stage-muted', 'muted'],
+    ]) {
+      expect(contrast(t[`--color-${k}`] as string, t['--color-stage'] as string), k).toBeGreaterThanOrEqual(
+        7,
+      );
       for (let hue = 0; hue < 360; hue += 10) {
         const ground = oklch(Number(t['--stage-lightness']), Number(t['--stage-chroma']), hue);
-        expect((text + 0.05) / (ground + 0.05), `${k} at ${hue}`).toBeGreaterThanOrEqual(5.5);
+        const text = oklch(Number(t[`--stage-${part}-lightness`]), Number(t[`--stage-${part}-chroma`]), hue);
+        expect(ratio(text, ground), `${k} at ${hue}`).toBeGreaterThanOrEqual(5.5);
       }
     }
   });

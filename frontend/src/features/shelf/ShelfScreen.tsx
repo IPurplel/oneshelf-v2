@@ -14,18 +14,17 @@ import { Dialog } from '../../components/Dialog';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
 import { IconButton } from '../../components/IconButton';
-import { PageHeader } from '../../components/PageHeader';
 import { SearchField } from '../../components/SearchField';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useNewUnits } from '../follows/useFollowSummary';
-import { ShelfSectionNav } from '../organise/ShelfSectionNav';
-import { Creator } from './Creator';
 import { useShelfActions } from './hooks';
 import { ItemMenu } from './ItemMenu';
 import { Pending } from './Pending';
+import { ShelfHeader } from './ShelfHeader';
+import { tileCaption } from './tileCaption';
 
 const VIEWS = ['all', 'reading', 'completed', 'favorites'] as const;
 const SORTS = ['recent', 'title', 'added'] as const;
@@ -45,8 +44,8 @@ export default function ShelfScreen() {
   const q = params.get('q') ?? '';
   const [draft, setDraft] = useState(q);
   const written = useRef(q); // the q this box last put in the URL
-  // On a phone the search field takes a line only while it is open (or holds a word), behind an icon in the header;
-  // wider screens always show it, with the sort beside it.
+  // On a phone the search field takes a line only while it is open (or holds a word), behind an icon in the header, and
+  // the sort is an icon at the end of the views; wider screens show the field, with the sort and its choice beside it.
   const wide = useMediaQuery('(min-width: 768px)');
   const [opened, setOpened] = useState(false);
   const searching = opened || draft !== ''; // the draft starts as, and follows, the URL's q
@@ -103,38 +102,36 @@ export default function ShelfScreen() {
   });
   const items = list.data?.items ?? [];
   const sortSelect = (
-    <SortSelect value={sort} onChange={(next) => update({ sort: next === 'recent' ? null : next })} />
+    <SortSelect
+      compact={!wide}
+      value={sort}
+      onChange={(next) => update({ sort: next === 'recent' ? null : next })}
+    />
   );
 
   return (
     <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-3 px-4 py-4 md:px-5 lg:px-8 lg:py-7">
-      <PageHeader
-        account
-        title={t('shelf.title')}
+      <ShelfHeader
         actions={
           wide ? null : (
-            <>
-              <IconButton
-                ref={toggle}
-                label={t('shelf.search.open')}
-                icon={Search}
-                aria-expanded={searching}
-                className={cx(searching && 'bg-fill')}
-                onClick={() => (searching ? closeSearch() : setOpened(true))}
-              />
-              {sortSelect}
-            </>
+            <IconButton
+              ref={toggle}
+              label={t('shelf.search.open')}
+              icon={Search}
+              aria-expanded={searching}
+              className={cx(searching && 'bg-fill')}
+              onClick={() => (searching ? closeSearch() : setOpened(true))}
+            />
           )
         }
       />
-      <ShelfSectionNav />
 
       <div className="flex flex-wrap items-center gap-2">
         {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would add a box and a legend around four chips */}
         <div
           role="group"
           aria-label={t('shelf.view.label')}
-          className="-m-1 flex max-w-[calc(100%+0.5rem)] gap-1.5 overflow-x-auto p-1 [scrollbar-width:none] *:shrink-0 sm:gap-2"
+          className="-m-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto p-1 [scrollbar-width:none] *:shrink-0 sm:gap-2 md:flex-none"
         >
           {VIEWS.map((v) => (
             <Chip
@@ -145,6 +142,7 @@ export default function ShelfScreen() {
             />
           ))}
         </div>
+        {wide ? null : sortSelect}
         <SearchField
           ref={field}
           label={t('shelf.filter.label')}
@@ -203,20 +201,36 @@ export default function ShelfScreen() {
   );
 }
 
-/** The sort as a quiet button that says the current choice: a native select, so the phone brings its own picker. Under
- * 360 px only its icon shows (the name and the choice stay for screen readers). */
-function SortSelect({ value, onChange }: { value: Sort; onChange: (value: Sort) => void }) {
+/** The sort: a native select, so the phone brings its own picker and a screen reader hears the choice. `compact` (a phone,
+ * and any window under 360 px) shows only the icon; otherwise the choice is written beside it. */
+function SortSelect({
+  value,
+  onChange,
+  compact,
+}: {
+  value: Sort;
+  onChange: (value: Sort) => void;
+  compact: boolean;
+}) {
   const { t } = useT();
   return (
-    <span className="relative inline-flex min-w-0 items-center">
-      <span className="pointer-events-none absolute start-3 flex text-text">
+    <span className="relative inline-flex shrink-0 items-center">
+      <span
+        className={cx(
+          'pointer-events-none absolute flex text-text',
+          compact ? 'inset-0 items-center justify-center' : 'start-3',
+        )}
+      >
         <ArrowUpDown aria-hidden="true" size={20} strokeWidth={1.75} />
       </span>
       <select
         aria-label={t('shelf.sort.label')}
         value={value}
         onChange={(event) => onChange(event.target.value as Sort)}
-        className="min-h-11 cursor-pointer appearance-none field-sizing-content rounded-control bg-fill ps-10 pe-3 text-small font-medium text-text hover:bg-fill-strong max-[22.4375rem]:w-11 max-[22.4375rem]:text-transparent"
+        className={cx(
+          'min-h-11 cursor-pointer appearance-none rounded-control bg-fill text-small font-medium hover:bg-fill-strong',
+          compact ? 'w-11 text-transparent' : 'field-sizing-content ps-10 pe-3 text-text',
+        )}
       >
         {SORTS.map((s) => (
           <option key={s} value={s} className="bg-surface text-text">
@@ -281,7 +295,7 @@ function ShelfCell({
         newUnits={newUnits}
         fraction={fraction}
         progressLabel={t('shelf.progress', { read, total })}
-        caption={item.work.creator ? <Creator name={item.work.creator} /> : undefined}
+        caption={tileCaption(item.work, t)}
         action={
           <ItemMenu
             label={t('shelf.item.menu', { title: item.work.title })}

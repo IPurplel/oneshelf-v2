@@ -1,12 +1,14 @@
 import { Check } from 'lucide-react';
-import { useEffect, useId, useRef } from 'react';
+import { Fragment, useEffect, useId, useRef } from 'react';
 import { Link } from 'react-router';
 import type { WorkSummary } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Cover } from '../../components/Cover';
 import { ErrorState } from '../../components/ErrorState';
+import { PlaceLine } from '../../components/PlaceLine';
 import { useCoverColour, useStageGround } from '../../components/Stage';
 import { useT } from '../../i18n';
+import { cx } from '../../lib/cx';
 import { useFollowActions, useWorkFollows } from '../follows/hooks';
 
 interface EndCardProps {
@@ -16,8 +18,10 @@ interface EndCardProps {
   source: string;
   /** what was finished: "End of chapter 12" */
   title: string;
-  /** the next chapter's number and title, once known */
-  nextLabel: string | null;
+  /** the next chapter's number and its title, empty until known */
+  nextFacts: string[];
+  /** the last page of a book: nothing further will come, and the whole line is read */
+  finished?: boolean;
   /** null when there is no later chapter */
   onNext: (() => void) | null;
   onMarkRead: () => void;
@@ -30,13 +34,15 @@ interface EndCardProps {
   markError?: unknown;
 }
 
-/** End of chapter: the one book, on the colour of its cover. The next chapter is focused (DESIGN §7, LIB-UX-018). */
+/** End of chapter: the one book, on the colour of its cover, what was finished, one way on and the quiet choices. The next
+ * chapter is focused (DESIGN §7, LIB-UX-018). At the last chapter and the end of a book the cover stands larger. */
 export function EndCard({
   work,
   trackId,
   source,
   title,
-  nextLabel,
+  nextFacts,
+  finished = false,
   onNext,
   onMarkRead,
   marked,
@@ -59,20 +65,23 @@ export function EndCard({
   return (
     <section
       aria-labelledby={headingId}
+      data-theme="dark" // it stands on the black canvas, whatever the interface theme
       className="os-stage reader-safe flex min-h-full w-full items-center justify-center"
     >
-      <div className="flex w-full max-w-sm flex-col items-stretch gap-4 p-6">
+      <div className="flex w-full max-w-sm flex-col items-stretch gap-5 p-6 lg:max-w-md">
         <div className="flex items-end gap-4">
-          <span aria-hidden="true" className="shrink-0">
-            <Cover coverId={work.cover_id} title={work.title} size="md" onImage={onImage} />
+          <span aria-hidden="true" className={cx('flex shrink-0 flex-col', onNext ? 'w-28' : 'w-36')}>
+            <Cover coverId={work.cover_id} title={work.title} size="lg" onImage={onImage} />
+            {/* the book is read to its end: its whole line, no ribbon (DESIGN §1) */}
+            {finished ? <PlaceLine value={1} className="reader-line" /> : null}
           </span>
-          <div className="flex min-w-0 flex-col gap-1">
-            <p dir="auto" className="os-title line-clamp-3 font-read text-lead text-text-muted">
-              {work.title}
-            </p>
-            <h2 id={headingId} className="text-title-2 font-semibold">
+          <div className="flex min-w-0 flex-col gap-2">
+            <h2 id={headingId} className="text-balance text-title-2 font-semibold">
               {title}
             </h2>
+            <p dir="auto" className="os-title line-clamp-3 text-body text-text-muted">
+              {work.title}
+            </p>
           </div>
         </div>
 
@@ -81,35 +90,50 @@ export function EndCard({
             ref={next}
             variant="primary"
             aria-labelledby={nextNameId}
-            aria-describedby={nextLabel ? nextLabelId : undefined}
+            aria-describedby={nextFacts.length > 0 ? nextLabelId : undefined}
             onClick={onNext}
             className="min-h-18 flex-col gap-0! py-2"
           >
             <span id={nextNameId} className="text-lead font-semibold">
               {t('reader.end.next')}
             </span>
-            {nextLabel ? (
-              <span id={nextLabelId} className="line-clamp-2 font-normal">
-                <bdi>{nextLabel}</bdi>
+            {nextFacts.length > 0 ? (
+              <span id={nextLabelId} className="flex max-w-full flex-wrap justify-center gap-x-3 font-normal">
+                {nextFacts.map((fact, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: a number and a title, in that order
+                  <Fragment key={i}>
+                    {/* read out as one line; on screen the gap separates the two */}
+                    {i > 0 ? (
+                      <>
+                        {' '}
+                        <span className="sr-only">·</span>{' '}
+                      </>
+                    ) : null}
+                    <span dir="auto" className="os-title line-clamp-2">
+                      {fact}
+                    </span>
+                  </Fragment>
+                ))}
               </span>
             ) : null}
           </Button>
         ) : (
           <>
-            <p className="text-body">{t('reader.end.last')}</p>
+            {/* a finished book has said so already */}
+            {finished ? null : <p className="text-body">{t('reader.end.last')}</p>}
             <FollowFromEnd workId={work.id} trackId={trackId} />
           </>
         )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={onMarkRead} disabled={marked || markPending}>
+        <div className="-ms-4 flex flex-wrap items-center gap-x-2">
+          <Button variant="quiet" onClick={onMarkRead} disabled={marked || markPending}>
             {marked ? <Check aria-hidden="true" size={20} strokeWidth={1.75} /> : null}
             {marked ? t('reader.end.marked') : t('reader.end.markRead')}
           </Button>
           <Link
             ref={back}
             to={backTo}
-            className="inline-flex min-h-11 items-center rounded-control px-3 text-body"
+            className="os-press inline-flex min-h-11 items-center rounded-control px-4 text-body font-medium no-underline hover:bg-fill"
           >
             {t('reader.end.back')}
           </Link>

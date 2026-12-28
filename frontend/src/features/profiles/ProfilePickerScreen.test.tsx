@@ -271,4 +271,13 @@ describe('ProfilePickerScreen', () => {
     expect(await axeViolations(container)).toEqual([]);
     expect(await axeViolations(document.body)).toEqual([]);
   });
+
+  it('says who is reading on this device now, and only that person', async () => {
+    mockApi([...base]);
+    mount('/profiles', 'en', sessionFor(member));
+    const here = await screen.findByRole('button', { name: /Omar/ });
+    expect(here).toHaveAttribute('aria-current', 'true');
+    expect(here).toHaveTextContent('Here now');
+    expect(screen.getByRole('button', { name: /سارة/ })).not.toHaveTextContent('Here now');
+  });
 });

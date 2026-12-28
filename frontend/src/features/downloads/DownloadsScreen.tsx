@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Ban, CircleAlert, Clock, Download, HardDrive, Pause } from 'lucide-react';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useNavigate } from 'react-router';
 import { keys } from '../../api/keys';
 import { useSession } from '../../api/session';
@@ -29,7 +30,7 @@ import {
   useResumeDownloads,
   useRetryJob,
 } from './hooks';
-import { jobFailedText, jobUnitLabel } from './jobText';
+import { jobFailedText, jobUnitLabel, jobUnitParts } from './jobText';
 
 const STATE_ICON = {
   queued: Clock,
@@ -39,6 +40,11 @@ const STATE_ICON = {
   failed: CircleAlert,
   cancelled: Ban,
 } satisfies Record<JobState, unknown>;
+
+/** Finished rows in sight: a long manga leaves hundreds, and the newest are the ones looked for. */
+const FINISHED_SHOWN = 20;
+/** What runs now, then what waits its turn, then what waits for something else; otherwise the server's order. */
+const ACTIVE_ORDER: Partial<Record<JobState, number>> = { running: 0, queued: 1, waiting: 2 };
 
 export default function DownloadsScreen() {
   const session = useSession();
@@ -61,7 +67,9 @@ export default function DownloadsScreen() {
     );
   // Only the polled list is current: the finished list's flag is as old as its last fetch (review M1).
   const paused = active.data?.paused === true;
-  const activeJobs = active.data?.jobs ?? [];
+  const activeJobs = [...(active.data?.jobs ?? [])].sort(
+    (a, b) => (ACTIVE_ORDER[a.state] ?? 3) - (ACTIVE_ORDER[b.state] ?? 3),
+  );
   const finishedJobs = finished.data?.jobs ?? [];
 
   const navigate = useNavigate();
@@ -168,7 +176,12 @@ export default function DownloadsScreen() {
               />
             )}
           </Section>
-          <Section id="downloads-finished" title={t('downloads.section.finished')} jobs={finishedJobs}>
+          <Section
+            id="downloads-finished"
+            title={t('downloads.section.finished')}
+            jobs={finishedJobs}
+            limit={FINISHED_SHOWN}
+          >
             {(job) => (
               <JobRow
                 job={job}
@@ -191,19 +204,30 @@ function Section({
   id,
   title,
   jobs,
+  limit = Number.POSITIVE_INFINITY,
   children,
 }: {
   id: string;
   title: string;
   jobs: FileJob[];
+  /** the rows in sight until the rest is asked for */
+  limit?: number;
   children: (job: FileJob) => ReactNode;
 }) {
+  const { t, formatNumber } = useT();
+  const [all, setAll] = useState(false);
+  // the button goes away: focus moves to the first row it brought
+  const list = useRef<HTMLUListElement>(null);
+  const showAll = () => {
+    flushSync(() => setAll(true));
+    (list.current?.children[limit] as HTMLElement | undefined)?.focus();
+  };
   if (jobs.length === 0) return null;
   return (
     <section aria-labelledby={id} className="flex flex-col gap-1">
       <SectionHeader id={id} title={title} />
-      <ul className="m-0 list-none p-0">
-        {jobs.map((job) => (
+      <ul ref={list} className="m-0 list-none p-0">
+        {(all ? jobs : jobs.slice(0, limit)).map((job) => (
           <li
             key={job.id}
             data-job-id={job.id}
@@ -214,6 +238,11 @@ function Section({
           </li>
         ))}
       </ul>
+      {!all && jobs.length > limit ? (
+        <Button variant="quiet" className="w-fit" onClick={showAll}>
+          {t('downloads.finished.all', { n: formatNumber(jobs.length) })}
+        </Button>
+      ) : null}
     </section>
   );
 }
@@ -237,6 +266,7 @@ function JobRow({
   const Icon = STATE_ICON[job.state];
   const title = job.work_title ?? t('downloads.untitled');
   const unit = jobUnitLabel(job, t);
+  const facts = [...jobUnitParts(job, t), sourceName].filter(Boolean);
   const fraction = jobFraction(job);
   const requester = !isOwner
     ? null
@@ -249,63 +279,78 @@ function JobRow({
   const canRetry = job.kind === 'download' && (job.state === 'failed' || job.state === 'cancelled');
   const label = { title, unit };
 
+  // on a very narrow screen the button drops under the row instead of squeezing the title
   return (
-    <div className="flex items-start gap-3">
-      <span aria-hidden="true" className="shrink-0">
-        <Cover coverId={coverId} title={title} size="sm" />
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        {job.work_id ? (
-          <Link to={`/works/${job.work_id}`} className="font-read text-lead font-medium no-underline">
-            <bdi dir="auto">{title}</bdi>
-          </Link>
-        ) : (
-          <span className="font-read text-lead font-medium">
-            <bdi dir="auto">{title}</bdi>
-          </span>
-        )}
-        <p className="text-small text-text-muted">
-          {unit ? <bdi dir="auto">{unit}</bdi> : null}
-          {unit && sourceName ? ' · ' : ''}
-          {sourceName ? <bdi dir="auto">{sourceName}</bdi> : null}
-        </p>
-
-        <p className={cx('flex items-center gap-2 text-small', job.state === 'failed' && 'text-danger')}>
-          <Icon aria-hidden="true" size={16} strokeWidth={1.75} className="shrink-0" />
-          <span className="font-medium">{t(`downloads.state.${job.state}` as StringKey)}</span>
-          {job.state === 'running' && job.pages_total ? (
-            <span className="text-text-muted tabular-nums">
-              {tn('downloads.progress.pages', job.pages_total, { done: formatNumber(job.pages_done ?? 0) })}
+    <div className="flex flex-wrap items-start gap-3">
+      <div className="flex min-w-64 flex-1 items-start gap-4">
+        <span aria-hidden="true" className="shrink-0">
+          <Cover coverId={coverId} title={title} size="sm" />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          {job.work_id ? (
+            // 44 px to touch; the clamp stays on the title itself
+            <Link to={`/works/${job.work_id}`} className="flex min-h-11 items-center no-underline">
+              <span dir="auto" className="os-title line-clamp-2 min-w-0 flex-1 text-lead font-medium">
+                {title}
+              </span>
+            </Link>
+          ) : (
+            <span dir="auto" className="os-title line-clamp-2 text-lead font-medium">
+              {title}
             </span>
+          )}
+          {facts.length > 0 ? (
+            <p className="flex flex-wrap gap-x-3 text-small text-text-muted">
+              {facts.map((fact, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: a fixed short list that never reorders
+                <bdi key={i} dir="auto" className="min-w-0 break-words">
+                  {fact}
+                </bdi>
+              ))}
+            </p>
           ) : null}
-        </p>
-        {job.state === 'running' ? (
-          <ProgressLine
-            value={fraction}
-            label={t('downloads.progress.label')}
-            className="h-1 rounded-round"
-          />
-        ) : null}
-        {job.state === 'waiting' && job.wait_reason ? (
-          <p className="text-small text-text-muted">{t(`downloads.wait.${job.wait_reason}` as StringKey)}</p>
-        ) : null}
-        {failedText ? <p className="text-small text-text-muted">{failedText}</p> : null}
-        {job.kind === 'import' && job.state === 'failed' && isOwner ? (
-          <Link to="/settings" className="w-fit text-small">
-            {t('downloads.importLink')}
-          </Link>
-        ) : null}
-        {requester ? <p className="text-caption text-text-muted">{requester}</p> : null}
-        {cancel.isError ? (
-          <p className="text-small text-danger">{errorText(cancel.error, t, { source: sourceName })}</p>
-        ) : null}
-        {retry.isError ? (
-          <p className="text-small text-danger">{errorText(retry.error, t, { source: sourceName })}</p>
-        ) : null}
+
+          <p
+            className={cx(
+              'flex flex-wrap items-center gap-x-2 text-small',
+              job.state === 'failed' && 'text-danger',
+            )}
+          >
+            <Icon aria-hidden="true" size={16} strokeWidth={1.75} className="shrink-0" />
+            <span className="font-medium">{t(`downloads.state.${job.state}` as StringKey)}</span>
+            {job.state === 'running' && job.pages_total ? (
+              <span className="text-text-muted tabular-nums">
+                {tn('downloads.progress.pages', job.pages_total, { done: formatNumber(job.pages_done ?? 0) })}
+              </span>
+            ) : null}
+          </p>
+          {job.state === 'running' ? (
+            <ProgressLine value={fraction} label={t('downloads.progress.label')} />
+          ) : null}
+          {job.state === 'waiting' && job.wait_reason ? (
+            <p className="text-small text-text-muted">
+              {t(`downloads.wait.${job.wait_reason}` as StringKey)}
+            </p>
+          ) : null}
+          {failedText ? <p className="text-small text-text-muted">{failedText}</p> : null}
+          {job.kind === 'import' && job.state === 'failed' && isOwner ? (
+            <Link to="/settings" className="w-fit text-small">
+              {t('downloads.importLink')}
+            </Link>
+          ) : null}
+          {requester ? <p className="break-words text-caption text-text-muted">{requester}</p> : null}
+          {cancel.isError ? (
+            <p className="text-small text-danger">{errorText(cancel.error, t, { source: sourceName })}</p>
+          ) : null}
+          {retry.isError ? (
+            <p className="text-small text-danger">{errorText(retry.error, t, { source: sourceName })}</p>
+          ) : null}
+        </div>
       </div>
       {isActiveState(job.state) ? (
         <Button
           variant="quiet"
+          className="ms-auto"
           loading={cancel.isPending}
           aria-label={t('downloads.cancel.label', label)}
           onClick={() => {
@@ -319,6 +364,7 @@ function JobRow({
       {canRetry ? (
         <Button
           variant="quiet"
+          className="ms-auto"
           loading={retry.isPending}
           aria-label={t('downloads.retry.label', label)}
           onClick={() => {

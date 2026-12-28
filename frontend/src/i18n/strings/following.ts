@@ -1,10 +1,9 @@
 // The "Following" list (phase 4: P4-9).
 export const en = {
   'following.title': 'Following',
-  'following.updates.link': 'Updates',
-  'following.row.source': '{source} · {language}',
   'following.state.checked': 'Checked {time}',
   'following.state.pending': 'Waiting for the first check',
+  'following.state.allPending': 'All are waiting for their first check',
   'following.state.suspicious': 'The chapter list looks incomplete. Checking again',
   'following.state.error': "Couldn't check",
   'following.state.throttled': 'Checked recently',
@@ -13,7 +12,6 @@ export const en = {
   'following.menu.notifyOff': 'Turn notifications off',
   'following.menu.checkNow': 'Check now',
   'following.menu.unfollow': 'Unfollow',
-  'following.notify.off': 'Notifications off',
   'following.removed.label': 'No longer following {title}',
   'following.toast.checkQueued': 'Check requested',
   'following.empty.title': 'You are not following any work yet. Follow one to hear about its new chapters.',
@@ -22,10 +20,9 @@ export const en = {
 
 export const ar: { [K in keyof typeof en]: string } = {
   'following.title': 'المتابَعة',
-  'following.updates.link': 'التحديثات',
-  'following.row.source': '{source} · {language}',
   'following.state.checked': 'آخر فحص {time}',
   'following.state.pending': 'بانتظار الفحص الأول',
+  'following.state.allPending': 'كلها بانتظار الفحص الأول',
   'following.state.suspicious': 'القائمة تبدو ناقصة، ونتحقق منها',
   'following.state.error': 'تعذّر الفحص',
   'following.state.throttled': 'فُحص قبل قليل',
@@ -34,7 +31,6 @@ export const ar: { [K in keyof typeof en]: string } = {
   'following.menu.notifyOff': 'إيقاف الإشعارات',
   'following.menu.checkNow': 'افحص الآن',
   'following.menu.unfollow': 'إلغاء المتابعة',
-  'following.notify.off': 'الإشعارات متوقفة',
   'following.removed.label': 'أُلغيت متابعة {title}',
   'following.toast.checkQueued': 'طلبنا الفحص',
   'following.empty.title': 'لا تتابع أي عمل بعد. تابع عملًا لتعرف بفصوله الجديدة.',

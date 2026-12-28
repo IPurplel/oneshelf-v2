@@ -1,6 +1,6 @@
 import { Bell, Compass, House, Library, Search, Settings } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { type ComponentProps, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useSession } from '../api/session';
 import { Badge } from '../components/Badge';
 import { useFollowSummary } from '../features/follows/useFollowSummary';
@@ -11,12 +11,13 @@ import LiveEvents from './LiveEvents';
 import { ToastProvider } from './toast';
 import { useScrollDirection } from './useScrollDirection';
 
+/** `also`: a page that belongs to the destination though its path does not say so (Following is a part of Updates). */
 const DESTINATIONS = [
-  { to: '/', key: 'shell.nav.home', icon: House, end: true },
-  { to: '/discover', key: 'shell.nav.discover', icon: Compass, end: false },
-  { to: '/search', key: 'shell.nav.search', icon: Search, end: false },
-  { to: '/shelf', key: 'shell.nav.shelf', icon: Library, end: false },
-  { to: '/updates', key: 'shell.nav.updates', icon: Bell, end: false },
+  { to: '/', key: 'shell.nav.home', icon: House, end: true, also: undefined },
+  { to: '/discover', key: 'shell.nav.discover', icon: Compass, end: false, also: undefined },
+  { to: '/search', key: 'shell.nav.search', icon: Search, end: false, also: undefined },
+  { to: '/shelf', key: 'shell.nav.shelf', icon: Library, end: false, also: undefined },
+  { to: '/updates', key: 'shell.nav.updates', icon: Bell, end: false, also: '/following' },
 ] as const;
 
 const NAV_STYLE = { viewTransitionName: 'os-nav' } as const;
@@ -28,8 +29,31 @@ function supportsViewTransitions(): boolean {
 
 /** Index of the destination the path belongs to, or -1 (e.g. a route outside them). */
 function activeIndex(pathname: string): number {
-  return DESTINATIONS.findIndex(({ to, end }) =>
-    end ? pathname === to : pathname === to || pathname.startsWith(`${to}/`),
+  return DESTINATIONS.findIndex(
+    ({ to, end, also }) => pathname === to || (!end && pathname.startsWith(`${to}/`)) || pathname === also,
+  );
+}
+
+/** A link to a destination. `aria-current` says page on its own pages and true on a page that only belongs to it. */
+function Place({
+  to,
+  active,
+  className,
+  ...rest
+}: { active: boolean; className: (active: boolean) => string } & Omit<
+  ComponentProps<typeof Link>,
+  'className'
+>) {
+  const { pathname } = useLocation();
+  const own = pathname === to || pathname.startsWith(`${to}/`);
+  return (
+    <Link
+      to={to}
+      viewTransition
+      aria-current={active ? (own ? 'page' : 'true') : undefined}
+      className={className(active)}
+      {...rest}
+    />
   );
 }
 
@@ -61,7 +85,7 @@ function useSearchShortcut() {
 }
 
 /** DESIGN §7, §7.1: bottom bar below 640 px, an 80 px rail from 640, a top bar on a desktop. Five
- * destinations, always labelled; Updates carries the unread count.
+ * destinations, always labelled; the ribbon hangs at the open one, and Updates carries the unread count.
  * Settings and what else belongs to the person are behind the avatar (AccountMenu; PageHeader on phones). */
 export default function Shell() {
   const { t, tn, dir } = useT();
@@ -95,20 +119,21 @@ export default function Shell() {
               aria-hidden="true"
               data-nav-indicator="rail"
               style={{ transform: `translateY(calc(${active} * 4rem))`, opacity: active < 0 ? 0 : 1 }}
-              className="pointer-events-none absolute start-0 top-0 h-16 w-0.5 bg-accent transition-transform duration-(--dur-moderate) ease-expressive"
-            />
-            {DESTINATIONS.map(({ to, key, icon: Icon, end }) => (
-              <NavLink
+              className="pointer-events-none absolute start-0 top-0 flex h-16 items-center transition-transform duration-(--dur-slow) ease-expressive"
+            >
+              <span className="os-ribbon-side" />
+            </span>
+            {DESTINATIONS.map(({ to, key, icon: Icon }, i) => (
+              <Place
                 key={to}
                 to={to}
-                end={end}
-                viewTransition
+                active={i === active}
                 aria-label={label(to, key)}
-                className={({ isActive }) =>
+                className={(isActive) =>
                   cx(
-                    'flex h-16 min-h-14 flex-col items-center justify-center gap-1 px-1 text-caption no-underline',
+                    'flex h-16 min-h-14 flex-col items-center justify-center gap-1 px-1 text-caption font-medium no-underline',
                     'transition-colors duration-(--dur-fast) ease-standard hover:bg-fill',
-                    isActive ? 'font-medium text-accent' : 'text-text-muted',
+                    isActive ? 'text-text' : 'text-text-muted',
                   )
                 }
               >
@@ -119,7 +144,7 @@ export default function Shell() {
                   ) : null}
                 </span>
                 {t(key)}
-              </NavLink>
+              </Place>
             ))}
           </nav>
           {profile ? <AccountMenu place="rail" /> : null}
@@ -149,36 +174,31 @@ export default function Shell() {
           aria-hidden="true"
           data-nav-indicator="bar"
           style={{ transform: `translateX(calc(${sign}${active} * 100%))`, opacity: active < 0 ? 0 : 1 }}
-          className="pointer-events-none absolute start-0 top-0 flex h-0.5 w-1/5 transition-transform duration-(--dur-moderate) ease-expressive"
+          className="pointer-events-none absolute start-0 top-0 flex w-1/5 justify-center transition-transform duration-(--dur-slow) ease-expressive"
         >
-          <span className="mx-4 flex-1 bg-accent" />
+          <span className="os-ribbon" />
         </span>
-        {DESTINATIONS.map(({ to, key, icon: Icon, end }) => (
-          <NavLink
+        {DESTINATIONS.map(({ to, key, icon: Icon }, i) => (
+          <Place
             key={to}
             to={to}
-            end={end}
-            viewTransition
+            active={i === active}
             aria-label={label(to, key)}
-            className={({ isActive }) =>
+            className={(isActive) =>
               cx(
-                'relative flex flex-1 flex-col items-center justify-center gap-1 text-caption no-underline',
-                isActive ? 'font-medium text-accent' : 'text-text-muted',
+                'relative flex flex-1 flex-col items-center justify-end gap-0.5 pb-1.5 text-caption font-medium no-underline',
+                isActive ? 'text-text' : 'text-text-muted',
               )
             }
           >
-            {() => (
-              <>
-                <span className="relative inline-flex">
-                  <Icon aria-hidden="true" size={20} strokeWidth={1.75} />
-                  {to === '/updates' ? (
-                    <Badge tone="count" count={unread} className="absolute -end-2 -top-1" />
-                  ) : null}
-                </span>
-                {t(key)}
-              </>
-            )}
-          </NavLink>
+            <span className="relative inline-flex">
+              <Icon aria-hidden="true" size={20} strokeWidth={1.75} />
+              {to === '/updates' ? (
+                <Badge tone="count" count={unread} className="absolute -end-2 -top-1" />
+              ) : null}
+            </span>
+            <span className="os-bar-label">{t(key)}</span>
+          </Place>
         ))}
       </nav>
     </ToastProvider>
@@ -202,15 +222,16 @@ function TopBar({
 }) {
   const { t, lang } = useT();
   const { pathname } = useLocation();
+  const open = DESTINATIONS[activeIndex(pathname)]?.to;
   const nav = useRef<HTMLElement>(null);
   const [mark, setMark] = useState<{ x: number; width: number } | null>(null);
-  // the words have different widths, so the line under the open one is measured (again when a font arrives)
+  // the words have different widths, so the ribbon over the open one is measured (again when a font arrives)
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new path, language or count moves the words
   useLayoutEffect(() => {
     const el = nav.current;
     if (!el) return;
     const measure = () => {
-      const link = el.querySelector<HTMLElement>('a[aria-current="page"][data-bar-link]');
+      const link = el.querySelector<HTMLElement>('a[aria-current][data-bar-link]');
       setMark(link ? { x: link.offsetLeft, width: link.offsetWidth } : null);
     };
     measure();
@@ -228,28 +249,27 @@ function TopBar({
         aria-label={t('shell.nav.top')}
         className="relative mx-auto flex h-full max-w-(--page-max) items-center gap-2 px-8"
       >
-        <p className="me-4 text-title-3 font-semibold">
+        <p className="me-5 font-title text-title-2 font-bold">
           <bdi>{t('shell.brand')}</bdi>
         </p>
-        {BAR_LINKS.map(({ to, key, end }) => (
-          <NavLink
+        {BAR_LINKS.map(({ to, key }) => (
+          <Place
             key={to}
             to={to}
-            end={end}
-            viewTransition
+            active={to === open}
             data-bar-link=""
             aria-label={label(to, key)}
-            className={({ isActive }) =>
+            className={(isActive) =>
               cx(
                 BAR_ITEM,
-                'gap-2 whitespace-nowrap px-3 text-body',
-                isActive ? 'font-medium text-accent' : 'text-text',
+                'gap-2 whitespace-nowrap px-3 text-body font-medium',
+                isActive ? 'text-text' : 'text-text-muted hover:text-text',
               )
             }
           >
             {t(key)}
             {to === '/updates' ? <Badge tone="count" count={unread} /> : null}
-          </NavLink>
+          </Place>
         ))}
         <NavLink
           to="/search"
@@ -273,7 +293,7 @@ function TopBar({
           aria-label={t('shell.nav.settings')}
           title={t('shell.nav.settings')}
           className={({ isActive }) =>
-            cx(BAR_ITEM, 'w-11 shrink-0 justify-center', isActive ? 'bg-fill text-accent' : 'text-text')
+            cx(BAR_ITEM, 'w-11 shrink-0 justify-center', isActive ? 'bg-fill-strong text-text' : 'text-text')
           }
         >
           <Settings aria-hidden="true" size={20} strokeWidth={1.75} />
@@ -288,8 +308,10 @@ function TopBar({
             opacity: mark ? 1 : 0,
           }}
           // offsetLeft counts from the physical left edge in both directions
-          className="pointer-events-none absolute bottom-0 h-0.5 bg-accent transition-transform duration-(--dur-moderate) ease-expressive start-0 rtl:start-auto rtl:end-0"
-        />
+          className="pointer-events-none absolute top-0 flex justify-center [--ribbon-h:20px] [--ribbon-w:16px] transition-transform duration-(--dur-slow) ease-expressive start-0 rtl:start-auto rtl:end-0"
+        >
+          <span className="os-ribbon" />
+        </span>
       </nav>
     </header>
   );

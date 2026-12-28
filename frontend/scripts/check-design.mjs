@@ -9,7 +9,7 @@ const LTR_PHYSICAL = '(?:ml|mr|pl|pr|left|right|inset-l|inset-r|scroll-ml|scroll
 const COLOR_FN = '(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)';
 const CSS_PHYSICAL = '(?:margin|padding|border|scroll-margin|scroll-padding)-(?:left|right)';
 
-/** @type {{rule: string, label: string, hint: string, pattern: RegExp, only?: RegExp}[]} */
+/** @type {{rule: string, label: string, hint: string, pattern: RegExp, only?: RegExp, except?: RegExp}[]} */
 const RULES = [
   {
     rule: 'DS-ANTI-001',
@@ -37,7 +37,7 @@ const RULES = [
   {
     rule: 'S-1',
     label: 'gradient',
-    hint: 'flat paper or ink; colour comes from covers (§2 S-1)',
+    hint: 'flat colour; colour comes from covers (§2 S-1)',
     pattern:
       /(?<![\w-])bg-(?:gradient|linear|radial|conic)\b|(?:repeating-)?(?:linear|radial|conic)-gradient\(|(?<![\w-])bg-clip-text\b/,
   },
@@ -57,8 +57,15 @@ const RULES = [
   {
     rule: 'S-4',
     label: 'shadow utility other than shadow-overlay',
-    hint: 'shadows only on overlays (§2 S-4, §5.4)',
+    hint: 'shadows only on overlays (§2 S-4, §5)',
     pattern: /(?<![\w-])(?:drop-)?shadow-(?!overlay\b|none\b)[\w[(]/,
+  },
+  {
+    rule: 'S-16',
+    label: 'reading face in the interface',
+    hint: 'font-title for titles, the default face for the rest; font-read is for book text and notes (§3.1)',
+    pattern: /(?<![\w-])font-read(?![\w-])/,
+    except: /^src\/(?:features\/(?:reader|annotations|organise)|app\/dev)\//,
   },
   {
     rule: 'S-5',
@@ -92,9 +99,10 @@ export function checkSource(file, text) {
   const name = norm(file);
   const code = stripComments(text, name);
   const found = [];
-  for (const { rule, label, hint, pattern, only } of RULES) {
+  for (const { rule, label, hint, pattern, only, except } of RULES) {
     if (rule !== 'S-5' && (isStyles(name) || isTest(name))) continue;
     if (only && !only.test(name)) continue;
+    if (except?.test(name)) continue;
     if (rule === 'S-3' && name === EMOJI_FILE) continue;
     // S-5 reads the raw text: placeholder copy hidden in a comment still ships in the source.
     const subject = rule === 'S-5' ? text : code;

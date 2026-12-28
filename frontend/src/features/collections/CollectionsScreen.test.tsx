@@ -48,6 +48,17 @@ describe('CollectionsScreen', () => {
     expect(within(rows[2] as HTMLElement).queryByText(/^0 /)).not.toBeInTheDocument();
   });
 
+  it('on a phone the new-collection button is an icon on the title line, with the same name', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }) as never,
+    );
+    mockApi([list(), smart]);
+    mount();
+    await screen.findAllByRole('listitem');
+    await userEvent.click(screen.getByRole('button', { name: 'New collection' }));
+    expect(await screen.findByRole('dialog', { name: 'New collection' })).toBeInTheDocument();
+  });
+
   it('shows a sentence and an action when there are none', async () => {
     mockApi([list([]), smart]);
     mount();

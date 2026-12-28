@@ -40,6 +40,11 @@
     margin: 0;
     font-weight: 600;
   }
+  h1,
+  h2 {
+    font-family: var(--font-title);
+    font-feature-settings: var(--font-title--font-feature-settings);
+  }
 
   a {
     color: var(--color-text);
@@ -69,8 +74,8 @@
     unicode-bidi: isolate;
   }
 
-  /* A clamped title with dir="auto": the "…" stands at the title's own end, the text keeps to the page's side, and a
-     word longer than its box breaks instead of being cut. */
+  /* A title with dir="auto": the text keeps to the page's side whatever its script, and a word longer than its box breaks
+     instead of being cut. A clamped one stays inside its column (DESIGN §8). */
   .os-title {
     overflow-wrap: anywhere;
     hyphens: auto;
@@ -82,6 +87,14 @@
     }
   }
 
+  /* Chrome puts the "…" of a clamped title after its last whole word. Where the title's script runs against the page's
+     direction that is outside the column, on the page's start side: give it room there and take the room back. */
+  :root:dir(rtl) .os-title[class*="line-clamp"]:dir(ltr),
+  :root:dir(ltr) .os-title[class*="line-clamp"]:dir(rtl) {
+    padding-inline-end: 0.9em;
+    margin-inline-end: -0.9em;
+  }
+
   /* Native scrolling: no smooth-scroll anywhere (DESIGN §6). */
 
   /* Forced colours: boundaries use system colours, the focus ring stays visible (DESIGN §4.1). */
@@ -89,13 +102,5 @@
     :focus-visible {
       outline-color: Highlight;
     }
-  }
-}
-
-/* A Latin title set against the right edge of an Arabic page hangs its "…" just past that edge, so only the height is
-   clipped. Outside the layer: it has to win over the line-clamp utilities. */
-@supports (overflow-y: clip) {
-  .os-title[class*="line-clamp"] {
-    overflow: visible clip;
   }
 }

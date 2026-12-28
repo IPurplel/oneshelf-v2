@@ -57,7 +57,7 @@ export function SignUpForm({
   };
 
   return (
-    <form onSubmit={submit} noValidate className="flex w-full flex-col gap-4 lg:max-w-90">
+    <form onSubmit={submit} noValidate className="flex w-full flex-col gap-4">
       <Field
         label={t('accounts.signUp.name')}
         value={name}

@@ -20,7 +20,7 @@ interface Props {
 
 /** Owner-only: which MangaDex ratings one profile sees (E41 / E42). At least one is required. */
 export function ContentFilterEditor({ profile, open, onClose }: Props) {
-  const { t } = useT();
+  const { t, tn } = useT();
   const me = useSession().data?.profile;
   const own = me?.id;
   const limit = useMeSettings(me?.is_owner === false).data?.content_filter.mangadex;
@@ -82,15 +82,19 @@ export function ContentFilterEditor({ profile, open, onClose }: Props) {
         </p>
       ) : null}
       {unrated.length > 0 ? (
-        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-small text-text-muted">
-          {unrated.map((s) => (
-            <li key={s.id}>
-              <bdi>{s.id === 'local' ? t('settings.sources.local.name') : s.name}</bdi>
-              {' · '}
-              <span>{t('settings.filterEditor.unrated')}</span>
-            </li>
-          ))}
-        </ul>
+        // many sites have none: one line says how many, the names are behind it
+        <details className="text-small text-text-muted">
+          <summary className="min-h-11 cursor-pointer py-3">
+            {tn('settings.filterEditor.unrated', unrated.length)}
+          </summary>
+          <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">
+            {unrated.map((s) => (
+              <li key={s.id}>
+                <bdi>{s.id === 'local' ? t('settings.sources.local.name') : s.name}</bdi>
+              </li>
+            ))}
+          </ul>
+        </details>
       ) : null}
       {save.isError ? <ErrorState error={save.error} /> : null}
       <div className="flex justify-end gap-2">

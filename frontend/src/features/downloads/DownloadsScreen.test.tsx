@@ -60,6 +60,44 @@ describe('DownloadsScreen', () => {
     );
   });
 
+  it('lists what runs now first, then what waits its turn, then what waits for something else', async () => {
+    api({
+      active: [
+        job({ id: 'a', state: 'waiting', wait_reason: 'space', unit_label: 'first' }),
+        job({ id: 'b', state: 'queued', unit_label: 'second' }),
+        job({ id: 'c', state: 'running', unit_label: 'third' }),
+      ],
+      finished: [],
+    });
+    mount();
+    await screen.findByText('third');
+    const rows = screen.getAllByRole('listitem').map((row) => row.getAttribute('data-job-id'));
+    expect(rows).toEqual(['c', 'b', 'a']);
+  });
+
+  it('shows chapter, volume and source as separate facts and keeps one spoken name for the row', async () => {
+    api({ active: [job({ unit_number: '12', unit_volume: '2' })], finished: [] });
+    mount();
+    const row = (await screen.findByText('Chapter 12')).closest('li') as HTMLElement;
+    expect(within(row).getByText('Vol. 2')).toBeInTheDocument();
+    expect(within(row).getByText('العاشق')).toBeInTheDocument();
+    expect(row).not.toHaveTextContent('·');
+    expect(within(row).getByRole('button', { name: /Chapter 12 · Vol\. 2/ })).toBeInTheDocument();
+  });
+
+  it('shows the newest 20 finished and the rest on request, with focus on the first row that came', async () => {
+    const finished = Array.from({ length: 25 }, (_, i) => job({ id: `f${i}`, state: 'done' }));
+    api({ active: [], finished });
+    mount();
+    const more = await screen.findByRole('button', { name: 'Show all (25)' });
+    expect(screen.getAllByRole('listitem')).toHaveLength(20);
+    await userEvent.click(more);
+    const rows = screen.getAllByRole('listitem');
+    expect(rows).toHaveLength(25);
+    expect(rows[20]).toHaveFocus();
+    expect(more).not.toBeInTheDocument();
+  });
+
   it('a running job shows a determinate progress line from pages', async () => {
     api({ active: [job({ state: 'running', pages_done: 5, pages_total: 20 })], finished: [] });
     mount();
@@ -273,8 +311,10 @@ describe('DownloadsScreen fixes (phase 3 review F1)', () => {
       finished: [job({ kind: 'import', state: 'done', work_title: 'هجوم العمالقة 3', source_id: 'local' })],
     });
     mount(owner);
-    const name = await screen.findByText('هجوم العمالقة 3', { selector: 'bdi' });
-    expect(name.closest('bdi')).toHaveAttribute('dir', 'auto');
+    // the clamped title element carries the direction itself; an element with dir is isolated too
+    const link = await screen.findByRole('link', { name: 'هجوم العمالقة 3' });
+    const name = within(link).getByText('هجوم العمالقة 3');
+    expect(name).toHaveAttribute('dir', 'auto');
   });
 
   it('the local source reads ملفاتي only in Arabic', async () => {
