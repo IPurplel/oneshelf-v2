@@ -13,7 +13,8 @@ interface CoverProps {
   lift?: boolean;
   /** CSS view-transition-name, set only on the cover being opened so it can travel to the next screen */
   transitionName?: string;
-  /** on screen as soon as it is drawn: asked for at once and before the others, not when the browser finds it in view */
+  /** on screen as soon as it is drawn: asked for at once, not when the browser finds it in view. Never at a high priority: the
+   * request of a tap would wait behind it (P-6) */
   first?: boolean;
   /** the loaded picture, e.g. to read its colour */
   onImage?: (image: HTMLImageElement) => void;
@@ -106,7 +107,6 @@ export function Cover({ coverId, title, size, className, lift, transitionName, f
       <img
         // before src: the browser decides when it gets the address
         loading={first ? 'eager' : 'lazy'}
-        fetchPriority={first ? 'high' : 'auto'}
         src={coverUrl(coverId)}
         alt={title}
         decoding="async"

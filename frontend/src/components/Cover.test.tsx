@@ -39,7 +39,7 @@ describe('Cover', () => {
     expect(img()).toHaveAttribute('src', '/api/covers/c2');
   });
 
-  it('a cover on screen from the start is asked for before the others', () => {
+  it('a cover on screen from the start is asked for at once, but not before what the reader taps', () => {
     render(
       <>
         <Cover coverId="c1" title="In sight" size="lg" first />
@@ -48,8 +48,12 @@ describe('Cover', () => {
     );
     const inSight = screen.getByRole('img', { name: 'In sight' });
     expect(inSight).toHaveAttribute('loading', 'eager');
-    expect(inSight).toHaveAttribute('fetchpriority', 'high');
-    expect(screen.getByRole('img', { name: 'Further on' })).toHaveAttribute('loading', 'lazy');
+    // a high priority would hold back the request of a tap (P-6)
+    expect(inSight).not.toHaveAttribute('fetchpriority', 'high');
+    const further = screen.getByRole('img', { name: 'Further on' });
+    expect(further).toHaveAttribute('loading', 'lazy');
+    const names = further.getAttributeNames();
+    expect(names.indexOf('loading')).toBeLessThan(names.indexOf('src'));
   });
 
   it('a cover on screen is asked for again sooner, twice, then as patiently as any other', () => {
@@ -61,5 +65,14 @@ describe('Cover', () => {
       act(() => void vi.advanceTimersByTime(1));
       expect(img()).not.toBeNull();
     }
+  });
+
+  it('any other cover is left alone for the whole first wait', () => {
+    render(<Cover coverId="c1" title="T" size="lg" />);
+    fireEvent.error(img() as HTMLElement);
+    act(() => void vi.advanceTimersByTime(399));
+    expect(img()).toBeNull();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(img()).not.toBeNull();
   });
 });
