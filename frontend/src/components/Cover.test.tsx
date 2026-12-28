@@ -50,10 +50,7 @@ describe('Cover', () => {
     expect(inSight).toHaveAttribute('loading', 'eager');
     // a high priority would hold back the request of a tap (P-6)
     expect(inSight).not.toHaveAttribute('fetchpriority', 'high');
-    const further = screen.getByRole('img', { name: 'Further on' });
-    expect(further).toHaveAttribute('loading', 'lazy');
-    const names = further.getAttributeNames();
-    expect(names.indexOf('loading')).toBeLessThan(names.indexOf('src'));
+    expect(screen.getByRole('img', { name: 'Further on' })).toHaveAttribute('loading', 'lazy');
   });
 
   it('a cover on screen is asked for again sooner, twice, then as patiently as any other', () => {

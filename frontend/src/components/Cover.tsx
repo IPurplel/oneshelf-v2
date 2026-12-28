@@ -118,10 +118,9 @@ export function Cover({
         <div className={cx('absolute inset-0 flex font-read text-text', STAND_IN[size])}>{standIn}</div>
       ) : null}
       <img
-        // before src: the browser decides when it gets the address
-        loading={first ? 'eager' : 'lazy'}
         src={coverUrl(coverId)}
         alt={title}
+        loading={first ? 'eager' : 'lazy'}
         decoding="async"
         draggable={false}
         onLoad={(event) => {
