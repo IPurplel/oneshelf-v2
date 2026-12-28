@@ -1,5 +1,5 @@
 import { useQueries } from '@tanstack/react-query';
-import { type CSSProperties, memo, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { keys } from '../../api/keys';
 import { fetchSearch } from '../../api/multiSource';
@@ -15,6 +15,9 @@ import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
 import { Creator } from '../shelf/Creator';
 import { Pending } from '../shelf/Pending';
+
+/** Books drawn at once when a source answers: more than any window shows of a row. The rest follow when the page is idle. */
+const FIRST_BOOKS = 12;
 
 export type Kind = 'all' | 'comics' | 'books';
 const KINDS: Record<Exclude<Kind, 'all'>, readonly ContentType[]> = {
@@ -102,6 +105,8 @@ export const SourceShelf = memo(function SourceShelf({
     }
   }, [autoOpen, only, onOpen]);
 
+  const ready = useDeferredValue(items.length);
+
   // Hidden results or a further page are something to say, so such a source keeps its own shelf.
   const nothing = items.length === 0 && hiddenByFilter === 0 && nextPage === null;
   const state: Report['state'] =
@@ -154,6 +159,7 @@ export const SourceShelf = memo(function SourceShelf({
     );
 
   const visible = rows.filter(({ item }) => isKind(item.content_type, kind));
+  const drawn = visible.slice(0, Math.max(ready, FIRST_BOOKS));
   if (kind !== 'all' && state === 'found' && visible.length === 0 && nextPage === null) return null;
 
   return (
@@ -184,7 +190,7 @@ export const SourceShelf = memo(function SourceShelf({
         )
       ) : (
         <ul ref={ref} className={cx(COVER_ROW, 'os-stagger')}>
-          {visible.map(({ item, i }) => (
+          {drawn.map(({ item, i }) => (
             <li
               key={`${item.source_id}:${item.source_key}`}
               className={COVER_ROW_ITEM}
