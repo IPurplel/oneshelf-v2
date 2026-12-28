@@ -61,6 +61,8 @@ function collectFontFaces(): string {
 
 /** after the open section is shown, before the next one is loaded behind it */
 const AHEAD_DELAY_MS = 350;
+/** a longer next section waits without being laid out: that is one long task, and the reader is reading */
+export const AHEAD_LAYOUT_MAX_CHARS = 100_000;
 /** a slider being dragged changes the style many times: the section out of sight takes only the last one */
 const AHEAD_STYLE_MS = 300;
 
@@ -159,11 +161,13 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
   const frames = useRef(new Map<number, HTMLIFrameElement>());
   /** the section whose text is on screen, and the one loaded behind it: at most the next, never more */
   const [shown, setShown] = useState<number | null>(null);
-  const [ahead, setAhead] = useState<number | null>(null);
-  /** documents loaded and laid out out of sight, ready to be shown */
+  const [ahead, setAhead] = useState<{ index: number; laidOut: boolean } | null>(null);
+  /** documents loaded out of sight, ready to be shown */
   const ready = useRef(new WeakSet<Document>());
   const wrapper = useRef<HTMLDivElement>(null);
   const docRef = useRef<Document | null>(null);
+  /** ends the listeners and timers of that document: it has one set of them, and none once it is left */
+  const stopListening = useRef(() => {});
   const restored = useRef(sync.initial !== undefined || atLocator !== null);
   const userMoved = useRef(false);
   const quiet = useRef(true);
@@ -532,8 +536,8 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
         return;
       }
       prepare(doc);
-      void doc.documentElement.scrollHeight; // lay it out now, not when it is asked for
       ready.current.add(doc);
+      if ((doc.body?.textContent?.length ?? 0) <= AHEAD_LAYOUT_MAX_CHARS) setAhead({ index, laidOut: true });
       return;
     }
     if (!isChapter(doc)) {
@@ -548,13 +552,29 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
   const showChapter = (doc: Document) => {
     frameRetried.current = null;
     docRef.current = doc;
+    stopListening.current();
+    const stops: (() => void)[] = [];
+    stopListening.current = () => {
+      for (const stop of stops.splice(0)) stop();
+    };
+    const listen = <K extends keyof DocumentEventMap>(
+      type: K,
+      heard: (event: DocumentEventMap[K]) => void,
+    ) => {
+      doc.addEventListener(type, heard, { passive: type === 'scroll' });
+      stops.push(() => doc.removeEventListener(type, heard));
+    };
+    const later = (ms: number, run: () => void) => {
+      const timer = setTimeout(run, ms);
+      stops.push(() => clearTimeout(timer));
+    };
     setFirstShown(true);
     setShown(spineRef.current);
     setSelected(null);
     setDocVersion((v) => v + 1);
-    doc.addEventListener('selectionchange', checkSelection);
-    doc.addEventListener('mouseup', checkSelection);
-    doc.addEventListener('keyup', checkSelection);
+    listen('selectionchange', checkSelection);
+    listen('mouseup', checkSelection);
+    listen('keyup', checkSelection);
 
     const scroller = () => doc.scrollingElement ?? doc.documentElement;
     const restore = () => {
@@ -569,42 +589,38 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
     restore();
     let moved = false; // in this chapter, since it loaded
     // images and fonts change the height after load: re-apply once while the reader has not scrolled
-    setTimeout(() => {
-      if (!moved && docRef.current === doc) restore();
-    }, 300);
-    setTimeout(() => {
-      // still the chapter on screen, laid out, and nothing to scroll
-      if (docRef.current !== doc) return;
+    later(300, () => {
+      if (!moved) restore();
+    });
+    later(400, () => {
+      // laid out, and nothing to scroll
       const height = doc.documentElement.clientHeight;
       if (height > 0 && scroller().scrollHeight <= height) setFits(spineRef.current);
-    }, 400);
+    });
 
     let frameId = 0;
-    doc.addEventListener(
-      'scroll',
-      () => {
-        if (quiet.current || frameId) return;
-        frameId = requestAnimationFrame(() => {
-          frameId = 0;
-          const el = scroller();
-          moved = true;
-          userMoved.current = true;
-          checkSelection();
-          writeProgress(
-            spineRef.current,
-            progressionOf(el.scrollTop, el.scrollHeight, doc.documentElement.clientHeight),
-          );
-        });
-      },
-      { passive: true },
-    );
-    doc.addEventListener('keydown', handleKey);
+    listen('scroll', () => {
+      if (quiet.current || frameId) return;
+      frameId = requestAnimationFrame(() => {
+        frameId = 0;
+        if (docRef.current !== doc) return; // left since: `spineRef` is another section's
+        const el = scroller();
+        moved = true;
+        userMoved.current = true;
+        checkSelection();
+        writeProgress(
+          spineRef.current,
+          progressionOf(el.scrollTop, el.scrollHeight, doc.documentElement.clientHeight),
+        );
+      });
+    });
+    listen('keydown', handleKey);
     // the frame swallows the mouse: bring the bars up when it goes to the edge where they sit
-    doc.addEventListener('mousemove', (event) => {
+    listen('mousemove', (event) => {
       const y = event.clientY;
       if (y < CHROME_EDGE || y > doc.documentElement.clientHeight - CHROME_EDGE) chrome.show();
     });
-    doc.addEventListener('click', (event) => {
+    listen('click', (event) => {
       const el = event.target as Element | null;
       const link = el?.closest('a');
       if (link) {
@@ -620,23 +636,27 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
     });
   };
 
-  // The section asked for was waiting: it is shown in the same frame (one still loading is shown by its `load`).
+  // Another section: the one left is over (its frame is gone, nothing listens to it), and nothing waits behind the
+  // new one yet. If the new one was waiting it is shown in the same frame; if not, its `load` shows it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a change of section shows another document
   useLayoutEffect(() => {
+    docRef.current = null;
+    stopListening.current();
+    setAhead(null);
     const doc = frames.current.get(spine)?.contentDocument;
     if (!doc || !ready.current.has(doc)) {
       setShown(null); // until it has loaded, nothing is fetched behind it
       return;
     }
-    if (doc === docRef.current) return;
     setUp(doc); // the style may have changed a moment ago
     showChapter(doc);
   }, [spine]);
 
-  // Once the open section is shown, the next one is loaded and laid out behind it (P-6: never before).
+  // Once the open section is shown (P-6: never before), the next one is loaded behind it, and laid out unless it is
+  // very long.
   useEffect(() => {
     if (shown !== spine || spine + 1 >= count || savesData()) return;
-    const timer = setTimeout(() => setAhead(spine + 1), AHEAD_DELAY_MS);
+    const timer = setTimeout(() => setAhead({ index: spine + 1, laidOut: false }), AHEAD_DELAY_MS);
     return () => clearTimeout(timer);
   }, [shown, spine, count]);
 
@@ -699,12 +719,13 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
           </div>
         ) : (
           // in the order of the book, so that a frame is never moved in the page: moving one loads it again
-          manifest.spine.slice(spine, ahead === spine + 1 ? spine + 2 : spine + 1).map((item, i) => (
+          manifest.spine.slice(spine, ahead?.index === spine + 1 ? spine + 2 : spine + 1).map((item, i) => (
             <ChapterFrame
               key={`${item.url}#${frameTry}`}
               url={item.url}
               title={t('reader.epub.frame')}
               shown={i === 0}
+              laidOut={i === 0 || ahead?.laidOut === true}
               frameRef={(el) => {
                 if (el) frames.current.set(spine + i, el);
                 else frames.current.delete(spine + i);

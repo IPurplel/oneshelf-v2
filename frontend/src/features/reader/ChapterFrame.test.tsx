@@ -12,6 +12,7 @@ function setup() {
       url="/x"
       title="Book text"
       shown
+      laidOut
       frameRef={() => {}}
       onDocument={onDocument}
       onLoad={onLoad}

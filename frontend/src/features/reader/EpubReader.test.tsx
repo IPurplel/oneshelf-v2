@@ -4,8 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { mockApi, problem, renderWithProviders } from '../../test';
 import { axeViolations } from '../../test/axe';
 import { annotationServer } from '../annotations/testSupport';
+import { AHEAD_LAYOUT_MAX_CHARS } from './EpubReader';
 import ReaderRoute from './ReaderRoute';
 import { readerRoutes as baseRoutes, context, manifest, progress, settings } from './readerFixtures';
+import { PROGRESS_DEBOUNCE_MS } from './useProgressSync';
 
 /** Reader routes plus the (empty) annotation endpoints the reader asks for once the first page shows. */
 const readerRoutes = (opts: Parameters<typeof baseRoutes>[0]) => [
@@ -359,11 +361,14 @@ describe('EpubReader next chapter ahead of time', () => {
     const ahead = hiddenFrame() as HTMLIFrameElement;
     expect(ahead.getAttribute('src')).toBe('/api/reader/units/u1/book/spine/1');
     expect(ahead.getAttribute('sandbox')).toBe('allow-same-origin');
-    expect(ahead).toHaveClass('invisible');
+    expect(ahead).toHaveClass('hidden');
     expect(ahead.tabIndex).toBe(-1);
     const doc = fill(ahead);
     expect(doc.getElementById('os-reading')?.textContent).toContain('font-size:20px');
-    await settle();
+    await waitFor(() => expect(ahead).toHaveClass('invisible')); // laid out at its real size, out of sight
+    doc.documentElement.scrollTop = 900;
+    fireEvent.scroll(doc);
+    await settle(PROGRESS_DEBOUNCE_MS + 300); // longer than a save waits
     // one chapter ahead, never two, and its loading is not reading
     expect(document.querySelectorAll('iframe')).toHaveLength(2);
     expect(screen.getByText('Section 1 of 4')).toBeInTheDocument();
@@ -391,6 +396,126 @@ describe('EpubReader next chapter ahead of time', () => {
         locator: { spine_index: 1, progression: 0.5 },
       }),
     );
+  });
+
+  it('styles a section when its document arrives, before its load', async () => {
+    mockApi(routes());
+    await loadedFrame('en');
+    await settle(600);
+    const ahead = hiddenFrame() as HTMLIFrameElement;
+    // hold jsdom's own `load` back, as a long chapter does
+    ahead.addEventListener('load', (event) => event.stopImmediatePropagation(), true);
+    const doc = ahead.contentDocument as Document;
+    doc.open();
+    doc.write('<!doctype html><html><head></head><body><p>text');
+    await waitFor(() => expect(doc.getElementById('os-reading')).not.toBeNull());
+  });
+
+  it('a very large section waits loaded but not laid out, and is shown like any other', async () => {
+    mockApi(routes());
+    await loadedFrame('en');
+    await settle(600);
+    const ahead = hiddenFrame() as HTMLIFrameElement;
+    fill(ahead, `<p>${'word '.repeat(AHEAD_LAYOUT_MAX_CHARS / 5 + 1)}</p>`);
+    await settle(200);
+    expect(ahead).toHaveClass('hidden'); // its layout would hold up the reading of the open one
+    expect(ahead).not.toHaveClass('invisible');
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    await waitFor(() => expect(screen.getByTitle('Book text')).toBe(ahead));
+    expect(ahead).not.toHaveClass('hidden');
+  });
+
+  /** The bars as the reader sees them. */
+  const bars = () => (document.querySelector('header') as HTMLElement).dataset.visible;
+  const visibleFrame = () => screen.getByTitle('Book text') as HTMLIFrameElement;
+  const src = (frame: HTMLIFrameElement | null) => frame?.getAttribute('src')?.split('/').at(-1);
+  const go = async (key: 'ArrowLeft' | 'ArrowRight', to: number) => {
+    fireEvent.keyDown(window, { key });
+    await waitFor(() => expect(src(visibleFrame())).toBe(String(to)));
+  };
+
+  it('next, back, next: a tap still toggles the bars once', async () => {
+    mockApi(routes({ progress: saved(2, 0, 'partial', 0.5) }));
+    await loadedFrame('en');
+    await settle(600);
+    fill(hiddenFrame() as HTMLIFrameElement);
+    await go('ArrowLeft', 3); // the last section: nothing takes its place as the waiting one
+    const left = visibleFrame();
+    await go('ArrowRight', 2);
+    fill(visibleFrame());
+    await settle(600);
+    const again = hiddenFrame() as HTMLIFrameElement;
+    if (again !== left) fill(again);
+    await go('ArrowLeft', 3);
+    const before = bars();
+    fireEvent.click(visibleFrame().contentDocument?.body as HTMLElement);
+    expect(bars()).not.toBe(before);
+    fireEvent.click(visibleFrame().contentDocument?.body as HTMLElement);
+    expect(bars()).toBe(before);
+  });
+
+  it('listens to a section once, also when its frame reports its load twice', async () => {
+    mockApi(routes());
+    const { frame } = await loadedFrame('en');
+    fireEvent.load(frame);
+    const before = bars();
+    fireEvent.click(frame.contentDocument?.body as HTMLElement);
+    expect(bars()).not.toBe(before);
+  });
+
+  it('a section that was left neither scrolls nor saves any more', async () => {
+    const api = mockApi(routes({ progress: saved(2, 0, 'partial', 0.5) }));
+    await loadedFrame('en');
+    await settle(600);
+    const left = fill(hiddenFrame() as HTMLIFrameElement);
+    await go('ArrowLeft', 3);
+    await settle(200);
+    left.documentElement.scrollTop = 1800;
+    fireEvent.scroll(left);
+    await settle(50);
+    await go('ArrowRight', 2);
+    fireEvent.keyDown(document.body, { key: 'PageUp' }); // while section 2 is still loading
+    expect(left.documentElement.scrollTop).toBe(1800);
+    fill(visibleFrame());
+    await settle(PROGRESS_DEBOUNCE_MS + 300);
+    const before = api.calls.filter((c) => c.method === 'PUT').length;
+    fireEvent.scroll(left); // what a rotated screen does to a frame that is still there
+    await settle(PROGRESS_DEBOUNCE_MS + 300);
+    const puts = api.calls.filter((c) => c.method === 'PUT');
+    expect(puts).toHaveLength(before);
+    expect(puts.at(-1)?.body).toMatchObject({ locator: { spine_index: 2, progression: 0 } });
+  }, 15_000); // two whole saving waits
+
+  it('coming back to a section, the next one is not asked for before it is shown', async () => {
+    mockApi(routes());
+    await loadedFrame('en');
+    await settle(600);
+    fireEvent.keyDown(window, { key: 'm' });
+    const contents = async (name: string, to: number) => {
+      await userEvent.click(screen.getByRole('button', { name: 'Contents' }));
+      await userEvent.click(await screen.findByRole('button', { name }));
+      await waitFor(() => expect(src(visibleFrame())).toBe(String(to)));
+    };
+    await contents('حكاية التاجر', 2);
+    fill(visibleFrame());
+    await contents('المقدمة', 0);
+    expect(document.querySelectorAll('iframe')).toHaveLength(1);
+    fill(visibleFrame());
+    await settle(600);
+    expect(src(hiddenFrame())).toBe('1');
+  });
+
+  it('next, back, next before the first one loads again still loads the following section', async () => {
+    mockApi(routes());
+    await loadedFrame('en');
+    await settle(600);
+    fill(hiddenFrame() as HTMLIFrameElement);
+    await go('ArrowLeft', 1);
+    await go('ArrowRight', 0);
+    await go('ArrowLeft', 1);
+    fill(visibleFrame());
+    await settle(600);
+    expect(src(hiddenFrame())).toBe('2');
   });
 
   it('back on a section that is loading again, nothing is loaded behind it before it is shown', async () => {
