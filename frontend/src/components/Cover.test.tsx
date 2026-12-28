@@ -51,4 +51,15 @@ describe('Cover', () => {
     expect(inSight).toHaveAttribute('fetchpriority', 'high');
     expect(screen.getByRole('img', { name: 'Further on' })).toHaveAttribute('loading', 'lazy');
   });
+
+  it('a cover on screen is asked for again sooner, twice, then as patiently as any other', () => {
+    render(<Cover coverId="c1" title="T" size="lg" first />);
+    for (const wait of [100, 100, 1000]) {
+      fireEvent.error(img() as HTMLElement);
+      act(() => void vi.advanceTimersByTime(wait - 1));
+      expect(img()).toBeNull();
+      act(() => void vi.advanceTimersByTime(1));
+      expect(img()).not.toBeNull();
+    }
+  });
 });
