@@ -13,6 +13,8 @@ interface CoverProps {
   lift?: boolean;
   /** CSS view-transition-name, set only on the cover being opened so it can travel to the next screen */
   transitionName?: string;
+  /** on screen as soon as it is drawn: asked for at once and before the others, not when the browser finds it in view */
+  first?: boolean;
   /** the loaded picture, e.g. to read its colour */
   onImage?: (image: HTMLImageElement) => void;
 }
@@ -36,7 +38,7 @@ const STAND_IN: Record<CoverSize, string> = {
 const RETRY_AFTER = [400, 700, 1000, 1500, 2500, 4000, 6000, 10_000];
 
 /** Always a 2:3 box so nothing jumps. A missing image draws the title in the reading face (DESIGN §13), not an icon. */
-export function Cover({ coverId, title, size, className, lift, transitionName, onImage }: CoverProps) {
+export function Cover({ coverId, title, size, className, lift, transitionName, first, onImage }: CoverProps) {
   const [attempt, setAttempt] = useState(0);
   const [waiting, setWaiting] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -100,9 +102,11 @@ export function Cover({ coverId, title, size, className, lift, transitionName, o
         <div className={cx('absolute inset-0 flex font-read text-text', STAND_IN[size])}>{standIn}</div>
       ) : null}
       <img
+        // before src: the browser decides when it gets the address
+        loading={first ? 'eager' : 'lazy'}
+        fetchPriority={first ? 'high' : 'auto'}
         src={coverUrl(coverId)}
         alt={title}
-        loading="lazy"
         decoding="async"
         draggable={false}
         onLoad={(event) => {

@@ -38,4 +38,17 @@ describe('Cover', () => {
     rerender(<Cover coverId="c2" title="T" size="md" />);
     expect(img()).toHaveAttribute('src', '/api/covers/c2');
   });
+
+  it('a cover on screen from the start is asked for before the others', () => {
+    render(
+      <>
+        <Cover coverId="c1" title="In sight" size="lg" first />
+        <Cover coverId="c2" title="Further on" size="lg" />
+      </>,
+    );
+    const inSight = screen.getByRole('img', { name: 'In sight' });
+    expect(inSight).toHaveAttribute('loading', 'eager');
+    expect(inSight).toHaveAttribute('fetchpriority', 'high');
+    expect(screen.getByRole('img', { name: 'Further on' })).toHaveAttribute('loading', 'lazy');
+  });
 });

@@ -1,16 +1,21 @@
 import { screen, waitFor } from '@testing-library/react';
-import type { ComponentProps } from 'react';
+import { type ComponentProps, useLayoutEffect } from 'react';
 import type { ProfileSettings } from '../../api/types';
 import { member, mockApi, renderWithProviders, sessionFor } from '../../test';
 import { listing, sources } from '../shelf/testdata';
 import SearchScreen from './SearchScreen';
 
 const drawn = vi.hoisted(() => new Map<string, number>());
+/** how many books stood in the row when its first one appeared */
+const firstRow = vi.hoisted(() => ({ books: 0 }));
 vi.mock('../../components/BookTile', async (original) => {
   const { BookTile } = await original<typeof import('../../components/BookTile')>();
   return {
     BookTile: (props: ComponentProps<typeof BookTile>) => {
       drawn.set(props.title, (drawn.get(props.title) ?? 0) + 1);
+      useLayoutEffect(() => {
+        if (props.title === 'Book 0') firstRow.books = document.querySelectorAll('section ul > li').length;
+      }, [props.title]);
       return <BookTile {...props} />;
     },
   };
@@ -62,4 +67,22 @@ it("one source's answer does not draw the books of the others again", async () =
   await screen.findAllByText('Late one');
   await waitFor(() => expect(screen.queryByText(/1 of 2 sites/)).toBeNull());
   for (const title of ['Early one', 'Early two']) expect(drawn.get(title)).toBe(before.get(title));
+});
+
+it('a long row appears with the books in sight and is complete right after', async () => {
+  const [only] = sources as [(typeof sources)[number]];
+  const titles = Array.from({ length: 40 }, (_, i) => `Book ${i}`);
+  mockApi([
+    { method: 'GET', path: '/api/sources', body: { items: [only] } },
+    { method: 'GET', path: '/api/me/settings', body: settings },
+    { method: 'GET', path: `/api/sources/${only.id}/search`, body: page(only.id, titles) },
+  ]);
+  renderWithProviders(<SearchScreen />, {
+    route: '/search?q=zzz',
+    path: '/search',
+    session: sessionFor(member),
+  });
+  await screen.findAllByText('Book 39');
+  expect(firstRow.books).toBe(8);
+  expect(document.querySelectorAll('section ul > li')).toHaveLength(40);
 });

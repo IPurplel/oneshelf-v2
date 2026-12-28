@@ -1,5 +1,5 @@
 import { useQueries } from '@tanstack/react-query';
-import { type CSSProperties, memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, memo, startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { keys } from '../../api/keys';
 import { fetchSearch } from '../../api/multiSource';
@@ -16,8 +16,25 @@ import { cx } from '../../lib/cx';
 import { Creator } from '../shelf/Creator';
 import { Pending } from '../shelf/Pending';
 
-/** Books drawn at once when a source answers: more than any window shows of a row. The rest follow when the page is idle. */
-const FIRST_BOOKS = 12;
+/** Books of a row this window can show, whole or in part (COVER_ROW_ITEM and its gap at their narrowest; the page has a
+ * largest width). They are drawn as soon as the source answers, the rest when the page is idle: a phone's processor and
+ * the server's cover lanes then work on what is on screen first. */
+const inSight = () => Math.min(8, Math.ceil(window.innerWidth / 124));
+
+/** `count`, but growing only when the browser has nothing better to do. */
+function useWhenIdle(count: number): number {
+  const [ready, setReady] = useState(0);
+  useEffect(() => {
+    const go = () => startTransition(() => setReady(count));
+    if (!('requestIdleCallback' in window)) {
+      const id = setTimeout(go, 200); // Safari
+      return () => clearTimeout(id);
+    }
+    const id = requestIdleCallback(go, { timeout: 1000 });
+    return () => cancelIdleCallback(id);
+  }, [count]);
+  return ready;
+}
 
 export type Kind = 'all' | 'comics' | 'books';
 const KINDS: Record<Exclude<Kind, 'all'>, readonly ContentType[]> = {
@@ -43,6 +60,8 @@ interface Props {
   onOpen: (listing: Listing, fromLink?: boolean) => void;
   onReport: (sourceId: string, report: Report) => void;
   autoOpen: boolean;
+  /** one of the first shelves, on screen without scrolling */
+  top: boolean;
 }
 
 /** One source: its shelf of covers, its own loading and error state, its own pages (DESIGN §7, UX-ERROR-005). Drawn again
@@ -56,6 +75,7 @@ export const SourceShelf = memo(function SourceShelf({
   onOpen,
   onReport,
   autoOpen,
+  top,
 }: Props) {
   const { t, lang } = useT();
   const { ref, arrows } = useRowArrows<HTMLUListElement>();
@@ -105,7 +125,8 @@ export const SourceShelf = memo(function SourceShelf({
     }
   }, [autoOpen, only, onOpen]);
 
-  const ready = useDeferredValue(items.length);
+  const [sight] = useState(inSight);
+  const ready = useWhenIdle(items.length);
 
   // Hidden results or a further page are something to say, so such a source keeps its own shelf.
   const nothing = items.length === 0 && hiddenByFilter === 0 && nextPage === null;
@@ -159,7 +180,7 @@ export const SourceShelf = memo(function SourceShelf({
     );
 
   const visible = rows.filter(({ item }) => isKind(item.content_type, kind));
-  const drawn = visible.slice(0, Math.max(ready, FIRST_BOOKS));
+  const drawn = visible.slice(0, Math.max(ready, sight));
   if (kind !== 'all' && state === 'found' && visible.length === 0 && nextPage === null) return null;
 
   return (
@@ -190,13 +211,19 @@ export const SourceShelf = memo(function SourceShelf({
         )
       ) : (
         <ul ref={ref} className={cx(COVER_ROW, 'os-stagger')}>
-          {drawn.map(({ item, i }) => (
+          {drawn.map(({ item, i }, place) => (
             <li
               key={`${item.source_id}:${item.source_key}`}
               className={COVER_ROW_ITEM}
               style={{ '--i': i } as CSSProperties}
             >
-              <Result item={item} first={langs[0] ?? lang} languagesOf={languagesOf} onOpen={onOpen} />
+              <Result
+                item={item}
+                first={langs[0] ?? lang}
+                languagesOf={languagesOf}
+                onOpen={onOpen}
+                shown={top && place < sight}
+              />
             </li>
           ))}
           {nextPage !== null && !failure ? (
@@ -233,12 +260,15 @@ const Result = memo(function Result({
   first,
   languagesOf,
   onOpen,
+  shown,
 }: {
   item: Listing;
   /** the language this person reads first */
   first: string;
   languagesOf: (item: Listing) => string;
   onOpen: Props['onOpen'];
+  /** on screen as soon as it is drawn */
+  shown: boolean;
 }) {
   const { lang } = useT();
   // the author; the language only where it is not the one this person reads first, or there is no author
@@ -257,6 +287,12 @@ const Result = memo(function Result({
     languages || null
   );
   return (
-    <BookTile onOpen={() => onOpen(item)} title={item.title} coverId={item.cover_id} caption={caption} />
+    <BookTile
+      onOpen={() => onOpen(item)}
+      title={item.title}
+      coverId={item.cover_id}
+      caption={caption}
+      first={shown}
+    />
   );
 });
