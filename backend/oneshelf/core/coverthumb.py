@@ -17,6 +17,7 @@ from contextlib import contextmanager
 from io import BytesIO
 
 from PIL import Image, ImageOps
+from PIL.JpegImagePlugin import JpegImageFile
 
 from oneshelf.settings import defaults
 
@@ -75,18 +76,32 @@ def shrink_cover(data: bytes) -> bytes:
     if len(data) <= defaults.COVER_SHRINK_OVER_BYTES:
         return data
     try:
-        with Image.open(BytesIO(data)) as img:  # header only, closed again before the wait
-            stored = img.size
-            size = _prepare(img)
-            # a progressive JPEG keeps the coefficients of every pixel in memory whatever size it is decoded at
-            pixels = math.prod(stored if img.info.get("progressive") else img.size)
-        if size is None:
-            return data
-        with _OPEN.take(pixels):
+        with _OPEN.take(_pixels(data)):
             small = _reencode(data)
     except Exception:  # noqa: BLE001  (Pillow raises many types; the original still shows)
         return data
     return small if small is not None and len(small) < len(data) else data
+
+
+def _pixels(data: bytes) -> int:
+    """How many pixels ``_reencode`` will hold, from the header alone: this runs before there is room for them. Only
+    a JPEG may be asked more than its size (Pillow decodes a PNG to answer ``getexif``)."""
+    with Image.open(BytesIO(data)) as img:
+        stored = math.prod(img.size)
+        if not isinstance(img, JpegImageFile) or not _in_one_scan(img, data):
+            return stored
+        _prepare(img)
+        return math.prod(img.size)
+
+
+def _in_one_scan(img: JpegImageFile, data: bytes) -> bool:
+    """Whether libjpeg decodes it row by row. Otherwise (progressive, or a first scan without all the components) it
+    keeps the coefficients of every pixel in memory, whatever size it is decoded at. ``img`` was just opened, so it
+    has read up to the end of the first scan's header, which is 8 bytes and 2 per component. The *last* marker before
+    that point is the real one: bytes made to look like a longer header can only stand before it."""
+    end = img.fp.tell() if img.fp is not None else 0
+    whole = data.rfind(b"\xff\xda", 0, end) == end - (8 + 2 * img.layers)
+    return whole and "progressive" not in img.info
 
 
 def _prepare(img: Image.Image) -> tuple[int, int] | None:

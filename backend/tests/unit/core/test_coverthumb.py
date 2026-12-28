@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import struct
 import threading
 import time
 from collections.abc import Callable
@@ -10,13 +11,21 @@ from io import BytesIO
 from typing import Any
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageFile
 
 from oneshelf.core import coverthumb
 from oneshelf.core.coverthumb import PixelBudget, shrink_cover
 from oneshelf.settings import defaults
 
 BOX_W, BOX_H = defaults.COVER_DISPLAY_PX
+
+
+@pytest.fixture(autouse=True)
+def budget(monkeypatch: pytest.MonkeyPatch) -> PixelBudget:
+    """One per test: a share that is never given back fails its own test and blocks no other."""
+    fresh = PixelBudget(pixels=defaults.COVER_SHRINK_PIXELS, slots=4)
+    monkeypatch.setattr(coverthumb, "_OPEN", fresh)
+    return fresh
 
 
 def noisy(size: tuple[int, int], fmt: str, mode: str = "RGB", **save: Any) -> bytes:
@@ -151,15 +160,125 @@ def test_a_picture_over_the_budget_is_open_alone_and_is_not_overtaken() -> None:
     d.end("late")
 
 
-def test_a_failed_decode_gives_its_share_back() -> None:
-    budget = PixelBudget(pixels=100, slots=1)
-    for _ in range(3):
-        with pytest.raises(ValueError), budget.take(500):
+def finishes(work: Callable[[], object]) -> None:
+    """Runs ``work`` beside the test, so that a budget that never lets go is a failure and not a hang."""
+    errors: list[BaseException] = []
+
+    def run() -> None:
+        try:
+            work()
+        except BaseException as e:  # noqa: BLE001  (raised again below)
+            errors.append(e)
+
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    t.join(5)
+    assert not t.is_alive(), "still waiting for room"
+    if errors:
+        raise errors[0]
+
+
+@pytest.mark.parametrize(("pixels", "slots"), [(100, 9), (1000, 1)])  # out of pixels, out of slots
+def test_a_share_is_given_back_also_after_a_failure(pixels: int, slots: int) -> None:
+    b = PixelBudget(pixels=pixels, slots=slots)
+
+    def fail() -> None:
+        with b.take(100):
             raise ValueError
-    with budget.take(100):
-        pass
+
+    for _ in range(3):
+        with pytest.raises(ValueError):
+            finishes(fail)
+    finishes(lambda: b.take(100).__enter__())
 
 
+class SlowHead(threading.Condition):
+    """Wakes the thread ``first`` only after ``second`` has looked, found itself not first and gone back to wait."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.looked, self.waits = threading.Event(), 0
+
+    def wait(self, timeout: float | None = None) -> bool:
+        name = threading.current_thread().name
+        if name == "second":
+            self.waits += 1
+            if self.waits == 2:
+                self.looked.set()
+        got = super().wait(timeout)
+        while name == "first" and not self.looked.is_set():
+            super().wait(0.002)
+        return got
+
+
+def test_whoever_gets_in_calls_the_next_one_that_fits() -> None:
+    b = PixelBudget(pixels=100, slots=8)
+    b._cond = SlowHead()
+    let_go, inside = threading.Event(), list[str]()
+
+    def run() -> None:
+        with b.take(10):
+            inside.append(threading.current_thread().name)
+            let_go.wait(10)
+
+    with b.take(100):
+        for n, name in enumerate(("first", "second"), 1):
+            threading.Thread(target=run, name=name, daemon=True).start()
+            eventually(lambda n=n: b.waiting == n)
+    eventually(lambda: inside == ["first", "second"])
+    let_go.set()
+
+
+def test_a_picture_is_open_only_while_it_holds_its_share(
+    monkeypatch: pytest.MonkeyPatch, budget: PixelBudget
+) -> None:
+    held: list[tuple[int, int]] = []
+    real = coverthumb._reencode
+    monkeypatch.setattr(
+        coverthumb, "_reencode", lambda d: held.append((budget._open, budget._used)) or real(d)
+    )
+    shrink_cover(noisy((1600, 2400), "PNG"))
+    assert held == [(1, 1600 * 2400)]
+    assert (budget._open, budget._used) == (0, 0)
+
+
+def _exif() -> Image.Exif:
+    exif = Image.Exif()
+    exif[0x0112] = 3  # upside down
+    return exif
+
+
+@pytest.mark.parametrize(
+    ("fmt", "mode", "save"),
+    [
+        ("JPEG", "RGB", {}),
+        ("JPEG", "RGB", {"progressive": True}),
+        ("JPEG", "CMYK", {}),
+        ("PNG", "RGB", {}),  # Pillow decodes a PNG without an eXIf chunk to answer getexif()
+        ("PNG", "RGB", {"exif": _exif()}),
+        ("PNG", "RGBA", {}),
+        ("PNG", "P", {}),
+        ("PNG", "RGB", {"save_all": True, "append_images": [Image.new("RGB", (900, 1350))]}),
+        ("WEBP", "RGB", {}),
+        ("WEBP", "RGBA", {"exif": _exif()}),
+        ("WEBP", "RGB", {"save_all": True, "append_images": [Image.new("RGB", (900, 1350))]}),
+        ("GIF", "P", {}),
+        ("GIF", "P", {"save_all": True, "append_images": [Image.new("P", (900, 1350))]}),
+    ],
+)
+def test_nothing_is_decoded_before_there_is_room(
+    monkeypatch: pytest.MonkeyPatch, budget: PixelBudget, fmt: str, mode: str, save: dict[str, Any]
+) -> None:
+    monkeypatch.setattr(defaults, "COVER_SHRINK_OVER_BYTES", 1000)
+    data = noisy((900, 1350), fmt, mode, **save)
+    loads: list[int] = []
+    real = ImageFile.ImageFile.load
+    monkeypatch.setattr(ImageFile.ImageFile, "load", lambda img: loads.append(budget._open) or real(img))
+    shrink_cover(data)
+    assert loads and set(loads) == {1}
+
+
+# ---- what the server may use --------------------------------------------------------------------------------
 @pytest.mark.parametrize(("cores", "slots"), [(None, 1), (1, 1), (2, 1), (4, 2), (20, 4)])
 def test_half_the_cores_stay_free_for_the_reader(
     monkeypatch: pytest.MonkeyPatch, cores: int | None, slots: int
@@ -168,20 +287,76 @@ def test_half_the_cores_stay_free_for_the_reader(
     assert coverthumb._slots() == slots
 
 
+def one_scan_per_component(size: tuple[int, int], scans: int, before: bytes) -> bytes:
+    """A baseline JPEG that stores Y, then Cb, then Cr: nothing says "progressive", all of it stays in memory."""
+
+    def segments(jpeg: bytes) -> tuple[dict[int, bytes], bytes]:
+        at, found = 2, dict[int, bytes]()
+        while jpeg[at + 1] != 0xDA:
+            end = at + 2 + int(struct.unpack(">H", jpeg[at + 2 : at + 4])[0])
+            found[jpeg[at + 1]] = found.get(jpeg[at + 1], b"") + jpeg[at:end]
+            at = end
+        return found, jpeg[at + 10 : -2]  # the pixels after a one-component scan header
+
+    parts = []
+    for channel in opened(noisy(size, "PNG")).convert("YCbCr").split():
+        out = BytesIO()
+        channel.save(out, "JPEG", quality=90)
+        parts.append(segments(out.getvalue()))
+    head = parts[0][0]
+    frame = struct.pack(">BBHBHHB", 0xFF, 0xC0, 17, 8, size[1], size[0], 3) + bytes(
+        [1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0]
+    )
+    body = b"".join(
+        bytes([0xFF, 0xDA, 0, 8, 1, n, 0, 0, 63, 0]) + pixels
+        for n, (_, pixels) in enumerate(parts[:scans], 1)
+    )
+    return b"\xff\xd8" + head[0xDB] + frame + head[0xC4] + before + body + b"\xff\xd9"
+
+
 @pytest.mark.parametrize(
-    ("fmt", "save", "pixels"),
+    ("scans", "before"),
     [
-        ("JPEG", {}, 1200 * 1800),  # decoded at half its size
-        ("JPEG", {"progressive": True}, 2400 * 3600),  # all its coefficients are in memory whatever the scale
-        ("PNG", {}, 2400 * 3600),
-        ("WEBP", {}, 2400 * 3600),
+        (3, b""),
+        (1, b""),  # libjpeg keeps every pixel as soon as the first scan lacks a component
+        (3, b"\xff\xfe\x00\x06\xff\xda\x00\x0c"),  # a comment that looks like the start of a complete scan
     ],
 )
-def test_a_cover_costs_the_pixels_it_opens(
-    monkeypatch: pytest.MonkeyPatch, fmt: str, save: dict[str, Any], pixels: int
+def test_a_jpeg_in_several_scans_costs_all_its_pixels(
+    monkeypatch: pytest.MonkeyPatch, scans: int, before: bytes
 ) -> None:
+    data = one_scan_per_component((1600, 2400), scans, before)
+    assert "progressive" not in opened(data).info
+    assert asked_pixels(monkeypatch, data) == [1600 * 2400]
+
+
+def asked_pixels(monkeypatch: pytest.MonkeyPatch, data: bytes) -> list[int]:
     asked: list[int] = []
     real = coverthumb._OPEN.take
     monkeypatch.setattr(coverthumb._OPEN, "take", lambda n: asked.append(n) or real(n))
-    shrink_cover(noisy((2400, 3600), fmt, **save))
-    assert asked == [pixels]
+    monkeypatch.setattr(coverthumb, "_reencode", lambda d: None)  # only the price matters here
+    shrink_cover(data)
+    return asked
+
+
+@pytest.mark.parametrize(
+    ("fmt", "mode", "save", "pixels"),
+    [
+        ("JPEG", "RGB", {}, 800 * 1200),  # decoded at half its size
+        ("JPEG", "L", {}, 800 * 1200),
+        ("JPEG", "CMYK", {}, 800 * 1200),
+        (
+            "JPEG",
+            "RGB",
+            {"progressive": True},
+            1600 * 2400,
+        ),  # all its coefficients are in memory at any scale
+        ("PNG", "RGB", {}, 1600 * 2400),
+        ("WEBP", "RGB", {}, 1600 * 2400),
+        ("GIF", "P", {}, 1600 * 2400),
+    ],
+)
+def test_a_cover_costs_the_pixels_it_opens(
+    monkeypatch: pytest.MonkeyPatch, fmt: str, mode: str, save: dict[str, Any], pixels: int
+) -> None:
+    assert asked_pixels(monkeypatch, noisy((1600, 2400), fmt, mode, **save)) == [pixels]
