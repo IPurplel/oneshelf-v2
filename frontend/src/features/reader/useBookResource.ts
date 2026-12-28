@@ -4,12 +4,12 @@ import { isPreparing } from './readerApi';
 
 const POLL_FIRST_MS = 100;
 const POLL_MAX_MS = 1000;
-const POLL_ERROR_MAX_MS = 10_000;
+const POLL_ERROR_MAX_MS = 3000;
 
 /**
  * E30/E32: asks again while the server answers `preparing`, then keeps the answer. A small book is ready within a
  * few hundred ms, so the first questions come quickly; the wait doubles up to one second for a long download. After
- * an error it starts at that second and goes on doubling, and is never shorter than the server's `retry_after`.
+ * an error it goes from that second up to three, and is never shorter than the server's `retry_after`.
  */
 export function useBookResource<T>(queryKey: readonly unknown[], fetcher: () => Promise<T>) {
   return useQuery({

@@ -57,14 +57,14 @@ describe('useBookResource', () => {
     return at;
   };
 
-  it('backs off while the answer is an error, never faster than once a second', async () => {
+  it('backs off while the answer is an error, from one second to three', async () => {
     const at = failing(new ApiError(500, 'INTERNAL', '', null));
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     const gaps = at.slice(2).map((t, i) => t - (at[i + 1] ?? 0));
     expect(gaps[0]).toBeGreaterThanOrEqual(1000);
     expect(gaps).toEqual([...gaps].sort((a, b) => a - b));
-    expect(at.length).toBeGreaterThan(5); // it still recovers by itself
-    expect(at.length).toBeLessThanOrEqual(12);
+    expect(gaps.at(-1)).toBeGreaterThanOrEqual(2900);
+    expect(gaps.at(-1)).toBeLessThanOrEqual(3100); // once the server is well again, the book opens soon
   });
 
   it('waits as long as the server asks', async () => {
