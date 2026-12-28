@@ -159,7 +159,7 @@ export default function SearchScreen() {
   ];
   // Sites with nothing to show share one line at the end; with 30 sites, a block each buries the results.
   const empty = isUrl(q) ? [] : visible.filter((s) => stateOf(s) === 'empty');
-  // the shelves on screen without scrolling: their covers are asked for first
+  // the shelves on screen without scrolling: their covers are asked for at once
   const top = ordered.filter((s) => stateOf(s) !== 'empty').slice(0, 2);
   const answered = visible.filter((s) => stateOf(s) === 'found' || stateOf(s) === 'empty').length;
   const done = visible.length > 0 && visible.every((s) => stateOf(s) !== 'loading');

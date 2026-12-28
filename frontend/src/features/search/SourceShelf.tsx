@@ -15,7 +15,7 @@ import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
 import { Creator } from '../shelf/Creator';
 import { Pending } from '../shelf/Pending';
-import { useRowSight } from './rowSight';
+import { booksInSight, useCoversReady } from './rowSight';
 
 export type Kind = 'all' | 'comics' | 'books';
 const KINDS: Record<Exclude<Kind, 'all'>, readonly ContentType[]> = {
@@ -106,7 +106,8 @@ export const SourceShelf = memo(function SourceShelf({
     }
   }, [autoOpen, only, onOpen]);
 
-  const { sight, ready } = useRowSight(items.length);
+  const [sight] = useState(() => booksInSight(true));
+  const ready = useCoversReady(items.length, sight);
 
   // Hidden results or a further page are something to say, so such a source keeps its own shelf.
   const nothing = items.length === 0 && hiddenByFilter === 0 && nextPage === null;
@@ -160,7 +161,6 @@ export const SourceShelf = memo(function SourceShelf({
     );
 
   const visible = rows.filter(({ item }) => isKind(item.content_type, kind));
-  const drawn = visible.slice(0, ready);
   if (kind !== 'all' && state === 'found' && visible.length === 0 && nextPage === null) return null;
 
   return (
@@ -191,7 +191,7 @@ export const SourceShelf = memo(function SourceShelf({
         )
       ) : (
         <ul ref={ref} className={cx(COVER_ROW, 'os-stagger')}>
-          {drawn.map(({ item, i }, place) => (
+          {visible.map(({ item, i }, place) => (
             <li
               key={`${item.source_id}:${item.source_key}`}
               className={COVER_ROW_ITEM}
@@ -203,6 +203,7 @@ export const SourceShelf = memo(function SourceShelf({
                 languagesOf={languagesOf}
                 onOpen={onOpen}
                 shown={top && place < sight}
+                later={place >= ready}
               />
             </li>
           ))}
@@ -241,6 +242,7 @@ const Result = memo(function Result({
   languagesOf,
   onOpen,
   shown,
+  later,
 }: {
   item: Listing;
   /** the language this person reads first */
@@ -249,6 +251,8 @@ const Result = memo(function Result({
   onOpen: Props['onOpen'];
   /** on screen as soon as it is drawn */
   shown: boolean;
+  /** its cover waits until the page is idle */
+  later: boolean;
 }) {
   const { lang } = useT();
   // the author; the language only where it is not the one this person reads first, or there is no author
@@ -273,6 +277,7 @@ const Result = memo(function Result({
       coverId={item.cover_id}
       caption={caption}
       first={shown}
+      later={later}
     />
   );
 });

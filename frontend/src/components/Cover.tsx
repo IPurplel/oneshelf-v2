@@ -16,6 +16,8 @@ interface CoverProps {
   /** on screen as soon as it is drawn: asked for at once, not when the browser finds it in view. Never at a high priority: the
    * request of a tap would wait behind it (P-6) */
   first?: boolean;
+  /** not yet: the empty box of a picture that is still loading, and nothing asked for */
+  later?: boolean;
   /** the loaded picture, e.g. to read its colour */
   onImage?: (image: HTMLImageElement) => void;
 }
@@ -41,7 +43,17 @@ const RETRY_AFTER = [400, 700, 1000, 1500, 2500, 4000, 6000, 10_000];
 const RETRY_IN_SIGHT = [100, 100];
 
 /** Always a 2:3 box so nothing jumps. A missing image draws the title in the reading face (DESIGN §13), not an icon. */
-export function Cover({ coverId, title, size, className, lift, transitionName, first, onImage }: CoverProps) {
+export function Cover({
+  coverId,
+  title,
+  size,
+  className,
+  lift,
+  transitionName,
+  first,
+  later,
+  onImage,
+}: CoverProps) {
   const [attempt, setAttempt] = useState(0);
   const [waiting, setWaiting] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -98,6 +110,7 @@ export function Cover({ coverId, title, size, className, lift, transitionName, f
       </div>
     );
   }
+  if (later) return <div style={style} className={cx(box, 'bg-surface-sunk')} />;
   const covering = attempt > 0 && !loaded; // asked again: the title stays until the picture is really there
   return (
     <div style={style} className={cx(box, 'relative bg-surface-sunk')}>

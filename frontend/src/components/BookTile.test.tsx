@@ -94,4 +94,15 @@ describe('BookTile', () => {
     );
     expect(screen.getByText('Herbert')).toHaveClass('not-pointer-fine:pe-9');
   });
+
+  it('says to its cover whether it is on screen from the start', () => {
+    renderWithProviders(
+      <>
+        <BookTile to="/works/w-1" title="In sight" coverId="c1" first />
+        <BookTile to="/works/w-2" title="Further on" coverId="c2" />
+      </>,
+    );
+    expect(document.querySelector('img[alt="In sight"]')).toHaveAttribute('loading', 'eager');
+    expect(document.querySelector('img[alt="Further on"]')).toHaveAttribute('loading', 'lazy');
+  });
 });

@@ -75,4 +75,15 @@ describe('Cover', () => {
     act(() => void vi.advanceTimersByTime(1));
     expect(img()).not.toBeNull();
   });
+
+  it('a cover that is for later keeps its box and asks for nothing; one without a picture has its title at once', () => {
+    const { container, rerender } = render(<Cover coverId="c1" title="T" size="lg" later />);
+    expect(img()).toBeNull();
+    expect(container.firstElementChild).toHaveClass('aspect-[2/3]', 'bg-surface-sunk');
+    expect(container).toHaveTextContent('');
+    rerender(<Cover coverId="c1" title="T" size="lg" />);
+    expect(img()).toHaveAttribute('src', '/api/covers/c1');
+    rerender(<Cover coverId={null} title="T" size="lg" later />);
+    expect(screen.getByRole('img', { name: 'T' })).toHaveTextContent('T');
+  });
 });

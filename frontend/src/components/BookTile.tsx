@@ -20,6 +20,8 @@ interface BookTileProps {
   newUnits?: number;
   /** on screen as soon as it is drawn (Cover) */
   first?: boolean;
+  /** its picture is not asked for yet (Cover) */
+  later?: boolean;
   className?: string;
   /** the ⋯ menu button: with a mouse on the cover's end-top corner; on touch at the end of the label line, under the board,
    * so it hides no cover. The title then keeps two lines there, so the buttons of one row line up. */
@@ -37,6 +39,7 @@ export function BookTile({
   progressLabel,
   newUnits,
   first = false,
+  later = false,
   className,
   action,
 }: BookTileProps) {
@@ -64,6 +67,7 @@ export function BookTile({
             size="lg"
             lift
             first={first}
+            later={later}
             className="rounded-b-none border-b-0"
             {...(opening ? { transitionName: 'os-cover' } : {})}
           />

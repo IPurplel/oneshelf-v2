@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { member, mockApi, owner, problem, renderWithProviders, sessionFor } from '../../test';
 import { axeViolations } from '../../test/axe';
@@ -462,8 +462,25 @@ describe('HomeScreen', () => {
       mockApi(routes([latest(latestPage(many))], withLatest));
       mount('en');
       const row = await screen.findByRole('region', { name: 'New on ⁨العاشق⁩' });
-      // the books in sight first, the rest once the page is idle
-      await waitFor(() => expect(within(row).getAllByRole('button')).toHaveLength(20));
+      await within(row).findAllByRole('button');
+      expect(within(row).getAllByRole('button')).toHaveLength(20);
+    });
+
+    it('the covers out of sight come once the page is idle; a row in sight is never short of one', async () => {
+      const idle: (() => void)[] = [];
+      vi.stubGlobal('requestIdleCallback', (go: () => void) => idle.push(go));
+      vi.stubGlobal('cancelIdleCallback', () => {});
+      vi.stubGlobal('innerWidth', 390);
+      const page = latestPage(Array.from({ length: 21 }, (_, i) => `عمل ${i + 1}`));
+      mockApi(routes([latest(page)], withLatest));
+      const { unmount } = mount('en');
+      const row = await screen.findByRole('region', { name: 'New on ⁨العاشق⁩' });
+      await within(row).findAllByRole('button');
+      expect(row.querySelectorAll('img')).toHaveLength(4);
+      act(() => idle.at(-1)?.());
+      expect(row.querySelectorAll('img')).toHaveLength(20);
+      unmount();
+      vi.unstubAllGlobals();
     });
 
     it.each(['ar', 'en'] as const)('passes axe with the row (%s)', async (language) => {
