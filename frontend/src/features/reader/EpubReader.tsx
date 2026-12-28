@@ -62,7 +62,7 @@ function collectFontFaces(): string {
 /** after the open section is shown, before the next one is loaded behind it */
 const AHEAD_DELAY_MS = 350;
 /** a longer next section waits without being laid out: that is one long task, and the reader is reading */
-export const AHEAD_LAYOUT_MAX_CHARS = 100_000;
+export const AHEAD_LAYOUT_MAX_CHARS = 60_000;
 /** a slider being dragged changes the style many times: the section out of sight takes only the last one */
 const AHEAD_STYLE_MS = 300;
 
