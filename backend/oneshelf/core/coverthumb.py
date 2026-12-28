@@ -1,23 +1,72 @@
 """Display-size copies of large covers (ARCHITECTURE 8.4a, PERF-MEDIA-006). Never on a request thread.
 
 Some sites serve a cover at print size (3asq: 6400 x 9188, 5.9 MB) for a picture shown a few hundred pixels wide;
-a phone then downloads and decodes all of it for every tile. One decode runs at a time: a picture at the pixel cap
-needs about 300 MB while it is open (a JPEG far less, ``draft`` decodes it at a fraction of its size).
+a phone then downloads and decodes all of it for every tile. A picture at the pixel cap needs about 300 MB while it
+is open (a JPEG far less, ``draft`` decodes it at a fraction of its size), so pictures are open together only within
+``COVER_SHRINK_PIXELS`` (a larger one alone) and on at most half the cores: the rest is the reader's (P-6).
 """
 
 from __future__ import annotations
 
 import math
+import os
 import threading
+from collections import deque
+from collections.abc import Iterator
+from contextlib import contextmanager
 from io import BytesIO
 
 from PIL import Image, ImageOps
 
 from oneshelf.settings import defaults
 
-_ONE_AT_A_TIME = threading.Lock()
 _SWAPS_SIDES = frozenset({5, 6, 7, 8})  # EXIF orientations stored on their side
 _ORIENTATION = 0x0112
+
+
+class PixelBudget:
+    """At most ``slots`` pictures of together ``pixels`` pixels; a larger one is let in alone. First come, first
+    served: small ones never overtake a large one that waits for room."""
+
+    def __init__(self, *, pixels: int, slots: int) -> None:
+        self._pixels, self._slots = pixels, slots
+        self._cond = threading.Condition()
+        self._queue: deque[object] = deque()
+        self._used = self._open = 0
+
+    @property
+    def waiting(self) -> int:
+        return len(self._queue)
+
+    @contextmanager
+    def take(self, pixels: int) -> Iterator[None]:
+        pixels = min(pixels, self._pixels)
+        me = object()
+        with self._cond:
+            self._queue.append(me)
+            self._cond.wait_for(
+                lambda: (
+                    self._queue[0] is me and self._open < self._slots and self._used + pixels <= self._pixels
+                )
+            )
+            self._queue.popleft()
+            self._used += pixels
+            self._open += 1
+            self._cond.notify_all()  # the next one may fit beside this one
+        try:
+            yield
+        finally:
+            with self._cond:
+                self._used -= pixels
+                self._open -= 1
+                self._cond.notify_all()
+
+
+def _slots() -> int:
+    return max(1, min((os.process_cpu_count() or 1) // 2, defaults.COVER_SHRINK_MAX))
+
+
+_OPEN = PixelBudget(pixels=defaults.COVER_SHRINK_PIXELS, slots=_slots())
 
 
 def shrink_cover(data: bytes) -> bytes:
@@ -26,33 +75,48 @@ def shrink_cover(data: bytes) -> bytes:
     if len(data) <= defaults.COVER_SHRINK_OVER_BYTES:
         return data
     try:
-        with _ONE_AT_A_TIME:
+        with Image.open(BytesIO(data)) as img:  # header only, closed again before the wait
+            stored = img.size
+            size = _prepare(img)
+            # a progressive JPEG keeps the coefficients of every pixel in memory whatever size it is decoded at
+            pixels = math.prod(stored if img.info.get("progressive") else img.size)
+        if size is None:
+            return data
+        with _OPEN.take(pixels):
             small = _reencode(data)
     except Exception:  # noqa: BLE001  (Pillow raises many types; the original still shows)
         return data
     return small if small is not None and len(small) < len(data) else data
 
 
+def _prepare(img: Image.Image) -> tuple[int, int] | None:
+    """The size to store (``None``: small already), with a JPEG set to decode near it."""
+    width, height = img.size
+    box_w, box_h = defaults.COVER_DISPLAY_PX
+    if img.getexif().get(_ORIENTATION) in _SWAPS_SIDES:
+        box_w, box_h = box_h, box_w
+    scale = max(box_w / width, box_h / height)  # the page crops a cover to its box, so fill it
+    if scale >= 1:
+        if img.format in ("JPEG", "WEBP"):  # small already: encoding it again only loses quality
+            return None
+        scale = 1.0
+    size = (math.ceil(width * scale - 1e-6), math.ceil(height * scale - 1e-6))
+    img.draft("RGB", size)
+    return size
+
+
 def _reencode(data: bytes) -> bytes | None:
     with Image.open(BytesIO(data)) as img:
-        width, height = img.size
-        box_w, box_h = defaults.COVER_DISPLAY_PX
-        if img.getexif().get(_ORIENTATION) in _SWAPS_SIDES:
-            box_w, box_h = box_h, box_w
-        scale = max(box_w / width, box_h / height)  # the page crops a cover to its box, so fill it
-        if scale >= 1:
-            if img.format in ("JPEG", "WEBP"):  # small already: encoding it again only loses quality
-                return None
-            scale = 1.0
-        size = (math.ceil(width * scale - 1e-6), math.ceil(height * scale - 1e-6))
-        img.draft("RGB", size)
+        size = _prepare(img)
+        if size is None:
+            return None
         icc = img.info.get("icc_profile") if img.mode == "RGB" else None
         if img.has_transparency_data:
             rgba = img.convert("RGBA")
             flat = Image.new("RGB", rgba.size, "white")
             flat.paste(rgba, mask=rgba.getchannel("A"))
         else:
-            flat = img.convert("RGB")
+            flat = img if img.mode == "RGB" else img.convert("RGB")  # no second full-size copy
         flat = flat.resize(size, Image.Resampling.LANCZOS)
         flat.getexif()[_ORIENTATION] = img.getexif().get(_ORIENTATION, 1)
         flat = ImageOps.exif_transpose(flat)

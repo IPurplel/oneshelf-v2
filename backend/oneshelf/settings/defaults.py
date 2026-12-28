@@ -120,6 +120,8 @@ COVER_MAX_BYTES = 10 * MiB  # 3asq serves 6400x9188 covers of ~5.9 MB (measured 
 COVER_SHRINK_OVER_BYTES = 200 * KiB
 COVER_DISPLAY_PX = (640, 960)
 COVER_JPEG_QUALITY = 82
+COVER_SHRINK_MAX = 4  # pictures shrunk at once, and never on more than half the cores
+COVER_SHRINK_PIXELS = 24_000_000  # decoded pixels open at once (about 100-300 MB); a larger picture is alone
 # Long webtoon strips are one tall image per page: 3asq serves 1080 x 34_000-63_500 (37-69 MP)
 # (measured 2026-12-22). 65_535 is the JPEG format's own side limit; 80 MP keeps the bomb cap.
 IMAGE_MAX_PIXELS = 80_000_000

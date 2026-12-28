@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import os
+import threading
+import time
+from collections.abc import Callable
 from io import BytesIO
 from typing import Any
 
 import pytest
 from PIL import Image
 
-from oneshelf.core.coverthumb import shrink_cover
+from oneshelf.core import coverthumb
+from oneshelf.core.coverthumb import PixelBudget, shrink_cover
 from oneshelf.settings import defaults
 
 BOX_W, BOX_H = defaults.COVER_DISPLAY_PX
@@ -75,3 +79,109 @@ def test_an_undecodable_picture_is_kept(monkeypatch: pytest.MonkeyPatch) -> None
     data = noisy((2400, 3600), "PNG")
     broken = data[:2000] + b"\0" * (len(data) - 2000)
     assert shrink_cover(broken) is broken
+
+
+# ---- how many are open at once ------------------------------------------------------------------------------
+class Decodes:
+    """Holds every admitted picture open until told to let go."""
+
+    def __init__(self, budget: PixelBudget) -> None:
+        self.budget, self.open, self.go = budget, list[str](), dict[str, threading.Event]()
+
+    def start(self, name: str, pixels: int) -> None:
+        self.go[name] = threading.Event()
+
+        def run() -> None:
+            with self.budget.take(pixels):
+                self.open.append(name)
+                assert self.go[name].wait(10)
+                self.open.remove(name)
+
+        in_line = len(self.open) + self.budget.waiting
+        threading.Thread(target=run, daemon=True).start()
+        eventually(lambda: len(self.open) + self.budget.waiting > in_line)
+
+    def settle(self, *names: str, waiting: int) -> None:
+        """Exactly these are open and so many wait."""
+        eventually(lambda: sorted(self.open) == sorted(names) and self.budget.waiting == waiting)
+
+    def end(self, *names: str) -> None:
+        for n in names:
+            self.go[n].set()
+        eventually(lambda: not set(names) & set(self.open))
+
+
+def eventually(check: Callable[[], bool]) -> None:
+    end = time.monotonic() + 5
+    while not check():
+        assert time.monotonic() < end, "never happened"
+        time.sleep(0.002)
+
+
+def test_ordinary_covers_are_open_together_up_to_the_slots() -> None:
+    d = Decodes(PixelBudget(pixels=100, slots=2))
+    for n in "abc":
+        d.start(n, 10)
+    d.settle("a", "b", waiting=1)
+    d.end("a")
+    d.settle("b", "c", waiting=0)
+    d.end("b", "c")
+
+
+def test_the_open_pictures_stay_within_the_pixel_budget() -> None:
+    d = Decodes(PixelBudget(pixels=100, slots=8))
+    d.start("a", 60)
+    d.start("b", 60)
+    d.settle("a", waiting=1)
+    d.end("a")
+    d.settle("b", waiting=0)
+    d.end("b")
+
+
+def test_a_picture_over_the_budget_is_open_alone_and_is_not_overtaken() -> None:
+    d = Decodes(PixelBudget(pixels=100, slots=8))
+    d.start("small", 10)
+    d.start("huge", 5000)
+    d.start("late", 10)  # would fit, but would keep the huge one waiting for ever
+    d.settle("small", waiting=2)
+    d.end("small")
+    d.settle("huge", waiting=1)
+    d.end("huge")
+    d.settle("late", waiting=0)
+    d.end("late")
+
+
+def test_a_failed_decode_gives_its_share_back() -> None:
+    budget = PixelBudget(pixels=100, slots=1)
+    for _ in range(3):
+        with pytest.raises(ValueError), budget.take(500):
+            raise ValueError
+    with budget.take(100):
+        pass
+
+
+@pytest.mark.parametrize(("cores", "slots"), [(None, 1), (1, 1), (2, 1), (4, 2), (20, 4)])
+def test_half_the_cores_stay_free_for_the_reader(
+    monkeypatch: pytest.MonkeyPatch, cores: int | None, slots: int
+) -> None:
+    monkeypatch.setattr(coverthumb.os, "process_cpu_count", lambda: cores)
+    assert coverthumb._slots() == slots
+
+
+@pytest.mark.parametrize(
+    ("fmt", "save", "pixels"),
+    [
+        ("JPEG", {}, 1200 * 1800),  # decoded at half its size
+        ("JPEG", {"progressive": True}, 2400 * 3600),  # all its coefficients are in memory whatever the scale
+        ("PNG", {}, 2400 * 3600),
+        ("WEBP", {}, 2400 * 3600),
+    ],
+)
+def test_a_cover_costs_the_pixels_it_opens(
+    monkeypatch: pytest.MonkeyPatch, fmt: str, save: dict[str, Any], pixels: int
+) -> None:
+    asked: list[int] = []
+    real = coverthumb._OPEN.take
+    monkeypatch.setattr(coverthumb._OPEN, "take", lambda n: asked.append(n) or real(n))
+    shrink_cover(noisy((2400, 3600), fmt, **save))
+    assert asked == [pixels]
