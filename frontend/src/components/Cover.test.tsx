@@ -5,7 +5,10 @@ const img = () => document.querySelector('img');
 
 describe('Cover', () => {
   beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   it('asks again for a cover the server is still fetching; the title stands in until it is there', () => {
     render(<Cover coverId="c1" title="ون بيس" size="md" />);
@@ -53,24 +56,33 @@ describe('Cover', () => {
     expect(screen.getByRole('img', { name: 'Further on' })).toHaveAttribute('loading', 'lazy');
   });
 
-  it('a cover on screen is asked for again sooner, twice, then as patiently as any other', () => {
-    render(<Cover coverId="c1" title="T" size="lg" first />);
-    for (const wait of [100, 100, 1000]) {
+  /** the waits before a cover is asked for again */
+  const expectWaits = (waits: number[]) => {
+    for (const wait of waits) {
       fireEvent.error(img() as HTMLElement);
       act(() => void vi.advanceTimersByTime(wait - 1));
       expect(img()).toBeNull();
       act(() => void vi.advanceTimersByTime(1));
       expect(img()).not.toBeNull();
     }
+  };
+
+  it('on a phone a cover on screen is asked for again sooner, twice, then as patiently as any other', () => {
+    vi.stubGlobal('innerWidth', 390);
+    render(<Cover coverId="c1" title="T" size="lg" first />);
+    expectWaits([100, 100, 1000]);
   });
 
-  it('any other cover is left alone for the whole first wait', () => {
+  it('not on a wider window: with many covers on screen the early ones would keep the others waiting', () => {
+    vi.stubGlobal('innerWidth', 1440);
+    render(<Cover coverId="c1" title="T" size="lg" first />);
+    expectWaits([400, 700, 1000]);
+  });
+
+  it('nor for a cover that is not on screen from the start', () => {
+    vi.stubGlobal('innerWidth', 390);
     render(<Cover coverId="c1" title="T" size="lg" />);
-    fireEvent.error(img() as HTMLElement);
-    act(() => void vi.advanceTimersByTime(399));
-    expect(img()).toBeNull();
-    act(() => void vi.advanceTimersByTime(1));
-    expect(img()).not.toBeNull();
+    expectWaits([400, 700, 1000]);
   });
 
   it('a cover that is for later keeps its box and asks for nothing; one without a picture has its title at once', () => {

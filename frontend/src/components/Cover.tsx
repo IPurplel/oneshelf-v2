@@ -39,8 +39,13 @@ const STAND_IN: Record<CoverSize, string> = {
  * waits (ms); meanwhile, and for good after the last one, the title stands in.
  */
 const RETRY_AFTER = [400, 700, 1000, 1500, 2500, 4000, 6000, 10_000];
-/** The first waits of a cover on screen: these are few, and the server itself waits a moment before it says "not yet". */
+/**
+ * The first waits of a cover on a phone's screen: these are few, and the server itself waits a moment before it says "not
+ * yet". A wider window shows more covers than the browser has connections: asking soon for the first ones again would keep
+ * the others from being asked for at all.
+ */
 const RETRY_IN_SIGHT = [100, 100];
+const isPhone = () => window.innerWidth < 640;
 
 /** Always a 2:3 box so nothing jumps. A missing image draws the title in the reading face (DESIGN §13), not an icon. */
 export function Cover({
@@ -65,7 +70,7 @@ export function Cover({
   }, [coverId]);
   useEffect(() => {
     if (!waiting) return;
-    const wait = (first ? RETRY_IN_SIGHT[attempt] : undefined) ?? RETRY_AFTER[attempt];
+    const wait = (first && isPhone() ? RETRY_IN_SIGHT[attempt] : undefined) ?? RETRY_AFTER[attempt];
     if (wait === undefined) return;
     const id = setTimeout(() => {
       setAttempt(attempt + 1);
