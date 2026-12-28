@@ -1185,6 +1185,15 @@ reference for user settings `[LIB-EBOOK-015]`). Internal links and image `src` a
 renders a spine item in `<iframe sandbox="allow-same-origin">` (no `allow-scripts`, no `allow-forms`, no
 `allow-popups`) so the parent can measure scroll position while the content can run nothing (INV-12).
 
+**The next section.** Once the open section is shown, and never before, the reader loads the next one (at most one, none
+with `saveData`) in a second sandboxed frame out of sight. If its text is within a budget of 60 000 characters, an
+Arabic letter counting as five because it costs that much more to lay out (about 14 000 characters of Arabic text), it
+is also laid out there, so the next step only reveals it. A longer one waits loaded but not laid out, because that
+layout would interrupt the reading. The text itself decides, not the book's language. Leaving a section ends its frame,
+listeners and timers, and drops the waiting frame unless that is where the reader goes. A waiting section never saves
+progress. While a book or PDF is being prepared the reader asks again after 100 ms, doubling to 1 s; after an error it
+waits 1, 2, then 3 s, and never less than `retry_after`.
+
 **Speed.** Every request after the first works from the cached file, never re-downloading: the zip is
 validated once when it enters the cache, the parsed manifest/TOC is stored as JSON (`book_html` namespace,
 key `manifest:{unit_id}:{SANITIZER_VERSION}`), and each spine item is sanitized **once** and stored as the
