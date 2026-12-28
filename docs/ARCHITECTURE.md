@@ -1195,7 +1195,11 @@ is never served `[PERF-CACHE-006, PERF-CACHE-010]`. After serving spine item i, 
 sanitized at PREFETCH. Open zip handles are kept in a small LRU (`EPUB_OPEN_HANDLES` = 4) for resource
 requests. Book images (E34) are read from the zip with the hot-path image check and kept in the RAM tier
 only (namespace `book_res`; the zip on disk is already their disk copy). EPUB files themselves (`books`)
-are disk-only: they are large and read through the zip handles.
+are disk-only: they are large and read through the zip handles. The last `PARSED_ENTRIES` manifests and page
+descriptors are also kept parsed (`reader/parsed.py`). The cached bytes are looked up on every use and the parsed
+copy counts only for those same bytes, so it cannot outlive an evicted or replaced entry.
+`tests/unit/reader/sanitize_v3.py` is the reference for the stored output: a speed change must match it byte for
+byte or raise `SANITIZER_VERSION`.
 
 ### 8.3a PDF (server-side rendering)
 
@@ -1271,7 +1275,9 @@ download, a backup, a scrub) can make it much worse; RAM costs microseconds. So 
 | `book_res` | images read from an EPUB (E34) | yes (RAM only) | — |
 | `covers` | validated cover images | yes | 500 MiB |
 
-Rules: a RAM hit touches no disk, network or database; a disk hit touches no network or database (P-7). The
+Rules: a RAM hit touches no disk, network or database; a disk hit touches no network or database (P-7). A reader
+request answered from RAM makes two trips to worker threads (profile check, handler); reader dependencies that do no
+I/O are `async`. The
 RAM tier is the speed contract (S-2/S-3); the disk tier is the offline/restart contract (S-6). The OS page
 cache (most of the 64 GB) also keeps recently read cache files and the database warm, which often makes a
 "disk hit" faster than the HDD numbers — useful but not relied on, since any large file copy can evict it.
@@ -1315,8 +1321,11 @@ the server itself needs 1–5 ms per answer. Three rules keep connections free `
   the lane, `COVER_TOUCH_BATCH` per commit, never on the request (P-7).
 - **A cover is stored at the size it is shown** `[PERF-MEDIA-006]`. A source may serve a print-size file (3asq: 6400 ×
   9188, 5.9 MB, measured 2026-12-23). A cover over `COVER_SHRINK_OVER_BYTES` is stored as a JPEG that fills
-  `COVER_DISPLAY_PX` (`core/coverthumb.py`), one decode at a time, on the lane and never on a request. A large cover
-  cached earlier is served as it is once and replaced in the background. Imported files use the same function.
+  `COVER_DISPLAY_PX` (`core/coverthumb.py`), on the lane and never on a request; several at once, on at most half the
+  cores the server may use (a container's cgroup v2 CPU limit counts; at most `COVER_SHRINK_MAX`) and within
+  `COVER_SHRINK_PIXELS` pixels, first come first served; a larger picture is open alone (P-6). A picture is priced
+  from its header, before anything is decoded: a JPEG in one scan at the size it is decoded at, everything else
+  (progressive or multi-scan JPEG, PNG, WebP, GIF) at its full size. A large cover cached earlier is served as it is once and replaced in the background. Imported files use the same function.
 - **Many sources, one connection.** E100/E101 stream one line per source from their own thread pool. The client
   (`api/multiSource.ts`) joins the calls that one render makes; each section still has its own query, error and retry.
 - **Waiting is not working.** Sync handlers mostly sleep on a site, so `REQUEST_THREADS` is 100 instead of 40.
