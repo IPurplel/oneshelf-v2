@@ -9,31 +9,7 @@ check_tunnel() {
         grep -Ex 'warp=(on|plus)' || { echo 'تعذر تأكيد اتصال WARP.' >&2; return 1; }
 }
 
-check_search() {
-    docker compose exec -T oneshelf python - <<'PY'
-from oneshelf.config import Config
-from oneshelf.sources.base import SourceError
-from oneshelf.sources.registry import build_registry
-
-config = Config.from_env()
-if not (config.warp_auto or config.noorbook_warp or config.warp_sources):
-    raise SystemExit("لم تُفعّل أي مسارات WARP في OneShelf.")
-print("التحويل التلقائي مفعّل" if config.warp_auto else "التحويل التلقائي معطّل")
-registry = build_registry(config)
-try:
-    noor = registry.get("noorbook")
-    books = noor.search("الليالي البيضاء", 1, languages=["ar"]).items
-    if not books:
-        raise SystemExit("لم يرجع البحث أي كتب. تحقق من استجابة نور بوك.")
-    print(f"عدد نتائج نور بوك {len(books)}")
-    print(noor.get_work(books[0].source_key).title)
-    print("مسار نور بوك في هذا الفحص", "WARP" if noor._stack.http.using_warp else "direct")
-except SourceError as exc:
-    raise SystemExit(f"تعذر الوصول إلى نور بوك ({exc.code}, {exc.detail})") from None
-finally:
-    registry.close()
-PY
-}
+source ./noorbook-check.sh
 
 case ${1:-} in
     check) check_tunnel; check_search; exit ;;
@@ -44,7 +20,7 @@ esac
 docker compose version
 # An installation created by this helper can be updated without appending duplicate settings.
 if [[ -z ${COMPOSE_FILE:-} && ! -f compose.override.yml && ! -f compose.override.yaml ]] &&
-   grep -qxF 'COMPOSE_FILE=compose.yaml:compose.noorbook.yaml' .env 2>/dev/null &&
+   grep -qxE 'COMPOSE_FILE=compose[.]yaml:compose[.]noorbook[.]yaml(:compose[.]noorbook-vpn[.]yaml)?' .env 2>/dev/null &&
    grep -qxF 'WARP_ACCEPT_TOS=yes' .env; then
     docker compose up -d --build --wait --wait-timeout 120 noorbook-warp oneshelf
     check_tunnel

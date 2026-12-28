@@ -125,7 +125,7 @@ def test_selected_source_warp_leaves_other_sources_direct() -> None:
     for sid in ("adab", "nashiri"):
         a, _, _ = adapter(sid)
         stack = build_http(sid, cfg, a.hosts, a.host_classes)
-        with patch("httpx.Client"), patch("oneshelf.sources.http._WarpTransport") as warp:
+        with patch("httpx.Client"), patch("oneshelf.sources.http._SocksTransport") as warp:
             stack.pool.client_for(a.hosts[0], max_connections=1)
             assert warp.called == (sid == "adab")
         stack.close()

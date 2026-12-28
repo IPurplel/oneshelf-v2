@@ -18,3 +18,6 @@ docs
 *.db
 *.db-wal
 *.db-shm
+
+deploy/.noorbook-vpn
+**/*.conf
