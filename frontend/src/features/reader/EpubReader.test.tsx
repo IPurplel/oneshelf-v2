@@ -442,16 +442,20 @@ describe('EpubReader next chapter ahead of time', () => {
 
   it('a short section left at once does not finish the last one', async () => {
     const api = mockApi(routes({ progress: saved(2, 0, 'partial', 0.5) }));
-    const { frame, doc } = await loadedFrame('en');
+    await loadedFrame('en');
     await settle(600);
     const last = fill(hiddenFrame() as HTMLIFrameElement);
     layout(last, 3000, 600);
-    layout(doc, 400, 600);
+    const frame = visibleFrame();
+    expect(src(frame)).toBe('2');
+    layout(frame.contentDocument as Document, 400, 600);
     fireEvent.load(frame); // shown just now, and it fits on one screen
     await go('ArrowLeft', 3);
-    await settle(PROGRESS_DEBOUNCE_MS + 700);
-    const puts = api.calls.filter((c) => c.method === 'PUT');
-    expect(puts.at(-1)?.body).toMatchObject({ locator: { spine_index: 3, progression: 0 } });
+    await settle(); // the timers of the section left would run now
+    await settle(PROGRESS_DEBOUNCE_MS + 300);
+    const saves = api.calls.filter((c) => c.method === 'PUT').map((c) => c.body);
+    expect(saves).toContainEqual(expect.objectContaining({ state: 'partial' }));
+    expect(saves).not.toContainEqual(expect.objectContaining({ state: 'read' }));
   });
 
   /** The bars as the reader sees them. */

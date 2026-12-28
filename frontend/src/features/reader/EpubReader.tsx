@@ -63,8 +63,8 @@ function collectFontFaces(): string {
 const AHEAD_DELAY_MS = 350;
 /** a longer next section waits without being laid out: that is one long task, and the reader is reading */
 export const AHEAD_LAYOUT_MAX_CHARS = 60_000;
-/** what laying out one Arabic letter costs, in letters of other scripts (measured) */
-const ARABIC_LAYOUT_COST = 4;
+/** what laying out one Arabic letter costs, in letters of other scripts (measured, rounded up) */
+const ARABIC_LAYOUT_COST = 5;
 /** goes by the text itself: a book may be marked with another language, or mix two */
 function quickToLayOut(doc: Document) {
   const text = doc.body?.textContent ?? '';
