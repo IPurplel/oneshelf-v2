@@ -32,6 +32,7 @@ from oneshelf.core.imagecheck import check_image
 from oneshelf.core.svg_raster import SvgError, rasterize_svg, unsafe_svg_reason
 from oneshelf.files.types import LocalFile
 from oneshelf.reader.books import BookInvalid, safe_member
+from oneshelf.reader.parsed import ParsedEntries
 from oneshelf.settings import defaults
 from oneshelf.sources.base import SourceError
 
@@ -350,9 +351,16 @@ def sanitize_xhtml(
     )
 
 
+def _as_manifest(raw: Any) -> dict[str, Any]:
+    if not isinstance(raw, dict):
+        raise TypeError("not a manifest")
+    return raw
+
+
 class EpubStore:
     def __init__(self, caches: Caches) -> None:
         self._caches = caches
+        self._manifests = ParsedEntries(caches.book_html, _as_manifest)
         self._zips: OrderedDict[str, zipfile.ZipFile] = OrderedDict()
         self._zip_lock = threading.Lock()
         self._locks = [threading.Lock() for _ in range(32)]
@@ -431,8 +439,8 @@ class EpubStore:
 
     # ---- manifest ------------------------------------------------------------------------------
     def manifest_cached(self, unit_id: str, local: LocalFile | None = None) -> dict[str, Any] | None:
-        got = self._caches.book_html.get_json(manifest_key(unit_id, local))
-        return got if isinstance(got, dict) else None
+        """Shared with other requests: read it, never change it."""
+        return self._manifests.get(manifest_key(unit_id, local))
 
     def manifest(self, unit_id: str, local: LocalFile | None = None) -> dict[str, Any]:
         cached = self.manifest_cached(unit_id, local)
