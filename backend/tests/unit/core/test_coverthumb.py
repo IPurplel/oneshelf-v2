@@ -192,6 +192,22 @@ def test_a_share_is_given_back_also_after_a_failure(pixels: int, slots: int) -> 
     finishes(lambda: b.take(100).__enter__())
 
 
+def test_a_wait_that_fails_leaves_the_line(monkeypatch: pytest.MonkeyPatch) -> None:
+    b = PixelBudget(pixels=100, slots=1)
+    real = b._cond.wait
+
+    def out_of_memory(timeout: float | None = None) -> bool:
+        monkeypatch.setattr(b._cond, "wait", real)
+        raise MemoryError
+
+    with b.take(1):
+        monkeypatch.setattr(b._cond, "wait", out_of_memory)
+        with pytest.raises(MemoryError):
+            finishes(lambda: b.take(1).__enter__())
+        assert b.waiting == 0
+    finishes(lambda: b.take(1).__enter__())
+
+
 class SlowHead(threading.Condition):
     """Wakes the thread ``first`` only after ``second`` has looked, found itself not first and gone back to wait."""
 

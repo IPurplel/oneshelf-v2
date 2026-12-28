@@ -45,15 +45,19 @@ class PixelBudget:
         me = object()
         with self._cond:
             self._queue.append(me)
-            self._cond.wait_for(
-                lambda: (
-                    self._queue[0] is me and self._open < self._slots and self._used + pixels <= self._pixels
+            try:
+                self._cond.wait_for(
+                    lambda: (
+                        self._queue[0] is me
+                        and self._open < self._slots
+                        and self._used + pixels <= self._pixels
+                    )
                 )
-            )
-            self._queue.popleft()
-            self._used += pixels
-            self._open += 1
-            self._cond.notify_all()  # the next one may fit beside this one
+                self._used += pixels
+                self._open += 1
+            finally:  # a wait that failed must not stay in line: nobody would get past it
+                self._queue.remove(me)
+                self._cond.notify_all()  # the next one may fit beside this one
         try:
             yield
         finally:
