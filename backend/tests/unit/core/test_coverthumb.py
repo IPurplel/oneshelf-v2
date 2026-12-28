@@ -209,6 +209,61 @@ def test_a_wait_that_fails_leaves_the_line(monkeypatch: pytest.MonkeyPatch) -> N
     finishes(lambda: b.take(1).__enter__())
 
 
+class FailingWait(threading.Condition):
+    """The wait of the thread ``doomed`` runs out of memory once ``fail`` is set."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.fail = threading.Event()
+
+    def wait(self, timeout: float | None = None) -> bool:
+        if threading.current_thread().name != "doomed":
+            return super().wait(timeout)
+        while not self.fail.is_set():
+            super().wait(0.002)
+        raise MemoryError
+
+
+@pytest.mark.parametrize(
+    ("line", "inside_after_failure"),
+    [
+        ([("doomed", 60), ("last", 10)], ["last"]),  # nobody else would call the one behind a failed head
+        ([("first", 60), ("doomed", 10), ("last", 10)], []),  # the head still waits, then both get in
+    ],
+)
+def test_a_failed_wait_strands_nobody_behind_it(
+    line: list[tuple[str, int]], inside_after_failure: list[str]
+) -> None:
+    b = PixelBudget(pixels=100, slots=8)
+    b._cond = cond = FailingWait()
+    let_go, inside, failed = threading.Event(), list[str](), list[str]()
+
+    def run(pixels: int) -> None:
+        name = threading.current_thread().name
+        try:
+            with b.take(pixels):
+                inside.append(name)
+                let_go.wait(10)
+        except MemoryError:
+            failed.append(name)
+
+    threads = [threading.Thread(target=run, args=(px,), name=name, daemon=True) for name, px in line]
+    try:
+        with b.take(50):
+            for n, t in enumerate(threads, 1):
+                t.start()
+                eventually(lambda n=n: b.waiting == n)
+            cond.fail.set()
+            eventually(lambda: failed == ["doomed"] and inside == inside_after_failure)
+        eventually(lambda: sorted(inside) == sorted(name for name, _ in line if name != "doomed"))
+        assert b.waiting == 0
+    finally:
+        let_go.set()
+    for t in threads:
+        t.join(5)
+        assert not t.is_alive()
+
+
 class SlowHead(threading.Condition):
     """Wakes the thread ``first`` only after ``second`` has looked, found itself not first and gone back to wait."""
 
