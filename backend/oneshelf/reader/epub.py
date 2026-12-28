@@ -59,15 +59,18 @@ _SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.\-]*:")
 _SHOWN_URL = re.compile(r"^(https?://|mailto:)", re.I)
 _SRCLESS_IMG = re.compile(r"<img(?![^>]*\ssrc=)[^>]*>")
 _A_HREF = re.compile(r"""(<a\b[^>]*?\s)href\s*=\s*("([^"]*)"|'([^']*)')""", re.I)
+# Finds every document in which ``_A_HREF`` could meet a URL to show (``&``: the scheme may be written in entities).
+_MAYBE_SHOWN = re.compile(r"""<a\b[^>]*?\shref\s*=\s*["']\s*[hm&]""", re.I)
 _VOID_TAGS = _words("area base br col embed hr img input link meta source track wbr")
-# A comment, CDATA section or raw-text element (kept as it is), or one start tag. Attribute values may hold ``>``;
-# ``<`` ends every unquoted or quoted part, so an unterminated tag costs one linear scan.
+# A comment, CDATA section or raw-text element (kept as it is), or one self-closed start tag. Attribute values may
+# hold ``>``; ``<`` ends every unquoted or quoted part, so an unterminated tag costs one linear scan, and a tag that
+# is not self-closed needs no match of its own: nothing inside it can start another one.
 _XHTML_TOKEN = re.compile(
     r"""<!--(?:.*?-->|.*\Z)
       | <!\[CDATA\[(?:.*?\]\]>|.*\Z)
       | <(?P<raw>script|style|textarea|title|xmp|iframe|noembed|noframes|noscript)(?=[\s/>])
           (?:[^<>"']|"[^<"]*"|'[^<']*')*(?<!/)>(?:.*?</(?P=raw)\s*>|.*\Z)
-      | <(?P<name>[A-Za-z][^\s/<>"']*)(?P<attrs>(?:[^<>"']|"[^<"]*"|'[^<']*')*)>""",
+      | <(?P<name>[A-Za-z][^\s/<>"']*+)(?P<attrs>(?:[^<>"']|"[^<"]*"|'[^<']*')*+)(?<=/)>""",
     re.I | re.S | re.X,
 )
 # An inline <svg> that only wraps one bitmap or SVG file (the usual EPUB cover page).
@@ -130,14 +133,15 @@ def _expand_self_closed(raw: str) -> str:
 
     def expand(m: re.Match[str]) -> str:
         name, attrs = m.group("name"), m.group("attrs")
-        if name is None or name.lower() in _VOID_TAGS or not attrs.endswith("/"):
+        if name is None or name.lower() in _VOID_TAGS:
             return m.group(0)
         head = attrs[:-1]
         if head and not (head[-1].isspace() or head[-1] in "\"'"):
             return m.group(0)  # the slash ends an unquoted value (href=a/)
         return f"<{name}{head.rstrip()}></{name}>"
 
-    return _XHTML_TOKEN.sub(expand, raw)
+    end = raw.rfind("/>") + 2  # nothing changes after the last one, so the scan stops there
+    return raw if end < 2 else _XHTML_TOKEN.sub(expand, raw[:end]) + raw[end:]
 
 
 def _unwrap_svg_image(m: re.Match[str]) -> str:
@@ -297,6 +301,7 @@ def sanitize_xhtml(
     spine_index: dict[str, int],
 ) -> str:
     """One spine item -> the final XHTML document served by E33 (docs/plan/phase-1.md, P3 EPUB rules)."""
+    targets: dict[str, int | None] = {}  # link path -> spine index: a chapter's notes all point at one file
 
     def attribute_filter(tag: str, attr: str, value: str) -> str | None:
         if tag == "img" and attr == "src":
@@ -307,10 +312,11 @@ def sanitize_xhtml(
         if tag == "a" and attr == "href":
             if value.startswith("#"):
                 return f"#os:{index}:{value[1:]}"
-            path = _resolve(item_dir, value)
-            if path is not None and path in spine_index:
-                frag = value.split("#", 1)[1] if "#" in value else ""
-                return f"#os:{spine_index[path]}:{frag}"
+            link, _, frag = value.partition("#")
+            if link not in targets:
+                targets[link] = spine_index.get(_resolve(item_dir, link) or "")
+            if (target := targets[link]) is not None:
+                return f"#os:{target}:{frag}"
             return None  # external or unknown: the link loses its href
         if tag == "a" and attr == "data-href":
             return value if _SHOWN_URL.match(value) else None
@@ -322,8 +328,11 @@ def sanitize_xhtml(
             return f'{m.group(1)}data-href="{html.escape(url, quote=True)}" href={m.group(2)}'
         return m.group(0)
 
+    source = _expand_self_closed(raw)
+    if _MAYBE_SHOWN.search(source):
+        source = _A_HREF.sub(show_external, source)
     cleaned = nh3.clean(
-        _SVG_WRAPPER.sub(_unwrap_svg_image, _A_HREF.sub(show_external, _expand_self_closed(raw))),
+        _SVG_WRAPPER.sub(_unwrap_svg_image, source),
         tags=set(ALLOWED_TAGS),
         clean_content_tags=set(CLEAN_CONTENT_TAGS),
         attributes={k: set(v) for k, v in ATTRIBUTES.items()},
