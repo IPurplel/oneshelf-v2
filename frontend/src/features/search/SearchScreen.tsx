@@ -1,5 +1,5 @@
 import { ClipboardPaste } from 'lucide-react';
-import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useSession } from '../../api/session';
 import type { Listing, SourceInfo } from '../../api/types';
@@ -30,6 +30,7 @@ import { useRecentSearches } from './recent';
 import { holdsKind, isKind, type Kind, type Report, SourceShelf } from './SourceShelf';
 
 const NO_REPORTS: Readonly<Record<string, Report>> = {};
+const NO_LANGUAGES: string[] = [];
 
 export default function SearchScreen() {
   const { t, tn, lang } = useT();
@@ -58,7 +59,7 @@ export default function SearchScreen() {
       fieldRef.current?.focus({ preventScroll: true });
   }, []);
 
-  const profileLanguages = settings.data?.content_languages ?? [];
+  const profileLanguages = settings.data?.content_languages ?? NO_LANGUAGES;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -82,30 +83,37 @@ export default function SearchScreen() {
     fieldRef.current?.focus();
   };
 
-  const open = (listing: Listing, fromLink = false) => {
-    const languages = openLanguages(listing, profileLanguages);
-    if (languages.length > 1) {
-      setChoosing({ listing, languages });
-      setPicked(languages[0] ?? '');
-      return;
-    }
-    resolve.mutate({
-      source_id: listing.source_id,
-      source_key: listing.source_key,
-      ...(languages[0] ? { language: languages[0] } : {}),
-      // a pasted link opens by itself: replaced in the history, or Back would open it again and again
-      ...(fromLink ? { replace: true } : {}),
-    });
-  };
+  // `open` and `languageName` keep their identity: a shelf is drawn again only when its own source has news
+  const { mutate } = resolve;
+  const open = useCallback(
+    (listing: Listing, fromLink = false) => {
+      const languages = openLanguages(listing, profileLanguages);
+      if (languages.length > 1) {
+        setChoosing({ listing, languages });
+        setPicked(languages[0] ?? '');
+        return;
+      }
+      mutate({
+        source_id: listing.source_id,
+        source_key: listing.source_key,
+        ...(languages[0] ? { language: languages[0] } : {}),
+        // a pasted link opens by itself: replaced in the history, or Back would open it again and again
+        ...(fromLink ? { replace: true } : {}),
+      });
+    },
+    [profileLanguages, mutate],
+  );
 
-  const names = new Intl.DisplayNames([lang], { type: 'language' });
-  const languageName = (tag: string) => {
-    try {
-      return names.of(tag) ?? tag;
-    } catch {
-      return tag;
-    }
-  };
+  const languageName = useMemo(() => {
+    const names = new Intl.DisplayNames([lang], { type: 'language' });
+    return (tag: string) => {
+      try {
+        return names.of(tag) ?? tag;
+      } catch {
+        return tag;
+      }
+    };
+  }, [lang]);
 
   const ready = sources.data && settings.data;
   let visible: SourceInfo[] = [];

@@ -1,5 +1,5 @@
 import { useQueries } from '@tanstack/react-query';
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { keys } from '../../api/keys';
 import { fetchSearch } from '../../api/multiSource';
@@ -42,8 +42,18 @@ interface Props {
   autoOpen: boolean;
 }
 
-/** One source: its shelf of covers, its own loading and error state, its own pages (DESIGN §7, UX-ERROR-005). */
-export function SourceShelf({ source, q, langs, kind, languageName, onOpen, onReport, autoOpen }: Props) {
+/** One source: its shelf of covers, its own loading and error state, its own pages (DESIGN §7, UX-ERROR-005). Drawn again
+ * only for its own news: the screen redraws at every site's answer, and with 40 books a site that is felt on a phone. */
+export const SourceShelf = memo(function SourceShelf({
+  source,
+  q,
+  langs,
+  kind,
+  languageName,
+  onOpen,
+  onReport,
+  autoOpen,
+}: Props) {
   const { t, lang } = useT();
   const { ref, arrows } = useRowArrows<HTMLUListElement>();
   const [pages, setPages] = useState(1);
@@ -111,6 +121,11 @@ export function SourceShelf({ source, q, langs, kind, languageName, onOpen, onRe
     [onReport, source.id, state, signature],
   );
 
+  const languagesOf = useMemo(() => {
+    const list = new Intl.ListFormat(lang, { style: 'narrow', type: 'unit' });
+    return (item: Listing) => list.format(item.languages.slice(0, 3).map(languageName));
+  }, [lang, languageName]);
+
   const headingId = `src-${source.id}`;
   // a site that holds none of the chosen kind steps aside altogether, whatever its state
   if (!holdsKind(source, kind)) return null;
@@ -140,27 +155,6 @@ export function SourceShelf({ source, q, langs, kind, languageName, onOpen, onRe
 
   const visible = rows.filter(({ item }) => isKind(item.content_type, kind));
   if (kind !== 'all' && state === 'found' && visible.length === 0 && nextPage === null) return null;
-
-  // the author; the language only where it is not the one this person reads first, or there is no author
-  const caption = (item: Listing) => {
-    const other = item.languages.some((l) => l.toLowerCase() !== (langs[0] ?? lang).toLowerCase());
-    const languages = new Intl.ListFormat(lang, { style: 'narrow', type: 'unit' }).format(
-      item.languages.slice(0, 3).map(languageName),
-    );
-    if (!item.creator) return languages || null;
-    return (
-      <span className="flex">
-        <span className="max-w-full shrink-0">
-          <Creator name={item.creator} />
-        </span>
-        {other && languages ? (
-          <span className="min-w-0 truncate whitespace-pre">
-            {`${lang === 'ar' ? '، ' : ', '}${languages}`}
-          </span>
-        ) : null}
-      </span>
-    );
-  };
 
   return (
     <section aria-labelledby={headingId} className="flex scroll-mt-40 flex-col gap-2">
@@ -196,12 +190,7 @@ export function SourceShelf({ source, q, langs, kind, languageName, onOpen, onRe
               className={COVER_ROW_ITEM}
               style={{ '--i': i } as CSSProperties}
             >
-              <BookTile
-                onOpen={() => onOpen(item)}
-                title={item.title}
-                coverId={item.cover_id}
-                caption={caption(item)}
-              />
+              <Result item={item} first={langs[0] ?? lang} languagesOf={languagesOf} onOpen={onOpen} />
             </li>
           ))}
           {nextPage !== null && !failure ? (
@@ -230,4 +219,38 @@ export function SourceShelf({ source, q, langs, kind, languageName, onOpen, onRe
       ) : null}
     </section>
   );
-}
+});
+
+/** One book of the shelf; kept apart so that the shelf's arrows and its next page do not draw every book again. */
+const Result = memo(function Result({
+  item,
+  first,
+  languagesOf,
+  onOpen,
+}: {
+  item: Listing;
+  /** the language this person reads first */
+  first: string;
+  languagesOf: (item: Listing) => string;
+  onOpen: Props['onOpen'];
+}) {
+  const { lang } = useT();
+  // the author; the language only where it is not the one this person reads first, or there is no author
+  const other = item.languages.some((l) => l.toLowerCase() !== first.toLowerCase());
+  const languages = other || !item.creator ? languagesOf(item) : '';
+  const caption = item.creator ? (
+    <span className="flex">
+      <span className="max-w-full shrink-0">
+        <Creator name={item.creator} />
+      </span>
+      {languages ? (
+        <span className="min-w-0 truncate whitespace-pre">{`${lang === 'ar' ? '، ' : ', '}${languages}`}</span>
+      ) : null}
+    </span>
+  ) : (
+    languages || null
+  );
+  return (
+    <BookTile onOpen={() => onOpen(item)} title={item.title} coverId={item.cover_id} caption={caption} />
+  );
+});
