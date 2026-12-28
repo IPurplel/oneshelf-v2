@@ -8,6 +8,7 @@ import threading
 import time
 from collections.abc import Callable
 from io import BytesIO
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -297,9 +298,30 @@ def test_nothing_is_decoded_before_there_is_room(
 # ---- what the server may use --------------------------------------------------------------------------------
 @pytest.mark.parametrize(("cores", "slots"), [(None, 1), (1, 1), (2, 1), (4, 2), (20, 4)])
 def test_half_the_cores_stay_free_for_the_reader(
-    monkeypatch: pytest.MonkeyPatch, cores: int | None, slots: int
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, cores: int | None, slots: int
 ) -> None:
+    monkeypatch.setattr(coverthumb, "_CPU_MAX", tmp_path / "missing")
     monkeypatch.setattr(coverthumb.os, "process_cpu_count", lambda: cores)
+    assert coverthumb._slots() == slots
+
+
+@pytest.mark.parametrize(
+    ("cpu_max", "slots"),
+    [
+        ("max 100000\n", 4),
+        ("400000 100000\n", 2),
+        ("50000 100000\n", 1),
+        ("9900000 100000\n", 4),
+        ("", 4),
+        ("1 0\n", 4),
+    ],
+)
+def test_a_containers_cpu_limit_counts_as_its_cores(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, cpu_max: str, slots: int
+) -> None:
+    (tmp_path / "cpu.max").write_text(cpu_max)
+    monkeypatch.setattr(coverthumb, "_CPU_MAX", tmp_path / "cpu.max")
+    monkeypatch.setattr(coverthumb.os, "process_cpu_count", lambda: 20)
     assert coverthumb._slots() == slots
 
 

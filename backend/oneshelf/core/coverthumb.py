@@ -15,6 +15,7 @@ from collections import deque
 from collections.abc import Iterator
 from contextlib import contextmanager
 from io import BytesIO
+from pathlib import Path
 
 from PIL import Image, ImageOps
 from PIL.JpegImagePlugin import JpegImageFile
@@ -23,6 +24,7 @@ from oneshelf.settings import defaults
 
 _SWAPS_SIDES = frozenset({5, 6, 7, 8})  # EXIF orientations stored on their side
 _ORIENTATION = 0x0112
+_CPU_MAX = Path("/sys/fs/cgroup/cpu.max")
 
 
 class PixelBudget:
@@ -68,7 +70,13 @@ class PixelBudget:
 
 
 def _slots() -> int:
-    return max(1, min((os.process_cpu_count() or 1) // 2, defaults.COVER_SHRINK_MAX))
+    cores = os.process_cpu_count() or 1
+    try:  # a container's CPU limit (cgroup v2, "<quota> <period>" or "max <period>"), which the count leaves out
+        quota, period = _CPU_MAX.read_text().split()
+        cores = min(cores, int(quota) // int(period))
+    except (OSError, ValueError, ZeroDivisionError):
+        pass  # no limit, or none that can be read
+    return max(1, min(cores // 2, defaults.COVER_SHRINK_MAX))
 
 
 _OPEN = PixelBudget(pixels=defaults.COVER_SHRINK_PIXELS, slots=_slots())
