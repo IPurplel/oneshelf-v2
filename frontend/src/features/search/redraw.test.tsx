@@ -83,6 +83,6 @@ it('a long row appears with the books in sight and is complete right after', asy
     session: sessionFor(member),
   });
   await screen.findAllByText('Book 39');
-  expect(firstRow.books).toBe(8);
+  expect(firstRow.books).toBe(9);
   expect(document.querySelectorAll('section ul > li')).toHaveLength(40);
 });

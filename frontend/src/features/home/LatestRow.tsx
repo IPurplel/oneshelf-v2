@@ -14,6 +14,7 @@ import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
 import { useResolve } from '../search/hooks';
+import { useRowSight } from '../search/rowSight';
 import { Pending } from '../shelf/Pending';
 
 /** Mirror of backend `LATEST_ROW_LIMIT` (settings/defaults.py): how many of E43's first page the row shows. */
@@ -76,6 +77,7 @@ export function LatestRow({ source }: { source: SourceInfo }) {
   const open = (listing: Listing) => resolve.mutate(toResolveRequest(listing));
 
   const items = (latest.data?.items ?? []).slice(0, LATEST_ROW_LIMIT);
+  const { ready } = useRowSight(items.length);
   if (latest.isError || (latest.isSuccess && items.length === 0)) return null; // a failure: LatestFailures
 
   const frame = (children: React.ReactNode) => (
@@ -121,7 +123,7 @@ export function LatestRow({ source }: { source: SourceInfo }) {
   return frame(
     <>
       <ul ref={rowRef} className={COVER_ROW}>
-        {items.map((item, index) => (
+        {items.slice(0, ready).map((item, index) => (
           <li
             key={item.source_key}
             style={{ '--i': index } as React.CSSProperties}

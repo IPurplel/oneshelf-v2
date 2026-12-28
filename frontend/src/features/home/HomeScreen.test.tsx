@@ -462,8 +462,8 @@ describe('HomeScreen', () => {
       mockApi(routes([latest(latestPage(many))], withLatest));
       mount('en');
       const row = await screen.findByRole('region', { name: 'New on ⁨العاشق⁩' });
-      await within(row).findAllByRole('button');
-      expect(within(row).getAllByRole('button')).toHaveLength(20);
+      // the books in sight first, the rest once the page is idle
+      await waitFor(() => expect(within(row).getAllByRole('button')).toHaveLength(20));
     });
 
     it.each(['ar', 'en'] as const)('passes axe with the row (%s)', async (language) => {

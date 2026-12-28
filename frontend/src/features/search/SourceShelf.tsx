@@ -1,5 +1,5 @@
 import { useQueries } from '@tanstack/react-query';
-import { type CSSProperties, memo, startTransition, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { keys } from '../../api/keys';
 import { fetchSearch } from '../../api/multiSource';
@@ -15,26 +15,7 @@ import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
 import { Creator } from '../shelf/Creator';
 import { Pending } from '../shelf/Pending';
-
-/** Books of a row this window can show, whole or in part (COVER_ROW_ITEM and its gap at their narrowest; the page has a
- * largest width). They are drawn as soon as the source answers, the rest when the page is idle: a phone's processor and
- * the server's cover lanes then work on what is on screen first. */
-const inSight = () => Math.min(8, Math.ceil(window.innerWidth / 124));
-
-/** `count`, but growing only when the browser has nothing better to do. */
-function useWhenIdle(count: number): number {
-  const [ready, setReady] = useState(0);
-  useEffect(() => {
-    const go = () => startTransition(() => setReady(count));
-    if (!('requestIdleCallback' in window)) {
-      const id = setTimeout(go, 200); // Safari
-      return () => clearTimeout(id);
-    }
-    const id = requestIdleCallback(go, { timeout: 1000 });
-    return () => cancelIdleCallback(id);
-  }, [count]);
-  return ready;
-}
+import { useRowSight } from './rowSight';
 
 export type Kind = 'all' | 'comics' | 'books';
 const KINDS: Record<Exclude<Kind, 'all'>, readonly ContentType[]> = {
@@ -125,8 +106,7 @@ export const SourceShelf = memo(function SourceShelf({
     }
   }, [autoOpen, only, onOpen]);
 
-  const [sight] = useState(inSight);
-  const ready = useWhenIdle(items.length);
+  const { sight, ready } = useRowSight(items.length);
 
   // Hidden results or a further page are something to say, so such a source keeps its own shelf.
   const nothing = items.length === 0 && hiddenByFilter === 0 && nextPage === null;
@@ -180,7 +160,7 @@ export const SourceShelf = memo(function SourceShelf({
     );
 
   const visible = rows.filter(({ item }) => isKind(item.content_type, kind));
-  const drawn = visible.slice(0, Math.max(ready, sight));
+  const drawn = visible.slice(0, ready);
   if (kind !== 'all' && state === 'found' && visible.length === 0 && nextPage === null) return null;
 
   return (
