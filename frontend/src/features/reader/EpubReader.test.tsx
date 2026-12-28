@@ -333,3 +333,132 @@ describe('EpubReader keyboard', () => {
     expect(api.calls.filter((c) => c.path.endsWith('/spine/0'))).toHaveLength(1);
   });
 });
+
+const HIDDEN = 'iframe[aria-hidden="true"]';
+const hiddenFrame = () => document.querySelector<HTMLIFrameElement>(HIDDEN);
+
+function fill(frame: HTMLIFrameElement, body = '<p>التالي</p>') {
+  const doc = frame.contentDocument as Document;
+  doc.open();
+  doc.write(`<!doctype html><html><head></head><body>${body}</body></html>`);
+  doc.close();
+  layout(doc, 2000, 200);
+  fireEvent.load(frame);
+  return doc;
+}
+
+describe('EpubReader next chapter ahead of time', () => {
+  it('loads the next section, hidden and without scripts, only once the open one is shown', async () => {
+    const api = mockApi(routes());
+    open('en');
+    const frame = (await screen.findByTitle('Book text')) as HTMLIFrameElement;
+    await settle(600);
+    expect(hiddenFrame()).toBeNull(); // nothing competes with the chapter on screen (P-6)
+    fill(frame);
+    await settle(600);
+    const ahead = hiddenFrame() as HTMLIFrameElement;
+    expect(ahead.getAttribute('src')).toBe('/api/reader/units/u1/book/spine/1');
+    expect(ahead.getAttribute('sandbox')).toBe('allow-same-origin');
+    expect(ahead).toHaveClass('invisible');
+    expect(ahead.tabIndex).toBe(-1);
+    const doc = fill(ahead);
+    expect(doc.getElementById('os-reading')?.textContent).toContain('font-size:20px');
+    await settle();
+    // one chapter ahead, never two, and its loading is not reading
+    expect(document.querySelectorAll('iframe')).toHaveLength(2);
+    expect(screen.getByText('Section 1 of 4')).toBeInTheDocument();
+    expect(api.calls.some((c) => c.method === 'PUT')).toBe(false);
+  });
+
+  it('next shows the frame that is ready, from its top, and follows its scrolling', async () => {
+    const api = mockApi(routes());
+    const { view } = await loadedFrame('en');
+    await settle(600);
+    const ahead = hiddenFrame() as HTMLIFrameElement;
+    const doc = fill(ahead);
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    await waitFor(() => expect(screen.getByTitle('Book text')).toBe(ahead)); // not loaded a second time
+    expect(ahead).not.toHaveClass('invisible');
+    expect(doc.documentElement.scrollTop).toBe(0);
+    await settle(600);
+    expect(hiddenFrame()?.getAttribute('src')).toBe('/api/reader/units/u1/book/spine/2');
+    doc.documentElement.scrollTop = 900;
+    fireEvent.scroll(doc);
+    await settle(100);
+    view.unmount();
+    await waitFor(() =>
+      expect(api.calls.filter((c) => c.method === 'PUT').at(-1)?.body).toMatchObject({
+        locator: { spine_index: 1, progression: 0.5 },
+      }),
+    );
+  });
+
+  it('back on a section that is loading again, nothing is loaded behind it before it is shown', async () => {
+    mockApi(routes());
+    await loadedFrame('en');
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    await screen.findByText('Section 2 of 4');
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    await screen.findByText('Section 1 of 4');
+    await settle(600);
+    expect(hiddenFrame()).toBeNull();
+  });
+
+  it('a link into the waiting section goes to its fragment', async () => {
+    mockApi(routes());
+    const { doc } = await loadedFrame('en', (d) => {
+      d.body.innerHTML = '<a id="go" href="#os:1:here">next</a>';
+    });
+    await settle(600);
+    const next = fill(hiddenFrame() as HTMLIFrameElement, '<h2 id="here">x</h2>');
+    let shown = 0;
+    (next.getElementById('here') as HTMLElement).scrollIntoView = () => void shown++;
+    fireEvent.click(doc.getElementById('go') as HTMLElement);
+    await waitFor(() => expect(shown).toBeGreaterThan(0));
+  });
+
+  it('a new size reaches the waiting section too', async () => {
+    mockApi(routes());
+    await loadedFrame('en');
+    await settle(600);
+    const doc = fill(hiddenFrame() as HTMLIFrameElement);
+    fireEvent.keyDown(window, { key: 'm' });
+    await userEvent.click(screen.getByRole('button', { name: 'Reading settings' }));
+    fireEvent.change(screen.getByRole('slider', { name: /Text size/ }), { target: { value: '1.5' } });
+    await waitFor(() => expect(doc.getElementById('os-reading')?.textContent).toContain('font-size:30px'), {
+      timeout: 2000,
+    });
+  });
+
+  it('a waiting section answered with an error is dropped in silence and asked for again when opened', async () => {
+    mockApi(routes());
+    await loadedFrame('en');
+    await settle(600);
+    const ahead = hiddenFrame() as HTMLIFrameElement;
+    Object.defineProperty(ahead.contentDocument as Document, 'contentType', {
+      value: 'application/problem+json',
+    });
+    fireEvent.load(ahead);
+    await waitFor(() => expect(hiddenFrame()).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    await waitFor(() =>
+      expect(screen.getByTitle('Book text').getAttribute('src')).toBe('/api/reader/units/u1/book/spine/1'),
+    );
+    expect(screen.getByTitle('Book text')).not.toBe(ahead);
+  });
+
+  it('nothing is loaded ahead on the last section, or when the device asks to save data', async () => {
+    mockApi(routes({ progress: saved(3, 0.2, 'partial', 0.8) }));
+    const { view } = await loadedFrame('en');
+    await settle(600);
+    expect(document.querySelectorAll('iframe')).toHaveLength(1);
+    view.unmount();
+    Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true } });
+    mockApi(routes());
+    await loadedFrame('en');
+    await settle(600);
+    expect(document.querySelectorAll('iframe')).toHaveLength(1);
+    Reflect.deleteProperty(navigator, 'connection');
+  });
+});

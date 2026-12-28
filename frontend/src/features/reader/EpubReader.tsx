@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, List, Settings } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { keys } from '../../api/keys';
 import type {
@@ -18,6 +18,7 @@ import { useAnnotationMutations, useUnitAnnotations } from '../annotations/annot
 import { EPUB_BOOKMARK_TOLERANCE, HIGHLIGHT_QUOTE_MAX_CHARS } from '../annotations/constants';
 import { AnnotationsButton, BookmarkToggle } from '../annotations/ReaderButtons';
 import { NoteSheet, SelectionBar } from '../annotations/SelectionBar';
+import { ChapterFrame } from './ChapterFrame';
 import { ChromeIconButton } from './ChromeControls';
 import { ConflictDialog } from './ConflictDialog';
 import { buildReadingCss } from './epubCss';
@@ -57,6 +58,18 @@ function collectFontFaces(): string {
   }
   return out.join('\n');
 }
+
+/** after the open section is shown, before the next one is loaded behind it */
+const AHEAD_DELAY_MS = 350;
+/** a slider being dragged changes the style many times: the section out of sight takes only the last one */
+const AHEAD_STYLE_MS = 300;
+
+/** `saveData` exists in Chromium only; elsewhere the next section (one, mostly text) is always loaded. */
+const savesData = () => (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;
+
+/** The frame shows whatever the server sent, also a problem JSON. */
+const isChapter = (doc: Document | null | undefined): doc is Document =>
+  !!doc && (!doc.contentType || doc.contentType.includes('html'));
 
 /** px from the top or bottom edge where the mouse brings the reader's bars up */
 const CHROME_EDGE = 56;
@@ -143,7 +156,12 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
     if (failed) showChrome();
   }, [failed, showChrome]);
 
-  const frame = useRef<HTMLIFrameElement>(null);
+  const frames = useRef(new Map<number, HTMLIFrameElement>());
+  /** the section whose text is on screen, and the one loaded behind it: at most the next, never more */
+  const [shown, setShown] = useState<number | null>(null);
+  const [ahead, setAhead] = useState<number | null>(null);
+  /** documents loaded and laid out out of sight, ready to be shown */
+  const ready = useRef(new WeakSet<Document>());
   const wrapper = useRef<HTMLDivElement>(null);
   const docRef = useRef<Document | null>(null);
   const restored = useRef(sync.initial !== undefined || atLocator !== null);
@@ -182,13 +200,12 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
     [count, save],
   );
 
-  const applyStyle = useCallback(() => {
-    const doc = docRef.current;
+  const readingCss = useCallback(() => {
     const host = wrapper.current;
-    if (!doc || !host) return;
+    if (!host) return null;
     const own = getComputedStyle(host);
     const root = getComputedStyle(document.documentElement);
-    const css = buildReadingCss({
+    return buildReadingCss({
       scale: book.font_scale,
       lineHeight: book.line_height,
       font: book.font,
@@ -207,15 +224,33 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
       },
       fontFaces: collectFontFaces(),
     });
-    let style = doc.getElementById('os-reading');
-    if (!style) {
-      style = doc.createElement('style');
-      style.id = 'os-reading';
-      (doc.head ?? doc.documentElement).appendChild(style);
-      style.textContent = css;
-      return;
-    }
-    if (style.textContent === css) return;
+  }, [book.font_scale, book.line_height, book.font, book.measure, book.theme, arabic]);
+
+  /** Direction, language and reading style, without touching what already is as it should be (each costs a layout). */
+  const setUp = useCallback(
+    (doc: Document) => {
+      if (!isChapter(doc)) return;
+      const root = doc.documentElement;
+      if (root.dir !== manifest.direction) root.dir = manifest.direction;
+      if (manifest.language && root.lang !== manifest.language) root.lang = manifest.language;
+      const css = readingCss();
+      if (css === null) return;
+      let style = doc.getElementById('os-reading');
+      if (!style) {
+        style = doc.createElement('style');
+        style.id = 'os-reading';
+        (doc.head ?? root).appendChild(style);
+      }
+      if (style.textContent !== css) style.textContent = css;
+    },
+    [readingCss, manifest.direction, manifest.language],
+  );
+
+  const applyStyle = useCallback(() => {
+    const doc = docRef.current;
+    const css = readingCss();
+    const style = doc?.getElementById('os-reading');
+    if (!doc || css === null || !style || style.textContent === css) return;
     // a reflow keeps the pixel offset, not the place in the text
     const el = doc.scrollingElement ?? doc.documentElement;
     const height = () => doc.documentElement.clientHeight;
@@ -224,10 +259,17 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
     style.textContent = css;
     el.scrollTop = scrollTopFor(before, el.scrollHeight, height());
     settleQuiet();
-  }, [book.font_scale, book.line_height, book.font, book.measure, book.theme, arabic, settleQuiet]);
+  }, [readingCss, settleQuiet]);
 
   // Re-style the open document when a setting or the theme changes.
-  useEffect(() => applyStyle(), [applyStyle]);
+  useEffect(() => {
+    applyStyle();
+    const timer = setTimeout(() => {
+      for (const { contentDocument: doc } of frames.current.values())
+        if (doc && doc !== docRef.current && ready.current.has(doc)) setUp(doc);
+    }, AHEAD_STYLE_MS);
+    return () => clearTimeout(timer);
+  }, [applyStyle, setUp]);
 
   const goToSpine = useCallback(
     (index: number, fragment: string | null = null) => {
@@ -354,7 +396,7 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
     }
     const range = selection.getRangeAt(0);
     const rect = range.getBoundingClientRect?.();
-    const frameTop = frame.current?.getBoundingClientRect().top ?? 0;
+    const frameTop = frames.current.get(spineRef.current)?.getBoundingClientRect().top ?? 0;
     const above = frameTop + (rect?.top ?? 0) - 56;
     const top = above < 60 ? frameTop + (rect?.bottom ?? 0) + 12 : above;
     setSelected({ top: Math.max(60, top) });
@@ -463,24 +505,9 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
     if (manifest.spine[spineRef.current]?.url === url) setFrameError({ url, error });
   };
 
-  const onFrameLoad = () => {
-    const doc = frame.current?.contentDocument;
-    if (!doc || (doc.contentType && !doc.contentType.includes('html'))) {
-      if (current) void explainFrame(current.url);
-      return;
-    }
-    frameRetried.current = null;
-    docRef.current = doc;
-    doc.documentElement.dir = manifest.direction;
-    if (manifest.language) doc.documentElement.lang = manifest.language;
-    applyStyle();
-    setFirstShown(true);
-    setSelected(null);
-    setDocVersion((v) => v + 1);
-    doc.addEventListener('selectionchange', checkSelection);
-    doc.addEventListener('mouseup', checkSelection);
-    doc.addEventListener('keyup', checkSelection);
-
+  /** Everything a section needs before it is looked at; the copy buttons are part of its height. */
+  const prepare = (doc: Document) => {
+    setUp(doc);
     for (const el of Array.from(doc.querySelectorAll<HTMLElement>('[data-href]'))) {
       const copy = doc.createElement('button');
       copy.type = 'button';
@@ -495,6 +522,39 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
       });
       el.after(copy);
     }
+  };
+
+  const onFrameLoad = (index: number) => {
+    const doc = frames.current.get(index)?.contentDocument;
+    if (index !== spineRef.current) {
+      if (!isChapter(doc)) {
+        setAhead(null); // asked for again, and explained, only if the reader goes there
+        return;
+      }
+      prepare(doc);
+      void doc.documentElement.scrollHeight; // lay it out now, not when it is asked for
+      ready.current.add(doc);
+      return;
+    }
+    if (!isChapter(doc)) {
+      if (current) void explainFrame(current.url);
+      return;
+    }
+    prepare(doc);
+    showChapter(doc);
+  };
+
+  /** The section is loaded and in sight: place it, listen to it. */
+  const showChapter = (doc: Document) => {
+    frameRetried.current = null;
+    docRef.current = doc;
+    setFirstShown(true);
+    setShown(spineRef.current);
+    setSelected(null);
+    setDocVersion((v) => v + 1);
+    doc.addEventListener('selectionchange', checkSelection);
+    doc.addEventListener('mouseup', checkSelection);
+    doc.addEventListener('keyup', checkSelection);
 
     const scroller = () => doc.scrollingElement ?? doc.documentElement;
     const restore = () => {
@@ -509,12 +569,12 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
     restore();
     let moved = false; // in this chapter, since it loaded
     // images and fonts change the height after load: re-apply once while the reader has not scrolled
-    const late = setTimeout(() => {
-      if (!moved) restore();
+    setTimeout(() => {
+      if (!moved && docRef.current === doc) restore();
     }, 300);
     setTimeout(() => {
       // still the chapter on screen, laid out, and nothing to scroll
-      if (frame.current?.contentDocument !== doc) return;
+      if (docRef.current !== doc) return;
       const height = doc.documentElement.clientHeight;
       if (height > 0 && scroller().scrollHeight <= height) setFits(spineRef.current);
     }, 400);
@@ -558,8 +618,27 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
       if (selection && !selection.isCollapsed) return;
       chrome.toggle();
     });
-    return () => clearTimeout(late);
   };
+
+  // The section asked for was waiting: it is shown in the same frame (one still loading is shown by its `load`).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a change of section shows another document
+  useLayoutEffect(() => {
+    const doc = frames.current.get(spine)?.contentDocument;
+    if (!doc || !ready.current.has(doc)) {
+      setShown(null); // until it has loaded, nothing is fetched behind it
+      return;
+    }
+    if (doc === docRef.current) return;
+    setUp(doc); // the style may have changed a moment ago
+    showChapter(doc);
+  }, [spine]);
+
+  // Once the open section is shown, the next one is loaded and laid out behind it (P-6: never before).
+  useEffect(() => {
+    if (shown !== spine || spine + 1 >= count || savesData()) return;
+    const timer = setTimeout(() => setAhead(spine + 1), AHEAD_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [shown, spine, count]);
 
   // Late E35: jump to the saved section unless the reader has already moved.
   useEffect(() => {
@@ -618,17 +697,23 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
               }}
             />
           </div>
-        ) : current ? (
-          <iframe
-            key={`${current.url}#${frameTry}`}
-            ref={frame}
-            title={t('reader.epub.frame')}
-            sandbox="allow-same-origin"
-            src={current.url}
-            onLoad={onFrameLoad}
-            className="block size-full border-0 bg-reading-bg"
-          />
-        ) : null}
+        ) : (
+          // in the order of the book, so that a frame is never moved in the page: moving one loads it again
+          manifest.spine.slice(spine, ahead === spine + 1 ? spine + 2 : spine + 1).map((item, i) => (
+            <ChapterFrame
+              key={`${item.url}#${frameTry}`}
+              url={item.url}
+              title={t('reader.epub.frame')}
+              shown={i === 0}
+              frameRef={(el) => {
+                if (el) frames.current.set(spine + i, el);
+                else frames.current.delete(spine + i);
+              }}
+              onDocument={setUp}
+              onLoad={() => onFrameLoad(spine + i)}
+            />
+          ))
+        )}
       </div>
 
       <TopBar visible={chrome.visible} onActivity={chrome.touch}>
