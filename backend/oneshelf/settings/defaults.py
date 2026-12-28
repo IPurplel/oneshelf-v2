@@ -140,7 +140,9 @@ READER_CLIENT_PRELOAD_BEHIND = 1
 READER_CLIENT_MAX_INFLIGHT = 3
 SANITIZER_VERSION = 3  # 2: self-closed XHTML tags no longer blank a chapter; 3: SVG pictures served as PNG
 EPUB_OPEN_HANDLES = 4
-PARSED_ENTRIES = 8  # manifests, and descriptors, kept parsed beside their bytes in the RAM tier
+# Manifests, and page descriptors, kept parsed beside their bytes in the RAM tier. Measured with every entry at the
+# size limit: up to 28 MiB for the manifests and 20 MiB for the descriptors, on top of RAM_CACHE_MAX_BYTES.
+PARSED_ENTRIES = 8
 PARSED_ENTRY_MAX_BYTES = 512 * KiB  # a bigger one is parsed each time
 TARGET_FIRST_PAGE_COLD_S = 2.0
 TARGET_CACHED_OPEN_MS = 150

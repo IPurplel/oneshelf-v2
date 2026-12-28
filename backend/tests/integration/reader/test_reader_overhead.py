@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
+from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
+import anyio
 import anyio.to_thread
 import pytest
 from fastapi.encoders import jsonable_encoder
 from fastapi.testclient import TestClient
 
-from oneshelf.api import schemas
+from oneshelf.api import reader, schemas
 from oneshelf.api.deps import SESSION_COOKIE
+from oneshelf.config import Config
 from oneshelf.db.connection import LazyConnection
 from oneshelf.profiles.models import ProfileRow
 from tests import factories
@@ -110,3 +115,32 @@ def test_the_database_connection_is_closed_after_the_answer(
     assert signed_in.get(f"/api/reader/units/{uid}").status_code == 200
     assert signed_in.get("/api/reader/units/nope").status_code == 404
     assert len(used) == 2 and closed == [True, True] and not any(c.connected for c in used)
+
+
+def test_the_connection_is_closed_off_the_event_loop_even_when_every_worker_is_busy(tmp_path: Path) -> None:
+    """Closing may checkpoint the WAL (a disk write); and an answered request must not keep its connection open until
+    some other request gives its worker thread back."""
+    on_loop: list[bool] = []
+
+    class Probe(LazyConnection):
+        def close(self) -> None:
+            on_loop.append(asyncio._get_running_loop() is not None)
+            super().close()
+
+    async def go() -> None:
+        limiter = anyio.to_thread.current_default_thread_limiter()
+        limiter.total_tokens = 1
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(reader, "LazyConnection", Probe)
+            state = SimpleNamespace(config=Config(data_dir=tmp_path))
+            request: Any = SimpleNamespace(app=SimpleNamespace(state=state))
+            gen = reader._conn(request)  # noqa: SLF001
+            conn = await anext(gen)
+            conn.execute("SELECT 1")
+            await limiter.acquire_on_behalf_of(gen)  # the only worker is taken
+            with anyio.fail_after(10):
+                await gen.aclose()
+        assert not conn.connected
+
+    anyio.run(go)
+    assert on_loop == [False]

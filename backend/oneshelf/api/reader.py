@@ -5,10 +5,10 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from typing import Annotated, Literal
 
+from anyio import CapacityLimiter, to_thread
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from starlette.concurrency import run_in_threadpool
 
 from oneshelf.api import deps, schemas
 from oneshelf.api.deps import SESSION_COOKIE
@@ -32,8 +32,10 @@ async def _conn(request: Request) -> AsyncIterator[LazyConnection]:
     try:
         yield conn
     finally:
-        if conn.connected:  # closing may checkpoint the WAL: never on the event loop
-            await run_in_threadpool(conn.close)
+        # closing may checkpoint the WAL: never on the event loop, and never queued behind busy handlers (a limiter
+        # of its own, as FastAPI gives a plain ``def`` generator)
+        if conn.connected:
+            await to_thread.run_sync(conn.close, limiter=CapacityLimiter(1))
 
 
 Conn = Annotated[LazyConnection, Depends(_conn)]
