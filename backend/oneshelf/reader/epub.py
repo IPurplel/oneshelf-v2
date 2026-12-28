@@ -59,9 +59,12 @@ ATTRIBUTES: dict[str, set[str]] = {
 _SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.\-]*:")
 _SHOWN_URL = re.compile(r"^(https?://|mailto:)", re.I)
 _SRCLESS_IMG = re.compile(r"<img(?![^>]*\ssrc=)[^>]*>")
-_A_HREF = re.compile(r"""(<a\b[^>]*?\s)href\s*=\s*("([^"]*)"|'([^']*)')""", re.I)
+# The first quoted ``href`` of a link. A link without one is read up to its ``>`` and passed over: no ``<a`` inside that
+# stretch can have one either, and trying each of them again would read a malformed chapter once per ``<a``.
+_A_HREF = re.compile(r"""(<a\b)(?:([^>]*?\s)href\s*=\s*("([^"]*)"|'([^']*)')|[^>]*)""", re.I)
 # Finds every document in which ``_A_HREF`` could meet a URL to show (``&``: the scheme may be written in entities).
-_MAYBE_SHOWN = re.compile(r"""<a\b[^>]*?\shref\s*=\s*["']\s*[hm&]""", re.I)
+# It starts at the ``=``, which is rare in a text, so it is one fast scan whatever the tags look like.
+_MAYBE_SHOWN = re.compile(r"""=(?:(?<=href=)|(?<=\s=))\s*["']\s*[hm&]""", re.I)
 _VOID_TAGS = _words("area base br col embed hr img input link meta source track wbr")
 # A comment, CDATA section or raw-text element (kept as it is), or one self-closed start tag. Attribute values may
 # hold ``>``; ``<`` ends every unquoted or quoted part, so an unterminated tag costs one linear scan, and a tag that
@@ -143,6 +146,20 @@ def _expand_self_closed(raw: str) -> str:
 
     end = raw.rfind("/>") + 2  # nothing changes after the last one, so the scan stops there
     return raw if end < 2 else _XHTML_TOKEN.sub(expand, raw[:end]) + raw[end:]
+
+
+def _show_external_links(source: str) -> str:
+    """The sanitiser drops an external ``href``; the URL stays visible as ``data-href`` text."""
+
+    def show(m: re.Match[str]) -> str:
+        if m.group(3) is None:
+            return m.group(0)
+        url = html.unescape(m.group(4) if m.group(4) is not None else m.group(5)).strip()
+        if _SHOWN_URL.match(url):
+            return f'{m.group(1)}{m.group(2)}data-href="{html.escape(url, quote=True)}" href={m.group(3)}'
+        return m.group(0)
+
+    return _A_HREF.sub(show, source) if _MAYBE_SHOWN.search(source) else source
 
 
 def _unwrap_svg_image(m: re.Match[str]) -> str:
@@ -323,15 +340,7 @@ def sanitize_xhtml(
             return value if _SHOWN_URL.match(value) else None
         return value
 
-    def show_external(m: re.Match[str]) -> str:
-        url = html.unescape(m.group(3) if m.group(3) is not None else m.group(4) or "").strip()
-        if _SHOWN_URL.match(url):  # the sanitiser drops the href; the URL stays visible as data-href text
-            return f'{m.group(1)}data-href="{html.escape(url, quote=True)}" href={m.group(2)}'
-        return m.group(0)
-
-    source = _expand_self_closed(raw)
-    if _MAYBE_SHOWN.search(source):
-        source = _A_HREF.sub(show_external, source)
+    source = _show_external_links(_expand_self_closed(raw))
     cleaned = nh3.clean(
         _SVG_WRAPPER.sub(_unwrap_svg_image, source),
         tags=set(ALLOWED_TAGS),

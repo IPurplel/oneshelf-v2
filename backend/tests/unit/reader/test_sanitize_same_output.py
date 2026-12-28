@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import random
 import time
+from collections.abc import Callable
 from io import BytesIO
 from zipfile import ZipFile
 
@@ -205,3 +206,43 @@ def test_a_long_tag_name_costs_one_scan() -> None:
     t0 = time.perf_counter()
     epub._expand_self_closed(raw)  # noqa: SLF001
     assert time.perf_counter() - t0 < 1.0
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [
+        lambda n: '<a href="x" ' * n,
+        lambda n: "<a " * n,
+        lambda n: '<a href="http://e.test/">x</a>' + "<a " * n,  # the link pass has to run here
+        lambda n: "<a " * n + '><a href="http://e.test/">x</a>',
+        lambda n: "<a href" + " " * n + "=" + " " * n + '"' + " " * n + 'x">',
+        lambda n: '= "' * n,
+    ],
+    ids=["no-gt", "bare", "bare-after-link", "bare-before-link", "spaces", "equals"],
+)
+def test_the_link_passes_cost_one_scan(shape: Callable[[int], str]) -> None:
+    """Eight times the text may cost about eight times as much, not sixty-four; every ``<a`` that finds nothing must
+    not read on to the end again (the interpreter lock is held meanwhile, so one chapter would stop the server)."""
+
+    def cost(n: int) -> float:
+        raw, best = shape(n), float("inf")
+        for _ in range(3):
+            t0 = time.process_time()
+            epub._show_external_links(raw)  # noqa: SLF001
+            best = min(best, time.process_time() - t0)
+        return best
+
+    assert cost(16_000) < 24 * max(cost(2_000), 0.001)
+
+
+def test_no_link_to_show_is_missed_for_any_kind_of_space() -> None:
+    spaces = [chr(c) for c in range(0x110000) if chr(c).isspace()]
+    for sp in spaces:
+        for raw in (
+            f'<a{sp}href{sp}={sp}"{sp}http://e.test/{sp}">x</a>',
+            f"<a{sp}HREF={sp}'{sp}MAILTO:a@e.test'>x</a>",
+            f'<a{sp}href="{sp}&#104;ttps://e.test/">x</a>',
+        ):
+            assert "data-href=" in epub._show_external_links(raw), repr(raw)  # noqa: SLF001
+            _same(raw)
+        _same(f'<a{sp}href="&#{ord(sp)};https://e.test/">x</a>')  # &#133; is an ellipsis: no link to show
