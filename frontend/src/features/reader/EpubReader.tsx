@@ -63,6 +63,15 @@ function collectFontFaces(): string {
 const AHEAD_DELAY_MS = 350;
 /** a longer next section waits without being laid out: that is one long task, and the reader is reading */
 export const AHEAD_LAYOUT_MAX_CHARS = 60_000;
+/** what laying out one Arabic letter costs, in letters of other scripts (measured) */
+const ARABIC_LAYOUT_COST = 4;
+/** goes by the text itself: a book may be marked with another language, or mix two */
+function quickToLayOut(doc: Document) {
+  const text = doc.body?.textContent ?? '';
+  if (text.length > AHEAD_LAYOUT_MAX_CHARS) return false;
+  const arabic = text.replace(/[^\u0600-\u06ff]+/g, '').length;
+  return text.length + arabic * (ARABIC_LAYOUT_COST - 1) <= AHEAD_LAYOUT_MAX_CHARS;
+}
 /** a slider being dragged changes the style many times: the section out of sight takes only the last one */
 const AHEAD_STYLE_MS = 300;
 
@@ -537,7 +546,7 @@ function EpubViewer({ ctx, at, manifest, stored, patch, sync }: ViewerProps) {
       }
       prepare(doc);
       ready.current.add(doc);
-      if ((doc.body?.textContent?.length ?? 0) <= AHEAD_LAYOUT_MAX_CHARS) setAhead({ index, laidOut: true });
+      if (quickToLayOut(doc)) setAhead({ index, laidOut: true });
       return;
     }
     if (!isChapter(doc)) {
