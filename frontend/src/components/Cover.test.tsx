@@ -68,13 +68,13 @@ describe('Cover', () => {
   };
 
   it('on a phone a cover on screen is asked for again sooner, twice, then as patiently as any other', () => {
-    vi.stubGlobal('innerWidth', 390);
+    vi.stubGlobal('innerWidth', 639);
     render(<Cover coverId="c1" title="T" size="lg" first />);
     expectWaits([100, 100, 1000]);
   });
 
   it('not on a wider window: with many covers on screen the early ones would keep the others waiting', () => {
-    vi.stubGlobal('innerWidth', 1440);
+    vi.stubGlobal('innerWidth', 640);
     render(<Cover coverId="c1" title="T" size="lg" first />);
     expectWaits([400, 700, 1000]);
   });

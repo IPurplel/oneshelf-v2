@@ -1319,7 +1319,7 @@ disk-tier cache hit.
 A browser opens at most six HTTP/1.1 connections to the server (HTTP/2 needs https, which a home LAN without a
 certificate does not have). Measured 2026-12-22 on a simulated set of slow sites: one search request per source plus
 the covers of the first answers held all six, so the next tap waited seconds behind pictures and dead sites, while
-the server itself needs 1–5 ms per answer. Three rules keep connections free `[PERF-NET-005]`:
+the server itself needs 1–5 ms per answer. These rules keep connections free `[PERF-NET-005]`:
 
 - **A request never waits long for a cover.** `library/cover_loader.py` fetches covers on background lanes, one lane
   per source, single flight per cover `[PERF-CACHE-004]`, newest listing first, at the priorities of §7.2 and inside
