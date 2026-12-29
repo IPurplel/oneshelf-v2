@@ -1,0 +1,34 @@
+# Independent of the optional WARP overlay. OneShelf keeps its original network.
+services:
+  oneshelf:
+    environment:
+      ONESHELF_NOORBOOK_VPN: "1"
+
+  noorbook-vpn:
+    build: ./noorbook-vpn
+    user: "${NOORBOOK_VPN_UID:-0}"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:41081:41081"
+    volumes:
+      - type: bind
+        source: ./.noorbook-vpn/wg.conf
+        target: /run/secrets/noorbook.conf
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [noorbook]
+    # Local readiness only. The enable/check commands also check HTTPS through the tunnel.
+    healthcheck:
+      test: ["CMD", "nc", "-z", "-w", "2", "127.0.0.1", "41081"]
+      interval: 30s
+      start_period: 10s
+      timeout: 4s
+      retries: 3
+
+networks:
+  noorbook: {}

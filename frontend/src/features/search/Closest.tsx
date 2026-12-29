@@ -112,7 +112,7 @@ export function Closest({
                 {/* no picture, no box: the title is already beside it */}
                 {listing.cover_id ? (
                   <span aria-hidden="true" className={cx('block', lead ? 'w-36 lg:w-48' : 'w-16 lg:w-21')}>
-                    <Cover coverId={listing.cover_id} title={listing.title} size="lg" lift />
+                    <Cover coverId={listing.cover_id} title={listing.title} size="lg" lift first={i < 3} />
                   </span>
                 ) : null}
                 <span

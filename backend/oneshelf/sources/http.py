@@ -46,31 +46,31 @@ _CONTENT_RANGE = re.compile(r"bytes (\d+)-\d+/(\d+|\*)")
 _CONTENT_RANGE_UNSAT = re.compile(r"bytes \*/(\d+)")
 
 
-class _WarpTransport(httpx.HTTPTransport):
+class _SocksTransport(httpx.HTTPTransport):
     """An interrupted SOCKS handshake escapes httpcore as a raw socksio error."""
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         try:
             return super().handle_request(request)
         except socksio.ProtocolError as exc:
-            raise httpx.ProxyError("WARP proxy handshake failed") from exc
+            raise httpx.ProxyError("SOCKS proxy handshake failed") from exc
 
 
 class ClientPool:
     """One long-lived httpx.Client per host, created lazily; thread-safe."""
 
     def __init__(
-        self, config: Config, *, transport: httpx.BaseTransport | None = None, warp: bool = False
+        self, config: Config, *, transport: httpx.BaseTransport | None = None, proxy: str | None = None
     ) -> None:
-        self._warp = warp
-        self._trust_env = config.http_trust_env and not warp
+        self._proxy = proxy
+        self._trust_env = config.http_trust_env and proxy is None
         self._transport = transport
         self._clients: dict[str, httpx.Client] = {}
         self._lock = threading.Lock()
 
     @property
     def uses_warp(self) -> bool:
-        return self._warp
+        return self._proxy == defaults.NOORBOOK_WARP_PROXY
 
     def client_for(self, host: str, *, max_connections: int) -> httpx.Client:
         host = host.lower()
@@ -88,8 +88,8 @@ class ClientPool:
                         keepalive_expiry=defaults.HTTP_KEEPALIVE_EXPIRY_S,
                     )
                     kw["trust_env"] = self._trust_env
-                    if self._warp:
-                        kw["transport"] = _WarpTransport(proxy=defaults.NOORBOOK_WARP_PROXY, **kw)
+                    if self._proxy is not None:
+                        kw["transport"] = _SocksTransport(proxy=self._proxy, **kw)
                     elif not (self._trust_env and set(getproxies()) - {"no"}):
                         kw = {"transport": DualStackTransport(**kw), "trust_env": self._trust_env}
                 c = httpx.Client(
@@ -107,8 +107,8 @@ class ClientPool:
                 self._clients[host] = c
             return c
 
-    def warp_resolver(self, host: str, port: int, **_: object) -> list[tuple[object, ...]]:
-        """getaddrinfo-compatible preflight inside WARP. SOCKS resolves the actual destination remotely too."""
+    def tunnel_resolver(self, host: str, port: int, **_: object) -> list[tuple[object, ...]]:
+        """getaddrinfo-compatible preflight inside the tunnel. SOCKS resolves the actual destination remotely too."""
         client = self.client_for("cloudflare-dns.com", max_connections=2)
         infos: list[tuple[object, ...]] = []
         try:
@@ -127,7 +127,7 @@ class ClientPool:
                         address = str(ipaddress.ip_address(answer["data"]))
                         infos.append((family, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", (address, port)))
         except (httpx.HTTPError, ValueError, TypeError, KeyError) as exc:
-            raise NetworkFailure("unavailable", "WARP DNS lookup failed") from exc
+            raise NetworkFailure("unavailable", "Tunnel DNS lookup failed") from exc
         return infos
 
     def close(self) -> None:
@@ -660,15 +660,18 @@ def build_http(
     """The standard stack for one adapter (policy -> robots -> governor -> pooled client), built from its
     ``host_classes``. Adapters call this once; ``HttpStack.close()`` releases the connections."""
     forced = (source_id == "noorbook" and config.noorbook_warp) or source_id in config.warp_sources
-    auto = config.warp_auto and not forced
+    vpn = source_id == "noorbook" and config.noorbook_vpn
+    auto = config.warp_auto and not (vpn or forced)
     governor = Governor(host_classes)
     most = max((c.concurrency for c in host_classes), default=2)
 
-    def route(warp: bool) -> _Route:
+    def route(proxy: str | None) -> _Route:
         # Independent clients, DNS checks and robots caches. Both routes charge the same rate limit.
-        pool = ClientPool(config, transport=transport, warp=warp)
+        pool = ClientPool(config, transport=transport, proxy=proxy)
         policy = (
-            EgressPolicy(allowed_hosts, resolver=pool.warp_resolver) if warp else EgressPolicy(allowed_hosts)
+            EgressPolicy(allowed_hosts, resolver=pool.tunnel_resolver)
+            if proxy
+            else EgressPolicy(allowed_hosts)
         )
         robots = RobotsGate(
             pool,
@@ -681,8 +684,10 @@ def build_http(
         )
         return _Route(pool, policy, robots)
 
-    primary = route(forced)
-    standby = route(True) if auto else None
+    # A dedicated VPN has no direct or WARP fallback, even if both overlays are enabled.
+    proxy = defaults.NOORBOOK_WARP_PROXY if forced else None
+    primary = route(defaults.NOORBOOK_VPN_PROXY if vpn else proxy)
+    standby = route(defaults.NOORBOOK_WARP_PROXY) if auto else None
     http = SourceHttp(
         source_id=source_id,
         pool=primary.pool,

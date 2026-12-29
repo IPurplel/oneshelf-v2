@@ -37,6 +37,7 @@ class Config:
     pdf_render_workers: int = defaults.PDF_RENDER_WORKERS
     warp_auto: bool = False
     noorbook_warp: bool = False
+    noorbook_vpn: bool = False
     warp_sources: tuple[str, ...] = ()
     noorbook_file_hosts: tuple[
         str, ...
@@ -74,6 +75,7 @@ class Config:
         if (v := get("PDF_RENDER_WORKERS")) is not None:
             kwargs["pdf_render_workers"] = max(1, int(v))
         kwargs["warp_auto"] = _flag(env, "ONESHELF_WARP_AUTO")
+        kwargs["noorbook_vpn"] = _flag(env, "ONESHELF_NOORBOOK_VPN")
         kwargs["noorbook_warp"] = _flag(env, "ONESHELF_NOORBOOK_WARP")
         if (v := get("WARP_SOURCES")) is not None:
             selected = tuple(dict.fromkeys(s.strip().lower() for s in v.split(",") if s.strip()))

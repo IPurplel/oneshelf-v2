@@ -1,5 +1,6 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { CircleAlert } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { keys } from '../../api/keys';
 import { fetchLatest } from '../../api/multiSource';
@@ -14,6 +15,7 @@ import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
 import { useResolve } from '../search/hooks';
+import { booksInSight, useCoversReady } from '../search/rowSight';
 import { Pending } from '../shelf/Pending';
 import { HOME_ROW, HOME_ROW_ITEM } from './rows';
 
@@ -77,6 +79,8 @@ export function LatestRow({ source }: { source: SourceInfo }) {
   const open = (listing: Listing) => resolve.mutate(toResolveRequest(listing));
 
   const items = (latest.data?.items ?? []).slice(0, LATEST_ROW_LIMIT);
+  const [sight] = useState(() => booksInSight('home'));
+  const ready = useCoversReady(items.length, sight);
   if (latest.isError || (latest.isSuccess && items.length === 0)) return null; // a failure: LatestFailures
 
   // a short row may share its line, so its covers keep a fixed size instead of a share of the row
@@ -129,7 +133,12 @@ export function LatestRow({ source }: { source: SourceInfo }) {
       <ul ref={rowRef} className={HOME_ROW}>
         {items.map((item, index) => (
           <li key={item.source_key} style={{ '--i': index } as React.CSSProperties} className={itemClass}>
-            <BookTile onOpen={() => open(item)} title={item.title} coverId={item.cover_id} />
+            <BookTile
+              onOpen={() => open(item)}
+              title={item.title}
+              coverId={item.cover_id}
+              later={index >= ready}
+            />
           </li>
         ))}
       </ul>

@@ -19,6 +19,10 @@ interface BookTileProps {
   progressLabel?: string;
   /** followed work with unread new chapters: a badge on the cover's end-bottom corner */
   newUnits?: number;
+  /** on screen as soon as it is drawn (Cover) */
+  first?: boolean;
+  /** its picture is not asked for yet (Cover) */
+  later?: boolean;
   className?: string;
   /** the ⋯ menu button: with a mouse on the cover's end-top corner; on touch at the end of the label's last line,
    * so it hides no cover. The title then keeps two lines there, so the buttons of one row line up. */
@@ -35,6 +39,8 @@ export function BookTile({
   fraction,
   progressLabel,
   newUnits,
+  first = false,
+  later = false,
   className,
   action,
 }: BookTileProps) {
@@ -60,6 +66,8 @@ export function BookTile({
             title={title}
             size="lg"
             lift
+            first={first}
+            later={later}
             {...(opening ? { transitionName: 'os-cover' } : {})}
           />
         </span>

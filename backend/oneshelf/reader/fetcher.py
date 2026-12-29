@@ -29,6 +29,7 @@ from oneshelf.reader import books as books_mod
 from oneshelf.reader.local import LocalPages
 from oneshelf.reader.local import page_key as local_page_key
 from oneshelf.reader.pages import TtlMemo
+from oneshelf.reader.parsed import ParsedEntries
 from oneshelf.reader.pdf_types import PdfError, PdfInfo, PdfRenderer
 from oneshelf.reader.verify import Verifier
 from oneshelf.settings import defaults
@@ -173,6 +174,7 @@ class ReaderFetcher:
         self.pdf_renderer = pdf_renderer
         self.verifier = Verifier(caches)
         self.epub = EpubStore(caches)
+        self._descs = ParsedEntries(caches.descriptors, PageDescriptor.from_json)
         self.local_index: LocalIndex | None = None
         self.local_pages: LocalPages | None = None
         self.unit_memo: TtlMemo[Any] = TtlMemo(defaults.PAGE_UNIT_MEMO_TTL_S, clock)
@@ -232,13 +234,13 @@ class ReaderFetcher:
     def _cached_desc(self, unit: UnitRef) -> PageDescriptor | None:
         if unit.local is not None and unit.page_source == "images":
             return self._local_pages().descriptor(unit.local)
+        if unit.page_source != "pdf":
+            return self._descs.get(desc_key(unit))
         raw = self.caches.descriptors.get_json(desc_key(unit))
         if raw is None:
             return None
         try:
-            if unit.page_source == "pdf":
-                return pdf_desc(unit, PdfInfo(raw["version"], int(raw["page_count"]), tuple(raw["aspects"])))
-            return PageDescriptor.from_json(raw)
+            return pdf_desc(unit, PdfInfo(raw["version"], int(raw["page_count"]), tuple(raw["aspects"])))
         except (KeyError, TypeError, ValueError):
             return None
 
