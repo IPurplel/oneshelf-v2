@@ -1335,6 +1335,13 @@ the server itself needs 1–5 ms per answer. Three rules keep connections free `
   `COVER_SHRINK_PIXELS` pixels, first come first served; a larger picture is open alone (P-6). A picture is priced
   from its header, before anything is decoded: a JPEG in one scan at the size it is decoded at, everything else
   (progressive or multi-scan JPEG, PNG, WebP, GIF) at its full size. A large cover cached earlier is served as it is once and replaced in the background. Imported files use the same function.
+- **Covers in the window first.** Search and Home draw every row whole at once, with every book's box and label, so
+  nothing below moves and Back finds its place. Only covers outside the window wait for an idle page (1 s at most;
+  `features/search/rowSight.ts`); a row that returns with cached data is not delayed. In Search, the covers in the
+  window (the first two shelves with results, and the three closest matches) load eagerly but never at high priority,
+  because a tap's request would wait behind them (P-6). On a phone (under 640 px) these covers are asked for again after
+  100 ms, twice, before the normal waits. A wider window shows more covers than the browser has connections, so it keeps
+  the normal waits. A site's answer redraws only its own shelf.
 - **Many sources, one connection.** E100/E101 stream one line per source from their own thread pool. The client
   (`api/multiSource.ts`) joins the calls that one render makes; each section still has its own query, error and retry.
 - **Waiting is not working.** Sync handlers mostly sleep on a site, so `REQUEST_THREADS` is 100 instead of 40.
