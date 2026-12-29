@@ -1,5 +1,6 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { CircleAlert } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { keys } from '../../api/keys';
 import { fetchLatest } from '../../api/multiSource';
@@ -14,6 +15,7 @@ import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
 import { useResolve } from '../search/hooks';
+import { booksInSight, useCoversReady } from '../search/rowSight';
 import { Pending } from '../shelf/Pending';
 
 /** Mirror of backend `LATEST_ROW_LIMIT` (settings/defaults.py): how many of E43's first page the row shows. */
@@ -76,6 +78,8 @@ export function LatestRow({ source }: { source: SourceInfo }) {
   const open = (listing: Listing) => resolve.mutate(toResolveRequest(listing));
 
   const items = (latest.data?.items ?? []).slice(0, LATEST_ROW_LIMIT);
+  const [sight] = useState(() => booksInSight(false));
+  const ready = useCoversReady(items.length, sight);
   if (latest.isError || (latest.isSuccess && items.length === 0)) return null; // a failure: LatestFailures
 
   const frame = (children: React.ReactNode) => (
@@ -127,7 +131,12 @@ export function LatestRow({ source }: { source: SourceInfo }) {
             style={{ '--i': index } as React.CSSProperties}
             className={COVER_ROW_ITEM}
           >
-            <BookTile onOpen={() => open(item)} title={item.title} coverId={item.cover_id} />
+            <BookTile
+              onOpen={() => open(item)}
+              title={item.title}
+              coverId={item.cover_id}
+              later={index >= ready}
+            />
           </li>
         ))}
       </ul>

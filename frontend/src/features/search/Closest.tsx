@@ -97,6 +97,7 @@ export function Closest({
                   title={listing.title}
                   size="lg"
                   lift
+                  first={i < 3}
                   className="rounded-b-none border-b-0"
                 />
               </span>

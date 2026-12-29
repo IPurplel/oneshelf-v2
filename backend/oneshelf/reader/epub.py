@@ -32,6 +32,7 @@ from oneshelf.core.imagecheck import check_image
 from oneshelf.core.svg_raster import SvgError, rasterize_svg, unsafe_svg_reason
 from oneshelf.files.types import LocalFile
 from oneshelf.reader.books import BookInvalid, safe_member
+from oneshelf.reader.parsed import ParsedEntries
 from oneshelf.settings import defaults
 from oneshelf.sources.base import SourceError
 
@@ -58,16 +59,22 @@ ATTRIBUTES: dict[str, set[str]] = {
 _SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.\-]*:")
 _SHOWN_URL = re.compile(r"^(https?://|mailto:)", re.I)
 _SRCLESS_IMG = re.compile(r"<img(?![^>]*\ssrc=)[^>]*>")
-_A_HREF = re.compile(r"""(<a\b[^>]*?\s)href\s*=\s*("([^"]*)"|'([^']*)')""", re.I)
+# The first quoted ``href`` of a link. A link without one is read up to its ``>`` and passed over: no ``<a`` inside that
+# stretch can have one either, and trying each of them again would read a malformed chapter once per ``<a``.
+_A_HREF = re.compile(r"""(<a\b)(?:([^>]*?\s)href\s*=\s*("([^"]*)"|'([^']*)')|[^>]*)""", re.I)
+# Finds every document in which ``_A_HREF`` could meet a URL to show (``&``: the scheme may be written in entities).
+# It starts at the ``=``, which is rare in a text, so it is one fast scan whatever the tags look like.
+_MAYBE_SHOWN = re.compile(r"""=(?:(?<=href=)|(?<=\s=))\s*["']\s*[hm&]""", re.I)
 _VOID_TAGS = _words("area base br col embed hr img input link meta source track wbr")
-# A comment, CDATA section or raw-text element (kept as it is), or one start tag. Attribute values may hold ``>``;
-# ``<`` ends every unquoted or quoted part, so an unterminated tag costs one linear scan.
+# A comment, CDATA section or raw-text element (kept as it is), or one self-closed start tag. Attribute values may
+# hold ``>``; ``<`` ends every unquoted or quoted part, so an unterminated tag costs one linear scan, and a tag that
+# is not self-closed needs no match of its own: nothing inside it can start another one.
 _XHTML_TOKEN = re.compile(
     r"""<!--(?:.*?-->|.*\Z)
       | <!\[CDATA\[(?:.*?\]\]>|.*\Z)
       | <(?P<raw>script|style|textarea|title|xmp|iframe|noembed|noframes|noscript)(?=[\s/>])
           (?:[^<>"']|"[^<"]*"|'[^<']*')*(?<!/)>(?:.*?</(?P=raw)\s*>|.*\Z)
-      | <(?P<name>[A-Za-z][^\s/<>"']*)(?P<attrs>(?:[^<>"']|"[^<"]*"|'[^<']*')*)>""",
+      | <(?P<name>[A-Za-z][^\s/<>"']*+)(?P<attrs>(?:[^<>"']|"[^<"]*"|'[^<']*')*+)(?<=/)>""",
     re.I | re.S | re.X,
 )
 # An inline <svg> that only wraps one bitmap or SVG file (the usual EPUB cover page).
@@ -130,14 +137,29 @@ def _expand_self_closed(raw: str) -> str:
 
     def expand(m: re.Match[str]) -> str:
         name, attrs = m.group("name"), m.group("attrs")
-        if name is None or name.lower() in _VOID_TAGS or not attrs.endswith("/"):
+        if name is None or name.lower() in _VOID_TAGS:
             return m.group(0)
         head = attrs[:-1]
         if head and not (head[-1].isspace() or head[-1] in "\"'"):
             return m.group(0)  # the slash ends an unquoted value (href=a/)
         return f"<{name}{head.rstrip()}></{name}>"
 
-    return _XHTML_TOKEN.sub(expand, raw)
+    end = raw.rfind("/>") + 2  # nothing changes after the last one, so the scan stops there
+    return raw if end < 2 else _XHTML_TOKEN.sub(expand, raw[:end]) + raw[end:]
+
+
+def _show_external_links(source: str) -> str:
+    """The sanitiser drops an external ``href``; the URL stays visible as ``data-href`` text."""
+
+    def show(m: re.Match[str]) -> str:
+        if m.group(3) is None:
+            return m.group(0)
+        url = html.unescape(m.group(4) if m.group(4) is not None else m.group(5)).strip()
+        if _SHOWN_URL.match(url):
+            return f'{m.group(1)}{m.group(2)}data-href="{html.escape(url, quote=True)}" href={m.group(3)}'
+        return m.group(0)
+
+    return _A_HREF.sub(show, source) if _MAYBE_SHOWN.search(source) else source
 
 
 def _unwrap_svg_image(m: re.Match[str]) -> str:
@@ -297,6 +319,7 @@ def sanitize_xhtml(
     spine_index: dict[str, int],
 ) -> str:
     """One spine item -> the final XHTML document served by E33 (docs/plan/phase-1.md, P3 EPUB rules)."""
+    targets: dict[str, int | None] = {}  # link path -> spine index: a chapter's notes all point at one file
 
     def attribute_filter(tag: str, attr: str, value: str) -> str | None:
         if tag == "img" and attr == "src":
@@ -307,23 +330,19 @@ def sanitize_xhtml(
         if tag == "a" and attr == "href":
             if value.startswith("#"):
                 return f"#os:{index}:{value[1:]}"
-            path = _resolve(item_dir, value)
-            if path is not None and path in spine_index:
-                frag = value.split("#", 1)[1] if "#" in value else ""
-                return f"#os:{spine_index[path]}:{frag}"
+            link, _, frag = value.partition("#")
+            if link not in targets:
+                targets[link] = spine_index.get(_resolve(item_dir, link) or "")
+            if (target := targets[link]) is not None:
+                return f"#os:{target}:{frag}"
             return None  # external or unknown: the link loses its href
         if tag == "a" and attr == "data-href":
             return value if _SHOWN_URL.match(value) else None
         return value
 
-    def show_external(m: re.Match[str]) -> str:
-        url = html.unescape(m.group(3) if m.group(3) is not None else m.group(4) or "").strip()
-        if _SHOWN_URL.match(url):  # the sanitiser drops the href; the URL stays visible as data-href text
-            return f'{m.group(1)}data-href="{html.escape(url, quote=True)}" href={m.group(2)}'
-        return m.group(0)
-
+    source = _show_external_links(_expand_self_closed(raw))
     cleaned = nh3.clean(
-        _SVG_WRAPPER.sub(_unwrap_svg_image, _A_HREF.sub(show_external, _expand_self_closed(raw))),
+        _SVG_WRAPPER.sub(_unwrap_svg_image, source),
         tags=set(ALLOWED_TAGS),
         clean_content_tags=set(CLEAN_CONTENT_TAGS),
         attributes={k: set(v) for k, v in ATTRIBUTES.items()},
@@ -341,9 +360,16 @@ def sanitize_xhtml(
     )
 
 
+def _as_manifest(raw: Any) -> dict[str, Any]:
+    if not isinstance(raw, dict):
+        raise TypeError("not a manifest")
+    return raw
+
+
 class EpubStore:
     def __init__(self, caches: Caches) -> None:
         self._caches = caches
+        self._manifests = ParsedEntries(caches.book_html, _as_manifest)
         self._zips: OrderedDict[str, zipfile.ZipFile] = OrderedDict()
         self._zip_lock = threading.Lock()
         self._locks = [threading.Lock() for _ in range(32)]
@@ -422,8 +448,8 @@ class EpubStore:
 
     # ---- manifest ------------------------------------------------------------------------------
     def manifest_cached(self, unit_id: str, local: LocalFile | None = None) -> dict[str, Any] | None:
-        got = self._caches.book_html.get_json(manifest_key(unit_id, local))
-        return got if isinstance(got, dict) else None
+        """Shared with other requests: read it, never change it."""
+        return self._manifests.get(manifest_key(unit_id, local))
 
     def manifest(self, unit_id: str, local: LocalFile | None = None) -> dict[str, Any]:
         cached = self.manifest_cached(unit_id, local)

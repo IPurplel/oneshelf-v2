@@ -120,6 +120,8 @@ COVER_MAX_BYTES = 10 * MiB  # 3asq serves 6400x9188 covers of ~5.9 MB (measured 
 COVER_SHRINK_OVER_BYTES = 200 * KiB
 COVER_DISPLAY_PX = (640, 960)
 COVER_JPEG_QUALITY = 82
+COVER_SHRINK_MAX = 4  # pictures shrunk at once, and never on more than half the cores
+COVER_SHRINK_PIXELS = 24_000_000  # decoded pixels open at once (about 100-300 MB); a larger picture is alone
 # Long webtoon strips are one tall image per page: 3asq serves 1080 x 34_000-63_500 (37-69 MP)
 # (measured 2026-12-22). 65_535 is the JPEG format's own side limit; 80 MP keeps the bomb cap.
 IMAGE_MAX_PIXELS = 80_000_000
@@ -140,6 +142,10 @@ READER_CLIENT_PRELOAD_BEHIND = 1
 READER_CLIENT_MAX_INFLIGHT = 3
 SANITIZER_VERSION = 3  # 2: self-closed XHTML tags no longer blank a chapter; 3: SVG pictures served as PNG
 EPUB_OPEN_HANDLES = 4
+# Manifests, and page descriptors, kept parsed beside their bytes in the RAM tier. Measured with every entry at the
+# size limit: up to 28 MiB for the manifests and 20 MiB for the descriptors, on top of RAM_CACHE_MAX_BYTES.
+PARSED_ENTRIES = 8
+PARSED_ENTRY_MAX_BYTES = 512 * KiB  # a bigger one is parsed each time
 TARGET_FIRST_PAGE_COLD_S = 2.0
 TARGET_CACHED_OPEN_MS = 150
 TARGET_DISK_OPEN_MS = 400
