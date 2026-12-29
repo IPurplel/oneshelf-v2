@@ -82,9 +82,9 @@ describe('WorkAnnotationsScreen', () => {
   it('says so when there is nothing yet', async () => {
     mockApi([{ method: 'GET', path: '/api/works/w1/annotations', body: { work_id: 'w1', groups: [] } }]);
     open();
-    expect(
-      await screen.findByText('No bookmarks or highlights in this work yet. Add them while you read.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('No bookmarks or highlights yet.')).toBeInTheDocument();
+    // and how to make the first one
+    expect(screen.getByText(/show the controls and press Bookmark/)).toBeInTheDocument();
   });
 
   it('edits a highlight note and deletes a bookmark', async () => {

@@ -7,6 +7,7 @@ import type { ContentType, Listing, SourceInfo } from '../../api/types';
 import { BookTile } from '../../components/BookTile';
 import { COVER_ROW, COVER_ROW_ITEM } from '../../components/coverGrid';
 import { ErrorState } from '../../components/ErrorState';
+import { PlaceLine } from '../../components/PlaceLine';
 import { RowArrows, useRowArrows } from '../../components/RowArrows';
 import { SectionHeader } from '../../components/SectionHeader';
 import { Skeleton } from '../../components/Skeleton';
@@ -106,7 +107,7 @@ export const SourceShelf = memo(function SourceShelf({
     }
   }, [autoOpen, only, onOpen]);
 
-  const [sight] = useState(() => booksInSight(true));
+  const [sight] = useState(() => booksInSight('search'));
   const ready = useCoversReady(items.length, sight);
 
   // Hidden results or a further page are something to say, so such a source keeps its own shelf.
@@ -151,6 +152,7 @@ export const SourceShelf = memo(function SourceShelf({
     return (
       <section
         aria-labelledby={headingId}
+        tabIndex={-1}
         className="flex scroll-mt-40 flex-col gap-1 border-t border-border pt-3"
       >
         <h2 id={headingId} className="sr-only">
@@ -163,8 +165,9 @@ export const SourceShelf = memo(function SourceShelf({
   const visible = rows.filter(({ item }) => isKind(item.content_type, kind));
   if (kind !== 'all' && state === 'found' && visible.length === 0 && nextPage === null) return null;
 
+  // focusable, so that a jump from the list of sites lands here
   return (
-    <section aria-labelledby={headingId} className="flex scroll-mt-40 flex-col gap-2">
+    <section aria-labelledby={headingId} tabIndex={-1} className="flex scroll-mt-40 flex-col gap-2">
       <SectionHeader
         id={headingId}
         title={<bdi>{source.name}</bdi>}
@@ -177,9 +180,9 @@ export const SourceShelf = memo(function SourceShelf({
           <div aria-hidden="true" className={cx(COVER_ROW, 'overflow-hidden')}>
             {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
               <div key={i} className={COVER_ROW_ITEM}>
-                <Skeleton className="aspect-[2/3] w-full rounded-b-none" />
-                <span className="os-plank" />
-                <Skeleton className="mt-2 h-5 w-5/6" />
+                <Skeleton className="aspect-[2/3] w-full" />
+                <PlaceLine value={null} className="mt-1" />
+                <Skeleton className="mt-3 h-5 w-5/6" />
                 <Skeleton className="mt-1 h-4 w-1/2" />
               </div>
             ))}
@@ -215,12 +218,11 @@ export const SourceShelf = memo(function SourceShelf({
                 onClick={() => {
                   if (!loading) setPages(nextPage);
                 }}
-                className="os-press flex aspect-[2/3] w-full flex-col items-center justify-center gap-3 rounded-t-cover bg-fill p-3 text-center text-small font-medium hover:bg-fill-strong"
+                className="os-press flex aspect-[2/3] w-full flex-col items-center justify-center gap-3 rounded-cover bg-fill p-3 text-center text-small font-medium hover:bg-fill-strong"
               >
                 {loading ? <Spinner decorative /> : null}
                 <span>{t('search.more', { source: source.name })}</span>
               </button>
-              <span aria-hidden="true" className="os-plank" />
             </li>
           ) : null}
         </ul>

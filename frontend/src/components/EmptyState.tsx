@@ -9,12 +9,12 @@ interface EmptyStateProps {
   className?: string;
 }
 
-/** An empty shelf: the sentence stands on the board where covers would, with the way to fill it underneath. */
+/** Nothing here yet: one sentence in the title face and the one way to fill it (DESIGN §9). */
 export function EmptyState({ title, body, action, className }: EmptyStateProps) {
   return (
-    <div className={cx('flex max-w-prose flex-col items-start gap-4', className)}>
-      <div className="flex min-h-28 w-full flex-col justify-end gap-1 border-b-(length:--plank-h) border-plank pb-3">
-        <p className="text-balance text-title-3 font-semibold text-text">{title}</p>
+    <div className={cx('flex max-w-prose flex-col items-start gap-5 py-6 lg:py-10', className)}>
+      <div className="flex flex-col gap-2">
+        <p className="text-balance font-title text-title-2 font-semibold text-text">{title}</p>
         {body ? <p className="text-body text-text-muted">{body}</p> : null}
       </div>
       {action}

@@ -13,10 +13,10 @@ import { PageHeader } from '../../components/PageHeader';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { ShelfSectionNav } from '../organise/ShelfSectionNav';
-import { Creator } from '../shelf/Creator';
 import { useShelfActions } from '../shelf/hooks';
 import { ItemMenu, type MenuAction } from '../shelf/ItemMenu';
 import { Pending } from '../shelf/Pending';
+import { tileCaption } from '../shelf/tileCaption';
 import { CollectionForm } from './CollectionForm';
 import { DeleteCollectionDialog } from './DeleteCollectionDialog';
 import { useCollection, useCollectionItemActions } from './hooks';
@@ -44,7 +44,7 @@ export default function CollectionScreen() {
 
   return (
     <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-3 px-4 py-4 md:px-5 lg:px-8 lg:py-7">
-      <ShelfSectionNav />
+      <ShelfSectionNav quiet />
       <div className="mt-2 flex flex-col gap-1">
         <PageHeader
           title={<bdi>{data?.name ?? t('collections.title')}</bdi>}
@@ -52,6 +52,7 @@ export default function CollectionScreen() {
             data ? (
               <ItemMenu
                 label={t('collections.menu', { name: data.name })}
+                tipAtEnd
                 actions={[
                   { key: 'rename', label: t('collections.menu.rename'), onSelect: () => setRenaming(true) },
                   {
@@ -65,7 +66,7 @@ export default function CollectionScreen() {
             ) : null
           }
         />
-        {data ? (
+        {data && data.items.length > 0 ? (
           <p className="text-small text-text-muted tabular-nums">
             {tn('collections.count', data.items.length)}
           </p>
@@ -94,8 +95,13 @@ export default function CollectionScreen() {
       ) : (
         <>
           {data && data.items.length === 0 ? (
+            // "all hidden from this profile" is not "nothing here yet" (DESIGN §9)
             <EmptyState
-              title={t('collections.detail.empty')}
+              title={
+                data.hidden_count > 0
+                  ? tn('collections.detail.hidden', data.hidden_count)
+                  : t('collections.detail.empty')
+              }
               action={
                 <Button onClick={() => navigate('/shelf')}>{t('collections.detail.empty.action')}</Button>
               }
@@ -119,7 +125,7 @@ export default function CollectionScreen() {
               ))}
             </ul>
           ) : null}
-          {data && data.hidden_count > 0 ? (
+          {data && data.items.length > 0 && data.hidden_count > 0 ? (
             <p className="text-small text-text-muted">{tn('collections.detail.hidden', data.hidden_count)}</p>
           ) : null}
         </>
@@ -178,7 +184,7 @@ function MemberCell({ item, first, last, onMove, onRemove }: MemberCellProps) {
         coverId={item.work.cover_id}
         fraction={total > 0 ? read / total : 0}
         progressLabel={t('shelf.progress', { read, total })}
-        caption={item.work.creator ? <Creator name={item.work.creator} /> : undefined}
+        caption={tileCaption(item.work, t)}
         action={<ItemMenu label={t('collections.item.menu', { title: item.work.title })} actions={actions} />}
       />
       {add.isError ? <ErrorState error={add.error} className="mt-2" /> : null}

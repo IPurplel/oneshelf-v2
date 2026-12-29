@@ -9,6 +9,7 @@ export function SectionHeader({
   count,
   action,
   arrows,
+  quiet,
   className,
 }: {
   id: string;
@@ -17,12 +18,20 @@ export function SectionHeader({
   action?: ReactNode;
   /** RowArrows of a row that scrolls sideways (desktop) */
   arrows?: ReactNode;
+  /** a section that comes after the screen's main one: its name is one size down */
+  quiet?: boolean;
   className?: string;
 }) {
   const { formatNumber } = useT();
   return (
-    <div className={cx('flex min-h-11 items-center gap-2 lg:gap-3', className)}>
-      <h2 id={id} className="min-w-0 text-title-3 font-semibold lg:text-title-2">
+    <div className={cx('flex min-h-11 flex-wrap items-center gap-x-2 lg:gap-x-3', className)}>
+      <h2
+        id={id}
+        className={cx(
+          'min-w-0 font-semibold',
+          quiet ? 'text-lead lg:text-title-3' : 'text-title-3 lg:text-title-2',
+        )}
+      >
         {title}
       </h2>
       {count !== undefined ? (

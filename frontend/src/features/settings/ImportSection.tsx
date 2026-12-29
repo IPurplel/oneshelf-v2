@@ -146,11 +146,11 @@ export function ImportSection() {
   };
 
   const idle = entries.filter((e) => e.status === 'idle').length;
-  const selectClass = 'min-h-11 w-full rounded-control border border-border-strong bg-surface-sunk px-3';
+  const selectClass = 'min-h-11 w-full rounded-control border border-border-strong bg-surface px-3';
   const options = (works.data?.items ?? []).filter((w) => w.source_id === 'local');
 
   return (
-    <SettingGroup title={t('settingsServer.group.import')} description={t('import.hint')}>
+    <SettingGroup description={t('import.hint')}>
       <SettingRow label={t('settingsServer.import.files')}>
         <div className="flex flex-wrap items-center gap-3">
           <input

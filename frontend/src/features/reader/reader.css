@@ -55,6 +55,29 @@
   cursor: pointer;
 }
 
+/* The reading line on the black chrome: life.css draws it (.os-place, .os-ribbon); here it takes the chrome's colours,
+   its own direction (the work's, which may run against the page) and a ribbon large enough to take hold of. */
+.reader-line {
+  --color-accent: var(--color-reader-chrome-accent);
+  --color-progress-track: color-mix(in srgb, var(--color-reader-chrome-muted) 55%, transparent);
+  --ribbon-w: var(--space-4);
+  --ribbon-h: calc(var(--space-4) + var(--space-1));
+}
+.reader-line:dir(rtl) {
+  --dir-sign: -1;
+}
+.reader-line:dir(ltr) {
+  --dir-sign: 1;
+}
+/* Taken hold of, the tongue is pulled a little longer (not under reduced motion, where --press-scale is 1). */
+.reader-scrubber .os-ribbon {
+  transform-origin: top;
+  transition: transform var(--dur-fast) var(--ease-standard);
+}
+.reader-scrubber:active .os-ribbon {
+  transform: scaleY(calc(1 + (1 - var(--press-scale)) * 5));
+}
+
 /* Paged swipe: the page follows the finger with transform only; a short or slow drag springs back (DESIGN §7.1).
    Reduced motion zeroes the durations in tokens.css. */
 .reader-spring {

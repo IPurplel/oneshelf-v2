@@ -117,6 +117,9 @@ describe('UpdatesScreen', () => {
     expect(
       await screen.findByText('No updates yet. Follow a work to hear about its new chapters.'),
     ).toBeInTheDocument();
+    // a work to follow is found in Search; what is followed already stays one tap away in the title line
+    expect(screen.getByRole('link', { name: 'Search' })).toHaveAttribute('href', '/search');
+    expect(screen.getByRole('link', { name: 'Following' })).toHaveAttribute('href', '/following');
   });
 
   it('error state retries', async () => {

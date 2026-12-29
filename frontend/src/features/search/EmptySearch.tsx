@@ -30,8 +30,11 @@ export function EmptySearch({
   linkOnly,
   onPaste,
 }: Props) {
-  const { t, lang } = useT();
+  const { t, tn, lang } = useT();
   const list = new Intl.ListFormat(lang, { style: 'long', type: 'conjunction' });
+  // a filled name opens; the others are behind one line, so the two never look like one set of buttons
+  const open = sources.filter((s) => browsable.has(s.id));
+  const rest = sources.filter((s) => !browsable.has(s.id));
   return (
     <div className="os-enter flex flex-col gap-6 lg:gap-7">
       {recent.length > 0 ? (
@@ -51,7 +54,7 @@ export function EmptySearch({
                 <button
                   type="button"
                   onClick={() => onSearch(q)}
-                  className="os-press min-h-12 min-w-0 flex-1 rounded-control text-start font-read text-lead hover:bg-fill"
+                  className="os-press min-h-12 min-w-0 flex-1 rounded-control text-start text-lead hover:bg-fill"
                 >
                   <bdi className="line-clamp-1">{q}</bdi>
                 </button>
@@ -70,30 +73,42 @@ export function EmptySearch({
       {sources.length > 0 ? (
         <section aria-labelledby="search-sites" className="flex flex-col gap-3">
           <SectionHeader id="search-sites" title={t('search.sites.title')} count={sources.length} />
-          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
-            {sources.map((source) => (
-              <li key={source.id} className="min-w-0 max-w-full">
-                {browsable.has(source.id) ? (
-                  <Link
-                    to={`/discover?source=${encodeURIComponent(source.id)}`}
-                    viewTransition
-                    className="os-press flex min-h-11 items-center rounded-control bg-fill px-3 text-text no-underline hover:bg-fill-strong"
-                  >
-                    <span dir="auto" className="os-title line-clamp-2 min-w-0 py-1">
+          {open.length > 0 ? (
+            <>
+              <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+                {open.map((source) => (
+                  <li key={source.id} className="min-w-0 max-w-full">
+                    <Link
+                      to={`/discover?source=${encodeURIComponent(source.id)}`}
+                      viewTransition
+                      className="os-press flex min-h-11 items-center rounded-control bg-fill px-3 text-text no-underline hover:bg-fill-strong"
+                    >
+                      <span dir="auto" className="os-title line-clamp-2 min-w-0 py-1">
+                        {source.name}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-small text-text-muted">{t('search.sites.note')}</p>
+            </>
+          ) : null}
+          {rest.length > 0 ? (
+            <details open={open.length === 0}>
+              <summary className="min-h-11 w-fit cursor-pointer py-2 text-body">
+                {tn('search.sites.also', rest.length)}
+              </summary>
+              <ul className="m-0 list-none columns-2 gap-x-6 p-0 text-small text-text-muted md:columns-3 lg:columns-4 xl:columns-5">
+                {rest.map((source) => (
+                  <li key={source.id} className="break-inside-avoid py-1">
+                    <span dir="auto" className="os-title block">
                       {source.name}
                     </span>
-                  </Link>
-                ) : (
-                  <span className="flex min-h-11 items-center px-3 text-text-muted">
-                    <span dir="auto" className="os-title line-clamp-2 min-w-0 py-1">
-                      {source.name}
-                    </span>
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-          {browsable.size > 0 ? <p className="text-small text-text-muted">{t('search.sites.note')}</p> : null}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
         </section>
       ) : null}
       <div className="flex max-w-prose flex-col items-start gap-3">

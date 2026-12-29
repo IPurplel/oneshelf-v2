@@ -116,6 +116,7 @@ function CorrectionForm({
         label={t('organise.correct.direction')}
         value={direction}
         onChange={setDirection}
+        // two rows of two: four labels do not fit one row of a phone
         className="[&_[role=radiogroup]]:grid [&_[role=radiogroup]]:w-full [&_[role=radiogroup]]:grid-cols-2"
         options={DIRECTIONS.map((v) => ({
           value: v,
@@ -124,8 +125,13 @@ function CorrectionForm({
       />
       {empty ? <p className="text-small text-text-muted">{t('organise.correct.empty')}</p> : null}
       {error ? <ErrorState error={error} /> : null}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" loading={save.isPending} disabled={empty}>
+      <div className="flex flex-col gap-2">
+        <Button
+          type="submit"
+          variant={empty ? 'secondary' : 'primary'}
+          loading={save.isPending}
+          disabled={empty}
+        >
           {t('common.save')}
         </Button>
         {data.updated_at ? (

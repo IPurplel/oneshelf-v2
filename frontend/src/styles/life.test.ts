@@ -26,4 +26,17 @@ describe('life.css contract', () => {
     expect(r).toContain('os-fade-in');
     expect(r).not.toContain('rise');
   });
+
+  it('the ribbon is one shape, coloured only by the accent token', () => {
+    expect(rule('.os-ribbon')).toContain('clip-path');
+    expect(css).toMatch(
+      /\.os-ribbon,\s*\.os-ribbon-side \{\s*display: block;\s*background: var\(--color-accent\)/,
+    );
+  });
+
+  it('a clamped title is clipped inside its column', () => {
+    const base = readFileSync(resolve(__dirname, 'base.css'), 'utf8');
+    expect(base).toContain('match-parent');
+    expect(base).not.toContain('overflow: visible');
+  });
 });

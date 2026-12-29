@@ -146,6 +146,44 @@ describe('ShelfScreen', () => {
     await vi.waitFor(() => expect(router.state.location.search).toBe(''));
   });
 
+  it('has one heading, and the sections are the title line with the open one marked', async () => {
+    mockApi([shelf()]);
+    mount();
+    await screen.findAllByRole('link', { name: /Vagabond/ });
+    expect(screen.getByRole('heading', { level: 1, name: 'My shelf' })).toBeInTheDocument();
+    const sections = screen.getByRole('navigation', { name: 'Shelf sections' });
+    expect(within(sections).getByRole('link', { name: 'Shelf' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('on a phone the order ends the line of views and still says its choice', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }) as never,
+    );
+    mockApi([shelf()]);
+    mount('/shelf?sort=title');
+    await screen.findAllByRole('link', { name: /Vagabond/ });
+    const sort = screen.getByRole('combobox', { name: 'Sort' });
+    expect(sort).toHaveDisplayValue('Title');
+    const views = screen.getByRole('group', { name: 'Shelf view' });
+    expect(views.parentElement).toContainElement(sort);
+  });
+
+  it('under a title stands the author, else the kind of work', async () => {
+    const first = shelfItems[0] as (typeof shelfItems)[number];
+    mockApi([
+      shelf([
+        {
+          ...first,
+          work: { ...first.work, id: 'w-a', title: 'Nameless', creator: null, content_type: 'book' },
+        },
+        { ...first, work: { ...first.work, id: 'w-b', title: 'Signed', creator: 'Jane Austen' } },
+      ]),
+    ]);
+    mount();
+    expect(await screen.findByRole('link', { name: /Nameless/ })).toHaveTextContent('Book');
+    expect(screen.getByRole('link', { name: /Signed/ })).toHaveTextContent('Jane Austen');
+  });
+
   it('empty shelf offers Search', async () => {
     mockApi([shelf([])]);
     mount();

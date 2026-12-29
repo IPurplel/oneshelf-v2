@@ -4,7 +4,7 @@ import {
   BookmarkCheck,
   BookmarkPlus,
   Circle,
-  CircleCheckBig,
+  CircleCheck,
   Ellipsis,
   Heart,
   Plus,
@@ -28,15 +28,15 @@ import type { Vars } from '../../i18n/translate';
 import { cx } from '../../lib/cx';
 import { sourceAttribution, sourceDisplayName, sourceRemoved } from '../../lib/sourceName';
 import { useRequestDownload } from '../downloads/hooks';
-import { FollowHint, FollowPanel, NewChapters } from '../follows/FollowPanel';
+import { FollowPanel, NewChapters } from '../follows/FollowPanel';
 import { useWorkFollows } from '../follows/hooks';
 import { WorkOrganiseSlot } from '../organise/WorkOrganiseSlot';
 import { useMeSettings, useSources } from '../search/hooks';
-import { Switch } from '../settings/Switch';
 import { useShelfActions, useShelfEntry } from '../shelf/hooks';
 import { Pending } from '../shelf/Pending';
 import { BookDetails } from './BookDetails';
 import { ChapterList } from './ChapterList';
+import { Description } from './Description';
 import { DeleteUnitDialog, DownloadMenu, useWorkDownloads } from './downloads';
 import {
   pickTarget,
@@ -51,11 +51,17 @@ import {
   useWorkLanguages,
   useWorkProgress,
 } from './hooks';
+import { ListPreferences } from './ListPreferences';
 import { warmUnit } from './prefetch';
 import { StageAction } from './StageAction';
 import { collapseUploads, groupNames, type UploadRow } from './uploads';
 
 const BOOK_TYPES = ['book', 'novel', 'paper'];
+/** The top of the page, shared with its skeleton so nothing moves when the work arrives. */
+const STAGE_GRID =
+  'grid grid-cols-[auto_minmax(0,1fr)] large-text:flex large-text:flex-col large-text:items-stretch items-start gap-x-4 gap-y-3 py-4 md:grid-rows-[auto_auto_1fr] md:gap-x-8 lg:gap-x-10 lg:py-7';
+// the cap matters when the text is enlarged: the words beside the cover must keep their room
+const STAGE_COVER = 'w-28 max-w-[30vw] large-text:max-w-[45vw] md:row-span-3 md:w-44 lg:w-52';
 
 export default function WorkScreen() {
   const { workId = '' } = useParams();
@@ -106,7 +112,6 @@ export default function WorkScreen() {
   const [newestFirst, setNewestFirst] = useState(true);
   const [removing, setRemoving] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [expanded, setExpanded] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const groups = useMemo(() => groupNames(list), [list]);
   const hasGroups = groups.length >= 2;
@@ -147,9 +152,7 @@ export default function WorkScreen() {
   if (work.isError) {
     return (
       <Shell>
-        <div className="flex max-w-prose flex-col items-start gap-4 border-b-(length:--plank-h) border-plank pt-16 pb-5">
-          <ErrorState error={work.error} onRetry={() => work.refetch()} />
-        </div>
+        <ErrorState className="max-w-prose pt-7" error={work.error} onRetry={() => work.refetch()} />
       </Shell>
     );
   }
@@ -171,6 +174,22 @@ export default function WorkScreen() {
   const stale = units.data?.refresh_error;
   const bookProgress = book && bookUnit ? progress.data?.units[bookUnit.id] : undefined;
 
+  // how far the work is read, for the line along the stage's foot: a book by its own position, else chapters read
+  const place = () => {
+    if (book) {
+      if (bookProgress?.state === 'read') return 1;
+      return bookProgress?.state === 'partial' ? (bookProgress.fraction ?? 0) : 0;
+    }
+    const chapters = collapseUploads(list, preferred);
+    const read = chapters.filter((r) =>
+      [r.rep, ...r.others].some((u) => progress.data?.units[u.id]?.state === 'read'),
+    ).length;
+    const current = targetId ? progress.data?.units[targetId] : undefined;
+    const part = current?.state === 'partial' ? (current.fraction ?? 0) : 0;
+    return chapters.length ? Math.min(1, (read + part) / chapters.length) : 0;
+  };
+  const readSoFar = place();
+
   const primary = () => {
     if (!target) return null;
     const chapter = target.unit.number;
@@ -182,7 +201,12 @@ export default function WorkScreen() {
         ? chapter
           ? t('work.continue', { chapter })
           : t('work.continueUnit')
-        : t('work.start');
+        : // chapters read elsewhere (at the publisher, marked by hand): the work is not at its start, so name the chapter
+          readSoFar > 0
+          ? chapter
+            ? t('work.readChapter', { chapter })
+            : t('work.read')
+          : t('work.start');
     return (
       <Button
         variant="primary"
@@ -203,7 +227,6 @@ export default function WorkScreen() {
       ? sourceName(track.source_id)
       : null;
   const adults = data.content_rating === 'erotica' || data.content_rating === 'pornographic';
-  const percent = new Intl.NumberFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en', { style: 'percent' });
   const fileCount = tracks.reduce((n, x) => n + x.local_units, 0);
   const isImported = tracks.some((x) => x.source_id === 'local');
 
@@ -240,7 +263,7 @@ export default function WorkScreen() {
           >
             {multiSource ? (
               <>
-                <bdi>{sourceName(x.source_id)}</bdi> · {languageName(x.language)}
+                <bdi>{sourceName(x.source_id)}</bdi> <span className="ms-2">{languageName(x.language)}</span>
               </>
             ) : (
               languageName(x.language)
@@ -260,25 +283,6 @@ export default function WorkScreen() {
     !many && canAdd && track
       ? [{ key: 'add', label: t('work.track.add'), onSelect: () => setAdding(true) }]
       : [];
-
-  const about = description ? (
-    <div className="flex max-w-prose flex-col items-start gap-1">
-      <p dir="auto" className={cx('os-title text-body', expanded ? '' : 'line-clamp-2 md:line-clamp-3')}>
-        {description}
-      </p>
-      {description.length > 140 ? (
-        <Button
-          variant="quiet"
-          size="sm"
-          className="-ms-3"
-          onClick={() => setExpanded((v) => !v)}
-          aria-expanded={expanded}
-        >
-          {t(expanded ? 'work.description.less' : 'work.description.more')}
-        </Button>
-      ) : null}
-    </div>
-  ) : null;
 
   const copyState =
     book && bookUnit && bookUnit.local !== 'none'
@@ -302,58 +306,93 @@ export default function WorkScreen() {
       </>
     ) : null;
 
+  const sortButton =
+    sorted.length > 1 ? (
+      <Button
+        variant="quiet"
+        size="sm"
+        icon={ArrowDownUp}
+        className="-ms-3 pointer-coarse:-ms-4"
+        onClick={() => setNewestFirst((v) => !v)}
+      >
+        {t(newestFirst ? 'work.sort.newest' : 'work.sort.oldest')}
+      </Button>
+    ) : null;
+
+  // the end of the line above the chapters: what is set once, and the server's copies
+  const listActions = (
+    <>
+      {hasGroups && !prefsPending ? (
+        <ListPreferences
+          groups={prefs.data?.groups ?? groups}
+          preferred={preferred[0] ?? ''}
+          onPrefer={(group) => savePrefs.mutate({ preferred_groups: group ? [group] : [] })}
+          saving={savePrefs.isPending}
+          saveError={savePrefs.error}
+          showAll={showAll}
+          {...(hasDuplicates || showAll ? { onShowAll: setShowAll } : {})}
+        />
+      ) : null}
+      {downloadMenu}
+    </>
+  );
+
+  // a very long title is set smaller, and keeps to four lines
+  const titleSize =
+    data.title.length > 40
+      ? 'text-title-3 leading-9 lg:text-title-2 lg:leading-11' // the extra leading keeps a fifth line's marks out
+      : data.title.length > 18
+        ? 'text-title-2 lg:text-title-1'
+        : 'text-title-1 lg:text-display';
+
   return (
     <>
-      <Stage tint={coverId ? colour.tint : null} labelledBy={titleId}>
-        <div className="flex flex-col items-center gap-3 pt-4 pb-4 md:flex-row md:items-end md:gap-8 md:pt-7 md:pb-0 lg:gap-12">
-          <div className="w-32 shrink-0 md:w-44 lg:w-60" style={{ viewTransitionName: 'os-cover' }}>
-            <Cover
-              coverId={coverId}
-              title={data.title}
-              size="lg"
-              className="md:rounded-b-none md:border-b-0"
-              onImage={colour.onImage}
-            />
+      <Stage
+        tint={coverId ? colour.tint : null}
+        labelledBy={titleId}
+        {...(readSoFar > 0 ? { place: { value: readSoFar, label: t('work.read.label') } } : {})}
+      >
+        {/* phone: the cover with the words beside it, then the way in. Wider: the cover, then everything beside it; on a
+            wide desktop the description has a column of its own. */}
+        <div
+          className={cx(STAGE_GRID, description && 'xl:grid-cols-[auto_fit-content(36rem)_minmax(0,1fr)]')}
+        >
+          <div className={STAGE_COVER} style={{ viewTransitionName: 'os-cover' }}>
+            <Cover coverId={coverId} title={data.title} size="lg" onImage={colour.onImage} />
           </div>
-          <div className="flex w-full min-w-0 flex-1 flex-col gap-3 md:pb-6">
-            <div className="flex flex-col gap-1 text-center md:text-start">
-              <h1
-                id={titleId}
-                className={cx(
-                  'os-title text-balance font-read font-semibold',
-                  data.title.length > 90
-                    ? 'text-title-3 lg:text-title-2'
-                    : data.title.length > 48
-                      ? 'text-title-2 lg:text-title-1'
-                      : 'text-title-1 lg:text-display',
-                )}
-              >
-                <bdi>{data.title}</bdi>
-              </h1>
-              {data.original_title && data.original_title !== data.title ? (
-                <p className="line-clamp-2 text-small text-text-muted">
-                  <span className="sr-only">{t('work.original')}: </span>
-                  <bdi>{data.original_title}</bdi>
-                </p>
-              ) : null}
-              {data.creator ? (
-                <p className="text-lead">
-                  <bdi>{data.creator}</bdi>
-                </p>
-              ) : null}
-              <p className="flex flex-wrap justify-center gap-x-4 text-small text-text-muted md:justify-start">
-                {attribution ? <bdi>{attribution}</bdi> : null}
-                {!many && track ? <span>{languageName(track.language)}</span> : null}
-                {!book && units.data && !awaitingAccess ? (
-                  <span>{tn('work.chapters.count', list.length)}</span>
-                ) : null}
-                {adults ? <span className="font-semibold text-text">{t('work.adults')}</span> : null}
-                {bookProgress?.state === 'partial' && bookProgress.fraction !== null ? (
-                  <span>{t('work.read.progress', { percent: percent.format(bookProgress.fraction) })}</span>
-                ) : null}
-                {bookProgress?.state === 'read' ? <span>{t('work.read.done')}</span> : null}
+          <div className="flex min-w-0 flex-col gap-1">
+            <h1
+              id={titleId}
+              dir="auto"
+              className={cx('os-title line-clamp-4 text-balance font-title font-semibold', titleSize)}
+            >
+              {data.title}
+            </h1>
+            {data.original_title && data.original_title !== data.title ? (
+              <p className="text-small text-text-muted">
+                <span className="sr-only">{t('work.original')}: </span>
+                <span dir="auto" className="os-title line-clamp-2">
+                  {data.original_title}
+                </span>
               </p>
-            </div>
+            ) : null}
+            {data.creator ? (
+              <p dir="auto" className="os-title line-clamp-2 text-body lg:text-lead">
+                {data.creator}
+              </p>
+            ) : null}
+            <p className="flex flex-wrap gap-x-3 text-small text-text-muted">
+              {attribution ? <bdi>{attribution}</bdi> : null}
+              {/* a book says its language in its details */}
+              {!book && !many && track ? <span>{languageName(track.language)}</span> : null}
+              {!book && units.data && !awaitingAccess && list.length > 0 ? (
+                <span>{tn('work.chapters.count', list.length)}</span>
+              ) : null}
+              {adults ? <span className="font-semibold text-text">{t('work.adults')}</span> : null}
+              {bookProgress?.state === 'read' ? <span>{t('work.read.done')}</span> : null}
+            </p>
+          </div>
+          <div className="col-span-2 flex min-w-0 flex-col gap-2 md:col-span-1 md:col-start-2 lg:gap-3">
             {removed ? (
               <p role="status" className="max-w-prose text-small">
                 {t('work.sourceRemoved')}
@@ -371,9 +410,10 @@ export default function WorkScreen() {
             ) : (
               primary()
             )}
-            <div className="grid auto-cols-fr grid-flow-col items-start gap-1 md:max-w-lg lg:flex lg:max-w-none lg:flex-wrap lg:items-center">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(3.5rem,1fr))] items-start gap-1 md:max-w-lg lg:-ms-2 lg:flex lg:max-w-none lg:flex-wrap lg:items-center">
               <StageAction
                 icon={onShelf ? BookmarkCheck : BookmarkPlus}
+                marked
                 aria-pressed={onShelf !== null}
                 aria-busy={shelf.add.isPending || undefined}
                 disabled={shelf.add.isPending}
@@ -396,7 +436,8 @@ export default function WorkScreen() {
                     {t('work.favorite')}
                   </StageAction>
                   <StageAction
-                    icon={onShelf.completed_at !== null ? CircleCheckBig : Circle}
+                    icon={onShelf.completed_at !== null ? CircleCheck : Circle}
+                    marked
                     aria-pressed={onShelf.completed_at !== null}
                     onClick={() => shelf.patch.mutate({ completed: onShelf.completed_at === null })}
                   >
@@ -416,48 +457,42 @@ export default function WorkScreen() {
                 />
               ) : null}
             </div>
-            {book ? null : (
-              <div className="text-center md:text-start">
-                <FollowHint workId={workId} />
-              </div>
-            )}
             {shelf.add.isError ? <ErrorState error={shelf.add.error} /> : null}
           </div>
+          {description ? (
+            <div className="col-span-2 min-w-0 md:col-span-1 md:col-start-2 xl:col-start-3 xl:row-span-3 xl:row-start-1">
+              <Description key={data.id} text={description} />
+            </div>
+          ) : null}
         </div>
       </Stage>
 
       <Shell>
-        <div className="flex flex-col gap-7 lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-12 xl:grid-cols-[minmax(0,1fr)_20rem]">
-          <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
-            {about}
+        <div className="flex flex-col gap-7 lg:grid lg:grid-cols-[minmax(0,1fr)_16rem] lg:items-start lg:gap-12 xl:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="flex min-w-0 flex-col gap-6">
             <NewChapters workId={workId} />
 
             {book ? null : (
               <section aria-labelledby="work-chapters" className="flex flex-col">
-                <div className="flex items-center border-b border-border pb-2 sm:gap-x-1">
-                  <div className="min-w-0 flex-1">
+                {/* refreshing belongs to the line that says how old the list is */}
+                <div className="flex items-end gap-2 pb-1">
+                  <div className="min-w-0">
                     <h2 id="work-chapters" className="text-title-3 font-semibold lg:text-title-2">
                       {t('work.chapters.title')}
                     </h2>
-                    {units.data?.catalog.fetched_at ? (
-                      <p className="text-caption text-text-muted">
-                        {t('work.catalog.updated', {
-                          time: formatDate(units.data.catalog.fetched_at, 'relative'),
-                        })}
-                      </p>
-                    ) : null}
+                    <p className="flex flex-wrap gap-x-3 text-caption text-text-muted">
+                      {units.data?.catalog.fetched_at ? (
+                        <span>
+                          {t('work.catalog.updated', {
+                            time: formatDate(units.data.catalog.fetched_at, 'relative'),
+                          })}
+                        </span>
+                      ) : null}
+                      {track && track.local_units > 0 ? (
+                        <span>{tn('work.local.summary', track.local_units, { total: list.length })}</span>
+                      ) : null}
+                    </p>
                   </div>
-                  {sorted.length > 1 ? (
-                    <Button
-                      variant="quiet"
-                      size="sm"
-                      icon={ArrowDownUp}
-                      className="max-sm:px-1.5"
-                      onClick={() => setNewestFirst((v) => !v)}
-                    >
-                      {t(newestFirst ? 'work.sort.newest' : 'work.sort.oldest')}
-                    </Button>
-                  ) : null}
                   {removed ? null : (
                     <IconButton
                       label={t('work.catalog.refresh')}
@@ -468,61 +503,15 @@ export default function WorkScreen() {
                       onClick={() => refresh.mutate()}
                     />
                   )}
-                  {downloadMenu}
                 </div>
 
-                {trackPicker ? <div className="pt-3">{trackPicker}</div> : null}
-                {downloads.policy === 'never' ? (
-                  <p className="pt-2 text-caption text-text-muted">{t('work.download.never')}</p>
-                ) : null}
-                {track && track.local_units > 0 ? (
-                  <p className="pt-2 text-caption text-text-muted">
-                    {tn('work.local.summary', track.local_units, { total: list.length })}
-                  </p>
-                ) : null}
+                {trackPicker ? <div className="py-2">{trackPicker}</div> : null}
                 {requestUnit.isError ? (
                   <ErrorState className="py-3" error={requestUnit.error} vars={trackVars} />
                 ) : null}
-
-                {hasGroups && !prefsPending ? (
-                  <div className="flex flex-col gap-2 pt-3">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <label htmlFor="work-preferred-group" className="text-small text-text-muted">
-                        {t('work.group.label')}
-                      </label>
-                      <select
-                        id="work-preferred-group"
-                        aria-describedby="work-group-help"
-                        value={preferred[0] ?? ''}
-                        disabled={savePrefs.isPending}
-                        onChange={(event) =>
-                          savePrefs.mutate({
-                            preferred_groups: event.target.value ? [event.target.value] : [],
-                          })
-                        }
-                        className="min-h-11 min-w-0 max-w-80 flex-1 rounded-control bg-fill px-3"
-                      >
-                        <option value="">{t('work.group.none')}</option>
-                        {(prefs.data?.groups ?? groups).map((g) => (
-                          <option key={g} value={g} dir="auto">
-                            {g}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <p id="work-group-help" className="text-caption text-text-muted">
-                      {t('work.group.help')}
-                    </p>
-                    {hasDuplicates || showAll ? (
-                      <Switch label={t('work.uploads.all')} checked={showAll} onChange={setShowAll} />
-                    ) : null}
-                    {prefs.isError ? (
-                      <ErrorState error={prefs.error} onRetry={() => prefs.refetch()} />
-                    ) : null}
-                    {savePrefs.isError ? <ErrorState error={savePrefs.error} /> : null}
-                  </div>
+                {hasGroups && prefs.isError ? (
+                  <ErrorState className="py-3" error={prefs.error} onRetry={() => prefs.refetch()} />
                 ) : null}
-
                 {stale ? (
                   <p role="status" className="py-3 text-small text-warning">
                     {units.data?.catalog.fetched_at
@@ -536,6 +525,8 @@ export default function WorkScreen() {
                   <ErrorState className="py-3" error={refresh.error} vars={trackVars} />
                 ) : null}
 
+                {/* with no list to stand above, the server's copies can still be managed */}
+                {units.isError ? <div className="flex justify-end">{listActions}</div> : null}
                 {awaitingAccess ? (
                   <p role="status" className="py-4 text-body text-text-muted">
                     {t('work.access.updating')}
@@ -561,6 +552,8 @@ export default function WorkScreen() {
                   <ChapterList
                     rows={sorted}
                     progress={progress.data}
+                    toolbar={sortButton}
+                    actions={listActions}
                     {...(target?.started ? { currentId: target.unit.id } : {})}
                     newIds={newIds}
                     onMark={(u, read) => markRead.mutate({ unitId: u.id, read })}
@@ -582,6 +575,9 @@ export default function WorkScreen() {
                   </p>
                 ) : null}
                 {markRead.isError ? <ErrorState className="py-3" error={markRead.error} /> : null}
+                {downloads.policy === 'never' ? (
+                  <p className="pt-3 text-caption text-text-muted">{t('work.download.never')}</p>
+                ) : null}
               </section>
             )}
             {book && units.isError ? (
@@ -671,21 +667,24 @@ function Shell({ children }: { children: React.ReactNode }) {
 function StageSkeleton() {
   return (
     <Stage tint={null}>
-      <div
-        aria-hidden="true"
-        className="flex flex-col items-center gap-3 pt-4 pb-4 md:flex-row md:items-end md:gap-8 md:pt-7 md:pb-0 lg:gap-12"
-      >
-        <div className="w-32 shrink-0 md:w-44 lg:w-60" style={{ viewTransitionName: 'os-cover' }}>
-          <Skeleton className="aspect-[2/3] w-full" />
+      <div aria-hidden="true" className={STAGE_GRID}>
+        <div className={STAGE_COVER} style={{ viewTransitionName: 'os-cover' }}>
+          <Skeleton className="aspect-[2/3] w-full rounded-cover" />
         </div>
         <Pending>
-          <div className="flex w-full flex-1 flex-col items-center gap-3 md:items-start md:pb-6">
-            <Skeleton className="h-10 w-3/4" />
-            <Skeleton className="h-5 w-1/3" />
-            <Skeleton className="h-11 w-full md:w-60" />
-            <Skeleton className="h-14 w-full md:w-96" />
+          <div className="flex flex-col gap-3">
+            <Skeleton className="h-10 w-full max-w-80" />
+            <Skeleton className="h-5 w-1/2 max-w-48" />
           </div>
         </Pending>
+        <div className="col-span-2 md:col-span-1 md:col-start-2">
+          <Pending>
+            <div className="flex flex-col gap-3">
+              <Skeleton className="h-11 w-full md:w-60" />
+              <Skeleton className="h-14 w-full md:w-96" />
+            </div>
+          </Pending>
+        </div>
       </div>
     </Stage>
   );
@@ -746,7 +745,9 @@ function AddLanguage({
               )}
             >
               {languageName(o.language)}
-              {multiSource ? ` · ${sourceName(o.source_id)}` : ''}
+              {multiSource ? (
+                <bdi className="ms-3 text-small text-text-muted">{sourceName(o.source_id)}</bdi>
+              ) : null}
             </button>
           ))}
         </div>

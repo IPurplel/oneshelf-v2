@@ -6,6 +6,10 @@
 
 /* The desktop layout (DESIGN §5.6): a wide window, or a narrower one used with a mouse, such as half a laptop's screen. The
  * same condition as DESKTOP in lib/useMediaQuery.ts. */
+/* A phone whose reader has set the text much larger (rem in a media query is the browser's own text size): what stands
+ * side by side goes one under the other, so words keep their column (DESIGN §12). */
+@custom-variant large-text (@media (width < 17rem));
+
 @custom-variant lg {
   @media (width >= 64rem), (width >= 48rem) and (pointer: fine) {
     @slot;

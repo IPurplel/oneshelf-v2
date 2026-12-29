@@ -87,6 +87,32 @@ describe('FollowPanel', () => {
     }
   });
 
+  it.each([
+    [{ notify: true }, 'Following', 'You are told when a new chapter is out.'],
+    [
+      { notify: true, download_new: true, download_allowed: true },
+      'Following',
+      'You are told, and new chapters are downloaded.',
+    ],
+    [{ notify: false }, 'Following, muted', 'You follow it without notifications.'],
+    [
+      { notify: false, download_new: true, download_allowed: true },
+      'Following, muted',
+      'New chapters are downloaded, without notifications.',
+    ],
+  ])('says what following does now: %o', async (over, word, line) => {
+    const { restore } = mockApi([sourcesRoute, follows([track({ following: item(over) })])]);
+    try {
+      mount();
+      const button = await screen.findByRole('button', { name: /Following/ });
+      expect(button).toHaveTextContent(new RegExp(`^${word}$`));
+      await userEvent.click(button);
+      expect(screen.getByRole('menu')).toHaveAccessibleDescription(line);
+    } finally {
+      restore();
+    }
+  });
+
   it('drops a download opt-in the household no longer allows when notifications change', async () => {
     const stale = item({ download_new: true, download_allowed: false });
     const put = { method: 'PUT' as const, path: '/api/follows/t1', body: stale };

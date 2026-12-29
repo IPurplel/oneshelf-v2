@@ -54,6 +54,7 @@ export function AddToCollectionSheet({
           <Chip
             key={c.id}
             label={c.name}
+            className="max-w-full wrap-anywhere py-1"
             selected={Boolean(c.has_work)}
             onToggle={() => toggle.mutate({ collectionId: c.id, member: !c.has_work })}
           />
@@ -75,11 +76,17 @@ export function AddToCollectionSheet({
           maxLength={60}
           error={create.isError ? errorText(create.error, t) : null}
         />
-        <Button type="submit" loading={create.isPending} disabled={!name.trim()} className="self-start">
+        {/* the sheet's one primary button, once there is a name to create */}
+        <Button
+          type="submit"
+          variant={name.trim() ? 'primary' : 'secondary'}
+          loading={create.isPending}
+          disabled={!name.trim()}
+        >
           {t('organise.collections.create')}
         </Button>
       </form>
-      <Button variant="quiet" onClick={onClose} className="self-start">
+      <Button variant="quiet" onClick={onClose}>
         {t('common.close')}
       </Button>
     </Sheet>

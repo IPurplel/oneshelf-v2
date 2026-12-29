@@ -120,7 +120,8 @@ describe('DiscoverScreen', () => {
     mockApi(routesFor(null, [latest('3asq', 1, page('3asq', 1, ['ون بيس'], null))]));
     mount();
     const group = await screen.findByRole('group', { name: 'Site' });
-    expect(group.lastElementChild).toHaveClass('overflow-x-auto', 'sm:flex-wrap'); // one row on a phone, however many sites
+    // one row that scrolls on touch and on a desktop, however many sites; a narrow window with a mouse has no arrows: wraps
+    expect(group.lastElementChild).toHaveClass('overflow-x-auto', 'sm:max-lg:pointer-fine:flex-wrap');
     const chips = within(group).getAllByRole('button');
     expect(chips.map((c) => c.textContent)).toEqual(['العاشق', 'MangaDex']);
     expect(chips[0]).toHaveAttribute('aria-pressed', 'true');

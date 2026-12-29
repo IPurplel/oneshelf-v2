@@ -34,7 +34,7 @@ function Field({
         maxLength={8}
         value={value}
         onChange={(event) => onChange(normalizeDigits(event.target.value).replace(/\D/g, '').slice(0, 8))}
-        className="min-h-11 max-w-60 rounded-control border border-border-strong bg-surface-sunk px-3 tabular-nums"
+        className="min-h-11 max-w-60 rounded-control border border-border-strong bg-surface px-3 tabular-nums"
       />
     </div>
   );

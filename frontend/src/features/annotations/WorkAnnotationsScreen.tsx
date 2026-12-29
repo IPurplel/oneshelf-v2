@@ -9,7 +9,7 @@ import { ErrorState } from '../../components/ErrorState';
 import { PageHeader } from '../../components/PageHeader';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
-import { unitLabel } from '../reader/unitLabel';
+import { unitParts } from '../reader/unitLabel';
 import { AnnotationList, readerLink } from './AnnotationList';
 import { useAnnotationMutations } from './annotationsApi';
 
@@ -46,21 +46,33 @@ export default function WorkAnnotationsScreen() {
           <Skeleton className="h-16 w-full" />
         </div>
       ) : query.data.groups.length === 0 ? (
-        <EmptyState title={t('annotations.empty.work')} />
+        <EmptyState title={t('annotations.empty.work')} body={t('annotations.empty.how')} />
       ) : (
-        query.data.groups.map((group) => (
-          <section key={group.unit.id} aria-labelledby={`g-${group.unit.id}`} className="flex flex-col gap-2">
-            <h2 id={`g-${group.unit.id}`} className="border-b border-border pb-1 text-title-3 font-semibold">
-              <bdi className="font-read">{unitLabel(group.unit, t)}</bdi>
-            </h2>
-            <AnnotationList
-              bookmarks={group.bookmarks}
-              highlights={group.highlights}
-              mutations={mutations}
-              linkFor={readerLink}
-            />
-          </section>
-        ))
+        // a column a chapter on a wide screen: each entry's actions stay within reach of its words
+        <div className="grid items-start gap-x-8 gap-y-7 lg:grid-cols-2 xl:grid-cols-3">
+          {query.data.groups.map((group) => (
+            <section
+              key={group.unit.id}
+              aria-labelledby={`g-${group.unit.id}`}
+              className="flex max-w-xl min-w-0 flex-col gap-3"
+            >
+              <h2 id={`g-${group.unit.id}`} className="flex flex-wrap items-baseline gap-x-3 text-title-3">
+                {unitParts(group.unit, t).map((fact, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: a number and a title, in that order
+                  <bdi key={i} className="os-title">
+                    {fact}{' '}
+                  </bdi>
+                ))}
+              </h2>
+              <AnnotationList
+                bookmarks={group.bookmarks}
+                highlights={group.highlights}
+                mutations={mutations}
+                linkFor={readerLink}
+              />
+            </section>
+          ))}
+        </div>
       )}
     </div>
   );

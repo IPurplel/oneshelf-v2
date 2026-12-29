@@ -144,6 +144,13 @@ describe('CollectionScreen', () => {
     ).toBeInTheDocument();
   });
 
+  it('a collection whose works are all hidden says that, not that it is empty', async () => {
+    mockApi([detail({ items: [], item_count: 0, hidden_count: 2 })]);
+    mount();
+    expect(await screen.findByText('2 works are hidden for this profile.')).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing here yet/)).not.toBeInTheDocument();
+  });
+
   it('the header says how many works it has and can rename or delete the collection', async () => {
     const api = mockApi([detail(), { method: 'DELETE', path: '/api/collections/c-1', status: 204 }]);
     mount();

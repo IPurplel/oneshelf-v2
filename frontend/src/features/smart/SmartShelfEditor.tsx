@@ -38,7 +38,8 @@ interface EditorProps {
   onDeleted?: () => void;
 }
 
-/** Create or edit a smart shelf: a Sheet of filter groups with a live match count (DESIGN §7 "Collections"). */
+/** Create or edit a smart shelf: a Sheet that reads as one sentence about which works it takes, with a live match count
+ * (DESIGN §7 "Collections"). */
 export function SmartShelfEditor({ open, onClose, shelf, onDeleted }: EditorProps) {
   const { t } = useT();
   return (
@@ -82,8 +83,10 @@ function EditorBody({ shelf, onClose, onDeleted }: Pick<EditorProps, 'shelf' | '
     else create.mutate({ op_id: opId.current, name: trimmed, query }, { onSuccess });
   };
 
+  // a yes/no question is one line: its words, then the choice
   const tri = (label: string, key: 'on_shelf' | 'favorite' | 'has_note' | 'has_annotations') => (
     <Segmented
+      className="flex-row! flex-wrap items-center justify-between gap-x-3!"
       label={label}
       value={query[key] === null ? 'any' : query[key] ? 'yes' : 'no'}
       options={[
@@ -133,69 +136,88 @@ function EditorBody({ shelf, onClose, onDeleted }: Pick<EditorProps, 'shelf' | '
         maxLength={60}
         autoFocus
       />
-      <Group label={t('smart.group.states')}>
-        {STATES.map((s) => (
-          <Chip
-            key={s}
-            label={t(`smart.state.${s}` as 'smart.state.unread')}
-            selected={query.states.includes(s)}
-            onToggle={() => set({ states: toggle(query.states, s) })}
-          />
-        ))}
-      </Group>
-      <Group label={t('smart.group.types')}>
-        {TYPES.map((type) => (
-          <Chip
-            key={type}
-            label={t(`smart.type.${type}` as 'smart.type.manga')}
-            selected={query.content_types.includes(type)}
-            onToggle={() => set({ content_types: toggle(query.content_types, type) })}
-          />
-        ))}
-      </Group>
+      {/* the sentence: its opening, then what the work is, how you filed it and what you did with it */}
+      <p className="m-0 mt-2 text-lead font-semibold">{t('smart.editor.lead')}</p>
+      <div className="flex flex-col gap-4">
+        <Group label={t('smart.group.states')}>
+          {STATES.map((s) => (
+            <Chip
+              key={s}
+              label={t(`smart.state.${s}` as 'smart.state.unread')}
+              selected={query.states.includes(s)}
+              onToggle={() => set({ states: toggle(query.states, s) })}
+            />
+          ))}
+        </Group>
+        <Group label={t('smart.group.types')}>
+          {TYPES.map((type) => (
+            <Chip
+              key={type}
+              label={t(`smart.type.${type}` as 'smart.type.manga')}
+              selected={query.content_types.includes(type)}
+              onToggle={() => set({ content_types: toggle(query.content_types, type) })}
+            />
+          ))}
+        </Group>
+      </div>
+      <div className="mt-4 flex flex-col gap-4">
+        {tagGroup(t('smart.group.tagsAll'), 'tags_all')}
+        {tagGroup(t('smart.group.tagsAny'), 'tags_any')}
+        {tagGroup(t('smart.group.tagsNone'), 'tags_none')}
+        {choices.collections.length > 0 ? (
+          <Group label={t('smart.group.collections')}>
+            {choices.collections.map((c) => (
+              <Chip
+                key={c.id}
+                label={c.name}
+                selected={query.collections_any.includes(c.id)}
+                onToggle={() => set({ collections_any: toggle(query.collections_any, c.id) })}
+              />
+            ))}
+          </Group>
+        ) : null}
+        <Field
+          label={t('smart.editor.text')}
+          value={query.text}
+          onChange={(text) => set({ text })}
+          maxLength={100}
+        />
+      </div>
+      <div className="mt-4 flex flex-col gap-3">
+        {tri(t('smart.tri.onShelf'), 'on_shelf')}
+        {tri(t('smart.tri.favorite'), 'favorite')}
+        {tri(t('smart.tri.hasNote'), 'has_note')}
+        {tri(t('smart.tri.hasAnnotations'), 'has_annotations')}
+      </div>
+      {/* the longest list (every site) comes last, so it does not push the rest out of sight */}
       {choices.sources.length > 0 ? (
-        <Group label={t('smart.group.sources')}>
-          {choices.sources.map((source) => (
-            <Chip
-              key={source.id}
-              label={source.name}
-              selected={query.sources.includes(source.id)}
-              onToggle={() => set({ sources: toggle(query.sources, source.id) })}
-            />
-          ))}
-        </Group>
+        <div className="mt-4">
+          <Group label={t('smart.group.sources')}>
+            {choices.sources.map((source) => (
+              <Chip
+                key={source.id}
+                label={source.name}
+                selected={query.sources.includes(source.id)}
+                onToggle={() => set({ sources: toggle(query.sources, source.id) })}
+              />
+            ))}
+          </Group>
+        </div>
       ) : null}
-      {tagGroup(t('smart.group.tagsAll'), 'tags_all')}
-      {tagGroup(t('smart.group.tagsAny'), 'tags_any')}
-      {tagGroup(t('smart.group.tagsNone'), 'tags_none')}
-      {choices.collections.length > 0 ? (
-        <Group label={t('smart.group.collections')}>
-          {choices.collections.map((c) => (
-            <Chip
-              key={c.id}
-              label={c.name}
-              selected={query.collections_any.includes(c.id)}
-              onToggle={() => set({ collections_any: toggle(query.collections_any, c.id) })}
-            />
+      <label className="mt-4 flex flex-wrap items-center justify-between gap-3 text-small font-medium">
+        {t('smart.sort.label')}
+        <select
+          value={query.sort}
+          onChange={(event) => set({ sort: event.target.value as SmartSort })}
+          className="min-h-11 cursor-pointer rounded-control bg-fill px-3 text-body font-normal text-text hover:bg-fill-strong"
+        >
+          {SORTS.map((s) => (
+            <option key={s} value={s} className="bg-surface text-text">
+              {t(`smart.sort.${s}` as 'smart.sort.recent')}
+            </option>
           ))}
-        </Group>
-      ) : null}
-      {tri(t('smart.tri.onShelf'), 'on_shelf')}
-      {tri(t('smart.tri.favorite'), 'favorite')}
-      {tri(t('smart.tri.hasNote'), 'has_note')}
-      {tri(t('smart.tri.hasAnnotations'), 'has_annotations')}
-      <Field
-        label={t('smart.editor.text')}
-        value={query.text}
-        onChange={(text) => set({ text })}
-        maxLength={100}
-      />
-      <Segmented
-        label={t('smart.sort.label')}
-        value={query.sort}
-        options={SORTS.map((s) => ({ value: s, label: t(`smart.sort.${s}` as 'smart.sort.recent') }))}
-        onChange={(sort) => set({ sort })}
-      />
+        </select>
+      </label>
 
       {saveError && !(saveError instanceof ApiError && NAME_ERRORS.has(saveError.code)) ? (
         <ErrorState error={saveError} />

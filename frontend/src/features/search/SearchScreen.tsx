@@ -27,6 +27,7 @@ import {
   useSources,
 } from './hooks';
 import { useRecentSearches } from './recent';
+import { SiteJump } from './SiteJump';
 import { holdsKind, isKind, type Kind, type Report, SourceShelf } from './SourceShelf';
 
 const NO_REPORTS: Readonly<Record<string, Report>> = {};
@@ -175,6 +176,30 @@ export default function SearchScreen() {
   const bothKinds =
     !isUrl(q) && kinds.some((k) => isKind(k, 'comics')) && kinds.some((k) => isKind(k, 'books'));
 
+  // one keyed list, so a row that fails moves below without starting over; "nothing found" stands before the failures
+  const rows = ordered.map((source) => (
+    <SourceShelf
+      key={`${source.id}|${q}`}
+      source={source}
+      q={q}
+      langs={profileLanguages}
+      kind={kind}
+      languageName={languageName}
+      onOpen={open}
+      onReport={onReport}
+      autoOpen={isUrl(q)}
+      top={top.includes(source)}
+    />
+  ));
+  if (empty.length > 0) {
+    const failed = ordered.filter((s) => stateOf(s) === 'failed').length;
+    rows.splice(
+      rows.length - failed,
+      0,
+      <NoResults key="none" q={q} sources={empty} hint={empty.length + failed === visible.length} />,
+    );
+  }
+
   const browsable = new Set(chosen.map((s) => s.id));
   const search = (next: string) => setParams({ q: next });
 
@@ -252,9 +277,10 @@ export default function SearchScreen() {
       ) : (
         <>
           {!isUrl(q) && visible.length > 1 ? (
-            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+            // one line before the books: what to show, how far the search is, and the sites
+            <div className="flex flex-wrap items-center justify-between gap-2 lg:gap-6">
               {bothKinds ? (
-                <fieldset className="m-0 flex flex-wrap gap-2 border-0 p-0">
+                <fieldset className="m-0 flex min-w-0 flex-wrap gap-1 border-0 p-0 lg:gap-2">
                   <legend className="sr-only">{t('search.type.label')}</legend>
                   {(['all', 'comics', 'books'] as const).map((value) => (
                     <Chip
@@ -262,11 +288,13 @@ export default function SearchScreen() {
                       label={t(`search.type.${value}`)}
                       selected={kind === value}
                       onToggle={() => setFilter({ q, kind: value })}
+                      className="shrink-0 whitespace-nowrap max-lg:px-2"
                     />
                   ))}
                 </fieldset>
               ) : null}
-              <p className="text-small text-text-muted tabular-nums">
+              {/* a phone has no room for the sentence: the button carries the two numbers there */}
+              <p className="sr-only text-small text-text-muted tabular-nums lg:not-sr-only lg:ms-auto">
                 {tn(done ? 'search.progress.done' : 'search.progress', visible.length, { answered })}
               </p>
               {/* said twice only: when it starts and when it ends, not at every site */}
@@ -275,15 +303,7 @@ export default function SearchScreen() {
                   ? tn('search.progress.done', visible.length, { answered })
                   : tn('search.progress.start', visible.length)}
               </p>
-            </div>
-          ) : null}
-          <div
-            className={cx(
-              visible.length > 1 && 'lg:grid lg:grid-cols-[12rem_minmax(0,1fr)] lg:items-start lg:gap-10',
-            )}
-          >
-            {visible.length > 1 ? (
-              <SourceIndex
+              <SiteJump
                 sources={ordered.filter(
                   (s) =>
                     holdsKind(s, kind) &&
@@ -294,30 +314,15 @@ export default function SearchScreen() {
                 )}
                 reports={reports}
                 kind={kind}
+                progress={{ answered, asked: visible.length }}
               />
-            ) : null}
-            <div className="flex min-w-0 flex-col gap-6 lg:gap-7">
-              {textSearch && visible.length > 1 ? (
-                <Closest hits={hits} waiting={closest.waiting} onOpen={open} />
-              ) : null}
-              {ordered.map((source) => (
-                <SourceShelf
-                  key={`${source.id}|${q}`}
-                  source={source}
-                  q={q}
-                  langs={profileLanguages}
-                  kind={kind}
-                  languageName={languageName}
-                  onOpen={open}
-                  onReport={onReport}
-                  autoOpen={isUrl(q)}
-                  top={top.includes(source)}
-                />
-              ))}
-              {empty.length > 0 ? (
-                <NoResults q={q} sources={empty} hint={empty.length === visible.length} />
-              ) : null}
             </div>
+          ) : null}
+          <div className="flex min-w-0 flex-col gap-6 lg:gap-7">
+            {textSearch && visible.length > 1 ? (
+              <Closest hits={hits} waiting={closest.waiting} onOpen={open} />
+            ) : null}
+            {rows}
           </div>
         </>
       )}
@@ -374,60 +379,6 @@ export default function SearchScreen() {
         </Button>
       </Sheet>
     </div>
-  );
-}
-
-/** The sources of this search with their counts, beside the results on a desktop: a way to jump, and to see at a
- * glance which sites answered. */
-function SourceIndex({
-  sources,
-  reports,
-  kind,
-}: {
-  sources: SourceInfo[];
-  reports: Readonly<Record<string, Report>>;
-  kind: Kind;
-}) {
-  const { t, formatNumber } = useT();
-  return (
-    <nav
-      aria-label={t('search.index.label')}
-      className="sticky top-[calc(var(--header-h)+5rem)] hidden max-h-[calc(100dvh-var(--header-h)-6rem)] overflow-y-auto lg:block"
-    >
-      <ul className="m-0 flex list-none flex-col p-0">
-        {sources.map((source) => {
-          const report = reports[source.id];
-          const state = report?.state ?? 'loading';
-          return (
-            <li key={source.id}>
-              <a
-                href={`#src-${source.id}`}
-                onClick={(event) => {
-                  event.preventDefault();
-                  document
-                    .getElementById(`src-${source.id}`)
-                    ?.closest('section')
-                    ?.scrollIntoView({ block: 'start' });
-                }}
-                className="flex min-h-11 items-center justify-between gap-3 rounded-control px-2 text-small text-text no-underline hover:bg-fill"
-              >
-                {/* wraps: cutting a name in two scripts on one line takes the start of its second part */}
-                <span dir="auto" className="os-title line-clamp-2 min-w-0 py-1">
-                  {source.name}
-                </span>
-                <span className="shrink-0 text-text-muted tabular-nums">
-                  {state === 'loading'
-                    ? '…'
-                    : state === 'failed'
-                      ? t('search.index.failed')
-                      : formatNumber(report?.items.filter((i) => isKind(i.content_type, kind)).length ?? 0)}
-                </span>
-              </a>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
   );
 }
 

@@ -113,7 +113,7 @@ export default function DiscoverScreen() {
   const wanted = params.get('source');
   const active = chosen.find((s) => s.id === wanted) ?? chosen[0];
 
-  // the row runs sideways on a phone: the open site is in view, also when a "See all" link opened it
+  // one row that runs sideways: the open site is in view, also when a "See all" link opened it
   const desktop = useMediaQuery(DESKTOP);
   const wide = useMediaQuery(WIDE);
   // the grid's first page: the same request
@@ -139,7 +139,7 @@ export default function DiscoverScreen() {
       <legend className="sr-only">{t('discover.sites.label')}</legend>
       <div
         ref={chips}
-        className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] [&>*]:snap-start sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 lg:flex-nowrap lg:overflow-x-auto lg:[scrollbar-width:none]"
+        className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] [&>*]:snap-start sm:mx-0 sm:px-0 sm:max-lg:pointer-fine:flex-wrap sm:max-lg:pointer-fine:overflow-visible"
       >
         {chosen.map((source) => (
           <Chip
@@ -187,7 +187,7 @@ export default function DiscoverScreen() {
   );
   const open = settled && active ? active : null;
   const top = (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-1 lg:gap-3">
       {head}
       <div className="flex items-center gap-4">
         {sites}

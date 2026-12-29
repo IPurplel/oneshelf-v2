@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BellOff, Check, CircleAlert, Clock } from 'lucide-react';
+import { BellOff, CircleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api } from '../../api/client';
@@ -12,17 +12,19 @@ import type {
   FollowWrite,
 } from '../../api/types';
 import { useToast } from '../../app/toast';
+import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { Cover } from '../../components/Cover';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
-import { PageHeader } from '../../components/PageHeader';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
+import { cx } from '../../lib/cx';
 import { sourceDisplayName, sourceRemoved } from '../../lib/sourceName';
 import { useSources } from '../search/hooks';
 import { ItemMenu } from '../shelf/ItemMenu';
 import { Pending } from '../shelf/Pending';
+import { UpdatesHeader } from '../updates/UpdatesHeader';
 
 /** E60 list of the profile's follows, with notify toggle (E62), check now (E69) and unfollow + undo (E63/E64). */
 export default function FollowingScreen() {
@@ -38,17 +40,7 @@ export default function FollowingScreen() {
 
   return (
     <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
-      <PageHeader
-        title={t('following.title')}
-        actions={
-          <Link
-            to="/updates"
-            className="inline-flex min-h-11 items-center rounded-control px-3 text-body text-text no-underline hover:bg-fill"
-          >
-            {t('following.updates.link')}
-          </Link>
-        }
-      />
+      <UpdatesHeader here="/following" />
 
       {list.isPending ? (
         <Pending>
@@ -175,42 +167,63 @@ function FollowRows({
     );
   };
   const live = new Set(items.map((i) => i.track_id));
+  // nothing checked yet: said once over the list, not on every row
+  const allPending =
+    items.length > 1 && items.every((i) => checkState(i, throttled.has(i.track_id)) === 'pending');
 
   return (
-    <ul className="m-0 grid list-none grid-cols-1 gap-x-8 p-0 xl:grid-cols-2 2xl:grid-cols-3">
-      {items.map((item) => (
-        <FollowRow
-          key={item.track_id}
-          item={item}
-          sourceName={sourceName(item.source_id)}
-          throttled={throttled.has(item.track_id)}
-          error={errors[item.track_id]}
-          hasError={item.track_id in errors}
-          onToggleNotify={() =>
-            write.mutate({
-              trackId: item.track_id,
-              // a stale opt-in the household no longer allows is dropped: E62 refuses it with 422 (INV-9)
-              body: { notify: !item.notify, download_new: item.download_new && item.download_allowed },
-            })
-          }
-          onCheck={() => check.mutate(item.track_id)}
-          onUnfollow={() => unfollow.mutate({ item })}
-        />
-      ))}
-      {removed
-        .filter((r) => !live.has(r.item.track_id))
-        .map((r) => (
-          <RemovedFollowRow
-            key={r.item.track_id}
-            item={r.item}
-            error={errors[r.item.track_id]}
-            hasError={r.item.track_id in errors}
-            pending={restore.isPending && restore.variables === r.item.track_id}
-            onUndo={() => restore.mutate(r.item.track_id)}
+    <div className="flex flex-col gap-1">
+      {allPending ? <p className="text-small text-text-muted">{t('following.state.allPending')}</p> : null}
+      <ul className="m-0 grid list-none grid-cols-1 gap-x-6 p-0 lg:grid-cols-[repeat(2,minmax(0,36rem))]">
+        {items.map((item) => (
+          <FollowRow
+            key={item.track_id}
+            item={item}
+            sourceName={sourceName(item.source_id)}
+            throttled={throttled.has(item.track_id)}
+            saidForAll={allPending}
+            error={errors[item.track_id]}
+            hasError={item.track_id in errors}
+            onToggleNotify={() =>
+              write.mutate({
+                trackId: item.track_id,
+                // a stale opt-in the household no longer allows is dropped: E62 refuses it with 422 (INV-9)
+                body: { notify: !item.notify, download_new: item.download_new && item.download_allowed },
+              })
+            }
+            onCheck={() => check.mutate(item.track_id)}
+            onUnfollow={() => unfollow.mutate({ item })}
           />
         ))}
-    </ul>
+        {removed
+          .filter((r) => !live.has(r.item.track_id))
+          .map((r) => (
+            <RemovedFollowRow
+              key={r.item.track_id}
+              item={r.item}
+              error={errors[r.item.track_id]}
+              hasError={r.item.track_id in errors}
+              pending={restore.isPending && restore.variables === r.item.track_id}
+              onUndo={() => restore.mutate(r.item.track_id)}
+            />
+          ))}
+      </ul>
+    </div>
   );
+}
+
+/** What the last check of a follow says; a "check now" the server declined outranks the stored state. */
+function checkState(item: FollowItem, throttled: boolean) {
+  if (throttled) return 'throttled';
+  if (item.check_state === 'suspicious' || item.check_state === 'error') return item.check_state;
+  return item.check_state === 'ok' && item.last_check_at ? 'checked' : 'pending';
+}
+
+/** What following does for this work, in the words the work page uses (FollowPanel). */
+function hintKey(item: FollowItem) {
+  if (item.download_new && item.download_allowed)
+    return item.notify ? 'follows.hint.download' : 'follows.hint.silentDownload';
+  return item.notify ? 'follows.hint.on' : 'follows.hint.silent';
 }
 
 function RemovedFollowRow({
@@ -237,7 +250,7 @@ function RemovedFollowRow({
           <Cover coverId={item.cover_id} title={item.work_title} size="sm" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span dir="auto" className="os-title line-clamp-2 font-read text-lead font-medium text-text-muted">
+          <span dir="auto" className="os-title line-clamp-2 text-lead font-medium text-text-muted">
             {item.work_title}
           </span>
           <span className="text-small text-text-muted">{t('follows.toast.unfollowed')}</span>
@@ -255,6 +268,7 @@ function FollowRow({
   item,
   sourceName,
   throttled,
+  saidForAll,
   error,
   hasError,
   onToggleNotify,
@@ -264,6 +278,8 @@ function FollowRow({
   item: FollowItem;
   sourceName: string;
   throttled: boolean;
+  /** the list already says that no follow has been checked yet */
+  saidForAll: boolean;
   error: unknown;
   hasError: boolean;
   onToggleNotify: () => void;
@@ -271,16 +287,13 @@ function FollowRow({
   onUnfollow: () => void;
 }) {
   const { t, tn, lang, formatDate } = useT();
-  const troubled = item.check_state === 'suspicious' || item.check_state === 'error';
-  const checked = item.check_state === 'ok' && item.last_check_at;
-  const StateIcon = troubled ? CircleAlert : throttled || checked ? Check : Clock;
-  let status: string;
-  if (throttled) status = t('following.state.throttled');
-  else if (item.check_state === 'suspicious') status = t('following.state.suspicious');
-  else if (item.check_state === 'error') status = t('following.state.error');
-  else if (item.check_state === 'ok' && item.last_check_at)
-    status = t('following.state.checked', { time: formatDate(item.last_check_at, 'relative') });
-  else status = t('following.state.pending');
+  const state = checkState(item, throttled);
+  const troubled = state === 'suspicious' || state === 'error';
+  let status: string | null = null;
+  if (state === 'checked')
+    status = t('following.state.checked', { time: formatDate(item.last_check_at ?? '', 'relative') });
+  else if (state !== 'pending') status = t(`following.state.${state}`);
+  else if (!saidForAll) status = t('following.state.pending');
 
   let language = item.language;
   try {
@@ -291,41 +304,54 @@ function FollowRow({
 
   return (
     <li aria-label={item.work_title} className="flex flex-col gap-2 border-b border-border py-3">
-      <div className="flex items-center gap-3">
-        <Link to={`/works/${item.work_id}`} className="flex min-w-0 flex-1 items-center gap-3 no-underline">
+      <div className="flex items-start gap-3">
+        {/* with very large text the words go under the cover instead of into a sliver beside it */}
+        <Link
+          to={`/works/${item.work_id}`}
+          className="flex min-w-0 flex-1 flex-wrap items-start gap-3 text-text no-underline"
+        >
           <Cover coverId={item.cover_id} title={item.work_title} size="sm" />
-          <span className="flex min-w-0 flex-col gap-0.5">
-            <span dir="auto" className="os-title line-clamp-2 font-read text-lead font-medium text-text">
+          <span className="flex min-w-0 flex-1 basis-36 flex-col gap-1">
+            <span dir="auto" className="os-title line-clamp-2 text-lead font-medium">
               {item.work_title}
             </span>
-            <span className="text-small text-text-muted">
-              {t('following.row.source', { source: sourceName, language })}
+            <span className="flex flex-wrap gap-x-3 text-small text-text-muted">
+              <bdi>{sourceName}</bdi>
+              <span>{language}</span>
             </span>
             {item.new_units > 0 ? (
-              <span className="flex items-center gap-2 text-small font-semibold text-text">
-                <span aria-hidden="true" className="size-2 rounded-round bg-accent" />
-                {tn('follows.badge.new', item.new_units)}
+              <span className="flex">
+                <Badge tone="new" count={item.new_units}>
+                  {tn('follows.badge.new', item.new_units)}
+                </Badge>
+                <span className="sr-only">{tn('follows.badge.new', item.new_units)}</span>
+              </span>
+            ) : null}
+            {status ? (
+              <span className={cx('flex items-start gap-1.5 text-small', !troubled && 'text-text-muted')}>
+                {troubled ? (
+                  <CircleAlert
+                    aria-hidden="true"
+                    size={16}
+                    strokeWidth={1.75}
+                    className="mt-1 shrink-0 text-warning"
+                  />
+                ) : null}
+                {status}
               </span>
             ) : null}
             <span className="flex items-start gap-1.5 text-small text-text-muted">
-              <StateIcon
-                aria-hidden="true"
-                size={16}
-                strokeWidth={1.75}
-                className={troubled ? 'mt-1 shrink-0 text-warning' : 'mt-1 shrink-0'}
-              />
-              {status}
+              {item.notify ? null : (
+                <BellOff aria-hidden="true" size={16} strokeWidth={1.75} className="mt-1 shrink-0" />
+              )}
+              {t(hintKey(item))}
             </span>
-            {item.notify ? null : (
-              <span className="flex items-center gap-1.5 text-small text-text-muted">
-                <BellOff aria-hidden="true" size={16} strokeWidth={1.75} className="shrink-0" />
-                {t('following.notify.off')}
-              </span>
-            )}
           </span>
         </Link>
+        {/* at the page's edge the tooltip ends with the button, or a long title widens the page */}
         <ItemMenu
           label={t('following.menu.label', { title: item.work_title })}
+          tipAtEnd
           actions={[
             {
               key: 'notify',

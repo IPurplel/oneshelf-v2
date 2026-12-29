@@ -7,7 +7,7 @@ import { fetchLatest } from '../../api/multiSource';
 import type { Listing, ResolveRequest, SourceInfo } from '../../api/types';
 import { BookTile } from '../../components/BookTile';
 import { Button } from '../../components/Button';
-import { COVER_ROW, COVER_ROW_ITEM } from '../../components/coverGrid';
+import { COVER_ROW_ITEM } from '../../components/coverGrid';
 import { ErrorState } from '../../components/ErrorState';
 import { RowArrows, useRowArrows } from '../../components/RowArrows';
 import { SectionHeader } from '../../components/SectionHeader';
@@ -17,6 +17,7 @@ import { cx } from '../../lib/cx';
 import { useResolve } from '../search/hooks';
 import { booksInSight, useCoversReady } from '../search/rowSight';
 import { Pending } from '../shelf/Pending';
+import { HOME_ROW, HOME_ROW_ITEM } from './rows';
 
 /** Mirror of backend `LATEST_ROW_LIMIT` (settings/defaults.py): how many of E43's first page the row shows. */
 export const LATEST_ROW_LIMIT = 20;
@@ -78,9 +79,13 @@ export function LatestRow({ source }: { source: SourceInfo }) {
   const open = (listing: Listing) => resolve.mutate(toResolveRequest(listing));
 
   const items = (latest.data?.items ?? []).slice(0, LATEST_ROW_LIMIT);
-  const [sight] = useState(() => booksInSight(false));
+  const [sight] = useState(() => booksInSight('home'));
   const ready = useCoversReady(items.length, sight);
   if (latest.isError || (latest.isSuccess && items.length === 0)) return null; // a failure: LatestFailures
+
+  // a short row may share its line, so its covers keep a fixed size instead of a share of the row
+  const short = latest.isSuccess && items.length <= 2;
+  const itemClass = short ? COVER_ROW_ITEM : HOME_ROW_ITEM;
 
   const frame = (children: React.ReactNode) => (
     <section
@@ -88,11 +93,12 @@ export function LatestRow({ source }: { source: SourceInfo }) {
       className={cx(
         'flex w-full min-w-0 flex-col gap-2 lg:gap-4',
         // two short rows in turn stand side by side on a wide desktop, not each on a line that is mostly empty; one alone has the whole line
-        latest.isSuccess && items.length <= 2 && 'xl:w-auto xl:grow xl:basis-[calc(50%-1.5rem)]',
+        short && 'xl:w-auto xl:grow xl:basis-[calc(50%-1.5rem)]',
       )}
     >
       <SectionHeader
         id={headingId}
+        quiet
         title={t('home.latest.title', { source: source.name })}
         arrows={<RowArrows {...arrows} name={t('home.latest.title', { source: source.name })} />}
         action={
@@ -113,9 +119,9 @@ export function LatestRow({ source }: { source: SourceInfo }) {
     return (
       <Pending>
         {frame(
-          <div aria-hidden="true" className="flex gap-3 lg:gap-6">
+          <div aria-hidden="true" className={HOME_ROW}>
             {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="aspect-[2/3] w-28 sm:w-32 lg:w-38 xl:w-44" />
+              <Skeleton key={i} className={cx('aspect-[2/3]', HOME_ROW_ITEM)} />
             ))}
           </div>,
         )}
@@ -124,13 +130,9 @@ export function LatestRow({ source }: { source: SourceInfo }) {
   }
   return frame(
     <>
-      <ul ref={rowRef} className={COVER_ROW}>
+      <ul ref={rowRef} className={HOME_ROW}>
         {items.map((item, index) => (
-          <li
-            key={item.source_key}
-            style={{ '--i': index } as React.CSSProperties}
-            className={COVER_ROW_ITEM}
-          >
+          <li key={item.source_key} style={{ '--i': index } as React.CSSProperties} className={itemClass}>
             <BookTile
               onOpen={() => open(item)}
               title={item.title}

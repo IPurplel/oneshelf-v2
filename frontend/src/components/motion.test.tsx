@@ -56,7 +56,7 @@ describe('motion vocabulary (DESIGN 6.1)', () => {
     expect(container.querySelector('[role=progressbar] > div')?.className).toContain('os-fill');
   });
 
-  it('menu panel enters with a rise', async () => {
+  it('menu panel opens out of its button', async () => {
     renderWithProviders(
       <Menu
         items={[{ key: 'a', label: 'A', onSelect: () => {} }]}
@@ -68,7 +68,7 @@ describe('motion vocabulary (DESIGN 6.1)', () => {
       />,
     );
     await userEvent.click(screen.getByRole('button', { name: 'open' }));
-    expect(screen.getByRole('menu').className).toContain('os-enter');
+    expect(screen.getByRole('menu').className).toContain('os-menu');
   });
 
   it('Button success state shows the success label, announces it and keeps both labels in the layout', () => {
@@ -96,6 +96,47 @@ describe('motion vocabulary (DESIGN 6.1)', () => {
     expect(chip().className).not.toContain('os-pop');
     rerender(<Badge tone="count" count={2} />);
     expect(chip().className).not.toContain('os-pop');
+  });
+
+  it('Segmented puts its thumb on the row the chosen segment is on', () => {
+    const box = (
+      prop: 'offsetLeft' | 'offsetTop' | 'offsetWidth' | 'offsetHeight',
+      b: number,
+      rest: number,
+    ) =>
+      vi.spyOn(HTMLElement.prototype, prop, 'get').mockImplementation(function (this: HTMLElement) {
+        return this.textContent === 'B' ? b : rest;
+      });
+    const spies = [box('offsetLeft', 0, 0), box('offsetTop', 44, 0), box('offsetWidth', 80, 90)];
+    spies.push(box('offsetHeight', 44, 44));
+    const { container } = renderWithProviders(
+      <Segmented
+        label="L"
+        value="b"
+        onChange={() => {}}
+        options={[
+          { value: 'a', label: 'A' },
+          { value: 'b', label: 'B' },
+        ]}
+      />,
+    );
+    const thumb = container.querySelector('[data-segmented-thumb]') as HTMLElement;
+    expect(thumb.style.transform).toBe('translate(0px, 44px) scale(80, 44)');
+    for (const spy of spies) spy.mockRestore();
+  });
+
+  it('Segmented keeps its name when the label is not drawn', () => {
+    renderWithProviders(
+      <Segmented
+        hideLabel
+        label="Theme"
+        value="a"
+        onChange={() => {}}
+        options={[{ value: 'a', label: 'A' }]}
+      />,
+    );
+    expect(screen.getByRole('radiogroup', { name: 'Theme' })).toBeInTheDocument();
+    expect(screen.getByText('Theme')).toHaveClass('sr-only');
   });
 
   it('Segmented has a thumb element and still selects with keys', async () => {

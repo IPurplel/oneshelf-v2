@@ -9,22 +9,25 @@ import type {
   NotificationsRead,
   NotificationsReadResult,
 } from '../../api/types';
+import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { Cover } from '../../components/Cover';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
-import { PageHeader } from '../../components/PageHeader';
 import { SectionHeader } from '../../components/SectionHeader';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
+import { LOCALE } from '../../i18n/format';
 import { cx } from '../../lib/cx';
 import { Pending } from '../shelf/Pending';
+import { UpdatesHeader } from './UpdatesHeader';
 
-/** A link that looks like the quiet buttons beside it. */
-const HEADER_LINK =
-  'inline-flex min-h-11 items-center rounded-control px-3 text-body text-text no-underline hover:bg-fill';
 const FILL_LINK =
   'os-press inline-flex min-h-11 items-center rounded-control bg-fill px-4 text-body font-medium text-text no-underline hover:bg-fill-strong';
+
+/** One column on a phone, two or three on a desktop, none wider than a row's action can be reached from its words. */
+const ROWS =
+  'os-stagger m-0 grid list-none grid-cols-1 gap-x-6 p-0 lg:grid-cols-[repeat(2,minmax(0,36rem))] 2xl:grid-cols-[repeat(3,minmax(0,36rem))]';
 
 /** How many chapter numbers a row names before it cuts the list with an ellipsis. */
 const SHOWN_NUMBERS = 3;
@@ -104,22 +107,9 @@ export default function UpdatesScreen() {
   const unread = pages[0]?.unread ?? 0;
   const groups = groupByDay(items);
 
-  const empty = list.isSuccess && items.length === 0;
-
   return (
     <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-5 px-4 py-6 md:px-5 lg:px-8 lg:py-7">
-      <PageHeader
-        account
-        title={t('updates.title')}
-        actions={
-          // an empty inbox offers the same way under its sentence
-          empty ? null : (
-            <Link to="/following" className={HEADER_LINK}>
-              {t('updates.following')}
-            </Link>
-          )
-        }
-      />
+      <UpdatesHeader here="/updates" />
 
       {list.isPending ? (
         <Pending>
@@ -136,7 +126,7 @@ export default function UpdatesScreen() {
         <EmptyState
           title={t('updates.empty')}
           action={
-            <Link to="/following" className={FILL_LINK}>
+            <Link to="/search" className={FILL_LINK}>
               {t('updates.empty.action')}
             </Link>
           }
@@ -148,8 +138,14 @@ export default function UpdatesScreen() {
           ) : null}
 
           {groups.map((group, index) => (
-            <section key={group.key} aria-labelledby={`day-${group.key}`} className="flex flex-col gap-1">
+            // two columns end where the rows do, so "mark all" stays with them
+            <section
+              key={group.key}
+              aria-labelledby={`day-${group.key}`}
+              className="flex flex-col gap-1 lg:max-w-294 2xl:max-w-none"
+            >
               <SectionHeader
+                className="flex-wrap"
                 id={`day-${group.key}`}
                 title={<DayLabel iso={group.iso} />}
                 action={
@@ -164,7 +160,7 @@ export default function UpdatesScreen() {
                   ) : null
                 }
               />
-              <ul className="os-stagger m-0 grid list-none grid-cols-1 gap-x-8 p-0 xl:grid-cols-2 2xl:grid-cols-3">
+              <ul className={ROWS}>
                 {group.items.map((n) => (
                   <UpdateRow
                     key={n.id}
@@ -219,30 +215,29 @@ function useNumbers(item: Notification): string {
   return shown.join(t('updates.row.sep')) + cut;
 }
 
+/** What arrived for one work: the cover and words open the work, the button under them opens the first new chapter. */
 function UpdateRow({ item, index, onRead }: { item: Notification; index: number; onRead: () => void }) {
-  const { t, tn } = useT();
+  const { t, tn, lang } = useT();
   const titleId = useId();
   const numbers = useNumbers(item);
   const first = item.units[0];
+  // the day heads the group; the row adds the time of day
+  const time = new Intl.DateTimeFormat(LOCALE[lang], { hour: 'numeric', minute: '2-digit' }).format(
+    new Date(item.created_at),
+  );
   return (
-    <li
-      className="flex flex-col border-b border-border py-3 sm:flex-row sm:items-center sm:gap-3"
-      style={{ '--i': index } as CSSProperties}
-    >
+    <li className="flex flex-col border-b border-border py-3" style={{ '--i': index } as CSSProperties}>
       <Link
         to={`/works/${item.work_id}`}
         viewTransition
-        className="flex min-w-0 flex-1 items-start gap-3 text-text no-underline"
+        className="flex min-w-0 items-start gap-3 text-text no-underline"
       >
         <Cover coverId={item.cover_id} title={item.work_title} size="sm" className="os-lift os-press" />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span
             id={titleId}
             dir="auto"
-            className={cx(
-              'os-title line-clamp-2 font-read text-lead',
-              item.read ? 'font-normal' : 'font-semibold',
-            )}
+            className={cx('os-title line-clamp-2 text-lead', item.read ? 'font-normal' : 'font-semibold')}
           >
             {item.work_title}
           </span>
@@ -256,16 +251,18 @@ function UpdateRow({ item, index, onRead }: { item: Notification; index: number;
             ) : null}
           </span>
           {item.read ? null : (
-            <span className="flex items-center gap-2 text-caption font-semibold">
-              <span aria-hidden="true" className="size-2 rounded-round bg-accent" />
-              {t('updates.unread')}
+            <span className="flex">
+              <Badge tone="new" count={1}>
+                {t('updates.new')}
+              </Badge>
+              <span className="sr-only">{t('updates.unread')}</span>
             </span>
           )}
         </span>
       </Link>
-      {first ? (
-        // on a phone it sits under the words, past the cover; beside them from a tablet up
-        <div className="mt-1 ps-17 sm:mt-0 sm:shrink-0 sm:ps-0">
+      {/* under the words, past the cover */}
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 ps-17">
+        {first ? (
           <Link
             to={`/read/${first.unit_id}`}
             aria-describedby={titleId}
@@ -274,8 +271,11 @@ function UpdateRow({ item, index, onRead }: { item: Notification; index: number;
           >
             {first.number ? t('updates.read', { number: first.number }) : t('updates.read.unnumbered')}
           </Link>
-        </div>
-      ) : null}
+        ) : null}
+        <time dateTime={item.created_at} className="text-small text-text-muted tabular-nums">
+          {time}
+        </time>
+      </div>
     </li>
   );
 }

@@ -37,10 +37,13 @@ describe('ContentFilterEditor', () => {
     expect(screen.getByRole('button', { name: 'Save filter' })).toBeDisabled();
   });
 
-  it('notes the unrated sources', async () => {
+  it('notes the unrated sources in one line that says how many, the names behind it', async () => {
     mockApi(base());
     mount();
-    expect((await screen.findAllByText('This source has no content ratings')).length).toBe(3);
+    const note = await screen.findByText('3 sources have no content ratings');
+    const box = note.closest('details') as HTMLDetailsElement;
+    expect(box.open).toBe(false);
+    expect(within(box).getAllByRole('listitem', { hidden: true })).toHaveLength(3);
   });
 
   it('saves with E42 and applies the §5.3 invalidations for another profile', async () => {

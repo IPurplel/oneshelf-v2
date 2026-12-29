@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useBlocker, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
@@ -19,10 +20,14 @@ interface Conflict {
   theirs: Note;
 }
 
+const NOTE_MAX = 20_000;
+/** From here the limit is worth saying: what is left is counted down. */
+const NOTE_NEAR = NOTE_MAX - 1_000;
+
 /** /works/:workId/note: one private note per work (E88), saved against its revision. */
 export default function NoteScreen() {
   const { workId = '' } = useParams();
-  const { t } = useT();
+  const { t, tn, dir } = useT();
   const queryClient = useQueryClient();
   const work = useWork(workId);
   const note = useNote(workId);
@@ -98,16 +103,27 @@ export default function NoteScreen() {
   };
 
   const title = work.data?.title;
+  const BackIcon = dir === 'rtl' ? ChevronRight : ChevronLeft;
+  const left = NOTE_MAX - (draft?.length ?? 0);
   return (
-    <div className="mx-auto flex w-full max-w-180 flex-col gap-5 px-4 py-6 md:px-5 lg:px-6 lg:py-7">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-title-2 font-semibold">{t('note.title')}</h1>
+    <div className="mx-auto flex w-full max-w-180 flex-col gap-3 px-4 pt-4 pb-3 md:px-5 lg:px-6 lg:pt-6">
+      {/* the work's name is the heading and the way back to it */}
+      <h1 className="text-title-2 font-semibold">
         {title ? (
-          <Link to={`/works/${workId}`} className="w-fit underline underline-offset-3">
-            {t('note.back', { title })}
+          <Link
+            to={`/works/${workId}`}
+            aria-label={t('note.back', { title })}
+            className="flex min-h-11 items-center gap-2 rounded-control no-underline"
+          >
+            <BackIcon aria-hidden="true" size={24} strokeWidth={1.75} className="shrink-0" />
+            <span dir="auto" className="os-title line-clamp-2 min-w-0">
+              {title}
+            </span>
           </Link>
-        ) : null}
-      </div>
+        ) : (
+          t('note.title')
+        )}
+      </h1>
 
       {note.isPending ? (
         <Pending>
@@ -118,31 +134,42 @@ export default function NoteScreen() {
 
       {draft !== null ? (
         <form
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-3"
           onSubmit={(event) => {
             event.preventDefault();
             if (draftDirty) put(draft, base.revision);
           }}
         >
+          {/* the field takes what the window has left, so the button under it stays in sight */}
           <Field
             label={t('note.field')}
-            hint={t('note.hint')}
+            hint={
+              left <= NOTE_MAX - NOTE_NEAR ? `${t('note.hint')} ${tn('note.left', left)}` : t('note.hint')
+            }
             value={draft}
             onChange={(v) => {
               setDraft(v);
               setSaved(false);
             }}
             multiline
-            rows={14}
-            maxLength={20000}
-            className="[&_textarea]:font-read [&_textarea]:text-lead"
+            rows={8}
+            maxLength={NOTE_MAX}
+            className="[&_textarea]:h-[calc(100dvh-21rem)] [&_textarea]:min-h-48 [&_textarea]:resize-none [&_textarea]:font-read [&_textarea]:text-lead"
             error={save.isError && !conflict ? errorText(save.error, t) : null}
           />
           {copy !== null ? (
             <Field label={t('note.conflict.copy')} value={copy} onChange={setCopy} multiline rows={5} />
           ) : null}
-          <div className="flex items-center gap-4">
-            <Button type="submit" variant="primary" loading={save.isPending} disabled={!draftDirty}>
+          {/* over the phone's bottom bar while the page is longer than the window */}
+          <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] flex flex-wrap items-center gap-x-4 bg-bg py-2 sm:bottom-0">
+            {/* plainly off until there is something to save, then the page's one accent */}
+            <Button
+              type="submit"
+              variant={draftDirty ? 'primary' : 'secondary'}
+              loading={save.isPending}
+              disabled={!draftDirty}
+              className="w-full sm:w-auto sm:min-w-32"
+            >
               {t('note.save')}
             </Button>
             <p role="status" className="text-small text-text-muted">

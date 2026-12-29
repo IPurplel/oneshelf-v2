@@ -543,11 +543,17 @@ describe('SearchScreen on a desktop and after failures', () => {
     ]);
     mount('/search?q=x');
     await screen.findAllByText('Result 1');
+    // the list of sites is behind one button now, not a column
+    expect(screen.queryByRole('navigation', { name: 'Sources in this search', hidden: true })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Sites' }));
     const index = screen.getByRole('navigation', { name: 'Sources in this search', hidden: true });
     await vi.waitFor(() => {
       const links = within(index).getAllByRole('link', { hidden: true });
       expect(links.at(-1)).toHaveTextContent('No answer');
     });
+    // a site's name in the list goes to its row, and the focus goes with it
+    await userEvent.click(within(index).getByRole('link', { name: /MangaDex/, hidden: true }));
+    await vi.waitFor(() => expect(screen.getByRole('region', { name: 'MangaDex' })).toHaveFocus());
     const headings = screen.getAllByRole('heading', { level: 2 });
     expect(headings.at(-1)).toHaveTextContent('العاشق');
   });
@@ -611,7 +617,9 @@ describe('SearchScreen: recent searches, sites, closest matches and kinds', () =
       'href',
       '/discover?source=gutenberg',
     );
-    expect(screen.getByText('My files')).toBeInTheDocument();
+    // the others are named behind one line
+    expect(screen.getByText('We also search one more site')).toBeInTheDocument();
+    expect(screen.getByText('My files').closest('details')).not.toHaveAttribute('open');
     expect(screen.queryByRole('link', { name: 'My files' })).not.toBeInTheDocument();
   });
 
@@ -622,7 +630,10 @@ describe('SearchScreen: recent searches, sites, closest matches and kinds', () =
     });
     mockApi([
       ...base(['en']),
-      search('mangadex', page('mangadex', [hit('mangadex', 'Dune Messiah'), hit('mangadex', 'Dune')])),
+      search(
+        'mangadex',
+        page('mangadex', [hit('mangadex', 'Dune Messiah'), hit('mangadex', 'Dune', { cover_id: 'c1' })]),
+      ),
       { ...search('gutenberg', page('gutenberg', [hit('gutenberg', 'Dune')])), wait: gate },
       ...empties('3asq', 'noorbook'),
     ]);
@@ -633,10 +644,41 @@ describe('SearchScreen: recent searches, sites, closest matches and kinds', () =
         .getAllByRole('listitem')
         .map((li) => li.textContent);
     expect(titles()).toHaveLength(2);
-    expect(titles()[0]).toMatch(/^DuneDuneTakehiko.*MangaDex/);
+    expect(titles()[0]).toMatch(/^DuneTakehiko.*MangaDex/);
     await act(async () => release());
     await vi.waitFor(() => expect(titles()).toHaveLength(3));
     expect(titles()[2]).toContain('Project Gutenberg');
+  });
+
+  it('waits for a cover for the first place, and sets the words alone when no site has one', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const bare = search('mangadex', page('mangadex', [hit('mangadex', 'Dune')]));
+    mockApi([
+      ...base(['en']),
+      bare,
+      {
+        ...search('gutenberg', page('gutenberg', [hit('gutenberg', 'Dune', { cover_id: 'c2' })])),
+        wait: gate,
+      },
+      ...empties('3asq', 'noorbook'),
+    ]);
+    const first = mount('/search?q=dune');
+    await screen.findByText('MangaDex', { selector: 'h2 *, h3 *, h2, h3' });
+    expect(screen.queryByRole('region', { name: 'Closest to your search' })).not.toBeInTheDocument();
+    await act(async () => release());
+    const lead = async () =>
+      within(await screen.findByRole('region', { name: 'Closest to your search' })).getAllByRole(
+        'listitem',
+      )[0] as HTMLElement;
+    expect(await lead()).toHaveTextContent('Project Gutenberg');
+    first.unmount();
+
+    mockApi([...base(['en']), bare, ...empties('gutenberg', '3asq', 'noorbook')]);
+    mount('/search?q=dune');
+    expect((await lead()).textContent).toMatch(/^DuneTakehiko.*MangaDex/); // the words alone, not an empty box
   });
 
   it('has no closest section when no title is close', async () => {

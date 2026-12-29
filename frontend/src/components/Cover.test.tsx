@@ -96,3 +96,19 @@ describe('Cover', () => {
     expect(screen.getByRole('img', { name: 'T' })).toHaveTextContent('T');
   });
 });
+
+describe('Cover stand-in', () => {
+  const look = (title: string) => {
+    const { container, unmount } = render(<Cover coverId={null} title={title} size="lg" />);
+    const classes = container.querySelector('[role="img"] > div')?.className ?? '';
+    unmount();
+    return classes;
+  };
+
+  it('sets a title with a long word smaller, so the word is not broken', () => {
+    expect(look('One Piece')).toContain('text-title-3');
+    expect(look('Vagabond')).toContain('text-lead');
+    expect(look('OnePieceM')).not.toMatch(/text-lead|text-title-3/);
+    expect(look('المستكشفون في الأرض')).not.toMatch(/text-lead|text-title-3/);
+  });
+});

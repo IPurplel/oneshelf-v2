@@ -136,7 +136,10 @@ describe('HomeScreen', () => {
     const stage = cta.closest('.os-stage') as HTMLElement;
     expect(within(stage).getByRole('heading', { level: 1, name: 'Omar' })).toBeInTheDocument();
     expect(within(stage).getByRole('heading', { level: 2, name: 'ون بيس' })).toBeInTheDocument();
-    expect(within(stage).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '42');
+    // the reading line runs along the stage's foot, with the ribbon
+    const line = within(stage.parentElement as HTMLElement).getByRole('progressbar');
+    expect(line).toHaveAttribute('aria-valuenow', '42');
+    expect(line.previousElementSibling).toBe(stage);
     expect(container.querySelectorAll('.os-stage')).toHaveLength(1);
     const row = screen.getByRole('region', { name: 'Continue reading' });
     expect(stage.contains(row)).toBe(false);
@@ -154,6 +157,12 @@ describe('HomeScreen', () => {
     expect(await screen.findByRole('heading', { level: 3, name: 'ون بيس' })).toBeInTheDocument();
     const stage = container.querySelector('.os-stage') as HTMLElement;
     expect(within(stage).getByRole('button', { name: 'Open its page' })).toBeInTheDocument();
+    // the list is not a label over the title: it is named beside the counter, and by the hidden heading
+    expect(within(stage).getByRole('heading', { level: 2, name: 'Picks from your sites' })).toHaveClass(
+      'sr-only',
+    );
+    const named = within(stage).getByText('Picks from your sites', { selector: 'span' });
+    expect(named.parentElement).toContainElement(within(stage).getByRole('button', { name: 'Next book' }));
     await userEvent.click(within(stage).getByRole('button', { name: 'Next book' }));
     expect(screen.getByRole('heading', { level: 3, name: 'قاتل الشياطين' })).toBeInTheDocument();
     await userEvent.click(within(stage).getByRole('button', { name: 'Previous book' }));
@@ -194,7 +203,7 @@ describe('HomeScreen', () => {
     const { container } = mount('en');
     await screen.findAllByText('ون بيس');
     const captions = [...container.querySelectorAll('li .text-caption')].map((c) => c.textContent);
-    expect(captions).toContain('Ch. 1089 · 42%');
+    expect(captions).toContain('Ch. 1089 42%');
     expect(captions).toContain('18%');
   });
 
@@ -412,7 +421,7 @@ describe('HomeScreen', () => {
         expect(container.querySelector('[data-lead]')).toBeNull();
         const first = (await within(cont).findAllByRole('link'))[0] as HTMLElement;
         expect(first).toHaveAttribute('href', '/read/u-op-1089');
-        expect(first).toHaveTextContent('Ch. 1089 · 42%');
+        expect(first).toHaveTextContent('Ch. 1089 42%');
         // the stage and the row below share one request
         expect(api.calls.filter((c) => c.path === '/api/sources/3asq/latest')).toHaveLength(1);
       });
@@ -466,9 +475,16 @@ describe('HomeScreen', () => {
       expect(within(row).getAllByRole('button')).toHaveLength(20);
     });
 
+    // the books seen in a real browser at that width (whole or cut)
     it.each([
       [390, false, 4],
-      [1440, true, 8],
+      [640, false, 4],
+      [768, false, 5],
+      [1023, false, 7],
+      [1024, true, 5],
+      [1440, true, 7],
+      [1536, true, 8],
+      [2560, true, 8],
     ])(
       '%i px (desktop layout: %s): the %i covers in sight come at once, the rest when the page is idle',
       async (width, desktop, covers) => {

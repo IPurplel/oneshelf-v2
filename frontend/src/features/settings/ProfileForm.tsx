@@ -210,7 +210,7 @@ export function ProfileForm({
           >
             <Segmented<UiLanguage>
               label={t('profiles.setup.language')}
-              className="[&>span:first-child]:sr-only"
+              hideLabel
               value={language}
               onChange={setLanguage}
               options={[
@@ -252,7 +252,7 @@ export function ProfileForm({
             setName(event.target.value);
             setMissing(false);
           }}
-          className="min-h-11 rounded-control border border-border-strong bg-surface-sunk px-3"
+          className="min-h-11 rounded-control border border-border-strong bg-surface px-3"
         />
         {missing && !name.trim() ? (
           <p role="alert" className="text-small text-danger">

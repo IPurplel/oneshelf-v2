@@ -7,7 +7,6 @@ import { useSession } from '../../api/session';
 import type { ContinueItem, ContinueList, ShelfList } from '../../api/types';
 import { BookTile } from '../../components/BookTile';
 import { Button } from '../../components/Button';
-import { COVER_ROW, COVER_ROW_ITEM } from '../../components/coverGrid';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
 import { PageHeader } from '../../components/PageHeader';
@@ -23,11 +22,13 @@ import { Creator } from '../shelf/Creator';
 import { Pending } from '../shelf/Pending';
 import { HomeStage } from '../stage/HomeStage';
 import { PicksStage } from '../stage/PicksStage';
+import { StandingBook } from '../stage/StandingBook';
 import { warmUnit } from '../work/prefetch';
 import { ContinueSpot } from './ContinueSpot';
 import { ContinueStage } from './ContinueStage';
 import { chapterLabel, continueTarget, nextLabel } from './continueItem';
 import { LatestFailures, LatestRow } from './LatestRow';
+import { HOME_ROW, HOME_ROW_ITEM, SPOT_ITEM } from './rows';
 
 /** How many of the shelf's most recent works the row shows. */
 const RECENT_ROW = 12;
@@ -73,14 +74,19 @@ export default function HomeScreen() {
 
   /** where the reader is in a work: its chapter and how far, or the chapter that comes next */
   const place = (item: ContinueItem) => {
-    if (item.state === 'read') return nextLabel(item, t);
+    // the next chapter's number is what the reader acts on: on a narrow tile it takes a second line
+    if (item.state === 'read') return <span className="flex flex-wrap">{nextLabel(item, t)}</span>;
     const chapter = chapterLabel(item, t);
+    // two facts, two elements: a long chapter name is cut and the percent goes to the next line, never cut with it
     return (
-      <>
-        <bdi>{chapter}</bdi>
-        {chapter && item.fraction !== null ? ' · ' : null}
-        {item.fraction !== null ? <bdi>{formatPercent(item.fraction)}</bdi> : null}
-      </>
+      <span className="flex flex-wrap gap-x-3">
+        {chapter ? (
+          <>
+            <bdi className="max-w-full truncate">{chapter}</bdi>{' '}
+          </>
+        ) : null}
+        {item.fraction !== null ? <bdi className="tabular-nums">{formatPercent(item.fraction)}</bdi> : null}
+      </span>
     );
   };
   const tileProps = (item: ContinueItem) => ({
@@ -102,8 +108,14 @@ export default function HomeScreen() {
     <Stage tint={null} className="pt-4">
       {name}
       <Pending>
-        <div aria-hidden="true" className="flex justify-center pt-4 sm:justify-start">
-          <Skeleton className="aspect-[2/3] w-44 rounded-b-none sm:w-56" />
+        <div aria-hidden="true">
+          <StandingBook
+            cover={<Skeleton className="aspect-[2/3] w-full" />}
+            action={<Skeleton className="h-11 w-full sm:w-40" />}
+          >
+            <Skeleton className="h-8 w-full max-w-64" />
+            <Skeleton className="h-5 w-24" />
+          </StandingBook>
         </div>
       </Pending>
     </Stage>
@@ -146,19 +158,20 @@ export default function HomeScreen() {
             {continued ??
               (cont.isPending ? (
                 <Pending>
-                  <div aria-hidden="true" className="flex gap-6">
+                  <div aria-hidden="true" className="flex gap-3 lg:gap-8">
                     {[0, 1, 2].map((i) => (
-                      <Skeleton key={i} className="h-40 w-80" />
+                      <Skeleton key={i} className={desktop ? 'h-44 w-72' : 'aspect-[2/3] w-28'} />
                     ))}
                   </div>
                 </Pending>
               ) : (
-                <ul ref={continueRow.ref} className={`os-stagger ${COVER_ROW}`}>
+                // on a desktop the reading line is the item's last thing: the scroller needs room for the ribbon under it
+                <ul ref={continueRow.ref} className={`os-stagger ${HOME_ROW} ${desktop ? 'pb-3' : ''}`}>
                   {rest.map((item, index) => (
                     <li
                       key={item.work.id}
                       style={{ '--i': index } as React.CSSProperties}
-                      className={desktop ? 'w-80 shrink-0 snap-start' : COVER_ROW_ITEM}
+                      className={desktop ? SPOT_ITEM : HOME_ROW_ITEM}
                     >
                       {desktop ? <ContinueSpot {...tileProps(item)} /> : <BookTile {...tileProps(item)} />}
                     </li>
@@ -172,6 +185,7 @@ export default function HomeScreen() {
           <section aria-labelledby="home-recent" className="flex flex-col gap-2 lg:gap-4">
             <SectionHeader
               id="home-recent"
+              quiet
               title={t('home.recent.title')}
               arrows={<RowArrows {...recentRow.arrows} name={t('home.recent.title')} />}
               action={
@@ -180,12 +194,12 @@ export default function HomeScreen() {
                 </Link>
               }
             />
-            <ul ref={recentRow.ref} className={`os-stagger ${COVER_ROW}`}>
+            <ul ref={recentRow.ref} className={`os-stagger ${HOME_ROW}`}>
               {shelf.map((item, index) => (
                 <li
                   key={item.work.id}
                   style={{ '--i': index } as React.CSSProperties}
-                  className={COVER_ROW_ITEM}
+                  className={HOME_ROW_ITEM}
                 >
                   <BookTile
                     to={`/works/${item.work.id}`}

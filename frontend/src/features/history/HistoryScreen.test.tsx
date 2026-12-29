@@ -142,6 +142,27 @@ describe('HistoryScreen', () => {
     expect(screen.queryByText(/streak|finished|most read|days read/i)).not.toBeInTheDocument();
   });
 
+  it('says what a day is only under a figure that has days in it', async () => {
+    mockApi(routes({ seconds: 7500 }));
+    mount();
+    expect(await screen.findByText('2 hours 5 minutes')).toBeInTheDocument();
+    expect(screen.queryByText(/Every 24 hours/)).not.toBeInTheDocument();
+  });
+
+  it.each([true, false])('with nothing listed there is no figure (recording: %s)', async (enabled) => {
+    mockApi([
+      ...routes({ enabled, seconds: 0 }).filter((r) => r.path !== '/api/history' || r.method !== 'GET'),
+      { method: 'GET', path: '/api/history', body: { items: [], next_before: null } },
+    ]);
+    mount();
+    // paused: the banner says why, and nothing promises that a chapter would appear
+    expect(await screen.findByText(enabled ? /Nothing read yet/ : /History is paused/)).toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Time read' })).not.toBeInTheDocument(),
+    );
+    if (!enabled) expect(screen.queryByText(/Nothing read yet/)).not.toBeInTheDocument();
+  });
+
   it('loads more with the cursor', async () => {
     const api = mockApi(routes());
     mount();

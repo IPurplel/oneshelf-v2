@@ -6,7 +6,8 @@ import { cx } from '../../lib/cx';
 import { AVATARS } from './avatars';
 
 export const COLORS: ProfileColor[] = ['forest', 'olive', 'clay', 'sky', 'plum', 'sand'];
-const SWATCH: Record<ProfileColor, string> = {
+/** The ground of each profile colour (full class names so Tailwind can see them). */
+export const SWATCH: Record<ProfileColor, string> = {
   forest: 'bg-profile-forest',
   olive: 'bg-profile-olive',
   clay: 'bg-profile-clay',
@@ -20,10 +21,13 @@ export function AvatarField({
   value,
   color,
   onChange,
+  preview = true,
 }: {
   value: string;
   color: ProfileColor;
   onChange: (value: string) => void;
+  /** off where the chosen picture is already shown right above the choices */
+  preview?: boolean;
 }) {
   const { t } = useT();
   const lettersId = useId();
@@ -32,9 +36,9 @@ export function AvatarField({
     <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
       <legend className="mb-1 flex items-center gap-3 text-small font-medium">
         {t('profiles.setup.avatar')}
-        <Avatar profile={{ avatar: value, color }} size="sm" />
+        {preview ? <Avatar profile={{ avatar: value, color }} size="sm" /> : null}
       </legend>
-      <div className="grid grid-cols-8 gap-1">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1">
         {AVATARS.map((emoji) => (
           <button
             key={emoji}
@@ -62,7 +66,7 @@ export function AvatarField({
         maxLength={2}
         autoComplete="off"
         onChange={(event) => onChange(event.target.value.trim() || (AVATARS[0] ?? ''))}
-        className="min-h-11 w-24 rounded-control border border-border-strong bg-surface-sunk px-3 text-center"
+        className="min-h-11 w-24 rounded-control border border-border-strong bg-surface px-3 text-center"
       />
     </fieldset>
   );

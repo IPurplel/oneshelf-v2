@@ -1,4 +1,4 @@
-import { ArrowLeft, CircleAlert } from 'lucide-react';
+import { ChevronLeft, CircleAlert } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { BookPreparing } from '../../api/types';
 import { ProgressLine } from '../../components/ProgressLine';
@@ -25,8 +25,8 @@ export function ReaderFrame({
     <div className="reader-ink fixed inset-0 flex flex-col bg-reader-canvas text-reader-chrome-text">
       {backTo ? (
         <div className="reader-top absolute inset-x-0 top-0">
-          <ChromeLink to={backTo} className="my-1 border-0 text-reader-chrome-muted no-underline">
-            <ArrowLeft aria-hidden="true" size={20} strokeWidth={1.75} className="rtl:-scale-x-100" />
+          <ChromeLink variant="quiet" to={backTo} className="my-1 ps-2">
+            <ChevronLeft aria-hidden="true" size={24} strokeWidth={1.75} className="rtl:-scale-x-100" />
             {backLabel ?? t('reader.back')}
           </ChromeLink>
         </div>

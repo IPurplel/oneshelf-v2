@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react';
+import type { CSSProperties, KeyboardEvent } from 'react';
 import type { PagedDirection } from './direction';
 
 interface ScrubberProps {
@@ -11,6 +11,22 @@ interface ScrubberProps {
   /** "Page 3 of 18" */
   valueText: string;
   onChange: (index: number) => void;
+}
+
+/** The reading line on the chrome (DESIGN §1): filled from the work's start as far as `at`, the ribbon hanging there. It
+ * takes the direction of the box around it. Drawn only; the control or the words beside it say the place. */
+export function ReaderLine({ at }: { at: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-begun=""
+      style={{ '--at': at } as CSSProperties}
+      className="os-place reader-line h-1"
+    >
+      <span className="os-place-read" />
+      <span className="os-ribbon" />
+    </span>
+  );
 }
 
 /** Page scrubber (UX-MEDIA-002): a real range input with a visible label via `aria-label`, value text, and
@@ -38,20 +54,10 @@ export function Scrubber({ value, count, dir, label, valueText, onChange }: Scru
       dir={dir}
       className="reader-scrubber relative h-11 pointer-coarse:h-12 min-w-0 flex-1 rounded-control has-focus-visible:outline-(length:--focus-width) has-focus-visible:outline-offset-2 has-focus-visible:outline-reader-chrome-text"
     >
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-round bg-reader-chrome-muted/40"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute start-0 top-1/2 h-1 -translate-y-1/2 rounded-round bg-reader-chrome-accent"
-        style={{ inlineSize: `${fraction * 100}%` }}
-      />
-      <div
-        aria-hidden="true"
-        className="absolute top-1/2 size-5 -translate-y-1/2 rounded-round bg-reader-chrome-text"
-        style={{ insetInlineStart: `calc((100% - 1.25rem) * ${fraction})` }}
-      />
+      {/* the ribbon is the thumb: the line sits where line and ribbon together are centred */}
+      <div aria-hidden="true" className="absolute inset-x-0 top-1/2 -translate-y-2.5">
+        <ReaderLine at={fraction} />
+      </div>
       <input
         type="range"
         min={1}

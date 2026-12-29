@@ -14,6 +14,10 @@ export const sortByState = (items: readonly SourceInfo[]): SourceInfo[] =>
 const fold = (text: string) =>
   text.normalize('NFKD').replace(/\p{M}/gu, '').replace(/ى/g, 'ي').replace(/ة/g, 'ه').toLowerCase().trim();
 
+/** A credit that only repeats the name («3asq» under «العاشق · 3asq») is not worth a line of its own. */
+export const saysMore = (name: string, attribution: string): boolean =>
+  !fold(name).includes(fold(attribution));
+
 export const matchesName = (source: SourceInfo, query: string): boolean => {
   const q = fold(query);
   return q === '' || [source.name, source.attribution, source.id].some((v) => fold(v).includes(q));

@@ -9,7 +9,7 @@ interface ProgressLineProps {
   animate?: boolean;
 }
 
-/** A 2 px line. Determinate fills from the inline-start edge (transform only, DESIGN §6); a value is always
+/** Work the server is doing (a download, a check); a reader's own place is PlaceLine. A 2 px line. Determinate fills from the inline-start edge (transform only, DESIGN §6); a value is always
  * also available as text elsewhere, so the fill is not colour-only information. */
 export function ProgressLine({ value, label, className, animate = false }: ProgressLineProps) {
   const fraction = value === null ? null : Math.min(1, Math.max(0, value));

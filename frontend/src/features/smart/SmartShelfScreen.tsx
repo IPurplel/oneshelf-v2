@@ -10,8 +10,8 @@ import { PageHeader } from '../../components/PageHeader';
 import { Skeleton } from '../../components/Skeleton';
 import { useT } from '../../i18n';
 import { ShelfSectionNav } from '../organise/ShelfSectionNav';
-import { Creator } from '../shelf/Creator';
 import { Pending } from '../shelf/Pending';
+import { tileCaption } from '../shelf/tileCaption';
 import { useSmartItems, useSmartShelf } from './hooks';
 import { SmartShelfEditor } from './SmartShelfEditor';
 
@@ -27,7 +27,7 @@ export default function SmartShelfScreen() {
 
   return (
     <div className="mx-auto flex w-full max-w-(--page-max) flex-col gap-3 px-4 py-4 md:px-5 lg:px-8 lg:py-7">
-      <ShelfSectionNav />
+      <ShelfSectionNav quiet />
       <div className="mt-2 flex flex-col gap-1">
         <PageHeader
           title={<bdi>{shelf.data?.name ?? t('smart.title')}</bdi>}
@@ -39,7 +39,7 @@ export default function SmartShelfScreen() {
             ) : null
           }
         />
-        {items.data ? (
+        {items.data && list.length > 0 ? (
           <p className="text-small text-text-muted tabular-nums">
             {items.data.truncated
               ? t('smart.row.truncated', { n: list.length })
@@ -68,7 +68,6 @@ export default function SmartShelfScreen() {
       ) : list.length === 0 ? (
         <EmptyState
           title={t('smart.screen.empty.title')}
-          body={t('smart.screen.empty.body')}
           action={<Button onClick={() => setEditing(true)}>{t('smart.screen.empty.action')}</Button>}
         />
       ) : (
@@ -85,7 +84,7 @@ export default function SmartShelfScreen() {
                     coverId={work.cover_id}
                     fraction={total > 0 ? read / total : 0}
                     progressLabel={t('shelf.progress', { read, total })}
-                    caption={work.creator ? <Creator name={work.creator} /> : undefined}
+                    caption={tileCaption(work, t)}
                   />
                 </li>
               );

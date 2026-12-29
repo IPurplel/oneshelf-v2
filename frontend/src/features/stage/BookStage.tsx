@@ -13,8 +13,8 @@ import { joinedWords } from '../../lib/joinedWords';
 import { toResolveRequest } from '../home/LatestRow';
 import { useResolve } from '../search/hooks';
 
-/** The next covers are all one size, so the large book is the only one that asks for attention. No more than this many. */
-const QUEUE_MAX = 5;
+/** No more than this many next covers; as many of them stand whole as the width allows. */
+const QUEUE_MAX = 8;
 
 /** A small cover is drawn at most this much over its own pixels: a smaller sharp book beats a large blurred one. */
 const MAX_ENLARGE = 1.25;
@@ -29,12 +29,13 @@ interface BookStageProps {
   /** nothing to show yet, but there will be: the stage keeps its place */
   pending: boolean;
   sourceName: (id: string) => string;
-  /** a strip above the book, in the stage's colours (Discover's title and sites) */
+  /** a strip above the book, in the stage's colours (Discover's title and sites). With it the list's name and each book's
+   * site are not written out again: the chosen site says both. */
   top?: ReactNode;
 }
 
-/** DESIGN §7 "Stage" (owner's choice, 2026-12-25), desktop only: one large work on the colour of its cover, the next ones
- * in a row beside it. It moves only when the reader moves it. The Shell's top bar takes the same colour. */
+/** DESIGN §7 "Stage" (owner's choice, 2026-12-25), desktop only: one large work on the colour of its cover, its words, and
+ * the next ones filling the rest of the width, all standing on the stage's lower edge. It moves only when the reader moves it. The Shell's top bar takes the same colour. */
 export function BookStage({ heading, items, pending, sourceName, top }: BookStageProps) {
   const { t, formatNumber } = useT();
   const resolve = useResolve();
@@ -102,10 +103,14 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
       {top ? (
         <div className="px-[max(2rem,calc((100cqw-var(--page-max))/2+2rem))] pt-5 pb-2">{top}</div>
       ) : null}
+      {/* first in the section, so it comes before the book's title; written for the eye beside the counter */}
+      <h2 id={headingId} className="sr-only">
+        {heading}
+      </h2>
       {item || pending ? (
         <div
           className={cx(
-            'flex items-end gap-8 ps-[max(2rem,calc((100cqw-var(--page-max))/2+2rem))] xl:gap-12',
+            'flex items-end gap-6 ps-[max(2rem,calc((100cqw-var(--page-max))/2+2rem))] xl:gap-12',
             top ? 'h-[calc(var(--stage-h)+1.5rem)] pt-4' : 'h-[calc(var(--stage-h)+2.5rem)] pt-8',
           )}
         >
@@ -121,26 +126,23 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
                   coverId={item.cover_id}
                   title={item.title}
                   size="lg"
-                  className="rounded-b-none border-0"
+                  className="border-0"
                   onImage={(img) => {
                     setTint(dominantCoverColour(img));
                     measured(item.cover_id, img);
                   }}
                 />
               </div>
-              <div className="flex h-(--stage-h) w-[clamp(17rem,28vw,32rem)] shrink-0 flex-col justify-center gap-2 pb-6">
-                <h2 id={headingId} className="shrink-0 text-body font-medium">
-                  {heading}
-                </h2>
+              <div className="flex h-(--stage-h) w-[clamp(17rem,24vw,30rem)] shrink-0 flex-col justify-center pb-4">
                 <div
                   key={`text-${index}`}
                   data-move={move}
-                  className="os-stage-text flex min-h-0 flex-col gap-2 pt-2"
+                  className="os-stage-text flex min-h-0 flex-col gap-2"
                 >
                   <h3
                     dir="auto"
                     className={cx(
-                      'os-title shrink-0 text-balance font-read font-semibold @max-4xl:line-clamp-3 @max-4xl:text-title-1',
+                      'os-title shrink-0 text-balance font-title font-semibold @max-4xl:line-clamp-3 @max-4xl:text-title-1',
                       item.title.length > (top ? LONG_TITLE_COMPACT : LONG_TITLE)
                         ? 'line-clamp-3 text-title-1'
                         : cx('text-display', top ? 'line-clamp-2' : 'line-clamp-3'),
@@ -172,16 +174,30 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
                     >
                       {t('stage.open')}
                     </Button>
-                    <span dir="auto" className="os-title line-clamp-2 min-w-0 text-small text-text-muted">
-                      {sourceName(item.source_id)}
-                    </span>
+                    {/* a webcomic's site can carry its author's name: said once */}
+                    {top || sourceName(item.source_id) === item.creator ? null : (
+                      <span dir="auto" className="os-title line-clamp-2 min-w-0 text-small text-text-muted">
+                        {sourceName(item.source_id)}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
               {count > 1 ? (
-                <div className="flex h-(--stage-h) min-w-0 flex-1 flex-col justify-end gap-5">
-                  <div className="flex items-center justify-end gap-3 pe-[max(2rem,calc((100cqw-var(--page-max))/2+2rem))]">
-                    <span aria-live="polite" className="whitespace-nowrap text-small tabular-nums">
+                <div className="flex h-(--stage-h) min-w-0 flex-1 flex-col justify-end gap-3 pe-[max(2rem,calc((100cqw-var(--page-max))/2+2rem))]">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    {top ? null : (
+                      <span aria-hidden="true" className="text-body font-medium">
+                        {heading}
+                      </span>
+                    )}
+                    <span
+                      aria-live="polite"
+                      className={cx(
+                        'whitespace-nowrap text-small text-text-muted tabular-nums',
+                        top ? 'ms-auto' : null,
+                      )}
+                    >
                       <span className="sr-only">
                         <bdi>{item.title}</bdi>
                       </span>
@@ -189,7 +205,7 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
                         {t('stage.position', { n: formatNumber(index + 1), total: formatNumber(count) })}
                       </bdi>
                     </span>
-                    <div className="flex gap-2">
+                    <div className={cx('flex gap-2', !top && 'ms-auto')}>
                       <IconButton
                         label={t('stage.prev')}
                         icon={ChevronLeft}
@@ -208,20 +224,19 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
                       />
                     </div>
                   </div>
+                  {/* one row of whole covers: the ones that wrap get no height, are hidden, and are inert */}
                   <ul
                     ref={setRow}
-                    className="m-0 flex h-[calc(var(--stage-h)*var(--stage-next)+4px)] list-none flex-wrap content-start items-end justify-end gap-x-4 gap-y-8 overflow-hidden p-0 pt-1 pe-[max(2rem,calc((100cqw-var(--page-max))/2+2rem))]"
+                    className="m-0 grid list-none auto-rows-[0] grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] xl:grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] grid-rows-[auto] items-start gap-x-4 p-0 pt-1 [&>li[inert]]:invisible"
                   >
                     {queue.map(({ next, step }) => (
-                      <li
-                        key={`${next.source_id}:${next.source_key}`}
-                        className="w-[calc(var(--stage-h)*var(--stage-next)*2/3)] shrink-0"
-                      >
+                      <li key={`${next.source_id}:${next.source_key}`} className="min-w-0">
                         <button
                           type="button"
                           aria-label={t('stage.show', { title: next.title })}
                           onClick={() => go(step)}
-                          className="block w-full text-start"
+                          // it stands on the stage's edge, which would cut the focus ring: up by as much as the ring takes
+                          className="block w-full text-start focus-visible:-translate-y-[calc(var(--focus-width)+var(--focus-offset))]"
                         >
                           <span aria-hidden="true" className="block">
                             <Cover
@@ -230,7 +245,7 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
                               size="lg"
                               lift
                               onImage={(img) => measured(next.cover_id, img)}
-                              className="rounded-b-none border-0"
+                              className="border-0"
                             />
                           </span>
                         </button>
@@ -240,17 +255,9 @@ export function BookStage({ heading, items, pending, sourceName, top }: BookStag
                 </div>
               ) : null}
             </>
-          ) : (
-            <h2 id={headingId} className="sr-only">
-              {heading}
-            </h2>
-          )}
+          ) : null}
         </div>
-      ) : (
-        <h2 id={headingId} className="sr-only">
-          {heading}
-        </h2>
-      )}
+      ) : null}
     </section>
   );
 }

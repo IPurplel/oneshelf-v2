@@ -1,6 +1,7 @@
 import { type ReactNode, useLayoutEffect, useState } from 'react';
 import { dominantCoverColour } from '../lib/coverTint';
 import { cx } from '../lib/cx';
+import { PlaceLine } from './PlaceLine';
 
 /** The colour as a plain hex value: the browser's own bar may not read a colour that is worked out from another one. */
 function plainColour(colour: string): string {
@@ -67,24 +68,37 @@ export function useCoverColour(coverId: string | null): {
   };
 }
 
-/** DESIGN §7 "Stage": the page's one work, full width on the colour of its cover. One per page, first thing on it. */
+/** DESIGN §7 "Stage": the page's one work, full width on the colour of its cover. One per page, first thing on it. With
+ * `place` its lower edge is the book's reading line, and the ribbon hangs from it into the page. */
 export function Stage({
   tint,
   children,
   className,
   labelledBy,
+  place,
 }: {
   tint: string | null;
   children: ReactNode;
   className?: string;
   labelledBy?: string;
+  /** how far the work is read, 0..1; null when it is not begun */
+  place?: { value: number | null; label: string };
 }) {
   useStageGround(tint);
   return (
-    <section aria-labelledby={labelledBy} className="os-stage">
-      <div className={cx('mx-auto w-full max-w-(--page-max) px-4 md:px-5 lg:px-8', className)}>
-        {children}
-      </div>
-    </section>
+    <div>
+      <section aria-labelledby={labelledBy} className="os-stage">
+        <div className={cx('mx-auto w-full max-w-(--page-max) px-4 md:px-5 lg:px-8', className)}>
+          {children}
+        </div>
+      </section>
+      {place?.value ? (
+        <PlaceLine
+          value={place.value}
+          label={place.label}
+          className="pointer-events-none z-(--layer-sticky)"
+        />
+      ) : null}
+    </div>
   );
 }

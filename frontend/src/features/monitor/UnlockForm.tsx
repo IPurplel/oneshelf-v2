@@ -36,8 +36,8 @@ export function UnlockForm() {
   };
 
   return (
-    <form onSubmit={submit} noValidate className="flex w-full max-w-90 flex-col gap-4">
-      <p className="text-body text-text-muted">{t('monitor.locked')}</p>
+    <form onSubmit={submit} noValidate className="flex w-full flex-col gap-4">
+      <p className="text-balance text-center text-body text-text-muted">{t('monitor.locked')}</p>
       <PinPad
         label={t('monitor.pin')}
         value={pin}

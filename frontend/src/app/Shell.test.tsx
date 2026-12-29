@@ -233,6 +233,21 @@ describe('Shell', () => {
     }
   });
 
+  it('counts Following as a part of Updates: the ribbon and the current mark stay on Updates', () => {
+    renderWithProviders(<Shell />, {
+      route: '/following',
+      path: '/',
+      language: 'en',
+      session: sessionFor(member),
+      routes: [{ path: '/following', element: <Shell />, children: [{ index: true, element: <p>rows</p> }] }],
+    });
+    for (const link of screen.getAllByRole('link', { name: 'Updates' }))
+      expect(link).toHaveAttribute('aria-current', 'true');
+    const bar = document.querySelector('[data-nav-indicator="bar"]') as HTMLElement;
+    expect(bar.style.transform).toMatch(/calc\(4/);
+    expect(bar.style.opacity).toBe('1');
+  });
+
   it('names the top bar, the rail nav and the bottom bar os-nav (never nested), so route changes leave them still', () => {
     const { container } = mount(member, 'en');
     const named = Array.from(container.querySelectorAll<HTMLElement>('[style*="os-nav"]'));

@@ -1,9 +1,8 @@
 import { Bookmark, NotebookPen } from 'lucide-react';
 import { useT } from '../../i18n';
-import { cx } from '../../lib/cx';
 import { ChromeIconButton } from '../reader/ChromeControls';
 
-/** The ribbon: filled in the chrome accent when the current position is bookmarked (icon + label, not colour only). */
+/** The reader's own mark: the icon is filled, and the name changes, when the current position is bookmarked. */
 export function BookmarkToggle({
   set,
   busy,
@@ -24,7 +23,7 @@ export function BookmarkToggle({
       caption={captioned ? t('reader.tool.bookmark') : undefined}
       disabled={busy}
       onClick={onToggle}
-      className={cx(set && '[&_svg]:text-reader-chrome-accent [&_svg]:fill-current')}
+      className={set ? '[&_svg]:fill-current' : undefined}
     />
   );
 }

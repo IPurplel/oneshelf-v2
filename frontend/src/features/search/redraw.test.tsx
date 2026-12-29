@@ -219,12 +219,13 @@ describe('covers on screen from the start', () => {
     [430, false, 4],
     [640, false, 4],
     [768, false, 5],
-    [768, true, 3],
-    [1024, true, 5],
-    [1280, true, 6],
-    [1440, true, 6],
-    [1920, true, 8],
-    [2560, true, 8],
+    [768, true, 5],
+    [1023, false, 7],
+    [1024, true, 6],
+    [1280, true, 7],
+    [1440, true, 8],
+    [1920, true, 9],
+    [2560, true, 9],
   ])('%i px (desktop layout: %s): %i books of a shelf', async (width, desktop, books) => {
     inWindow(width, desktop);
     mockApi([...base(), search(one.id, page(one.id, forty))]);

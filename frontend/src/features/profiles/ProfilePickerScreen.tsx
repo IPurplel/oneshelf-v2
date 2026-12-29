@@ -13,21 +13,27 @@ import { useT } from '../../i18n';
 import { cx } from '../../lib/cx';
 import { AuthShell } from './AuthShell';
 import { PinDialog } from './PinDialog';
-import { Board, ProfileBook } from './ProfileBook';
+import { SWATCH } from './pickers';
 import { SignInForm } from './SignInForm';
 import { SignUpForm } from './SignUpForm';
 import { isGone, safeNext, useSelectProfile } from './useSelectProfile';
 
-/** How wide a person's book is, so that 1 to 8 of them stand well: large for one or two, two by two for four,
- * otherwise three to a shelf on a phone. */
-const bookWidth = (count: number): string => {
-  if (count <= 2) return 'w-36 lg:w-44';
-  if (count === 4) return 'w-32 lg:w-44';
-  return cx('w-[min(7rem,calc((100%-var(--shelf-gap)*2)/3))]', count <= 5 ? 'lg:w-44' : 'lg:w-36');
-};
+/** How wide one person is, so that 1 to 8 of them stand well: large for one, two by two for four, otherwise three to a
+ * row on a phone. A cell there grows to hold the longest word of a name, so an Arabic word is not broken (up to the
+ * max width); the disc keeps one size for everyone. From a desktop up everyone shares one row. */
+const personWidth = (count: number): string =>
+  cx(
+    'lg:min-w-0 lg:shrink lg:basis-44',
+    count === 1 && 'basis-44',
+    (count === 2 || count === 4) && 'basis-36 max-w-44',
+    (count === 3 || count > 4) && 'basis-[calc((100%-1.5rem)/3)] max-w-36 lg:max-w-44',
+  );
 
-/** "Who's reading?" (DESIGN §7): each person is a book standing on one board. The one screen where centring is the
- * content (S-7). */
+const discWidth = (count: number): string =>
+  cx(count === 1 ? 'max-w-44' : count === 2 || count === 4 ? 'max-w-36' : 'max-w-28', 'lg:max-w-none');
+
+/** "Who's reading?" (DESIGN §7): the people, large, each in their colour. The one screen where centring is the content
+ * (S-7). The ribbon hangs over whoever this device is on now. */
 export default function ProfilePickerScreen() {
   const { t, dir } = useT();
   const navigate = useNavigate();
@@ -103,43 +109,36 @@ export default function ProfilePickerScreen() {
     );
   }
 
-  const shelf =
-    'm-0 flex w-full list-none flex-wrap items-start justify-center gap-x-3 gap-y-8 px-4 py-1 lg:gap-x-8';
+  const here = session.data?.profile?.id;
+  const people = cx(
+    'm-0 flex w-full list-none flex-wrap items-start justify-center gap-x-3 gap-y-5 px-4 py-1 lg:flex-nowrap lg:gap-x-6 lg:px-8',
+    // four stay two by two until there is a row for all of them
+    items.length === 4 && 'max-w-88 lg:max-w-none',
+  );
   return (
-    <main id="main" className="flex min-h-dvh w-full flex-col items-center justify-center gap-8 py-7">
+    <main id="main" className="flex min-h-dvh w-full flex-col items-center justify-center gap-7 py-7">
       <h1 className="px-4 text-center text-title-1 font-semibold">{t('profiles.title')}</h1>
       {profiles.isPending ? (
-        <div aria-hidden="true" className={cx(shelf, 'os-shelf')}>
+        <div aria-hidden="true" className={people}>
           {[0, 1, 2].map((i) => (
-            <div key={i} className={bookWidth(3)}>
-              <Skeleton className="aspect-[2/3] w-full" />
-              <Board />
+            <div key={i} className={cx(personWidth(3), 'pt-5')}>
+              <Skeleton className="aspect-square w-full rounded-round" />
             </div>
           ))}
         </div>
       ) : profiles.isError ? (
         <ErrorState error={profiles.error} onRetry={() => profiles.refetch()} className="px-4" />
       ) : (
-        <ul ref={listRef} onKeyDown={onKeyDown} className={cx(shelf, 'os-shelf')}>
+        <ul ref={listRef} onKeyDown={onKeyDown} className={people}>
           {items.map((profile) => (
-            <li key={profile.id} className={bookWidth(items.length)}>
-              <button
-                type="button"
-                onClick={() => choose(profile)}
+            <li key={profile.id} className={personWidth(items.length)}>
+              <Person
+                profile={profile}
+                here={profile.id === here}
+                count={items.length}
                 disabled={select.isPending}
-                className="group flex w-full flex-col rounded-cover text-center disabled:opacity-50"
-              >
-                <ProfileBook profile={profile} name={profile.name} className="os-lift os-press" />
-                <Board />
-                <span className="flex min-h-8 items-center justify-center gap-1 pt-2 text-small text-text-muted">
-                  {profile.has_pin ? (
-                    <>
-                      <Lock aria-hidden="true" size={16} strokeWidth={1.75} />
-                      {t('profiles.pinBadge')}
-                    </>
-                  ) : null}
-                </span>
-              </button>
+                onChoose={() => choose(profile)}
+              />
             </li>
           ))}
         </ul>
@@ -169,5 +168,62 @@ export default function ProfilePickerScreen() {
         onUnlocked={() => navigate(next, { replace: true })}
       />
     </main>
+  );
+}
+
+/** One of the household: their picture on their colour, their name, and in words what stands between you and it. */
+function Person({
+  profile,
+  here,
+  count,
+  disabled,
+  onChoose,
+}: {
+  profile: Profile;
+  here: boolean;
+  /** how many share the screen: it sets the disc and, in a crowded row, the name */
+  count: number;
+  disabled: boolean;
+  onChoose: () => void;
+}) {
+  const { t } = useT();
+  return (
+    <button
+      type="button"
+      onClick={onChoose}
+      disabled={disabled}
+      aria-current={here ? 'true' : undefined}
+      className="os-press relative flex w-full flex-col items-center gap-2 rounded-control pt-5 pb-1 text-center disabled:opacity-50"
+    >
+      {here ? <span aria-hidden="true" className="os-ribbon absolute inset-x-0 top-0 mx-auto" /> : null}
+      <span className={cx('@container block w-full', discWidth(count))}>
+        <span
+          aria-hidden="true"
+          className={cx(
+            'os-lift grid aspect-square w-full select-none place-items-center rounded-round font-title text-title-1 text-on-profile @min-[8rem]:text-display',
+            SWATCH[profile.color],
+          )}
+        >
+          {profile.avatar}
+        </span>
+      </span>
+      <span
+        dir="auto"
+        className={cx(
+          'line-clamp-2 w-full break-words font-title text-title-3 font-semibold',
+          // many in a narrow desktop row: the names step down so that a word still fits under its disc
+          count > 6 ? 'lg:max-xl:font-ui lg:max-xl:text-lead' : 'xl:text-title-2',
+        )}
+      >
+        {profile.name}
+      </span>
+      {here ? <span className="text-small font-medium">{t('profiles.here')}</span> : null}
+      {profile.has_pin ? (
+        <span className="flex items-center justify-center gap-1 text-small text-text-muted">
+          <Lock aria-hidden="true" size={16} strokeWidth={1.75} className="shrink-0" />
+          {t('profiles.pinBadge')}
+        </span>
+      ) : null}
+    </button>
   );
 }

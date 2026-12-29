@@ -2,16 +2,20 @@ import type { FileJob } from '../../api/types';
 import type { I18n } from '../../i18n';
 import { en, type StringKey } from '../../i18n/strings';
 
-/** The unit line of a row, built like the work page's chapter label (`work.chapter`, `work.volume`):
- * the unit title, else the number, then the volume; `unit_label` only when it adds something. */
-export function jobUnitLabel(job: FileJob, t: I18n['t']): string {
-  if (job.kind === 'import') return t('downloads.import');
-  const volume = job.unit_volume ? ` · ${t('work.volume', { n: job.unit_volume })}` : '';
-  if (job.unit_title) return job.unit_title + volume;
-  if (job.unit_number) return t('work.chapter', { n: job.unit_number }) + volume;
-  if (job.unit_label && job.unit_label !== job.work_title) return job.unit_label + volume;
-  return volume.replace(' · ', '');
+/** The unit of a row in its two parts, built like the work page's chapter label (`work.chapter`, `work.volume`):
+ * the unit title, else the number, and the volume; `unit_label` only when it adds something. */
+export function jobUnitParts(job: FileJob, t: I18n['t']): string[] {
+  if (job.kind === 'import') return [t('downloads.import')];
+  const name =
+    job.unit_title ||
+    (job.unit_number ? t('work.chapter', { n: job.unit_number }) : null) ||
+    (job.unit_label && job.unit_label !== job.work_title ? job.unit_label : null);
+  const volume = job.unit_volume ? t('work.volume', { n: job.unit_volume }) : null;
+  return [name, volume].filter((part): part is string => Boolean(part));
 }
+
+/** The unit in one string, for accessible names and announcements; the row shows the parts side by side. */
+export const jobUnitLabel = (job: FileJob, t: I18n['t']): string => jobUnitParts(job, t).join(' · ');
 
 /** One sentence for a failed download, the engine code mapped to `downloads.failed.<CODE>`, `{source}` filled. */
 export function jobFailedText(job: FileJob, source: string, t: I18n['t']): string {

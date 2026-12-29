@@ -5,7 +5,6 @@ import { api } from '../../api/client';
 import { keys } from '../../api/keys';
 import type { SmartShelf, SmartShelfItems } from '../../api/types';
 import { Button } from '../../components/Button';
-import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
 import { SectionHeader } from '../../components/SectionHeader';
 import { Skeleton } from '../../components/Skeleton';
@@ -19,7 +18,8 @@ import { SmartShelfEditor } from './SmartShelfEditor';
 /** How many covers stand for a shelf. */
 const RUN_COVERS = 4;
 
-/** The smart shelves under the collections (DESIGN §7 "Collections"), shown the same way: a short shelf of what matches now. */
+/** The smart shelves under the collections (DESIGN §7 "Collections"), shown the same way: a short run of what matches now.
+ * With none, one quiet sentence and one button, so it weighs less than the collections above. */
 export function SmartShelvesSection() {
   const { t, tn } = useT();
   const list = useSmartShelves();
@@ -52,7 +52,7 @@ export function SmartShelvesSection() {
   );
 
   return (
-    <section aria-labelledby="smart-shelves-heading" className="mt-4 flex flex-col gap-3">
+    <section aria-labelledby="smart-shelves-heading" className="mt-8 flex flex-col gap-3">
       <SectionHeader
         id="smart-shelves-heading"
         title={t('smart.title')}
@@ -69,7 +69,10 @@ export function SmartShelvesSection() {
       ) : list.isError ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : shelves.length === 0 ? (
-        <EmptyState title={t('smart.empty.title')} body={t('smart.empty.body')} action={create} />
+        <div className="flex max-w-prose flex-col items-start gap-3">
+          <p className="m-0 text-body text-text-muted">{t('smart.empty')}</p>
+          {create}
+        </div>
       ) : (
         <ul className={RUN_GRID}>
           {shelves.map((shelf, index) => {
@@ -89,6 +92,7 @@ export function SmartShelvesSection() {
                   menu={
                     <ItemMenu
                       label={t('smart.row.menu', { name: shelf.name })}
+                      tipAtEnd
                       actions={[
                         { key: 'edit', label: t('smart.edit'), onSelect: () => setEditing(shelf) },
                         ...(index > 0

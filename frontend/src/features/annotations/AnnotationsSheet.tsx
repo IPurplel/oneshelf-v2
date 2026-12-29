@@ -41,7 +41,8 @@ export function AnnotationsSheet({
   const canDraw = onToggleDraw && pointerFine;
   return (
     <Sheet open={open} onClose={onClose} title={t('annotations.title')}>
-      <div className="flex max-h-[60dvh] flex-col gap-4 overflow-y-auto">
+      {/* the margin and padding keep a focus ring at the list's edge from being cut off */}
+      <div className="-m-1 flex max-h-[60dvh] flex-col gap-4 overflow-y-auto p-1">
         {onHighlightPage || onToggleDraw ? (
           <div className="flex flex-wrap gap-2">
             {onHighlightPage ? (

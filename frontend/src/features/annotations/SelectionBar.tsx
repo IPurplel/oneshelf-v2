@@ -34,16 +34,22 @@ export function SelectionBar({
         // keep the selection alive: pressing a button here must not move focus or collapse it
         onMouseDown={(event) => event.preventDefault()}
         aria-label={t('annotations.highlight.bar')}
-        className="pointer-events-auto flex gap-1 rounded-control bg-reader-chrome-bg/94 p-1 text-reader-chrome-text shadow-overlay"
+        className="pointer-events-auto flex items-center gap-1 rounded-control bg-reader-chrome-bg p-1 text-reader-chrome-text shadow-overlay"
       >
-        <ChromeButton onClick={onHighlight}>{t('annotations.highlight.action')}</ChromeButton>
-        <ChromeButton onClick={onHighlightWithNote}>{t('annotations.highlight.withNote')}</ChromeButton>
+        {/* 44 px and no taller: the bar is placed 56 px above the words, and must not lie over them */}
+        <ChromeButton variant="quiet" className="min-h-11!" onClick={onHighlight}>
+          {t('annotations.highlight.action')}
+        </ChromeButton>
+        <span aria-hidden="true" className="h-6 w-px bg-reader-chrome-muted/60" />
+        <ChromeButton variant="quiet" className="min-h-11!" onClick={onHighlightWithNote}>
+          {t('annotations.highlight.withNote')}
+        </ChromeButton>
       </div>
       <p
         role="status"
         className={
           tooLong
-            ? 'rounded-control bg-reader-chrome-bg/94 px-3 py-2 text-small text-reader-chrome-text shadow-overlay'
+            ? 'rounded-control bg-reader-chrome-bg px-3 py-2 text-small text-reader-chrome-text shadow-overlay'
             : 'sr-only'
         }
       >

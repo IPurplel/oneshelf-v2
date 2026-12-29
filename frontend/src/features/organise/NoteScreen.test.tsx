@@ -193,4 +193,21 @@ describe('NoteScreen', () => {
       }),
     );
   });
+
+  it('counts what is left only near the limit', async () => {
+    api(note('a'.repeat(18_999), 1));
+    mount();
+    const field = await screen.findByLabelText('Your note');
+    expect(field).toHaveAccessibleDescription('Only you can read this note.');
+    await userEvent.type(field, 'a');
+    expect(field).toHaveAccessibleDescription(/1,000 characters left/);
+  });
+
+  it('leads with the title of the work as the way back to it', async () => {
+    api(note('first', 3));
+    mount();
+    const title = workDetail().title;
+    const back = await screen.findByRole('link', { name: new RegExp(`Back to .*${title}`) });
+    expect(back).toHaveAttribute('href', '/works/w-op');
+  });
 });

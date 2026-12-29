@@ -18,7 +18,7 @@ const sizeOf = (url: string) => statSync(resolve(root, 'src/styles', url)).size;
 describe('fonts.css', () => {
   it('declares the four families of DESIGN §3.1', () => {
     expect(new Set(faces.map((f) => f.family))).toEqual(
-      new Set(['IBM Plex Sans Arabic', 'IBM Plex Sans', 'Noto Naskh Arabic', 'Literata']),
+      new Set(['IBM Plex Sans Arabic', 'Kufam', 'Noto Naskh Arabic', 'Literata']),
     );
   });
   it('is WOFF2 only, font-display: swap, local files, arabic and latin subsets only', () => {
@@ -35,8 +35,8 @@ describe('fonts.css', () => {
   it('every referenced font file exists', () => {
     for (const f of faces) expect(sizeOf(f.url), f.url).toBeGreaterThan(1000);
   });
-  it('interface faces stay within the 350 KB first-load budget', () => {
-    const ui = faces.filter((f) => f.family.startsWith('IBM Plex'));
+  it('interface and title faces stay within the 350 KB first-load budget', () => {
+    const ui = faces.filter((f) => /^(IBM Plex|Kufam)/.test(f.family));
     const total = ui.reduce((sum, f) => sum + sizeOf(f.url), 0);
     expect(total).toBeLessThanOrEqual(350 * 1024);
   });

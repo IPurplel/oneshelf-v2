@@ -10,17 +10,17 @@ import { dominantCoverColour } from '../../lib/coverTint';
 import { cx } from '../../lib/cx';
 import { toResolveRequest } from '../home/LatestRow';
 import { useResolve } from '../search/hooks';
-import { StandingBook } from './StandingBook';
+import { StandingBook, standingTitle } from './StandingBook';
 
 interface Props {
   /** the page's title line, first on the stage */
   top: ReactNode;
-  /** what the book is ("New on …") */
+  /** what the list is ("New on …"): its name for assistive technology */
   heading: string;
   item: Listing | undefined;
   pending: boolean;
   sourceName: (id: string) => string;
-  /** beside the button: a way to the other books */
+  /** under the book, across the stage: a way to the other books */
   step?: ReactNode;
   compact?: boolean;
 }
@@ -43,8 +43,18 @@ export function ListingStage({ top, heading, item, pending, sourceName, step, co
   const open = () => item && resolve.mutate(toResolveRequest(item));
 
   return (
-    <Stage tint={tint} {...(item || pending ? { labelledBy: headingId } : {})} className="pt-4">
+    <Stage
+      tint={tint}
+      {...(item || pending ? { labelledBy: headingId } : {})}
+      className={compact ? 'pt-2' : 'pt-4'}
+    >
       {top}
+      {/* the list is named for assistive technology; a sighted reader has the chosen site, or the name beside the counter */}
+      {item || pending ? (
+        <h2 id={headingId} className="sr-only">
+          {heading}
+        </h2>
+      ) : null}
       {item ? (
         <StandingBook
           compact={compact}
@@ -55,58 +65,54 @@ export function ListingStage({ top, heading, item, pending, sourceName, step, co
                 coverId={item.cover_id}
                 title={item.title}
                 size="lg"
-                className="rounded-b-none border-0"
+                className="border-0"
                 onImage={(img) => setTint(dominantCoverColour(img))}
               />
             </div>
           }
+          action={
+            <>
+              {resolve.isError ? (
+                <ErrorState error={resolve.error} vars={{ source: sourceName(item.source_id) }} />
+              ) : null}
+              <Button
+                variant="primary"
+                className={compact ? '' : 'w-full sm:w-auto sm:px-6'}
+                loading={resolve.isPending}
+                onClick={open}
+              >
+                {t('stage.open')}
+              </Button>
+            </>
+          }
+          footer={step}
         >
-          <h2 id={headingId} className="text-small font-medium text-text-muted">
-            {heading}
-          </h2>
           <h3
             dir="auto"
             className={cx(
-              'os-title line-clamp-3 w-full text-balance font-read font-semibold',
-              compact ? 'text-title-3 sm:text-title-1' : 'text-title-1 sm:text-display',
+              'os-title w-full text-balance font-title font-semibold',
+              compact
+                ? 'line-clamp-2 text-title-3 sm:text-title-1'
+                : cx('line-clamp-3', standingTitle(item.title)),
             )}
           >
             {item.title}
           </h3>
           {item.creator ? (
-            <p dir="auto" className="os-title truncate text-body">
+            <p dir="auto" className="os-title w-full truncate text-small sm:text-body">
               {item.creator}
             </p>
           ) : null}
-          {resolve.isError ? (
-            <ErrorState error={resolve.error} vars={{ source: sourceName(item.source_id) }} />
-          ) : null}
-          <div className={cx('flex w-full flex-wrap items-center gap-3', compact ? '' : 'mt-1')}>
-            <Button
-              variant="primary"
-              className={compact ? '' : 'w-full sm:w-auto sm:px-6'}
-              loading={resolve.isPending}
-              onClick={open}
-            >
-              {t('stage.open')}
-            </Button>
-            {step}
-          </div>
         </StandingBook>
       ) : pending ? (
-        <>
-          <h2 id={headingId} className="sr-only">
-            {heading}
-          </h2>
-          <div
-            aria-hidden="true"
-            className={cx('flex pt-4', compact ? 'justify-start' : 'justify-center sm:justify-start')}
-          >
-            <Skeleton
-              className={cx('aspect-[2/3] rounded-b-none', compact ? 'w-28 sm:w-40' : 'w-44 sm:w-56')}
-            />
-          </div>
-        </>
+        <StandingBook
+          compact={compact}
+          cover={<Skeleton className="aspect-[2/3] w-full" />}
+          action={<Skeleton className={cx('h-11', compact ? 'w-32' : 'w-full sm:w-40')} />}
+        >
+          <Skeleton className="h-7 w-full max-w-64" />
+          <Skeleton className="h-5 w-32" />
+        </StandingBook>
       ) : (
         <div className="pb-4" />
       )}

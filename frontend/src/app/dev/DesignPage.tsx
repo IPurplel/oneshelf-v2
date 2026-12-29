@@ -17,6 +17,7 @@ import { ErrorState } from '../../components/ErrorState';
 import { Field } from '../../components/Field';
 import { IconButton } from '../../components/IconButton';
 import { PageHeader } from '../../components/PageHeader';
+import { PlaceLine } from '../../components/PlaceLine';
 import { ProgressLine } from '../../components/ProgressLine';
 import { SearchField } from '../../components/SearchField';
 import { SectionHeader } from '../../components/SectionHeader';
@@ -162,7 +163,6 @@ const TOKEN_SWATCHES = [
   ['border-strong', 'bg-border-strong'],
   ['fill', 'bg-fill'],
   ['fill-strong', 'bg-fill-strong'],
-  ['plank', 'bg-plank'],
   ['accent', 'bg-accent'],
   ['success', 'bg-success'],
   ['warning', 'bg-warning'],
@@ -176,6 +176,7 @@ const TEXT_SIZES = [
   ['title-3', 'text-title-3'],
   ['title-2', 'text-title-2'],
   ['title-1', 'text-title-1'],
+  ['display', 'text-display'],
 ] as const;
 const COLORS: ProfileColor[] = ['forest', 'olive', 'clay', 'sky', 'plum', 'sand'];
 const ERRORS: ErrorCode[] = ['SOURCE_UNAVAILABLE', 'SOURCE_RATE_LIMITED', 'BOOK_INVALID', 'PIN_LOCKED'];
@@ -242,7 +243,10 @@ function Page({
                 <bdi>{name}</bdi>
               </span>
               <span className={`${cls} font-medium`}>{c.uiSample}</span>
-              <span className={`${cls} font-read font-medium`}>
+              <span className={`${cls} font-title font-semibold`}>
+                <bdi>{c.readSample}</bdi>
+              </span>
+              <span className={`${cls} font-read`}>
                 <bdi>{c.readSample}</bdi>
               </span>
             </p>
@@ -321,6 +325,11 @@ function Page({
       </Section>
 
       <Section title={c.shelf}>
+        <div className="flex max-w-prose flex-col gap-6">
+          {[0.08, 0.55, 1].map((at) => (
+            <PlaceLine key={at} value={at} label={c.progress} />
+          ))}
+        </div>
         <ShelfDemo c={c} />
       </Section>
 

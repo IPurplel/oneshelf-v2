@@ -44,19 +44,6 @@ export function ProfilesSection() {
 
   return (
     <div className="flex flex-col gap-4">
-      {asOwner && !accountsOn ? <TurnOnAccounts /> : null}
-      {asOwner && accountsOn ? (
-        <div className="flex flex-col gap-2">
-          <Switch
-            label={t('accounts.signUp.switch')}
-            description={t('accounts.signUp.switchHint')}
-            checked={session?.sign_up_open === true}
-            disabled={signUp.isPending}
-            onChange={(open) => signUp.mutate(open)}
-          />
-          {signUp.isError ? <ErrorState error={signUp.error} /> : null}
-        </div>
-      ) : null}
       {accountsOn ? <p className="text-small text-text-muted">{t('accounts.people.private')}</p> : null}
       {list.isPending ? (
         <Skeleton className="h-28 w-full" />
@@ -71,7 +58,7 @@ export function ProfilesSection() {
               <li key={p.id} className="flex min-h-14 items-center gap-4 py-2">
                 <Avatar profile={p} size="sm" />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span dir="auto" className="os-title truncate text-body font-medium">
+                  <span dir="auto" className="os-title text-body font-medium">
                     {p.name}
                   </span>
                   {p.is_owner ? (
@@ -86,6 +73,7 @@ export function ProfilesSection() {
                 </span>
                 <ItemMenu
                   label={t('settingsHousehold.menu.label', { name: p.name })}
+                  tipAtEnd
                   actions={[
                     {
                       key: 'edit',
@@ -144,6 +132,21 @@ export function ProfilesSection() {
       >
         {t(accountsOn ? 'accounts.people.add' : 'settingsHousehold.new')}
       </Button>
+
+      {/* how the household signs in: set once, so it stands after the people */}
+      {asOwner && !accountsOn ? <TurnOnAccounts /> : null}
+      {asOwner && accountsOn ? (
+        <div className="flex flex-col gap-2 border-t border-border pt-4">
+          <Switch
+            label={t('accounts.signUp.switch')}
+            description={t('accounts.signUp.switchHint')}
+            checked={session?.sign_up_open === true}
+            disabled={signUp.isPending}
+            onChange={(open) => signUp.mutate(open)}
+          />
+          {signUp.isError ? <ErrorState error={signUp.error} /> : null}
+        </div>
+      ) : null}
 
       <Sheet
         open={adding}

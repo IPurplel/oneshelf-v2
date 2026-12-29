@@ -16,9 +16,9 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/kufam": "^6.0.1",
     "@fontsource-variable/literata": "^5.3.1",
     "@fontsource-variable/noto-naskh-arabic": "^5.3.1",
-    "@fontsource/ibm-plex-sans": "^5.3.1",
     "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "@tanstack/react-query": "^5.108.9",
     "lucide-react": "^1.94.0",

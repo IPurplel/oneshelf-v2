@@ -1,9 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError, api } from '../../api/client';
 import { keys } from '../../api/keys';
 import type { ProfileColor, SessionState, SetupRequest, UiLanguage } from '../../api/types';
+import { Avatar } from '../../components/Avatar';
 import { Button } from '../../components/Button';
 import { ErrorState } from '../../components/ErrorState';
 import { Field } from '../../components/Field';
@@ -13,7 +15,6 @@ import { isValidPin, normalizeDigits } from '../../lib/digits';
 import { AuthShell } from './AuthShell';
 import { AVATARS } from './avatars';
 import { Keypad, PinField } from './PinPad';
-import { Board, ProfileBook } from './ProfileBook';
 import { AvatarField, ColorField } from './pickers';
 
 const RESET_COMMAND = 'python -m oneshelf.cli reset-owner-pin';
@@ -102,7 +103,6 @@ function SetupForm({ language, onLanguage }: { language: UiLanguage; onLanguage:
 
   return (
     <AuthShell
-      board={step === 2}
       title={t(step === 1 ? 'profiles.setup.title' : 'profiles.setup.pinTitle')}
       note={
         <>
@@ -120,14 +120,6 @@ function SetupForm({ language, onLanguage }: { language: UiLanguage; onLanguage:
           }}
           noValidate
         >
-          {/* the book they are making, standing where it will stand on "Who's reading?" */}
-          <div aria-hidden="true" className="overflow-x-clip">
-            <div className="mx-auto w-28">
-              <ProfileBook profile={{ avatar, color }} name={name.trim()} />
-              <Board />
-            </div>
-          </div>
-
           <Field
             label={t('profiles.setup.name')}
             value={name}
@@ -140,8 +132,23 @@ function SetupForm({ language, onLanguage }: { language: UiLanguage; onLanguage:
             }}
           />
 
-          <AvatarField value={avatar} color={color} onChange={setAvatar} />
-          <ColorField value={color} onChange={setColor} />
+          {/* a name is enough to go on: the picture and the colour wait behind one line that shows them */}
+          <details className="group rounded-control border border-border">
+            <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-control px-3 py-2 hover:bg-fill [&::-webkit-details-marker]:hidden">
+              <Avatar profile={{ avatar, color }} size="sm" />
+              <span className="min-w-0 flex-1 text-body">{t('profiles.setup.look')}</span>
+              <ChevronDown
+                aria-hidden="true"
+                size={20}
+                strokeWidth={1.75}
+                className="shrink-0 text-text-muted group-open:rotate-180"
+              />
+            </summary>
+            <div className="flex flex-col gap-5 px-3 pt-2 pb-3">
+              <AvatarField value={avatar} color={color} onChange={setAvatar} preview={false} />
+              <ColorField value={color} onChange={setColor} />
+            </div>
+          </details>
 
           <Segmented<UiLanguage>
             label={t('profiles.setup.language')}
@@ -159,7 +166,7 @@ function SetupForm({ language, onLanguage }: { language: UiLanguage; onLanguage:
         </form>
       ) : (
         <form
-          className="flex flex-col gap-5"
+          className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
             submit();
@@ -202,18 +209,20 @@ function SetupForm({ language, onLanguage }: { language: UiLanguage; onLanguage:
               setMismatch(false);
             }}
           />
-          <p className="text-small text-text-muted">{t('profiles.setup.pinReset')}</p>
-          <code dir="ltr" className="block select-all rounded-control bg-fill p-3 text-small">
-            {RESET_COMMAND}
-          </code>
           {failure ? <ErrorState error={failure} /> : null}
-          <div className="flex gap-3">
+          <div className="flex flex-col gap-2">
+            <Button type="submit" variant="primary" loading={create.isPending}>
+              {t('profiles.setup.create')}
+            </Button>
             <Button variant="quiet" onClick={() => setStep(1)}>
               {t('profiles.setup.back')}
             </Button>
-            <Button type="submit" variant="primary" loading={create.isPending} className="flex-1">
-              {t('profiles.setup.create')}
-            </Button>
+          </div>
+          <div className="flex flex-col gap-2">
+            <p className="text-small text-text-muted">{t('profiles.setup.pinReset')}</p>
+            <code dir="ltr" className="block select-all rounded-control bg-fill p-3 text-caption">
+              {RESET_COMMAND}
+            </code>
           </div>
         </form>
       )}

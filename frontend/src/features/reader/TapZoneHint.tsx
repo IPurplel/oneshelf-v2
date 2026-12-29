@@ -1,7 +1,6 @@
 import { ChevronLeft, ChevronRight, PanelTop } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n';
-import { cx } from '../../lib/cx';
 import type { PagedDirection } from './direction';
 import { useMediaQuery } from './useMediaQuery';
 
@@ -57,24 +56,25 @@ export function TapZoneHint({ dir }: { dir: PagedDirection }) {
       type="button"
       aria-label={summary}
       onClick={dismiss}
-      className="reader-ink absolute inset-0 z-(--layer-sticky) flex flex-col bg-reader-chrome-bg/94 text-reader-chrome-text"
+      className="reader-ink absolute inset-0 z-(--layer-sticky) flex flex-col bg-reader-chrome-bg text-reader-chrome-text"
     >
       <span className="reader-top block">
-        <span className="block px-2 pt-5 pb-4 text-center text-title-3 font-semibold">
+        <span className="block px-2 pt-6 pb-5 text-center text-title-3 font-semibold">
           {t('reader.hint.title')}
         </span>
       </span>
-      <span dir="ltr" className="grid min-h-0 flex-1 grid-cols-3 gap-2 px-2">
+      {/* the three thirds a finger will find, told apart by a line and nothing heavier */}
+      <span
+        dir="ltr"
+        className="grid min-h-0 flex-1 grid-cols-3 divide-x divide-dashed divide-reader-chrome-muted border-y border-reader-chrome-muted/40"
+      >
         {zones.map((zone) => {
           const Icon = icons[zone];
           return (
             <span
               key={zone}
               data-zone={zone}
-              className={cx(
-                'flex flex-col items-center justify-center gap-3 rounded-control px-2 text-center text-lead font-medium',
-                zone === 'menu' ? 'bg-reader-chrome-muted/10' : 'bg-reader-chrome-muted/25',
-              )}
+              className="flex flex-col items-center justify-center gap-3 px-2 text-center text-title-3 font-medium"
             >
               <Icon aria-hidden="true" size={24} strokeWidth={1.75} />
               {labels[zone]}
