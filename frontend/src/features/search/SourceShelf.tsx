@@ -1,4 +1,5 @@
 import { useQueries } from '@tanstack/react-query';
+import { ExternalLink } from 'lucide-react';
 import { type CSSProperties, memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { keys } from '../../api/keys';
@@ -13,9 +14,11 @@ import { SectionHeader } from '../../components/SectionHeader';
 import { Skeleton } from '../../components/Skeleton';
 import { Spinner } from '../../components/Spinner';
 import { useT } from '../../i18n';
+import { isVisitorCheck } from '../../i18n/errors';
 import { cx } from '../../lib/cx';
 import { Creator } from '../shelf/Creator';
 import { Pending } from '../shelf/Pending';
+import { isUrl } from './hooks';
 import { booksInSight, useCoversReady } from './rowSight';
 
 export type Kind = 'all' | 'comics' | 'books';
@@ -139,12 +142,31 @@ export const SourceShelf = memo(function SourceShelf({
   if (!holdsKind(source, kind)) return null;
   if (state === 'empty' && !autoOpen) return null; // named in the one line of NoResults
 
+  // Out of the server's reach, the site may still open in this person's own browser, on the same search.
+  const bySelf =
+    failure instanceof ApiError && failure.code === 'SOURCE_UNAVAILABLE' && source.search_url && !isUrl(q)
+      ? `${source.search_url}${encodeURIComponent(q)}`
+      : null;
   const error = failure ? (
     <ErrorState
       className="sm:flex-row sm:items-center sm:justify-between"
       error={failure}
       vars={{ source: source.name }}
-      {...(waitFor === null ? { onRetry: refetchFailed } : {})}
+      action={
+        bySelf ? (
+          <a
+            href={bySelf}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="os-press inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-fill px-4 text-body font-medium text-text no-underline hover:bg-fill-strong"
+          >
+            {t('search.onSite', { source: source.name })}
+            <ExternalLink aria-hidden="true" size={20} strokeWidth={1.75} />
+          </a>
+        ) : undefined
+      }
+      // asking again cannot pass a visitor check, so the browser is the one way on
+      {...(waitFor === null && !(bySelf && isVisitorCheck(failure)) ? { onRetry: refetchFailed } : {})}
     />
   ) : null;
 

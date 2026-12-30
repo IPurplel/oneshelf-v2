@@ -102,3 +102,9 @@ Off by default (O-16): v1 recorded rights `reader_cache_only`, so permanent copi
 From the owner's network (three machines) `www.noor-book.com` was reset at TLS 7/7 times and plain
 HTTP returned the Saudi IP authority block page (WireFilter). The owner reports it opens at other times. The
 source fails fast (`unavailable`) and re-checks robots.txt after `ROBOTS_UNREACHABLE_RETRY_S`. No VPN/proxy.
+
+## Live check 2026-12-29
+From the home server, with the app's own client. Direct: the connection is reset before robots.txt. Over WARP and over a
+dedicated WireGuard exit (NL): robots.txt answers 200, search and a book page answer 403 with `cf-mitigated: challenge`.
+The challenge is not answered (P-10). The search screen says so and opens the same search in the reader's browser
+(`SourceInfo.search_url`).

@@ -87,7 +87,8 @@ export interface Problem {
   current?: Progress;
   profile_id?: Id;
   attempts_left?: number;
-  /** IMPORT_INVALID: why the file was refused (a stable word, never shown raw). */
+  /** IMPORT_INVALID: why the file was refused; SOURCE_UNAVAILABLE: `visitor_check` when the site asks for a human
+   * (a stable word, never shown raw). */
   reason?: string;
 }
 
@@ -225,6 +226,8 @@ export interface SourceInfo {
   languages: string[] | null;
   capabilities: Capability[];
   homepage_url: string;
+  /** the site's own search page, ready for an encoded query at its end */
+  search_url?: string | null;
   attribution: string;
   enabled: boolean;
   status: 'ok' | 'disabled' | 'catalog_building' | 'unavailable';

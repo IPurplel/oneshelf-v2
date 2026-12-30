@@ -122,12 +122,23 @@ class SourceError(Exception):
     code: SourceErrorCode
     detail: str
     retry_after: float | None
+    reason: (
+        str | None
+    )  # a stable word the app turns into a sentence; 'visitor_check' = the site asks for a human
 
-    def __init__(self, code: SourceErrorCode, detail: str = "", *, retry_after: float | None = None) -> None:
+    def __init__(
+        self,
+        code: SourceErrorCode,
+        detail: str = "",
+        *,
+        retry_after: float | None = None,
+        reason: str | None = None,
+    ) -> None:
         super().__init__(f"{code}: {detail}" if detail else code)
         self.code = code
         self.detail = detail
         self.retry_after = retry_after
+        self.reason = reason
 
 
 @dataclass(frozen=True)
@@ -148,6 +159,7 @@ class SourceInfo:
     access_levels: tuple[
         Literal["link", "catalog", "read"], ...
     ] = ()  # non-empty: owner-set `access` setting
+    search_url: str | None = None  # the site's own search page; the encoded query is appended by the browser
 
 
 @dataclass(frozen=True)

@@ -37,6 +37,8 @@ export const en = {
   'errors.ROBOTS_DISALLOWED':
     "{source} doesn't allow automated access to this, so it's off. Paste a link to the work instead.",
   'errors.SOURCE_RATE_LIMITED': '{source} asked us to slow down. Retrying in {seconds}s.',
+  'errors.visitorCheck':
+    "{source} checks that its visitors are people, so the server can't get in. Open it in your browser.",
   'errors.SOURCE_UNAVAILABLE': "Couldn't reach {source} right now. The other sources still work.",
   'errors.CATALOG_BUILDING':
     'Preparing the {source} catalogue for the first time. It can take a few minutes; results will appear on their own.',
@@ -99,6 +101,7 @@ export const ar: { [K in keyof typeof en]: string } = {
   'errors.ROBOTS_DISALLOWED':
     '{source} لا يسمح بالوصول الآلي إلى هذا، فأوقفناه. الصق رابط العمل بدلًا من ذلك.',
   'errors.SOURCE_RATE_LIMITED': 'طلب {source} منّا التمهّل. نعيد المحاولة بعد {seconds} ث.',
+  'errors.visitorCheck': 'يتأكد {source} من أن الزائر إنسان، فلا يستطيع الخادم الدخول. افتحه من متصفحك.',
   'errors.SOURCE_UNAVAILABLE': 'تعذّر الوصول إلى {source} الآن. المصادر الأخرى تعمل.',
   'errors.CATALOG_BUILDING': 'نجهّز فهرس {source} لأول مرة، وقد يأخذ دقائق. ستظهر النتائج وحدها.',
   'errors.SOURCE_FAILED': 'ردّ {source} بشيء لم نفهمه. ربما تغيّر الموقع؛ أخبر صاحب الخادم.',

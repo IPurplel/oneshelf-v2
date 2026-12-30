@@ -48,6 +48,7 @@ class World:
     def __init__(self, tmp_path: Path, *, threeasq_robots: str, noor_robots: str) -> None:
         self.log: list[tuple[float, str, str]] = []
         self.noor_down = False
+        self.noor_visitor_check = False
         self.three_chapter_pages = False  # serve chapter.html for any one-piece chapter; its images stay 404
         self.threeasq = ThreeAsqAdapter()
         self.noorbook = NoorBookAdapter()
@@ -73,6 +74,8 @@ class World:
         self.log.append((rig.clock(), req.method, url))
         if source == "noorbook" and self.noor_down:
             raise httpx.ConnectError("down", request=req)
+        if source == "noorbook" and self.noor_visitor_check:
+            return httpx.Response(403, text="<html>", headers={**HTML, "cf-mitigated": "challenge"})
         if source == "noorbook":
             if url == f"{NOOR}/?search_for=white":
                 return page("search.html", "noorbook")
@@ -220,6 +223,25 @@ def test_noorbook_unavailable_shows_in_e18_and_search_is_503(api: tuple[TestClie
     assert r.status_code == 503 and r.json()["code"] == "SOURCE_UNAVAILABLE"
     [n] = [i for i in c.get("/api/sources").json()["items"] if i["id"] == "noorbook"]
     assert n["status"] == "unavailable"
+
+
+def test_noorbook_visitor_check_reaches_the_reader_as_a_reason(api: tuple[TestClient, World, Any]) -> None:
+    """The site answers, but asks for a human: the search says so, so the app can offer the reader's own browser."""
+    client, world, _ = api
+    world.noor_visitor_check = True
+    r = client.get("/api/sources/noorbook/search", params={"q": "الليالي البيضاء"})
+    assert r.status_code == 503
+    assert (r.json()["code"], r.json()["reason"]) == ("SOURCE_UNAVAILABLE", "visitor_check")
+    # the search screen asks several sites over one connection (E100): the reason travels there too
+    many = client.get("/api/search", params={"q": "الليالي البيضاء", "source": ["noorbook"]})
+    assert many.json()["problem"]["reason"] == "visitor_check"
+
+
+def test_e18_says_where_a_site_can_be_searched_by_hand(api: tuple[TestClient, World, Any]) -> None:
+    client, _, _ = api
+    by_id = {s["id"]: s for s in client.get("/api/sources").json()["items"]}
+    assert by_id["noorbook"]["search_url"] == f"{NOOR}/?search_for="
+    assert by_id["3asq"]["search_url"] is None
 
 
 def test_both_sources_visible_under_any_content_filter(api: tuple[TestClient, World, Any]) -> None:

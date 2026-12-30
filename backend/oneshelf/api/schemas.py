@@ -159,7 +159,7 @@ class Problem(_Model):
     current: Progress | None = None
     profile_id: Id | None = None
     attempts_left: int | None = None
-    reason: str | None = None  # IMPORT_INVALID: why the file was refused
+    reason: str | None = None  # IMPORT_INVALID: why the file was refused; SOURCE_UNAVAILABLE: visitor_check
 
 
 # ---- profiles / session ---------------------------------------------------------------------
@@ -338,6 +338,7 @@ class SourceInfo(_Model):
     languages: list[str] | None
     capabilities: list[Capability]
     homepage_url: str
+    search_url: str | None = None  # the site's own search page, ready for an encoded query at its end
     attribution: str
     enabled: bool
     status: Literal["ok", "disabled", "catalog_building", "unavailable"]

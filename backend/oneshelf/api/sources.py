@@ -55,6 +55,7 @@ def source_info(
         languages=None if info.languages is None else list(info.languages),
         capabilities=sorted(info.capabilities),
         homepage_url=info.homepage_url,
+        search_url=info.search_url,
         attribution=info.attribution,
         enabled=registry.is_enabled(source_id),
         status=status,
