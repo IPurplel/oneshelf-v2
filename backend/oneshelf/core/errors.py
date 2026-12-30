@@ -121,7 +121,7 @@ def problem_for(exc: Exception) -> JSONResponse:
         detail = {"not_found": "not found", "disabled": "source disabled"}.get(
             exc.code, exc.code.replace("_", " ")
         )
-        return problem_response(status, code, detail, retry_after=exc.retry_after)
+        return problem_response(status, code, detail, retry_after=exc.retry_after, reason=exc.reason)
     correlation = uuid.uuid4().hex[:12]
     log.error("unhandled error %s", correlation, exc_info=exc)
     return problem_response(500, "INTERNAL", correlation)

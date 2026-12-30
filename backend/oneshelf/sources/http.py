@@ -354,7 +354,11 @@ class SourceHttp:
                                 resp
                             )  # a resumable download decides what an unsatisfiable range means
                         if status >= 400:
-                            raise SourceError("unavailable", f"HTTP {status}")
+                            # Cloudflare's "are you human" page: reported as such, never answered (P-10)
+                            check = resp.headers.get("cf-mitigated", "").strip().lower() == "challenge"
+                            raise SourceError(
+                                "unavailable", f"HTTP {status}", reason="visitor_check" if check else None
+                            )
                         if status >= 300:
                             raise SourceError("parse_error", f"unexpected HTTP {status}")
                         return sink(resp)

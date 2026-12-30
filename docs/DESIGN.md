@@ -281,6 +281,8 @@ standard Arabic with a light, friendly register, proofread by the owner (native 
 | `reader.book.invalid` | ملف الكتاب تالف أو محمي بكلمة مرور، فلا يمكن فتحه هنا. | The book file is damaged or password-protected, so it can't be opened here. |
 | `reader.book.tooLarge` | الكتاب أكبر من الحد المسموح ({size}). | This book is larger than the {size} limit. |
 | `reader.noor.unreachable` | لا يصل الخادم إلى نور بوك الآن. يمكنك فتح الكتاب على موقعهم. | The server can't reach Noor Book right now. You can open the book on their site. |
+| `errors.visitorCheck` | يتأكد {source} من أن الزائر إنسان، فلا يستطيع الخادم الدخول. افتحه من متصفحك. | {source} checks that its visitors are people, so the server can't get in. Open it in your browser. |
+| `search.onSite` | ابحث في {source} | Search on {source} |
 | `reader.end.title` | انتهى الفصل {chapter} | End of chapter {chapter} |
 | `reader.end.next` | الفصل التالي | Next chapter |
 | `reader.conflict` | وصلت إلى {where} على {device} قبل {time}. | You reached {where} on {device} {time}. |

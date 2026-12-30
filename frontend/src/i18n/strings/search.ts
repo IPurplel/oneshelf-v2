@@ -35,6 +35,7 @@ export const en = {
   'search.none.count.other': 'No results for “{q}” in {n} sources.',
   'search.none.hint': 'Try a shorter word or the English title.',
   'search.more': 'More from {source}',
+  'search.onSite': 'Search on {source}',
   'search.url.unknown':
     "That link isn't from a source OneShelf knows. Paste a link to a work on one of the sources.",
   'search.sources.error': "Couldn't load the list of sources.",
@@ -101,6 +102,7 @@ export const ar: { [K in keyof typeof en]: string } = {
   'search.none.count.other': 'لا نتائج لـ «{q}» في {n} مصدر.',
   'search.none.hint': 'جرّب كلمة أقصر أو العنوان بالإنجليزية.',
   'search.more': 'المزيد من {source}',
+  'search.onSite': 'ابحث في {source}',
   'search.url.unknown': 'هذا الرابط ليس من مصدر يعرفه OneShelf. الصق رابط عمل من أحد المصادر.',
   'search.sources.error': 'تعذّر تحميل قائمة المصادر.',
   'search.index.label': 'مصادر هذا البحث',

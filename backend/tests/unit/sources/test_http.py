@@ -185,6 +185,30 @@ def test_status_mapping(tmp_path: Path) -> None:
     assert e.value.retry_after == 7
 
 
+def test_a_visitor_check_is_told_apart_from_a_plain_refusal(tmp_path: Path) -> None:
+    """Cloudflare marks its "are you human" page; the reader can pass it in a browser, the server never tries to."""
+    r = Rig(
+        tmp_path,
+        routes(
+            {
+                "/check": httpx.Response(403, headers={"cf-mitigated": "challenge"}, text="<html>"),
+                "/bad": httpx.Response(403),
+            }
+        ),
+    )
+    with pytest.raises(SourceError) as check:
+        r.http.get_json("https://api.mangadex.org/check", priority=I)
+    assert (check.value.code, check.value.detail, check.value.reason) == (
+        "unavailable",
+        "HTTP 403",
+        "visitor_check",
+    )
+    assert len([q for q in r.requests if q.url.path == "/check"]) == 1  # asked once, never retried
+    with pytest.raises(SourceError) as plain:
+        r.http.get_json("https://api.mangadex.org/bad", priority=I)
+    assert plain.value.reason is None
+
+
 def test_429_cools_down_only_matched_classes(tmp_path: Path) -> None:
     classes = (
         HostClass("api", ("api.mangadex.org",), rate_per_s=100.0, burst=10, concurrency=2),

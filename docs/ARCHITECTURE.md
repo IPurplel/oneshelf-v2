@@ -758,7 +758,9 @@ members own jobs) · E47 `POST /api/files/downloads` (profile) · E48 `POST /api
 /api/storage/{kind}/adopt` · E52 `DELETE /api/files/units/{unit_id}` · E53 `DELETE /api/files/works/{work_id}` ·
 E54 `PUT /api/files/imports` (raw body) · E55 `GET/PUT /api/settings/files` · E56 `GET/POST /api/backups` (all owner).
 New problem codes: `STORAGE_UNAVAILABLE` (503), `STORAGE_FULL` (507), `NOT_DOWNLOADABLE` (409), `IMPORT_INVALID` (422,
-extra field `reason`), `IMPORT_TOO_LARGE` (413); the source error `preempted` maps to 503 `SOURCE_UNAVAILABLE` and
+extra field `reason`), `IMPORT_TOO_LARGE` (413). `SOURCE_UNAVAILABLE` carries `reason: "visitor_check"` when the site
+answered with an "are you human" page (`cf-mitigated: challenge`): it is never answered by the server (P-10), and the app
+offers `SourceInfo.search_url`, the site's own search page, to open in the reader's browser. The source error `preempted` maps to 503 `SOURCE_UNAVAILABLE` and
 never reaches a client as such (a preempted job waits). In P3-0 the routers are empty; each route arrives with the
 package named in the plan.
 

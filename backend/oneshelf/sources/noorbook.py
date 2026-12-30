@@ -37,6 +37,7 @@ from oneshelf.sources.http import HttpStack
 
 ORIGIN = "https://www.noor-book.com"
 _HOST = "www.noor-book.com"
+_SEARCH = f"{ORIGIN}/?search_for="
 _HTML = "text/html"
 _MAX_SEARCH_PAGE = 50
 _RECHECK_S = 600.0  # a source marked down is retried by the next real request after this long
@@ -80,6 +81,7 @@ class NoorBookAdapter:
             languages=None,
             capabilities=frozenset(caps),  # type: ignore[arg-type]
             homepage_url=f"{ORIGIN}/",
+            search_url=_SEARCH,
             attribution="Noor Book",
             default_settings=defaults.SOURCE_DEFAULT_SETTINGS["noorbook"],
             rating_scheme=None,
@@ -147,7 +149,7 @@ class NoorBookAdapter:
         if not q:
             return SearchResult((), None)
         page = max(1, page)
-        url = f"{ORIGIN}/?search_for={quote(q)}" + ("" if page == 1 else f"&page={page}")
+        url = f"{_SEARCH}{quote(q)}" + ("" if page == 1 else f"&page={page}")
         doc = self._page(url, Priority.INTERACTIVE)
         items: list[Listing] = []
         seen: set[str] = set()

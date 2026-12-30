@@ -244,6 +244,68 @@ describe('SearchScreen', () => {
     expect(screen.queryByText('connect')).not.toBeInTheDocument();
   });
 
+  describe('a site that can be searched by hand', () => {
+    const noorUrl = 'https://www.noor-book.com/?search_for=';
+    const byHand = sources.map((s) => (s.id === 'noorbook' ? { ...s, search_url: noorUrl } : s));
+    const others = [
+      search('3asq', page('3asq', [])),
+      search('mangadex', page('mangadex', [listing()])),
+      search('gutenberg', page('gutenberg', [])),
+    ];
+    const check = search('noorbook', problem('SOURCE_UNAVAILABLE', 503, { reason: 'visitor_check' }), 503);
+
+    it('says it wants a person, and opens the same search in the browser instead of trying again', async () => {
+      mockApi([...base(['ar', 'en'], byHand), ...others, check]);
+      const q = 'الليالي البيضاء & 1';
+      const { container } = mount(`/search?q=${encodeURIComponent(q)}`);
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('⁨نور بوك⁩ checks that its visitors are people');
+      const link = within(alert).getByRole('link', { name: /Search on .*نور بوك/ });
+      expect(link).toHaveAttribute('href', `${noorUrl}${encodeURIComponent(q)}`);
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+      expect(within(alert).queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+      expect(alert).not.toHaveTextContent('visitor_check');
+      expect(await axeViolations(container)).toEqual([]);
+    });
+
+    it('says it in Arabic', async () => {
+      mockApi([...base(['ar', 'en'], byHand), ...others, check]);
+      mount('/search?q=x', 'ar');
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('يتأكد نور بوك من أن الزائر إنسان');
+      expect(within(alert).getByRole('link', { name: /ابحث في .*نور بوك/ })).toBeInTheDocument();
+    });
+
+    it('only out of reach: the server can be asked again, and the site can be opened', async () => {
+      mockApi([
+        ...base(['ar', 'en'], byHand),
+        ...others,
+        search('noorbook', problem('SOURCE_UNAVAILABLE', 503), 503),
+      ]);
+      mount('/search?q=x');
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent("Couldn't reach ⁨نور بوك⁩ right now");
+      expect(within(alert).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+      expect(within(alert).getByRole('link', { name: /Search on/ })).toBeInTheDocument();
+    });
+
+    it('a site without such an address keeps only the retry', async () => {
+      mockApi([...base(), ...others, check]);
+      mount('/search?q=x');
+      const alert = await screen.findByRole('alert');
+      expect(within(alert).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+      expect(within(alert).queryByRole('link')).not.toBeInTheDocument();
+    });
+
+    it('a pasted link that fails is not a search: no search button', async () => {
+      mockApi([...base(['ar', 'en'], byHand), check]);
+      mount(`/search?q=${encodeURIComponent('https://www.noor-book.com/كتاب-س-pdf')}`);
+      const alert = await screen.findByRole('alert');
+      expect(within(alert).queryByRole('link')).not.toBeInTheDocument();
+    });
+  });
+
   it('skips disabled sources', async () => {
     const off = sources.map((s) => (s.id === 'gutenberg' ? { ...s, enabled: false } : s));
     const api = mockApi([
